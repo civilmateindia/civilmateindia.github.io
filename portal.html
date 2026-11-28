@@ -1086,7 +1086,8 @@
             padding: 0;
             height: 100vh;
         }
-        #viewApproved.active {
+        #viewApproved.active,
+        #viewAdmin.active {
             display: flex !important;
             height: 100vh;
             width: 100%;
@@ -1234,6 +1235,7 @@
                     <div class="dropdown-group">CivilMate Suite</div>
                     <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
                     <a href="index.html#tools-suite">Engineering Calculators</a>
+                    <a href="rough-cost.html">Rough Cost Estimate (Free)</a>
                     <a href="letter.html">Official Letter Builder</a>
                     <div class="dropdown-divider"></div>
                     <div class="dropdown-group">Legal</div>
@@ -1499,6 +1501,9 @@
                     </button>
 
                     <div class="app-nav-label" style="margin-top: 10px;">Web Utilities</div>
+                    <a href="rough-cost.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">architecture</span> Rough Cost Estimate
+                    </a>
                     <a href="hsr-rates.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
                         <span class="material-icons">calculate</span> HSR Rates Viewer
                     </a>
@@ -1921,39 +1926,79 @@
             </div>
         </div>
 
-        <!-- ================= 5. ADMIN MANAGEMENT SUITE ================= -->
+        <!-- ================= 5. ADMIN MANAGEMENT SUITE (100vh SaaS App Shell) ================= -->
         <div id="viewAdmin" class="state-view">
-            <!-- Top Admin Bar -->
-            <div class="dash-topbar">
-                <div class="dash-user-info">
-                    <div class="avatar-circle" style="background:#e8f0fe; color:#1967d2;">
-                        <span class="material-icons" style="font-size: 24px;">admin_panel_settings</span>
-                    </div>
-                    <div class="dash-user-text">
-                        <h3>CivilMate Administrator Suite</h3>
-                        <p>civilmateindia@gmail.com &bull; <span class="admin-badge">Admin Controller</span></p>
-                    </div>
-                </div>
-                <div class="dash-topbar-actions">
-                    <button class="btn-dash-action" onclick="prune30DayInactiveUsers()" title="Auto-revoke users inactive over 30 days">
-                        <span class="material-icons" style="font-size: 16px; color: #c5221f;">auto_delete</span>
-                        Auto-Prune 30d Inactive
-                    </button>
-                    <button class="btn-dash-action" onclick="loadAdminData()">
-                        <span class="material-icons" style="font-size: 16px;">refresh</span>
-                        Refresh Data
-                    </button>
-                    <button class="btn-dash-action" onclick="closeAdminSuite()">
-                        <span class="material-icons" style="font-size: 16px;">dashboard</span>
-                        User View
-                    </button>
-                    <button class="btn-dash-action btn-signout" onclick="signOut()">
-                        <span class="material-icons" style="font-size: 16px;">logout</span>
-                        Sign Out
+            <aside class="app-sidebar" id="adminSidebar">
+                <div class="app-sidebar-brand">
+                    <a href="index.html" style="display:flex; align-items:center; gap:9px; color:inherit; text-decoration:none;">
+                        <img src="logo.jpg" alt="CivilMate" width="28" height="28" style="border-radius:6px;">
+                        <span>CivilMate <span style="font-size:11px; color:#1967d2; font-weight:700;">ADMIN</span></span>
+                    </a>
+                    <button type="button" class="app-mobile-toggle" onclick="toggleAdminSidebar()" aria-label="Close sidebar" style="border:none;">
+                        <span class="material-icons" style="font-size:20px;">close</span>
                     </button>
                 </div>
-            </div>
 
+                <div class="app-sidebar-scroll">
+                    <div class="app-nav-label">Admin Controls</div>
+                    <button type="button" class="app-nav-item active" data-adm-tab="overview" onclick="switchAdminTab('overview')">
+                        <span class="material-icons">analytics</span> Overview &amp; Whitelist
+                    </button>
+                    <button type="button" class="app-nav-item" data-adm-tab="users" onclick="switchAdminTab('users')">
+                        <span class="material-icons">groups</span> Users &amp; Seat Queue
+                    </button>
+                    <button type="button" class="app-nav-item" data-adm-tab="feedback" onclick="switchAdminTab('feedback')">
+                        <span class="material-icons">rate_review</span> Feedback &amp; Requests
+                    </button>
+                    <button type="button" class="app-nav-item" data-adm-tab="documents" onclick="switchAdminTab('documents')">
+                        <span class="material-icons">folder_managed</span> Documents Organiser
+                    </button>
+
+                    <div class="app-nav-label" style="margin-top: 10px;">Quick Links</div>
+                    <a href="documents.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">open_in_new</span> Public Documents Hub
+                    </a>
+                    <a href="hsr-rates.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">calculate</span> HSR Rates Viewer
+                    </a>
+                    <a href="rough-cost.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">architecture</span> Rough Cost Estimate
+                    </a>
+                </div>
+
+                <div class="app-sidebar-footer">
+                    <button type="button" class="app-nav-item" onclick="closeAdminSuite()" style="color:var(--portal-primary);">
+                        <span class="material-icons" style="color:var(--portal-primary);">dashboard</span> Switch to User View
+                    </button>
+                    <button type="button" class="app-nav-item" onclick="signOut()" style="color:#c5221f;">
+                        <span class="material-icons" style="color:#c5221f;">logout</span> Sign Out
+                    </button>
+                </div>
+            </aside>
+
+            <div class="app-main">
+                <div class="app-topbar">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <button type="button" class="app-mobile-toggle" onclick="toggleAdminSidebar()" aria-label="Open sidebar">
+                            <span class="material-icons" style="font-size:20px;">menu</span>
+                        </button>
+                        <h3 id="admTopTitle" style="margin:0; font-family:'Google Sans',sans-serif; font-size:16px; font-weight:600; color:var(--text-primary);">Overview &amp; Whitelist</h3>
+                        <span class="admin-badge">Admin Controller</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button class="btn-dash-action" onclick="prune30DayInactiveUsers()" title="Auto-revoke users inactive over 30 days" style="padding:6px 12px; font-size:12px;">
+                            <span class="material-icons" style="font-size: 15px; color: #c5221f;">auto_delete</span>
+                            Auto-Prune 30d
+                        </button>
+                        <button class="btn-dash-action" onclick="loadAdminData()" style="padding:6px 12px; font-size:12px;">
+                            <span class="material-icons" style="font-size: 15px;">refresh</span>
+                            Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div class="app-canvas">
+            <div id="adm-panel-overview" class="portal-ws-panel active">
             <!-- Program Metrics Grid -->
             <div class="stat-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
                 <div class="admin-card" style="margin-bottom:0; text-align:center;">
@@ -2002,7 +2047,9 @@
                     <span>Ready for Google Cloud OAuth Consent Screen</span>
                 </div>
             </div>
+            </div><!-- /#adm-panel-overview -->
 
+            <div id="adm-panel-users" class="portal-ws-panel">
             <!-- Registered Estimators Directory Table -->
             <div class="admin-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
@@ -2033,7 +2080,9 @@
                     </table>
                 </div>
             </div>
+            </div><!-- /#adm-panel-users -->
 
+            <div id="adm-panel-feedback" class="portal-ws-panel">
             <!-- Feedback & Feature Requests Table with Live Status Controls -->
             <div class="admin-card">
                 <h4 style="margin: 0 0 16px 0; font-size: 16px; font-family: 'Google Sans', sans-serif;">
@@ -2060,7 +2109,9 @@
                     </table>
                 </div>
             </div>
+            </div><!-- /#adm-panel-feedback -->
 
+            <div id="adm-panel-documents" class="portal-ws-panel">
             <!-- Admin-Only Documents Organiser (Add, Rename/Edit, Filter, Delete) -->
             <div class="admin-card" id="adminDocumentsOrganiser">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
@@ -2112,6 +2163,9 @@
                     </table>
                 </div>
             </div>
+            </div><!-- /#adm-panel-documents -->
+                </div><!-- /.app-canvas -->
+            </div><!-- /.app-main -->
         </div>
 
     </div>
@@ -5146,12 +5200,35 @@
             if (sb && sb.classList.contains('mobile-open')) sb.classList.remove('mobile-open');
         }
 
+        function toggleAdminSidebar() {
+            const sb = document.getElementById('adminSidebar');
+            if (sb) sb.classList.toggle('mobile-open');
+        }
+
+        function switchAdminTab(tabId) {
+            const titles = {
+                overview: 'Overview & Whitelist',
+                users: 'Users & Seat Queue',
+                feedback: 'Feedback & Requests',
+                documents: 'Documents Organiser'
+            };
+            document.querySelectorAll('.app-nav-item[data-adm-tab]').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('#viewAdmin .portal-ws-panel').forEach(panel => panel.classList.remove('active'));
+            document.querySelectorAll(`.app-nav-item[data-adm-tab="${tabId}"]`).forEach(btn => btn.classList.add('active'));
+            const panel = document.getElementById(`adm-panel-${tabId}`);
+            if (panel) panel.classList.add('active');
+            const titleEl = document.getElementById('admTopTitle');
+            if (titleEl && titles[tabId]) titleEl.textContent = titles[tabId];
+            const sb = document.getElementById('adminSidebar');
+            if (sb && sb.classList.contains('mobile-open')) sb.classList.remove('mobile-open');
+        }
+
         function showView(viewId) {
             document.querySelectorAll('.state-view').forEach(el => {
                 el.classList.remove('active');
                 el.style.display = 'none';
             });
-            if (viewId === 'viewApproved') {
+            if (viewId === 'viewApproved' || viewId === 'viewAdmin') {
                 document.body.classList.add('portal-app-mode');
             } else {
                 document.body.classList.remove('portal-app-mode');
@@ -5159,7 +5236,7 @@
             const target = document.getElementById(viewId);
             if (target) {
                 target.classList.add('active');
-                if (viewId === 'viewLoading' || viewId === 'viewApproved') {
+                if (viewId === 'viewLoading' || viewId === 'viewApproved' || viewId === 'viewAdmin') {
                     target.style.display = 'flex';
                 } else {
                     target.style.display = 'block';

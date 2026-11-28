@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free Rough Cost Estimate (Plinth Area Rates) - CivilMate</title>
+    <meta name="description" content="Prepare free, print-ready Rough Cost Estimates using official Haryana PWD B&amp;R Plinth Area Rates, P.H. Internal/Estate &amp; Electrical (E.I.) provisions.">
+    <link rel="canonical" href="https://civilmateindia.github.io/rough-cost.html">
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Free Rough Cost Estimate (Plinth Area Rates) - CivilMate">
+    <meta property="og:description" content="Instant Haryana PWD B&amp;R Plinth Area Rough Cost Estimator with E.I. services, P.H. charges, and print-ready PDF reports.">
+    <meta property="og:image" content="https://civilmateindia.github.io/logo.jpg">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="nav.js"></script>
+    <style>
+        :root {
+            --primary: #0b57d0; --primary-container: #d3e3fd; --bg: #f8f9fa;
+            --surface: #f0f4f9; --outline: #747775; --text: #1f1f1f; --subtext: #5f6368;
+            --border: #dadce0; --success: #137333; --warning: #ea8600; --danger: #d93025;
+        }
+        body { margin: 0; font-family: 'Roboto', sans-serif; background: var(--bg); color: var(--text); }
+        .rc-subbar {
+            margin-top: 64px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px 0 24px;
+            position: sticky;
+            top: 64px;
+            z-index: 40;
+        }
+        .rc-subbar-inner { max-width: 1200px; margin: 0 auto; }
+        .rc-subbar-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+        .rc-subbar-top h1 { font-family: 'Google Sans', sans-serif; font-size: 20px; font-weight: 700; margin: 0; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        .rc-nav { display: flex; gap: 18px; overflow-x: auto; }
+        .rc-nav button { border: none; background: none; padding: 10px 4px; font-size: 14px; font-weight: 500; color: var(--subtext); cursor: pointer; border-bottom: 3px solid transparent; transition: 0.2s; white-space: nowrap; }
+        .rc-nav button:hover { color: var(--text); }
+        .rc-nav button.on { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+        .rc-main { padding: 20px 16px 60px 16px; max-width: 1200px; margin: auto; }
+        .rc-sec { display: none; animation: fadeIn 0.25s ease; }
+        .rc-sec.on { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        .box { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .box h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--outline); margin: 0 0 12px 0; border-bottom: 1px solid var(--surface); padding-bottom: 8px; }
+
+        .g { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        .rc-main label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--subtext); }
+        .rc-main input, .rc-main select, .rc-main textarea { width: 100%; font-family: 'Roboto', sans-serif; font-size: 13px; padding: 8px 12px; border: 1px solid #dadce0; border-radius: 6px; background: white; color: var(--text); transition: 0.2s; outline: none; box-sizing: border-box; }
+        .rc-main input:focus, .rc-main select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-container); }
+        .rc-main input[type=checkbox] { width: auto; transform: scale(1.1); margin: 0; }
+        label.ck { flex-direction: row !important; align-items: center; gap: 8px; color: var(--text); cursor: pointer; background: var(--surface); padding: 8px 12px; border-radius: 6px; border: 1px solid transparent; }
+        label.ck:hover { border-color: #c2e0ff; background: #e8f0fe; color: var(--primary); }
+
+        .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+        button.b { font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 600; padding: 8px 16px; border: none; background: var(--primary); color: white; border-radius: 6px; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        button.b:hover { background: #0842a0; box-shadow: 0 2px 4px rgba(11,87,208,0.2); }
+        button.b.s { background: #e8f0fe; color: var(--primary); }
+        button.b.s:hover { background: #d3e3fd; box-shadow: none; }
+        button.b.x { background: #fce8e6; color: var(--danger); }
+        button.b.x:hover { background: #fad2cf; }
+
+        .it { border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #f8f9fa; }
+        .it .top { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+        .it-num { background: var(--primary-container); color: var(--primary); font-weight: 700; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; flex-shrink: 0; }
+
+        .sc { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+        .rc-main table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: white; }
+        .rc-main th, .rc-main td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+        .rc-main th { background: #f8f9fa; color: var(--subtext); font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--border); }
+        .r { text-align: right !important; } .c { text-align: center !important; }
+        .rc-main tr:hover td { background: #f8fafd; }
+        tr.tot td { font-weight: 600; background: #f8f9fa; }
+        tr.gt td { font-weight: 700; background: #e8f0fe; color: var(--primary); font-size: 13px; }
+        tr.grp td { background: #f0f4f9; font-weight: 700; color: var(--text); padding-top: 14px; }
+
+        .wn { background: #fef7e0; color: #b06000; border: 1px solid #fce8b2; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .mu { color: var(--subtext); font-size: 12px; }
+        ol.cn { padding-left: 24px; margin: 0; font-size: 13px; line-height: 1.6; }
+        ol.cn li { margin-bottom: 6px; }
+        .tag { font-size: 10px; font-weight: 700; border-radius: 12px; padding: 2px 8px; margin-left: 8px; background: var(--surface); color: var(--subtext); }
+        .tag.a { background: #e8f0fe; color: var(--primary); }
+
+        .cb { position: relative; flex: 1; }
+        .cbi { font-weight: 600; }
+        .cbl { position: absolute; z-index: 100; left: 0; right: 0; max-height: 260px; overflow: auto; background: white; border: 1px solid var(--primary); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.1); margin-top: 4px; }
+        .cbo { padding: 8px 12px; cursor: pointer; font-size: 12px; color: var(--text); border-bottom: 1px solid #f1f3f4; }
+        .cbo.on, .cbo:hover { background: #e8f0fe; color: var(--primary); font-weight: 500; }
+        .cbg { padding: 4px 12px; font-size: 10px; color: var(--outline); background: #f8f9fa; font-weight: 700; text-transform: uppercase; position: sticky; top: 0; }
+
+        details.el { margin-top: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: white; }
+        details.el summary { cursor: pointer; font-weight: 600; color: var(--primary); font-size: 13px; outline: none; }
+        .elt th { background: white; }
+        .elt td, .elt th { padding: 6px 8px; border-bottom: 1px solid #f1f3f4; }
+        .elt input[type=number] { width: 80px; padding: 6px; }
+
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #202124; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; display: none; z-index: 999; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        #pa { display: none; }
+        @media print { body > *:not(#pa) { display: none !important; } #pa { display: block; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <img src="logo.jpg" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
+        <a href="index.html" style="color: inherit;">CivilMate</a>
+    </div>
+    <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu" onclick="toggleMobileNav()">
+        <span class="material-icons">menu</span>
+    </button>
+    <div class="nav-links" id="navLinks">
+        <div class="dropdown">
+            <a href="javascript:void(0)" onclick="toggleMobileDropdown(event)">Tools &#9662;</a>
+            <div class="dropdown-content">
+                <div class="dropdown-group">CivilMate Suite</div>
+                <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
+                <a href="rough-cost.html" style="color: var(--google-blue); font-weight: 600;">Rough Cost Estimate</a>
+                <a href="letter.html">Official Letter Builder</a>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-group">Legal</div>
+                <a href="addon-privacy.html">Add-on Privacy Policy</a>
+                <a href="addon-terms.html">Add-on Terms of Service</a>
+                <a href="extension-privacy.html">Extension Privacy Policy</a>
+            </div>
+        </div>
+        <a href="hsr-rates.html">HSR Rates</a>
+        <a href="documents.html">Documents</a>
+        <a href="live-tenders.html">Live Tenders</a>
+        <a href="faq.html">FAQ</a>
+        <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
+            <span class="material-icons" style="font-size: 16px;">dashboard</span>
+            Open Portal
+        </a>
+    </div>
+</header>
+
+<div class="rc-subbar">
+    <div class="rc-subbar-inner">
+        <div class="rc-subbar-top">
+            <h1><span class="material-icons">architecture</span> Free Rough Cost Estimate (Plinth Area Rates)</h1>
+            <span style="font-size:12px; color:#137333; background:#e6f4ea; padding:4px 10px; border-radius:12px; font-weight:600;">100% Free &bull; Haryana PWD B&amp;R Norms</span>
+        </div>
+        <nav class="rc-nav" id="nav">
+            <button data-t="est" class="on">Estimate Canvas</button>
+            <button data-t="rates">Rates &amp; Conditions</button>
+            <button data-t="store">Saved Drafts</button>
+            <button data-t="prn">Print Report</button>
+            <button data-t="pref">Preferences</button>
+        </nav>
+    </div>
+</div>
+
+<main class="rc-main">
+<section id="est" class="rc-sec on">
+ <div class="box"><h2>Project Metadata</h2><div class="g">
+  <label>Start from a template<select id="tpl"></select></label>
+  <label>Name of work<input data-k="meta.work" placeholder="e.g. Construction of PHC Building"></label>
+  <label>Site / location<input data-k="meta.loc" placeholder="e.g. Village / District"></label>
+  <label>Area type<select data-k="meta.area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
+  <label>Office / department<input data-k="meta.office" placeholder="e.g. PWD B&amp;R"></label>
+  <label>Date<input type="date" data-k="meta.date"></label>
+  <label>Prepared by<input data-k="meta.by"></label></div></div>
+
+ <details class="box"><summary style="cursor: pointer; font-weight: 700; color: var(--primary);">Global Rate Conditions <span style="font-weight: 400; font-size: 12px; color: var(--subtext);">(Apply to all building items)</span></summary><div class="g" style="margin-top:12px">
+  <label>Number of storeys<input type="number" min="1" data-k="ext.storeys"></label>
+  <label>Fire fighting<select data-k="ext.fire"><option value="0">Not provided</option><option value="500">&#8377;500 &ndash; wet riser not required</option><option value="1000">&#8377;1000 &ndash; wet riser</option><option value="1500">&#8377;1500 &ndash; wet riser + sprinkler</option></select></label>
+  <label>Floor height (m)<input type="number" step="0.05" data-k="ext.height"></label>
+  <label>Foundation depth (m)<input type="number" step="0.05" data-k="ext.depth"></label>
+  <label>Low safe bearing capacity extra (&#8377;/sqm)<input type="number" data-k="ext.sbc"></label>
+  <label class="ck"><input type="checkbox" data-k="ext.raft">Raft foundation +&#8377;4200</label>
+  <label class="ck"><input type="checkbox" data-k="ext.pile">Pile foundation +&#8377;13000</label>
+  <label class="ck"><input type="checkbox" data-k="ext.sulph">Sulphate / chloride prone +&#8377;300</label>
+  <label class="ck"><input type="checkbox" data-k="ext.heavy">Heavy load (700&ndash;1200 kg) +&#8377;1800</label></div>
+  <div id="exsum" class="mu" style="margin-top:12px; padding: 8px; background: var(--surface); border-radius: 6px;"></div><div id="warn"></div></details>
+
+ <div class="box"><h2>Building Items</h2><div id="items"></div>
+  <div class="bar" style="border-top: 1px solid var(--border); padding-top: 12px;"><button class="b" id="addb"><span class="material-icons" style="font-size: 18px;">add</span> Add Item</button>
+   <span class="mu" style="margin-left: 12px;">Quick Additions:</span></div>
+  <div class="bar" id="quick"></div></div>
+
+ <div class="box"><h2>Financials &amp; Taxes</h2><div class="g">
+  <label class="ck"><input type="checkbox" data-k="t.landOn">Landscaping (%)<input type="number" step="0.1" data-k="t.land" style="width:70px; margin-left: 8px;"></label>
+  <label class="ck"><input type="checkbox" data-k="t.consOn">Consultancy (%)<input type="number" step="0.1" data-k="t.cons" style="width:70px; margin-left: 8px;"></label>
+  <label>GST %<input type="number" step="0.01" data-k="t.gst"></label>
+  <label>Contingency % (Blank = Auto)<input type="number" step="0.01" data-k="t.cont" placeholder="Auto"></label></div></div>
+
+ <div class="box" style="border-color: var(--primary);"><h2>Final Abstract</h2><div class="sc" id="out"></div>
+  <div class="bar" style="margin-top: 16px;">
+   <button class="b" id="btnSaveLocal"><span class="material-icons" style="font-size: 18px;">save</span> Save Draft</button>
+   <button class="b s" id="btnExportCsv"><span class="material-icons" style="font-size: 18px;">download</span> Download CSV</button>
+   <button class="b s" data-go="prn"><span class="material-icons" style="font-size: 18px;">print</span> Print Report</button>
+  </div></div>
+</section>
+
+<section id="rates" class="rc-sec">
+ <div class="box"><h2>Plinth Area Rates (Memo 85806-85818/WI)</h2>
+  <label>Search Filter<input id="rf" placeholder="e.g. hostel, office, basement"></label>
+  <div class="sc" id="rtab" style="margin-top:12px"></div></div>
+ <div class="box"><h2>Electrical (E.I.) Rates</h2><div class="sc" id="etab"></div></div>
+ <div class="box"><h2>Contingencies</h2><div class="sc" id="ctab"></div></div>
+ <div class="box"><h2>Governing Conditions</h2><div id="ctxt" style="background: #f8f9fa; padding: 16px; border-radius: 8px; border: 1px solid var(--border);"></div></div>
+</section>
+
+<section id="store" class="rc-sec">
+  <div class="box">
+    <h2>Saved Browser Drafts</h2>
+    <p class="mu">Save rough cost estimates locally in your browser so you can resume or print them anytime for free.</p>
+    <div class="bar">
+      <button class="b" id="btnSaveDraftTab"><span class="material-icons" style="font-size:18px;">save</span> Save Current Estimate</button>
+    </div>
+    <div id="savedDraftsList" style="margin-top:12px;"></div>
+  </div>
+</section>
+
+<section id="prn" class="rc-sec"><div class="box"><h2>Print Configuration</h2><div class="g">
+  <label>Paper Size<select id="psz"><option>A4</option><option>Legal</option><option>Letter</option></select></label>
+  <label>Orientation<select id="por"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+  <label>Margin (mm)<input type="number" id="pmg" value="12" min="5" max="30"></label>
+  <label>Font Size (pt)<input type="number" id="pfs" value="9" min="7" max="13" step="0.5"></label></div>
+  <div class="bar" style="background: var(--surface); padding: 12px; border-radius: 8px; margin-top: 12px;"><label class="ck"><input type="checkbox" id="s1" checked>Estimate</label>
+  <label class="ck"><input type="checkbox" id="s2" checked>Conditions Applied</label>
+  <label class="ck"><input type="checkbox" id="s3">Plinth Area Rates</label>
+  <label class="ck"><input type="checkbox" id="s4">Conditions of Rates</label>
+  <label class="ck"><input type="checkbox" id="s5" checked>Signature Block</label></div>
+  <div class="bar"><button class="b" id="pgo"><span class="material-icons" style="font-size: 18px;">print</span> Generate PDF / Print</button></div>
+  <p class="mu" style="margin-top: 12px;"><span class="material-icons" style="font-size: 14px; vertical-align: middle;">info</span> Ensure margins are set to "Default/None" in your browser print dialog.</p></div></section>
+
+<section id="pref" class="rc-sec"><div class="box"><h2>Global Preferences</h2><p class="mu">Saved locally in your browser for all new Rough Cost Estimates.</p><div class="g">
+ <label>Office / Department<input data-pf="office"></label><label>Prepared By<input data-pf="by"></label>
+ <label>Default Area Type<select data-pf="area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
+ <label>Default GST %<input type="number" step="0.01" data-pf="gst"></label>
+ <label>Paper Size<select data-pf="psz"><option>A4</option><option>Legal</option><option>Letter</option></select></label>
+ <label>Orientation<select data-pf="por"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+ <label>Margin (mm)<input type="number" data-pf="pmg"></label><label>Font Size (pt)<input type="number" step="0.5" data-pf="pfs"></label></div>
+ <div class="bar"><button class="b" id="psave">Save Preferences</button></div></div></section>
+</main>
+
+<footer>
+    <div>&copy; 2026 CivilMate. All rights reserved.</div>
+    <div class="footer-links">
+        <a href="addon-privacy.html">Add-on Privacy Policy</a>
+        <a href="addon-terms.html">Add-on Terms of Service</a>
+        <a href="extension-privacy.html">Extension Privacy Policy</a>
+    </div>
+</footer>
+
+<div id="toast"></div><div id="pa"></div>
+
+<script>
+const SQFT=0.09290304,FT=0.3048;
+const E=[10,7];
+const C=[
+['med_h','1. Medical buildings (RCC)','Hospitals',20000,'sqm','b',12],
+['med_c','1. Medical buildings (RCC)','Community Health Centres',15000,'sqm','b',12],
+['med_p','1. Medical buildings (RCC)','Primary Health Centres, Sub-Health Centres (Rural), Family Welfare Centres & ESI Dispensaries',14500,'sqm','b',12],
+['edu_c','2. Educational buildings (RCC)','Colleges',15000,'sqm','b',7],
+['edu_su','2. Educational buildings (RCC)','Schools (Urban)',15000,'sqm','b',7],
+['edu_sr','2. Educational buildings (RCC)','Schools (Rural)',15000,'sqm','b',7],
+['edu_l','2. Educational buildings (RCC)','Library buildings',15000,'sqm','b',7],
+['edu_h','2. Educational buildings (RCC)','Hostels',16000,'sqm','b',18],
+['edu_cy','2. Educational buildings (RCC)','Cycle stands',11000,'sqm','b',18],
+['edu_cp','2. Educational buildings (RCC)','Connecting passages',10000,'sqm','b',18],
+['te_e','3. Technical education (RCC)','Engineering colleges, Polytechnics',15000,'sqm','b',10],
+['te_i','3. Technical education (RCC)','I.T.I.s',14500,'sqm','b',10],
+['te_s','3. Technical education (RCC)','Science blocks',16000,'sqm','b',12],
+['te_c','3. Technical education (RCC)','Canteens',14500,'sqm','b',12],
+['te_m','3. Technical education (RCC)','Mess / Dining blocks',14500,'sqm','b',12],
+['res_a','4. Residential (RCC)','Up to 1200 sft area',15000,'sqm','b',15],
+['res_b','4. Residential (RCC)','Above 1200 sft area',17000,'sqm','b',15],
+['off','5. Offices (RCC)','Offices (RCC framed structure)',18000,'sqm','b',5],
+['bus_a','6. Bus stand (RCC)','All categories (all types of bays)',18000,'sqm','b',12],
+['bus_w','6. Bus stand (RCC)','Workshop with standard designs',17000,'sqm','b',12],
+['aud','7. Auditorium / Seminar hall / Museum / Multipurpose hall (RCC)','Excl. false ceiling, wall panelling, sound proofing, sound & lighting systems - provide extra',18000,'sqm','b',9],
+['rest','8. Rest / Circuit houses (RCC)','Excl. furnishing; furniture / E.I. appliances extra',18000,'sqm','b',20,8,5],
+['bs1','9. Basement (RCC, height up to 3.35 m, kota stone/HDPE membrane incl. integral crystalline waterproofing)','1st basement',22000,'sqm','b',0,0,0],
+['bs2','9. Basement (RCC, height up to 3.35 m, kota stone/HDPE membrane incl. integral crystalline waterproofing)','2nd basement',24000,'sqm','b',0,0,0],
+['bs3','9. Basement (RCC, height up to 3.35 m, kota stone/HDPE membrane incl. integral crystalline waterproofing)','3rd basement',30000,'sqm','b',0,0,0],
+['oth','10-12. Other buildings','All other buildings not in above categories (RCC)',16000,'sqm','b',12],
+['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',12],
+['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',12],
+['bw','13-15. Boundary walls & roads','Boundary wall 5\'-11.5" high, 9" thick, CM 1:4 - brick work (per m)',8000,'rmt','l'],
+['bwc','13-15. Boundary walls & roads','Boundary wall - beam and column (per m)',10000,'rmt','l'],
+['hsw','13-15. Boundary walls & roads','High security boundary wall 8\'6" high, 25 mm MS bars (judicial complexes etc.) (per m)',13000,'rmt','l'],
+['rd_f','13-15. Boundary walls & roads','Approach road / internal roads / parking - flexible (black top)',1500,'sqm','a'],
+['rd_r','13-15. Boundary walls & roads','Approach road / internal roads / parking - rigid (cement concrete)',2650,'sqm','a'],
+['rd_p','13-15. Boundary walls & roads','Approach road / internal roads / parking - paver block',1700,'sqm','a']
+].map(a=>({id:a[0],g:a[1],n:a[2],r:a[3],u:a[4],k:a[5],ph:a[6]||0,er:a[7]??(a[6]?10:0),eu:a[8]??(a[6]?7:0)}));
+const SP=[{id:'ls',n:'Lump sum (L.S.)',k:'ls',r:0,ph:0,er:0,eu:0},{id:'ca',n:'Area item - own rate (per sqm)',k:'a',r:0,ph:0,er:0,eu:0},
+ {id:'cl',n:'Linear item - own rate (per m)',k:'l',r:0,ph:0,er:0,eu:0},{id:'m',n:'Manual: N x L x B x H x rate',k:'m',r:0,ph:0,er:0,eu:0}];
+const cat=id=>C.find(c=>c.id===id)||SP.find(c=>c.id===id)||SP[0];
+
+const EL=`
+#med_phc|Medical|Primary Health Centre
+ei|Internal E.I. incl. fan & fittings|700|S
+est|Estate services (plot area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|100|S
+acd|ACD|1.25L|N
+wc|Water cooler, RO and AC etc.|6L|N
+dg|Generator set with AMF (15 kVA)|5L|N
+sp|Solar power plant|1L|N
+#med_chc|Medical|Community Health Centre
+ei|Internal E.I. incl. fan & fittings|700|S
+est|Estate services (plot area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+acd|ACD|7.5L|N
+wc|Water cooler, RO and AC etc.|12L|N
+dg|Generator set with AMF (62.5 kVA)|8.5L|N
+swh|Solar water heating (1000 LPD)|3L|N
+cctv|CCTV|5L|N
+sp|Solar power|2.5L|N
+bed|Bed elevator (each, up to 3 floors)|24L|N
+#med_h50|Medical|50-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|500|S
+dg|Generator set with AMF (100 kVA)|12L|N
+lan|LAN charges|125|S
+acd|ACD / service connection|18L|N
+wc|Water cooler, RO and AC etc.|15L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OT (one OT only, each)|75L|N
+sp|Solar power|12L|N
+swh|Solar water heating (2000 LPD)|4L|N
+cctv|CCTV|15L|N
+#med_h100|Medical|100-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|500|S
+dg|Generator set with AMF (200 kVA)|20L|N
+info|Information display and public address system|100|S
+lan|LAN charges|125|S
+acd|ACD / service connection|40L|N
+wc|Water cooler, RO and AC etc.|20L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (each OT)|75L|N
+sp|Solar power|15L|N
+swh|Solar water heating (4000 LPD)|8L|N
+cctv|CCTV|20L|N
+nc|Nursing call system|25L|N
+rm|Rising main|20L|N
+#med_h200|Medical|200-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|90|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+info|Information display and public address|100|S
+sub|Substation|550|S
+dg|Generator set with AMF (500 kVA 27L + 200 kVA 13.5L)|40L|N
+lan|LAN charges|125|S
+acd|ACD / service connection|75L|N
+wc|Water cooler, RO, AC etc.|30L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (each)|75L|N
+swh|Solar water heater (8000 LPD)|16L|N
+sp|Solar power|45L|N
+nc|Nursing call system|40L|N
+cctv|CCTV|40L|N
+rm|Rising main|30L|N
+lmo|LMO tank, compressor, non-vacuum pump|35L|N
+#med_h500|Medical|200 above - 500-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|90|A
+info|Information display and public address|100|S
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|700|S
+dg|Generator set with AMF|100L|N
+lan|LAN charges|125|S
+wc|Appliances i.e. water cooler, RO, AC etc.|80L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (each)|75L|N
+bms|BMS along with HVAC|100L|N
+cctv|CCTV|100L|N
+park|Parking management and boom barriers|150L|N
+acd|ACD / service connection|135L|N
+spw|Solar power & solar water heating|150L|N
+nc|Nursing call system|75L|N
+rm|Rising main|35L|N
+lmo|LMO tank, compressor, non-vacuum pump|35L|N
+#edu_col|Educational|College building
+ei|Internal E.I. incl. fan & fittings|650|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mfa|Manual fire alarm (above 15 m)|3L|N
+sub|Substation|300|S
+dg|Generator set|200|S
+lan|LAN charges|5L|N
+ic|Intercom / EPABX|5L|N
+cctv|CCTV|5L|N
+acd|ACD / service connection|15L|N
+ac|Air conditioning|10L|N
+sp|Solar power plant|10L|N
+ap|Appliances i.e. water cooler, RO, stabilizer etc.|10L|N
+aud|Air conditioning & sound system for auditorium (district level only)|80L|N
+#edu_sch|Educational|School building
+ei|Internal E.I. incl. fan & fittings|650|S
+est|Estate E.I. - security / street light (campus area)|70|A
+acd|ACD / service connection|5L|N
+sp|Solar power plant|5L|N
+#tech|Technical education|Engineering college / Polytechnic / ITI
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mot|Motor / power wiring in workshop (workshop area)|700|A
+fa|Fire alarm for workshop & substation only (that area)|350|A
+sub|Substation|350|S
+dg|Generator set|225|S
+lan|LAN charges|10L|N
+ic|Intercom / EPABX|5L|N
+cctv|CCTV|10L|N
+acd|ACD / service connection|15L|N
+ac|Air conditioning|15L|N
+sp|Solar power plant|10L|N
+wc|Water cooler, RO etc.|10L|N
+#res_all|Residential|All categories of residences
+ei|Internal E.I. incl. fans|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+#res_multi|Residential|Multi-storey houses / flats
+ei|Internal E.I. incl. fans (verify rate per site)|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mtr|Metering panel / pedestal, cabling, earthing, energy meters etc.|10L|N
+lift|Lifts 8/10 passengers (each, up to 3 storeys)|14L|N
+fa|Fire alarm above 15 m height|200|S
+ep|EPBAX|20|S
+sub|Sub station|350|S
+#off_gen|Offices|General office buildings
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+ic|Intercom / EPABX|125|S
+lan|LAN charges|125|S
+cctv|CCTV indoor & outdoor|5L|N
+ac|Air conditioning, water cooler, RO etc.|7L|N
+acd|ACD|3000|K
+sp|Solar power plant|3L|N
+dg|Generator set|5L|N
+#off_mini|Offices|Mini Secretariat & Judicial Complex (multi-storey)
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|100|A
+ic|Intercom / EPABX|200|S
+lan|LAN charges|200|S
+sub|Substation|500|S
+dg|Generator set|300|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+lift2|Lift 13/16 passenger (each)|16L|N
+pa|Public address system|3L|N
+car|Car call hailer|100000|N
+acd|ACD / service connection|3000|K
+cctv1|CCTV indoor & outdoor - Mini Secretariat|40L|N
+cctv2|CCTV indoor & outdoor - Judicial Complex, district level|80L|N
+cctv3|CCTV indoor & outdoor - Judicial Complex, sub-divisional level|20L|N
+sp|Solar power plant|10L|N
+fa|Fire alarm|350|S
+acc|Access control system (each set)|12.5L|N
+#off_head|Offices|Head office of departments (Chandigarh & Panchkula)
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security / street light (campus area)|100|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|200|S
+lan|LAN charges|200|S
+sub|Substation|400|S
+dg|Generator set|250|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+lift2|Lift 13/16 passenger (each)|16L|N
+pa|Public address system|2L|N
+car|Car call hailer|100000|N
+acd|ACD / service connection|3000|K
+cctv|CCTV indoor & outdoor|30L|N
+sp|Solar power plant|20L|N
+acc|Access control system (each set)|12.5L|N
+#bus|Transport|All bus stands & workshop buildings
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mast|2 Nos. high mast light|8L|N
+mot|Motor / power wiring in workshop (workshop area)|700|A
+acd|ACD / service connection|3000|K
+sp|Solar power plant|10L|N
+cctv|CCTV indoor & outdoor|10L|N
+sub|Substation|350|S
+#rest_sub|Rest houses|Up to sub-divisional level
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security, street light, decorative poles (campus area)|125|A
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|15L|N
+ic|Intercom / EPABX|100|S
+cctv|CCTV|5L|N
+dg|Generator set|5L|N
+inv|Inverter|50000|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|3L|N
+ac|Air conditioners|5L|N
+fa|Fire alarm|350|S
+#rest_dist|Rest houses|Up to district level
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security, street light, decorative poles, facade lights (campus area)|125|A
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|25L|N
+ic|Intercom / EPABX|125|S
+lan|LAN charges|250|S
+cctv|CCTV|10L|N
+dg|Generator set|200|S
+inv|Inverter|100000|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|10L|N
+ac|Air conditioners|15L|N
+lift|Lift 10/13 passenger (each, up to 3 floors)|16L|N
+sub|Sub station|400|S
+av|Audio / video conference system|10L|N
+fa|Fire alarm|350|S
+#rest_state|Rest houses|State Guest Houses
+ei|Internal E.I. incl. fan & fittings|1100|S
+est|Estate E.I. - security / street light with decorative pole (campus area)|150|A
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|30L|N
+ic|Intercom / EPABX|200|S
+lan|LAN charges|250|S
+cctv|CCTV|20L|N
+pa|Public address system|2L|N
+sub|Substation|500|S
+dg|Generator set|350|S
+fa|Fire alarm|400|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+car|Car call hailer|1L|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|20L|N
+av|Audio / video conference system|15L|N
+ac|Air conditioners|50L|N
+#hall|Auditorium|Multipurpose / Auditorium / Conference Hall
+ei|Internal E.I. incl. fan & fittings|1250|S
+est|Estate E.I. - security / street light (campus area)|125|A
+cctv|CCTV indoor & outdoor|5L|N
+snd|Sound / audio / video system|30L|N
+stg|Stage lighting and motorized curtain|30L|N
+sp|Solar power plant|6.5L|N
+#oth|Other|Other buildings not covered under above categories
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+acd|ACD / service connection|3000|K
+#*|common
+x_lfa|Lift / bed lift - each additional floor beyond 3 (per lift)|90000|N
+x_pmv|Pressurised mechanical ventilation (basement area only)|800|A
+x_cac|Central AC plant - energy efficient, incl. low side work|80000|T
+x_chl|Extra for stand-by chilling units, high side|38000|T
+x_vrv|VRV / VRF AC system incl. units, piping, wiring, fresh air|55000|H
+`;
+const PL=[],CM=[],PK={};let cur;
+EL.trim().split('\n').forEach(s=>{s=s.trim();if(!s)return;if(s[0]==='#'){const[id,g,n]=s.slice(1).split('|');if(id==='*')cur=CM;else{const p={id,g,n,lines:[]};PL.push(p);PK[id]=p;cur=p.lines}}else{const[c,l,r,b]=s.split('|');cur.push({c,l,r:/L$/.test(r)?parseFloat(r)*1e5:+r,b})}});
+const U={S:'Sqm.',A:'Sqm.',N:'Nos.',K:'KW',T:'TR',H:'HP',B:'Bed'},BS={S:'per sqm plinth area',A:'per sqm of stated area',N:'each / lump sum',K:'per KW',T:'per TR',H:'per HP',B:'per bed'};
+const rfm=r=>r>=1e5?'&#8377;'+(r/1e5)+' lakh':'&#8377;'+r.toLocaleString('en-IN');
+const PKMAP={med_c:'med_chc',med_p:'med_phc',edu_c:'edu_col',edu_su:'edu_sch',edu_sr:'edu_sch',edu_l:'edu_sch',te_e:'tech',te_i:'tech',res_a:'res_all',res_b:'res_all',off:'off_gen',bus_a:'bus',bus_w:'bus',aud:'hall',rest:'rest_sub',oth:'oth',lb:'oth',stilt:'oth'};
+function elDef(o){o.el={};const l=o.pk&&PK[o.pk]&&PK[o.pk].lines.find(x=>x.c==='ei');if(l)o.el.ei={on:true,q:'',r:''}}
+function elRows(it,q,P){const p=PK[it.pk];if(!p||!it.el)return;[...p.lines,...CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const r=e.r!==''&&e.r!=null?+e.r:l.r,qt=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q);P('Add E.I.: '+l.l,qt,U[l.b],r,qt*r)})}
+function elBlock(i){const it=S.items[i],p=PK[it.pk];it.el=it.el||{};let t='';
+ if(p)t=`<div class="bar" style="border-top: 1px solid #f1f3f4; padding-top: 8px;"><button class="b s" data-el="std" data-i="${i}" style="font-size: 11px; padding: 4px 8px;">Tick all per-sqm</button><button class="b x" data-el="none" data-i="${i}" style="font-size: 11px; padding: 4px 8px;">Clear all</button></div><div class="sc"><table class="elt" style="width:100%"><tr><th></th><th style="text-align:left">Service</th><th>Quantity</th><th>Unit</th><th>Rate &#8377;</th></tr>`+[...p.lines,...CM].map(l=>{const e=it.el[l.c]||{};return `<tr><td><input type="checkbox" data-i="${i}" data-c="${l.c}" data-e="on" ${e.on?'checked':''} aria-label="Include"></td><td>${esc(l.l)}</td><td>${l.b==='S'?'<small>plinth area</small>':`<input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="q" value="${esc(e.q??'')}" placeholder="${l.b==='N'?1:0}">`}</td><td>${U[l.b]}</td><td><input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="r" value="${esc(e.r??'')}" placeholder="${l.r}"></td></tr>`}).join('')+'</table></div>';
+ return `<details class="el" ${p?'open':''}><summary><span class="material-icons" style="font-size: 16px; vertical-align: middle;">electrical_services</span> Electrical (E.I.) Services</summary><label style="margin-top:12px; font-weight: 600;">Electrical Package (Type to search)${cb('pkg',i,it.pk)}</label>${t}</details>`}
+
+const CB={cat:()=>[...C.map(c=>({v:c.id,l:c.n+' - Rs.'+c.r+'/'+c.u,g:c.g})),...SP.map(c=>({v:c.id,l:c.n,g:'Other items'}))],pkg:()=>[{v:'',l:'None - no electrical services',g:'-'},...PL.map(p=>({v:p.id,l:p.n,g:'E.I. - '+p.g}))]};
+const cbl=(k,v)=>(CB[k]().find(x=>x.v===v)||{l:''}).l;
+const cb=(k,i,v)=>`<div class="cb" data-cb="${k}" data-i="${i}"><input class="cbi" value="${esc(cbl(k,v))}" placeholder="Type to search..." autocomplete="off"><div class="cbl" hidden></div></div>`;
+function cbOpen(w,q){const L=w.querySelector('.cbl'),ts=(q||'').toLowerCase().split(/\s+/).filter(Boolean);let g='',h='';
+ CB[w.dataset.cb]().filter(o=>{const x=(o.l+' '+o.g).toLowerCase();return ts.every(t=>x.includes(t))}).slice(0,120).forEach(o=>{if(o.g!==g){g=o.g;h+=`<div class="cbg">${esc(g)}</div>`}h+=`<div class="cbo" data-v="${esc(o.v)}">${esc(o.l)}</div>`});
+ L.innerHTML=h||'<div class="cbo mu">No match</div>';L.hidden=false}
+function cbPick(k,i,v){const it=S.items[i];if(k==='cat')S.items[i]={...it0(v),d:it.d,n:it.n};else{it.pk=v;elDef(it)}items();upd()}
+document.addEventListener('focusin',e=>{if(e.target.classList.contains('cbi')){e.target.select();cbOpen(e.target.parentNode,'')}});
+document.addEventListener('input',e=>{if(e.target.classList.contains('cbi'))cbOpen(e.target.parentNode,e.target.value)});
+document.addEventListener('mousedown',e=>{const o=e.target.closest&&e.target.closest('.cbo');if(o&&o.dataset.v!==undefined){e.preventDefault();const w=o.closest('.cb');cbPick(w.dataset.cb,+w.dataset.i,o.dataset.v)}});
+document.addEventListener('focusout',e=>{if(e.target.classList.contains('cbi')){const w=e.target.parentNode,it=S.items[+w.dataset.i];w.querySelector('.cbl').hidden=true;if(it)e.target.value=cbl(w.dataset.cb,w.dataset.cb==='cat'?it.cat:it.pk)}});
+document.addEventListener('keydown',e=>{if(!e.target.classList.contains('cbi'))return;const w=e.target.parentNode,L=w.querySelector('.cbl'),os=[...L.querySelectorAll('.cbo[data-v]')];let a=os.findIndex(o=>o.classList.contains('on'));
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(L.hidden){cbOpen(w,'');return}if(a>=0)os[a].classList.remove('on');a=e.key==='ArrowDown'?Math.min(a+1,os.length-1):Math.max(a-1,0);if(os[a]){os[a].classList.add('on');os[a].scrollIntoView({block:'nearest'})}}
+ else if(e.key==='Enter'){e.preventDefault();const o=os[a>=0?a:0];if(o)cbPick(w.dataset.cb,+w.dataset.i,o.dataset.v)}else if(e.key==='Escape')e.target.blur()});
+
+const CON=[
+['Rates apply to normal site conditions up to three storeys.','info'],
+['More than 3 storeys: extra foundation @ Rs.800/sqm of ground-floor area per additional storey. Mumty is not an additional storey.','auto'],
+['Raft foundation: extra Rs.4200/sqm of ground-floor area.','auto'],
+['Pile foundation: extra Rs.13000/sqm of ground-floor area.','auto'],
+['Fire fighting: Rs.1000/sqm wet riser; Rs.500/sqm where wet riser is not required; Rs.1500/sqm wet riser + sprinkler, where mandatory under local building by-laws.','auto'],
+['Latest economy committee specifications approved by the Govt. apply.','info'],
+['Buildings to be designed and built to latest IS codes for earthquake-resistant structures.','info'],
+['Sulphate / chloride prone areas: extra Rs.300/sqm of ground-floor area in the rough cost estimate.','auto'],
+['Rates assume safe bearing capacity of 10 t/sqm; if less, extra cost shall be added.','auto'],
+['Rates do not include furniture of any type.','info'],
+['External P.H. estate services to be provided per site requirement if no sewerage disposal system exists in the area.','quick'],
+['Rates are for floor height 3.6 m; add Rs.300/sqm for every additional 0.3 m.','auto'],
+['Deeper foundations: for every 0.30 m above normal depth of 1.2 m, Rs.125/sqm of ground-floor area only.','auto'],
+['Rates do not include earth filling in the campus area; make separate provision per site condition.','quick'],
+['Rain water harvesting system to be provided per site condition.','quick'],
+['Stronger structural members for heavy load above 700 kg/sqm and up to 1200 kg/sqm: Rs.1800/sqm extra.','auto'],
+['Landscaping @ 1% of building cost; consultancy services @ 1% of building cost (optional in Totals).','auto'],
+['P.H. internal % and P.H. estate % (10% rural / 7% urban; rest houses 8% / 5%) are added on civil cost. E.I. rates for medical buildings are to be decided by the Electrical wing; other E.I. is entered per sqm by the user.','info'],
+['Plinth area rates are only for preparation of rough cost estimates / preliminary project reports and are not to be used for assessment of costs, fixing rent of buildings or any other purpose.','info'],
+['E.I. rates follow the Electrical wing memo 97580-97594 dated 11.06.2021 (EIC E,M&H). Pick the electrical package for each building and tick the services required; internal E.I. is ticked by default.','auto'],
+['Modular OTs: provision of OT lighting is not included.','info'],
+['Independent feeder: separate rough cost estimate if required. For a 500-bedded hospital a separate estimate for a 33 kV sub-station, if required.','info'],
+['E.I. items not in the electrical list may be taken at CPWD rates for rough cost purposes (add as a line item).','quick'],
+["Lifts are provided only where shown in the architect's drawing; Rs.90,000 per additional floor beyond 3 floors is in the common add-ons.",'auto'],
+['NBC guidelines are to be strictly followed while providing for fire alarm works.','info'],
+['Pressurised mechanical ventilation in the basement (supply duct, exhaust blowers): Rs.800/sqm of basement area as per actual requirement.','auto'],
+['Other air conditioning: central AC plant Rs.80,000/TR (stand-by chilling units extra Rs.38,000/TR); VRV/VRF system Rs.55,000/HP.','auto'],
+['Estate E.I. (security / street light) is charged on campus area, and estate services of PHC / CHC on plot area - enter that area as the quantity.','info']];
+const QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system (as per requirement)',0]];
+
+let P={office:'',by:'',area:'rural',gst:5.35,psz:'A4',por:'portrait',pmg:12,pfs:9};
+try { const savedPref = localStorage.getItem('civilmate_par_prefs'); if (savedPref) P = {...P, ...JSON.parse(savedPref)}; } catch(_) {}
+
+const blank=()=>({meta:{work:'',loc:'',area:P.area,office:P.office,date:new Date().toISOString().slice(0,10),by:P.by},
+ ext:{storeys:3,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},
+ t:{landOn:false,land:1,consOn:false,cons:1,gst:P.gst,cont:''},items:[]});
+const it0=c=>{const o={cat:c,d:'',n:1,l:'',b:'',h:'',q:'',ded:0,u:({b:'sft',a:'sft',l:'rft',ls:'ls',m:''})[cat(c).k],rate:'',phI:'',phE:'',pk:'',el:{}};if(cat(c).k==='b'){o.pk=PKMAP[c]||'';elDef(o)}return o};
+const TPL={'Blank Estimate':()=>blank(),'Sample PHC Building':()=>{const s=blank();s.meta.work='Construction of PHC Building';s.items=[it0('med_p')];s.items[0].q=4000;return s;}};
+let S=blank();
+
+const f2=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const up=x=>Math.ceil(+x.toFixed(6));
+function extras(){const e=S.ext,a=[];
+ if(e.storeys>3)a.push([`Foundation for ${e.storeys-3} additional storey(s) @ Rs.800`,(e.storeys-3)*800]);
+ if(e.raft)a.push(['Raft foundation',4200]);if(e.pile)a.push(['Pile foundation',13000]);
+ if(+e.fire)a.push(['Fire fighting system',+e.fire]);if(e.sulph)a.push(['Sulphate / chloride prone area',300]);
+ if(+e.sbc>0)a.push(['Low safe bearing capacity (<10 t/sqm)',+e.sbc]);
+ if(e.height>3.6)a.push([`Floor height ${e.height} m (${up((e.height-3.6)/0.3)} x 0.3 m extra @ Rs.300)`,up((e.height-3.6)/0.3)*300]);
+ if(e.depth>1.2)a.push([`Foundation depth ${e.depth} m (${up((e.depth-1.2)/0.3)} x 0.3 m extra @ Rs.125)`,up((e.depth-1.2)/0.3)*125]);
+ if(e.heavy)a.push(['Heavy load 700-1200 kg/sqm',1800]);return a;}
+function calc(){const ex=extras(),add=ex.reduce((s,x)=>s+x[1],0),R=[];let civil=0,sub=0;
+ S.items.forEach((it,i)=>{const c=cat(it.cat),rate=it.rate!==''&&it.rate!=null?+it.rate:c.r,nm=it.d||c.n;
+  const P=(d,q,u,r,a,first)=>{R.push({sr:first?i+1:'',d,q,u,r,a,it:first?it:null});sub+=a};
+  if(c.k==='b'){const q=it.u==='sft'?it.q*SQFT:+it.q||0,r=rate+add,a=q*r;civil+=a;
+   P(nm+(it.u==='sft'?` [${it.q} sft]`:'')+(add?` (incl. extras Rs.${add}/sqm)`:''),q,'Sqm.',r,a,1);
+   elRows(it,q,P);
+   const pi=it.phI!==''?+it.phI:c.ph,pe=it.phE!==''?+it.phE:(S.meta.area==='rural'?c.er:c.eu);
+   if(pi+pe>0)P(`Add P.H. Charges ${pi}% for internal and ${pe}% for estate services`,'','','',a*(pi+pe)/100);}
+  else if(c.k==='a'){const q=(+it.n||0)*(+it.l||0)*(+it.b||0),s=it.u==='sft'?q*SQFT:q;P(nm+(it.u==='sft'?` [${f2(q)} sft]`:''),s,'Sqm.',rate,s*rate,1)}
+  else if(c.k==='l'){const len=(+it.n||0)*(+it.l||0)-(+it.ded||0),m=it.u==='rft'?len*FT:len;P(nm+(it.u==='rft'?` [${f2(len)} rft]`:''),m,'Rmt',rate,m*rate,1)}
+  else if(c.k==='ls')P(nm,+it.n||0,'L.S.',rate,(+it.n||0)*rate,1);
+  else{const q=(+it.n||0)*(+it.l||1)*(+it.b||1)*(+it.h||1);P(nm,q,it.u,rate,q*rate,1)}});
+ const T=[];let run=sub;T.push(['Sub-total',sub]);
+ if(S.t.landOn){const a=civil*S.t.land/100;run+=a;T.push([`Add landscaping ${S.t.land}% of building cost`,a])}
+ if(S.t.consOn){const a=civil*S.t.cons/100;run+=a;T.push([`Add consultancy services ${S.t.cons}% of building cost`,a])}
+ if(run!==sub)T.push(['Total',run]);
+ const g=run*(+S.t.gst||0)/100;T.push([`Add GST ${S.t.gst}%`,g]);run+=g;T.push(['Total',run]);
+ let pc,mn=0;if(S.t.cont!==''&&S.t.cont!=null)pc=+S.t.cont;else[pc,mn]=run<=1e7?[1,0]:run<=5e7?[.75,1e5]:run<=2e8?[.5,3.75e5]:[.25,1e6];
+ const ct=Math.max(run*pc/100,mn);run+=ct;T.push([`Add contingency ${pc}%`+(mn&&ct===mn?` (minimum Rs.${f2(mn)})`:''),ct]);
+ T.push(['G. Total',run,'gt']);T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);return{R,T,add,ex,grand:run};}
+
+function estTable(r){const n=v=>v===''||v==null?'':v;
+ let h='<table><tr><th>S.No.</th><th>Description</th><th>NO.</th><th>L</th><th>B</th><th>H</th><th>Unit</th><th>Qty.</th><th>Rate</th><th>Amount</th></tr>';
+ r.R.forEach(x=>{const t=x.it;h+=`<tr><td class="c">${x.sr}</td><td>${esc(x.d)}</td><td class="c">${t&&cat(t.cat).k!=='b'?n(t.n):''}</td><td class="c">${t&&'alm'.includes(cat(t.cat).k)?n(t.l):''}</td><td class="c">${t&&'am'.includes(cat(t.cat).k)?n(t.b):''}</td><td class="c">${t&&cat(t.cat).k==='m'?n(t.h):''}</td><td class="c">${x.u}</td><td class="r">${x.q===''?'':f2(x.q)}</td><td class="r">${x.r===''?'':f2(x.r)}</td><td class="r">${f2(x.a)}</td></tr>`});
+ r.T.forEach(t=>h+=`<tr class="tot ${t[2]||''}"><td></td><td colspan="8" class="c">${esc(t[0])}</td><td class="r">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`);
+ return h+'</table>'}
+function upd(){const r=calc();$('out').innerHTML=estTable(r);$('exsum').innerHTML=r.ex.length?'Applied Adders: '+r.ex.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` &rarr; <b style="color: var(--primary);">+&#8377;${r.add}/sqm</b>`:'No extra conditions applied.';
+ const w=[],e=S.ext;
+ if(e.storeys>3&&S.items.some(i=>['lb','stilt'].includes(i.cat)))w.push('Load-bearing rate is valid up to 3 storeys only - use an RCC framed category for taller buildings.');
+ if(e.raft&&e.pile)w.push('Raft and pile are both ticked - confirm that both apply.');
+ if(S.items.some(i=>cat(i.cat).k==='b'&&!+i.q))w.push('A building item has no area entered.');
+ if(!S.items.length)w.push('Add at least one item.');
+ S.items.forEach((x,j)=>{if(cat(x.cat).k!=='b')return;if(!x.pk)w.push(`Item ${j+1}: no electrical package selected - E.I. is not included.`);else[...PK[x.pk].lines,...CM].forEach(l=>{const e=(x.el||{})[l.c];if(e&&e.on&&l.b!=='S'&&l.b!=='N'&&!+e.q)w.push(`Item ${j+1}: enter a quantity for "${l.l}".`)})});
+ $('warn').innerHTML=w.map(x=>`<div class="wn"><span class="material-icons" style="font-size: 16px;">warning</span> ${esc(x)}</div>`).join('');
+}
+function fld(i,f,lb,ty,ph){return `<label>${lb}<input ${ty==='number'?'type="number" step="any"':''} data-i="${i}" data-f="${f}" value="${esc(S.items[i][f])}" placeholder="${ph||''}"></label>`}
+function items(){
+ $('items').innerHTML=S.items.map((it,i)=>{const c=cat(it.cat),k=c.k,ph=c.r||'';
+  const un=a=>`<label>Unit<select data-i="${i}" data-f="u">${a.map(u=>`<option ${u===it.u?'selected':''}>${u}</option>`).join('')}</select></label>`;
+  let g=k==='b'?fld(i,'q','Plinth area','number')+un(['sft','sqm'])+fld(i,'rate','Rate override &#8377;/sqm','number',ph)+fld(i,'phI','P.H. internal %','number','auto '+c.ph)+fld(i,'phE','P.H. estate %','number','auto '+(S.meta.area==='rural'?c.er:c.eu))
+   :k==='a'?fld(i,'n','NO.','number')+fld(i,'l','L','number')+fld(i,'b','B','number')+un(['sft','sqm'])+fld(i,'rate','Rate &#8377;/sqm','number',ph)
+   :k==='l'?fld(i,'n','NO.','number')+fld(i,'l','Length','number')+fld(i,'ded','Less (gate etc.)','number')+un(['rft','rmt'])+fld(i,'rate','Rate &#8377;/m','number',ph)
+   :k==='ls'?fld(i,'n','NO.','number')+fld(i,'rate','Amount &#8377; each','number')
+   :fld(i,'n','NO.','number')+fld(i,'l','L','number')+fld(i,'b','B','number')+fld(i,'h','H','number')+fld(i,'u','Unit')+fld(i,'rate','Rate &#8377;','number');
+  return `<div class="it"><div class="top"><div class="it-num">${i+1}</div>${cb('cat',i,it.cat)}<button class="b x" data-del="${i}" aria-label="Remove item"><span class="material-icons" style="font-size: 16px;">delete</span></button></div>
+  <label style="margin-bottom: 8px;">Description (blank = category name)<input data-i="${i}" data-f="d" value="${esc(it.d)}"></label><div class="g">${g}</div>${k==='b'?elBlock(i):''}</div>`}).join('')||'<p class="mu" style="text-align: center; padding: 20px; background: #f8f9fa; border: 1px dashed #dadce0; border-radius: 8px;">No items yet. Add one below.</p>';}
+function ratesTab(){const q=($('rf').value||'').toLowerCase();let g='',h='<table class="rt"><tr><th>Description</th><th>Civil rate</th><th>P.H. internal</th><th>P.H. estate (R / U)</th><th>E.I.</th></tr>';
+ C.filter(c=>(c.g+c.n).toLowerCase().includes(q)).forEach(c=>{if(c.g!==g){g=c.g;h+=`<tr class="grp"><td colspan="5">${esc(g)}</td></tr>`}
+  h+=`<tr><td>${esc(c.n)}</td><td class="r">&#8377;${c.r.toLocaleString('en-IN')} /${c.u==='sqm'?'sqm':'m'}</td><td class="c">${c.k==='b'&&c.ph?c.ph+'%':'-'}</td><td class="c">${c.k==='b'&&c.er?c.er+'% / '+c.eu+'%':'-'}</td><td class="c">${c.k==='b'?(c.g[0]==='1'?'Per Electrical wing':'User input'):'-'}</td></tr>`});
+ $('rtab').innerHTML=h+'</table>';$('ctab').innerHTML='<table class="rt"><tr><th>Estimated cost</th><th>Contingency</th><th>Minimum</th></tr><tr><td>Up to &#8377;1.00 crore</td><td>1%</td><td>-</td></tr><tr><td>&#8377;1 - 5 crore</td><td>0.75%</td><td>&#8377;1.00 lakh</td></tr><tr><td>&#8377;5 - 20 crore</td><td>0.50%</td><td>&#8377;3.75 lakh</td></tr><tr><td>Above &#8377;20 crore</td><td>0.25%</td><td>&#8377;10.00 lakh</td></tr></table>';
+ $('etab').innerHTML='<table class="rt"><tr><th>Service</th><th>Rate</th><th>Basis</th></tr>'+PL.map(p=>{const ls=p.lines.filter(l=>!q||(p.n+' '+p.g+' '+l.l).toLowerCase().includes(q));return ls.length?`<tr class="grp"><td colspan="3">${esc(p.g)} - ${esc(p.n)}</td></tr>`+ls.map(l=>`<tr><td>${esc(l.l)}</td><td class="r">${rfm(l.r)}</td><td class="c">${BS[l.b]}</td></tr>`).join(''):''}).join('')+'<tr class="grp"><td colspan="3">Common add-ons (any building)</td></tr>'+CM.map(l=>`<tr><td>${esc(l.l)}</td><td class="r">${rfm(l.r)}</td><td class="c">${BS[l.b]}</td></tr>`).join('')+'</table>';
+ $('ctxt').innerHTML=condHTML();}
+function condHTML(){return '<ol class="cn">'+CON.map(c=>`<li>${esc(c[0])}<span class="tag ${c[1]==='auto'?'a':''}">${{auto:'Applied by Tool',quick:'Add as Line Item',info:'Reminder'}[c[1]]}</span></li>`).join('')+'</ol>'}
+function ratesPrint(){let g='',h='<table class="et"><tr><th>Description</th><th>Civil rate</th><th>P.H. int.</th><th>P.H. estate (R/U)</th></tr>';
+ C.forEach(c=>{if(c.g!==g){g=c.g;h+=`<tr><td colspan="4"><b>${esc(g)}</b></td></tr>`}h+=`<tr><td>${esc(c.n)}</td><td class="r">Rs.${c.r}/${c.u==='sqm'?'sqm':'m'}</td><td class="c">${c.k==='b'&&c.ph?c.ph+'%':'-'}</td><td class="c">${c.k==='b'&&c.er?c.er+'% / '+c.eu+'%':'-'}</td></tr>`});return h+'</table>'}
+
+const RCSS=f=>`body{font:${f}pt/1.35 "Times New Roman",serif;color:#000;margin:0}h1{font-size:1.3em;text-align:center;margin:0 0 4px}h3{font-size:1.1em;margin:12px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:2px 4px;vertical-align:top}th{background:#eee}.r{text-align:right}.c{text-align:center}tr{page-break-inside:avoid}.tot td{font-weight:bold}.mt td{border:0;padding:1px 6px}.sg{display:flex;justify-content:space-between;margin-top:36px}.sg div{text-align:center;width:30%;border-top:1px solid #000;padding-top:3px}ol{margin:0;padding-left:22px}li{margin-bottom:3px}`;
+function report(){const r=calc(),m=S.meta,c=id=>$(id).checked;let h='';
+ h+=`<h1>ROUGH COST ESTIMATE FOR ${esc((m.work||'WORK').toUpperCase())}</h1>${m.office?`<div class="c">${esc(m.office)}</div>`:''}<table class="mt"><tr><td>Site: ${esc(m.loc)}</td><td>Area type: ${m.area==='rural'?'Rural':'Urban'}</td><td class="r">Date: ${esc(m.date)}</td></tr></table>`;
+ if(c('s1'))h+=estTable(r);
+ if(c('s2')){h+='<h3>Rate conditions applied</h3>';h+=r.ex.length?'<ul>'+r.ex.map(x=>`<li>${esc(x[0])}: Rs.${x[1]}/sqm</li>`).join('')+'</ul>':'<div>Normal site conditions up to three storeys; no extra conditions applied.</div>';
+  h+=`<div>Plinth area rates as on 26.05.2021 (EIC Bldgs. memo 85806-85818/WI). Storeys: ${S.ext.storeys}.</div>`}
+ if(c('s3'))h+='<h3>Plinth area rates</h3>'+ratesPrint();
+ if(c('s4'))h+='<h3>Conditions</h3>'+condHTML();
+ if(c('s5'))h+=`<div class="sg"><div>${esc(m.by)||'Prepared by'}</div><div>Checked by</div><div>Approved by</div></div>`;
+ h+='<p style="font-size:.85em;margin-top:10px">Plinth area rates are for rough cost estimates / preliminary project reports only, not for assessment of costs or fixing rent.</p>';return h}
+function print_(){const sz=$('psz').value,or=$('por').value,mg=$('pmg').value,fs=$('pfs').value;
+ const page=`@page{size:${sz} ${or};margin:${mg}mm}`,body=report();
+ const w=window.open('','_blank');
+ if(w){w.document.write(`<!DOCTYPE html><title>Rough Cost Estimate</title><style>${RCSS(fs)}${page}</style>${body}`);w.document.close();w.focus();setTimeout(()=>w.print(),300);return}
+ $('pa').innerHTML=`<style>${RCSS(fs)}${page}</style>${body}`;window.print();toast('Pop-ups blocked - printed in-page.')}
+
+function $(id){return document.getElementById(id)}
+function toast(t){const e=$('toast');e.innerHTML=`<span class="material-icons" style="font-size:16px; vertical-align:middle;">info</span> ${t}`;e.style.display='block';setTimeout(()=>e.style.display='none',3000)}
+function show(t){document.querySelectorAll('.rc-sec').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('.rc-nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='rates')ratesTab();if(t==='store')renderSavedDrafts();}
+function setPath(k,v){const p=k.split('.');let o=S;while(p.length>1)o=o[p.shift()];o[p[0]]=v}
+function bind(){document.querySelectorAll('[data-k]').forEach(e=>{const p=e.dataset.k.split('.');const v=S[p[0]][p[1]];if(e.type==='checkbox')e.checked=!!v;else e.value=v??''})}
+function loadData(s){S=s;bind();items();upd()}
+
+function saveDraftLocal(){
+  try {
+    const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
+    const title = (S.meta.work || 'Untitled Rough Cost Estimate').trim();
+    const r = calc();
+    drafts.unshift({ id: Date.now(), title, total: r.grand, savedAt: new Date().toLocaleString('en-IN'), state: S });
+    localStorage.setItem('civilmate_par_drafts', JSON.stringify(drafts.slice(0, 20)));
+    toast('Draft saved locally in your browser!');
+    renderSavedDrafts();
+  } catch (e) { toast('Could not save draft locally.'); }
+}
+
+function renderSavedDrafts(){
+  const container = $('savedDraftsList');
+  if (!container) return;
+  let drafts = [];
+  try { drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]'); } catch(_) {}
+  if (!drafts.length) {
+    container.innerHTML = '<p class="mu">No saved drafts yet. Click "Save Draft" on your Estimate Canvas.</p>';
+    return;
+  }
+  container.innerHTML = '<div class="sc"><table><tr><th>Work Name</th><th>Grand Total</th><th>Saved At</th><th class="r">Action</th></tr>' +
+    drafts.map((d, idx) => `<tr><td><strong>${esc(d.title)}</strong></td><td>&#8377; ${f2(d.total)}</td><td>${esc(d.savedAt)}</td><td class="r"><button class="b s" style="padding:4px 10px; font-size:12px;" onclick="loadDraftByIndex(${idx})">Load</button> <button class="b x" style="padding:4px 10px; font-size:12px;" onclick="deleteDraftByIndex(${idx})">Delete</button></td></tr>`).join('') +
+    '</table></div>';
+}
+window.loadDraftByIndex = idx => {
+  const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
+  if (drafts[idx] && drafts[idx].state) { loadData(drafts[idx].state); show('est'); toast('Draft loaded!'); }
+};
+window.deleteDraftByIndex = idx => {
+  const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
+  drafts.splice(idx, 1);
+  localStorage.setItem('civilmate_par_drafts', JSON.stringify(drafts));
+  renderSavedDrafts();
+};
+
+function exportCsv(){
+  const r = calc();
+  const rows = [['S.No.','Description','NO.','L','B','H','Unit','Qty','Rate','Amount']];
+  r.R.forEach(x => {
+    const t = x.it;
+    rows.push([x.sr, `"${String(x.d||'').replace(/"/g,'""')}"`, t&&cat(t.cat).k!=='b'?t.n:'', t&&'alm'.includes(cat(t.cat).k)?t.l:'', t&&'am'.includes(cat(t.cat).k)?t.b:'', t&&cat(t.cat).k==='m'?t.h:'', x.u, x.q, x.r, x.a]);
+  });
+  r.T.forEach(t => rows.push(['', `"${t[0]}"`, '','','','','','','', t[1]]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (S.meta.work || 'rough-cost-estimate').replace(/[^a-z0-9_-]/gi, '_') + '.csv';
+  a.click();
+}
+
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.k){const v=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?(t.dataset.k==='t.cont'?'':0):+t.value):t.value;setPath(t.dataset.k,v);if(t.dataset.k==='meta.area')items();upd()}
+ else if(t.dataset.f){const i=+t.dataset.i,f=t.dataset.f;if(f==='cat'){S.items[i]={...it0(t.value),d:S.items[i].d,n:S.items[i].n};items()}else S.items[i][f]=t.type==='number'&&t.value!==''?+t.value:t.value;upd()}
+ else if(t.dataset.c){const it=S.items[+t.dataset.i];it.el=it.el||{};const e=it.el[t.dataset.c]=it.el[t.dataset.c]||{on:false,q:'',r:''},f=t.dataset.e;e[f]=f==='on'?t.checked:(t.value===''?'':+t.value);if(f!=='on'&&t.value!==''&&!e.on){e.on=true;t.closest('tr').querySelector('[data-e=on]').checked=true}upd()}
+ else if(t.dataset.pf)P[t.dataset.pf]=t.type==='number'?+t.value:t.value;
+ else if(t.id==='rf')ratesTab()});
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-t],[data-go],[data-el],[data-del],[data-q]');
+  if (!el) return;
+  const d = el.dataset;
+  if(d.t) show(d.t);
+  if(d.go) show(d.go);
+  if(d.el) {
+    const it = S.items[+d.i];
+    it.el = it.el || {};
+    if(d.el === 'std') PK[it.pk].lines.forEach(l => { if(l.b === 'S') (it.el[l.c] = it.el[l.c] || {q:'', r:''}).on = true });
+    else it.el = {};
+    items(); upd();
+  }
+  if(d.del !== undefined) { S.items.splice(+d.del, 1); items(); upd(); }
+  if(d.q !== undefined) { const q = QUICK[+d.q]; S.items.push({...it0('ls'), d: q[0], rate: q[1]||''}); items(); upd(); }
+});
+
+$('addb').onclick = () => { S.items.push(it0('lb')); items(); upd(); };
+$('quick').innerHTML = QUICK.map((q,i) => `<button class="b s" data-q="${i}">+ ${esc(q[0].split('(')[0])}</button>`).join('');
+$('rf').oninput = ratesTab;
+$('pgo').onclick = print_;
+$('btnSaveLocal').onclick = saveDraftLocal;
+$('btnSaveDraftTab').onclick = saveDraftLocal;
+$('btnExportCsv').onclick = exportCsv;
+
+$('tpl').innerHTML = '<option value="">Choose a template...</option>' + Object.keys(TPL).map(n => `<option>${esc(n)}</option>`).join('');
+$('tpl').onchange = () => {
+  const n = $('tpl').value;
+  if(!n) return;
+  if(S.items.length && !confirm('Replace the current estimate with this template?')) { $('tpl').value = ''; return; }
+  const s = TPL[n]();
+  s.meta.office = s.meta.office || P.office;
+  s.meta.by = s.meta.by || P.by;
+  loadData(s);
+  $('tpl').value = '';
+};
+
+function prefUI() {
+  document.querySelectorAll('[data-pf]').forEach(e => e.value = P[e.dataset.pf]);
+  $('psz').value = P.psz; $('por').value = P.por; $('pmg').value = P.pmg; $('pfs').value = P.pfs;
+}
+$('psave').onclick = () => {
+  try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); toast('Preferences saved!'); } catch(_) {}
+};
+
+prefUI();
+loadData(S);
+</script>
+</body>
+</html>
