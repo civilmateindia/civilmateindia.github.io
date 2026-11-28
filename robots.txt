@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://civilmateindia.github.io/sitemap.xml

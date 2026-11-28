@@ -1,9 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CivilMate Estimator Portal & Dashboard</title>
+    <title>CivilMate Estimator Portal &amp; Workspace</title>
+    <meta name="description" content="Sign in to CivilMate Portal to install the Google Sheets Add-On and Chrome/Edge Extension, extract BoQ PDFs, and manage HEWP staged packages.">
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
     <!-- Google Fonts & Material Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -986,6 +988,232 @@
             }
             .activity-search { width: 100%; }
         }
+
+        /* Command Center Onboarding Strip & Workspace Tabs */
+        .portal-onboarding-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin: 18px 0 22px 0;
+        }
+        .onboard-step-card {
+            background: #ffffff;
+            border: 1px solid var(--portal-card-border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .onboard-step-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 18px;
+        }
+        .onboard-step-icon.done { background: var(--portal-success-bg); color: var(--portal-success); }
+        .onboard-step-icon.action { background: #e8f0fe; color: var(--portal-primary); }
+        .onboard-step-text strong {
+            display: block;
+            font-size: 13px;
+            color: var(--text-primary);
+            margin-bottom: 2px;
+        }
+        .onboard-step-text span {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .portal-ws-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 6px;
+            background: #f1f3f4;
+            border-radius: 10px;
+        }
+        .portal-ws-tab {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: 'Google Sans', sans-serif;
+            font-size: 13.5px;
+            font-weight: 500;
+            padding: 9px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+        }
+        .portal-ws-tab:hover {
+            color: var(--portal-primary);
+            background: rgba(255,255,255,0.65);
+        }
+        .portal-ws-tab.active {
+            background: #ffffff;
+            color: var(--portal-primary);
+            font-weight: 600;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .portal-ws-panel {
+            display: none;
+        }
+        .portal-ws-panel.active {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
+
+        /* 100vh SaaS App Shell (Active when Authorized Estimator is inside Workspace) */
+        body.portal-app-mode {
+            overflow: hidden;
+            background: #f4f6f9;
+        }
+        body.portal-app-mode > header,
+        body.portal-app-mode > footer {
+            display: none !important;
+        }
+        body.portal-app-mode .portal-wrapper {
+            max-width: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+        }
+        #viewApproved.active {
+            display: flex !important;
+            height: 100vh;
+            width: 100%;
+            overflow: hidden;
+        }
+        .app-sidebar {
+            width: 256px;
+            background: #ffffff;
+            border-right: 1px solid var(--portal-card-border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            height: 100vh;
+            z-index: 1200;
+        }
+        .app-sidebar-brand {
+            height: 58px;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #eef0f3;
+            font-family: 'Google Sans', sans-serif;
+            font-weight: 700;
+            font-size: 17px;
+            color: var(--text-primary);
+        }
+        .app-sidebar-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 12px;
+        }
+        .app-nav-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-secondary);
+            padding: 10px 10px 6px 10px;
+        }
+        .app-nav-item {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            font-family: 'Google Sans', sans-serif;
+            font-size: 13.5px;
+            font-weight: 500;
+            padding: 9px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            text-align: left;
+            transition: background 0.15s ease, color 0.15s ease;
+            margin-bottom: 2px;
+        }
+        .app-nav-item:hover {
+            background: #f1f3f4;
+        }
+        .app-nav-item.active {
+            background: #e8f0fe;
+            color: var(--portal-primary);
+            font-weight: 600;
+        }
+        .app-nav-item .material-icons {
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+        .app-nav-item.active .material-icons {
+            color: var(--portal-primary);
+        }
+        .app-sidebar-footer {
+            padding: 12px;
+            border-top: 1px solid #eef0f3;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .app-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .app-topbar {
+            height: 58px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--portal-card-border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .app-canvas {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 28px 40px 28px;
+        }
+        .app-mobile-toggle {
+            display: none;
+            border: 1px solid #dadce0;
+            background: #fff;
+            border-radius: 6px;
+            padding: 5px 8px;
+            cursor: pointer;
+            align-items: center;
+        }
+        @media (max-width: 960px) {
+            .app-mobile-toggle { display: inline-flex; }
+            .app-sidebar {
+                position: fixed;
+                left: -270px;
+                top: 0;
+                bottom: 0;
+                transition: left 0.22s ease;
+                box-shadow: 4px 0 20px rgba(0,0,0,0.12);
+            }
+            .app-sidebar.mobile-open { left: 0; }
+            .app-canvas { padding: 16px 14px 32px 14px; }
+        }
     </style>
 </head>
 <body>
@@ -1000,27 +1228,28 @@
             <span class="material-icons">menu</span>
         </button>
         <div class="nav-links" id="navLinks">
-            <a href="index.html#features">Features</a>
-            <a href="index.html#plinth-rates">Plinth Rates</a>
-            <a href="index.html#workflows">Demos</a>
-            <a href="index.html#advantages">Advantages</a>
-            <a href="faq.html">FAQ</a>
-            <a href="live-tenders.html">Tenders</a>
             <div class="dropdown">
-                <a href="javascript:void(0)" onclick="toggleMobileDropdown(event)">Legal &#9662;</a>
+                <a href="javascript:void(0)" onclick="toggleMobileDropdown(event)">Tools &#9662;</a>
                 <div class="dropdown-content">
-                    <div class="dropdown-group">CivilMate Add-On</div>
-                    <a href="addon-privacy.html">Privacy Policy</a>
-                    <a href="addon-terms.html">Terms of Service</a>
+                    <div class="dropdown-group">CivilMate Suite</div>
+                    <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
+                    <a href="index.html#tools-suite">Engineering Calculators</a>
+                    <a href="letter.html">Official Letter Builder</a>
                     <div class="dropdown-divider"></div>
-                    <div class="dropdown-group">CivilMate Extension</div>
-                    <a href="extension-privacy.html">Privacy Policy</a>
+                    <div class="dropdown-group">Legal</div>
+                    <a href="addon-privacy.html">Add-on Privacy Policy</a>
+                    <a href="addon-terms.html">Add-on Terms of Service</a>
+                    <a href="extension-privacy.html">Extension Privacy Policy</a>
                 </div>
             </div>
+            <a href="hsr-rates.html">HSR Rates</a>
+            <a href="documents.html">Documents</a>
+            <a href="live-tenders.html">Live Tenders</a>
+            <a href="faq.html">FAQ</a>
             <!-- Active Portal Navigation Link -->
             <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
                 <span class="material-icons" style="font-size: 16px;">dashboard</span>
-                Portal
+                Open Portal
             </a>
         </div>
     </header>
@@ -1240,53 +1469,131 @@
             </div>
         </div>
 
-        <!-- ================= 3. APPROVED STATE VIEW ================= -->
+        <!-- ================= 3. APPROVED STATE VIEW (100vh SaaS App Shell) ================= -->
         <div id="viewApproved" class="state-view">
-            <!-- Top Profile Bar -->
-            <div class="dash-topbar">
-                <div class="dash-user-info">
-                    <div class="avatar-circle" id="apUserInitial" style="background:#e6f4ea; color:#137333;">A</div>
-                    <div class="dash-user-text">
-                        <h3 id="apUserName">CivilMate Estimator</h3>
-                        <p>
-                            <span id="apUserEmail">-</span> &bull; 
-                            <span class="status-pill approved">Authorized Estimator</span> &bull;
-                            <span id="apTierText" style="font-weight: 500; color: var(--portal-primary);">Tier: Early Access</span>
-                        </p>
+            <!-- Fixed Left App Sidebar -->
+            <aside class="app-sidebar" id="appSidebar">
+                <div class="app-sidebar-brand">
+                    <a href="index.html" style="display:flex; align-items:center; gap:9px; color:inherit; text-decoration:none;">
+                        <img src="logo.jpg" alt="CivilMate" width="28" height="28" style="border-radius:6px;">
+                        <span>CivilMate</span>
+                    </a>
+                    <button type="button" class="app-mobile-toggle" onclick="toggleAppSidebar()" aria-label="Close sidebar" style="border:none;">
+                        <span class="material-icons" style="font-size:20px;">close</span>
+                    </button>
+                </div>
+
+                <div class="app-sidebar-scroll">
+                    <div class="app-nav-label">Workspace</div>
+                    <button type="button" class="app-nav-item active" data-ws-tab="overview" onclick="switchWorkspaceTab('overview')">
+                        <span class="material-icons">apps</span> Overview &amp; Installs
+                    </button>
+                    <button type="button" class="app-nav-item" data-ws-tab="exports" onclick="switchWorkspaceTab('exports')">
+                        <span class="material-icons">receipt_long</span> HEWP Export Queue
+                    </button>
+                    <button type="button" class="app-nav-item" data-ws-tab="extractor" onclick="switchWorkspaceTab('extractor')">
+                        <span class="material-icons">document_scanner</span> PDF BoQ Extractor
+                    </button>
+                    <button type="button" class="app-nav-item" data-ws-tab="support" onclick="switchWorkspaceTab('support')">
+                        <span class="material-icons">rate_review</span> Support &amp; Requests
+                    </button>
+
+                    <div class="app-nav-label" style="margin-top: 10px;">Web Utilities</div>
+                    <a href="hsr-rates.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">calculate</span> HSR Rates Viewer
+                    </a>
+                    <a href="documents.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">folder_shared</span> Documents Hub
+                    </a>
+                    <a href="letter.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">description</span> Letter Builder
+                    </a>
+                    <a href="live-tenders.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
+                        <span class="material-icons">gavel</span> Live Tenders
+                    </a>
+                </div>
+
+                <div class="app-sidebar-footer">
+                    <button type="button" class="app-nav-item admin-only-btn" onclick="openAdminSuite()" style="display:none; color:#b06000;">
+                        <span class="material-icons" style="color:#b06000;">admin_panel_settings</span> Admin Suite
+                    </button>
+                    <button type="button" class="app-nav-item" onclick="handleUserOptOut()" style="color:#5f6368;" title="Surrender authorized seat">
+                        <span class="material-icons">person_remove</span> Revoke Access
+                    </button>
+                    <button type="button" class="app-nav-item" onclick="signOut()" style="color:#c5221f;">
+                        <span class="material-icons" style="color:#c5221f;">logout</span> Sign Out
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Right App Main Column -->
+            <div class="app-main">
+                <!-- Slim Top App Bar -->
+                <div class="app-topbar">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <button type="button" class="app-mobile-toggle" onclick="toggleAppSidebar()" aria-label="Open sidebar">
+                            <span class="material-icons" style="font-size:20px;">menu</span>
+                        </button>
+                        <h3 id="appTopTitle" style="margin:0; font-family:'Google Sans',sans-serif; font-size:16px; font-weight:600; color:var(--text-primary);">Overview &amp; Installs</h3>
+                        <span class="status-pill approved" style="font-size:11.5px;">
+                            <span class="material-icons" style="font-size:13px; margin-right:3px;">link</span>
+                            Extension SSO Ready
+                        </span>
+                    </div>
+                    <div class="dash-user-info" style="gap:10px;">
+                        <button class="btn-dash-action btn-feedback-action" onclick="openFeedbackModal()" style="padding:6px 12px; font-size:12.5px;">
+                            <span class="material-icons" style="font-size: 15px;">feedback</span>
+                            Feedback
+                        </button>
+                        <div class="dash-user-text" style="text-align:right;">
+                            <div id="apUserName" style="font-size:13px; font-weight:600; color:var(--text-primary);">CivilMate Estimator</div>
+                            <div style="font-size:11px; color:var(--text-secondary);">
+                                <span id="apUserEmail">-</span> &bull; <span id="apTierText" style="color:var(--portal-primary); font-weight:500;">Tier: Early Access</span>
+                            </div>
+                        </div>
+                        <div class="avatar-circle" id="apUserInitial" style="background:#e6f4ea; color:#137333; width:36px; height:36px; font-size:14px;">A</div>
                     </div>
                 </div>
-                <div class="dash-topbar-actions">
-                    <button class="btn-dash-action btn-admin admin-only-btn" onclick="openAdminSuite()" style="display:none;">
-                        <span class="material-icons" style="font-size: 16px;">admin_panel_settings</span>
-                        Admin Suite
-                    </button>
-                    <button class="btn-dash-action btn-feedback-action" onclick="openFeedbackModal()">
-                        <span class="material-icons" style="font-size: 16px;">feedback</span>
-                        Submit Feedback / Request
-                    </button>
-                    <button class="btn-dash-action" onclick="handleUserOptOut()" style="color:#5f6368;" title="Surrender authorized seat">
-                        <span class="material-icons" style="font-size: 16px;">person_remove</span>
-                        Revoke Access
-                    </button>
-                    <button class="btn-dash-action btn-signout" onclick="signOut()">
-                        <span class="material-icons" style="font-size: 16px;">logout</span>
-                        Sign Out
-                    </button>
-                </div>
-            </div>
 
-
+                <!-- Scrollable App Canvas -->
+                <div class="app-canvas">
             <!-- Approved Welcome Banner -->
             <div class="approved-banner">
                 <div>
                     <h2>Welcome to the CivilMate Suite!</h2>
-                    <p>Your Google account has been authorized. You can now install the Google Sheets Add-on, Chrome/Edge Extensions, and manage your exported estimates below.</p>
+                    <p>Your Google account is authorized and automatically links with the CivilMate Browser Extension via Portal Single Sign-On.</p>
                 </div>
-                <div style="display: flex; gap: 8px;">
-                    <span class="material-icons" style="font-size: 40px; opacity: 0.9;">verified</span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="material-icons" style="font-size: 38px; opacity: 0.9;">verified</span>
                 </div>
             </div>
 
+            <!-- 3-Step Quick-Start Onboarding Strip -->
+            <div class="portal-onboarding-strip">
+                <div class="onboard-step-card">
+                    <div class="onboard-step-icon done"><span class="material-icons">check_circle</span></div>
+                    <div class="onboard-step-text">
+                        <strong>1. Account Authorized</strong>
+                        <span>Your workspace seat is active</span>
+                    </div>
+                </div>
+                <div class="onboard-step-card">
+                    <div class="onboard-step-icon action"><span class="material-icons">table_chart</span></div>
+                    <div class="onboard-step-text">
+                        <strong>2. Install Google Sheets&trade; Add-On</strong>
+                        <span>Prepare estimates, BBS &amp; bills</span>
+                    </div>
+                </div>
+                <div class="onboard-step-card">
+                    <div class="onboard-step-icon action"><span class="material-icons">extension</span></div>
+                    <div class="onboard-step-text">
+                        <strong>3. Install Chrome / Edge Extension</strong>
+                        <span>Auto-links when you open Portal</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="ws-panel-overview" class="portal-ws-panel active">
             <!-- 4 Distinct Ecosystem Cards -->
             <div class="hub-grid">
                 <!-- Card 1: Add-on -->
@@ -1353,7 +1660,9 @@
                     </a>
                 </div>
             </div>
+            </div>
 
+            <div id="ws-panel-exports" class="portal-ws-panel">
             <!-- HEWP Export Packages Section -->
             <div class="activity-card">
                 <div class="activity-header">
@@ -1404,7 +1713,9 @@
                     </div>
                 </div>
             </div>
+            </div>
 
+            <div id="ws-panel-extractor" class="portal-ws-panel">
             <!-- CivilMate Cloud PDF Extractor Card (BoQ & Detailed Estimates) -->
             <div class="activity-card" id="pdfExtractorCard" style="border-left: 4px solid #1a73e8;">
                 <div class="activity-header">
@@ -1535,7 +1846,9 @@
                     </div>
                 </div>
             </div>
+            </div>
 
+            <div id="ws-panel-support" class="portal-ws-panel">
             <!-- My Submitted Feedback & Requests (Approved View) -->
             <div class="activity-card">
                 <div class="activity-header">
@@ -1580,7 +1893,9 @@
                     </table>
                 </div>
             </div>
-
+            </div>
+                </div><!-- /.app-canvas -->
+            </div><!-- /.app-main -->
         </div>
 
         <!-- ================= 4. OPTED OUT STATE VIEW ================= -->
@@ -1739,6 +2054,58 @@
                             <tr>
                                 <td colspan="5" style="text-align: center; padding: 20px; color: var(--text-secondary);">
                                     Loading feedback entries...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Admin-Only Documents Organiser (Add, Rename/Edit, Filter, Delete) -->
+            <div class="admin-card" id="adminDocumentsOrganiser">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                    <div>
+                        <h4 style="margin:0; font-size:16px; font-family:'Google Sans', sans-serif; display:flex; align-items:center; gap:8px;">
+                            <span class="material-icons" style="color:var(--portal-primary);">folder_managed</span>
+                            Documents Organiser (Admin Only)
+                        </h4>
+                        <div style="font-size:12.5px; color:var(--text-secondary); margin-top:3px;">
+                            Add, rename, edit metadata/URLs, or delete curated engineering documents shown on Documents Hub.
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <input type="text" id="adminDocSearch" class="activity-search" placeholder="Search title or ref..." oninput="filterAdminDocuments()">
+                        <select id="adminDocCatFilter" class="activity-search" onchange="filterAdminDocuments()" style="width:auto;">
+                            <option value="">All Categories</option>
+                            <option value="PWD Circulars">PWD Circulars</option>
+                            <option value="HEWP Guidelines">HEWP Guidelines</option>
+                            <option value="IS Codes">IS Codes</option>
+                            <option value="Rate Amendments">Rate Amendments</option>
+                            <option value="Forms & Formats">Forms &amp; Formats</option>
+                        </select>
+                        <button type="button" class="btn-dash-action" onclick="loadAdminDocuments()">
+                            <span class="material-icons" style="font-size:16px;">refresh</span> Refresh
+                        </button>
+                        <button type="button" class="btn-dash-action btn-feedback-action" onclick="openAdminDocModal()" style="background:var(--portal-primary); color:#fff; border-color:var(--portal-primary);">
+                            <span class="material-icons" style="font-size:16px;">add</span> Add Document
+                        </button>
+                    </div>
+                </div>
+
+                <div class="exports-table-wrapper">
+                    <table class="admin-table" id="adminDocumentsTable">
+                        <thead>
+                            <tr>
+                                <th>Title &amp; Summary</th>
+                                <th>Category &amp; Dept</th>
+                                <th>Ref / Issue Date</th>
+                                <th style="text-align:right;">Organise (Rename / Edit / Delete)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminDocumentsTableBody">
+                            <tr>
+                                <td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">
+                                    Loading documents organiser...
                                 </td>
                             </tr>
                         </tbody>
@@ -2759,9 +3126,198 @@
                 updateWhitelistExportBox();
                 renderAdminUsersTable(allAdminUsers);
                 fetchAdminFeedback();
+                loadAdminDocuments();
             } catch (err) {
                 console.error("Admin load error:", err);
                 showToast("Admin query note: " + err.message, "error");
+            }
+        }
+
+        // ================= ADMIN DOCUMENTS ORGANISER =================
+        let allAdminDocuments = [];
+
+        async function loadAdminDocuments() {
+            const tbody = document.getElementById('adminDocumentsTableBody');
+            if (!tbody || !isAdminUser(currentUser)) return;
+            const client = getSbClient();
+            if (!client) return;
+
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">Loading documents...</td></tr>';
+            try {
+                const { data, error } = await client
+                    .from('civilmate_documents')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
+                allAdminDocuments = data || [];
+                filterAdminDocuments();
+            } catch (err) {
+                console.warn('Admin documents fetch notice:', err);
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">Documents table not initialized yet or empty. (${escapeHtml(err.message || '')})</td></tr>`;
+            }
+        }
+
+        function filterAdminDocuments() {
+            const q = (document.getElementById('adminDocSearch')?.value || '').toLowerCase().trim();
+            const cat = document.getElementById('adminDocCatFilter')?.value || '';
+            const filtered = allAdminDocuments.filter(d => {
+                const matchesCat = !cat || d.category === cat;
+                const matchesQ = !q || (d.title || '').toLowerCase().includes(q) || (d.reference_no || '').toLowerCase().includes(q) || (d.department || '').toLowerCase().includes(q);
+                return matchesCat && matchesQ;
+            });
+            renderAdminDocumentsTable(filtered);
+        }
+
+        function renderAdminDocumentsTable(docs) {
+            const tbody = document.getElementById('adminDocumentsTableBody');
+            if (!tbody) return;
+            if (!docs || docs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-secondary);">No documents found. Click "+ Add Document" to publish one.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = '';
+            docs.forEach(doc => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <strong style="color:var(--text-primary);">${escapeHtml(doc.title)}</strong>
+                        ${doc.summary ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">${escapeHtml(doc.summary)}</div>` : ''}
+                    </td>
+                    <td>
+                        <span class="export-type-tag" style="background:#e8f0fe; color:#1967d2;">${escapeHtml(doc.category)}</span>
+                        <div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;">${escapeHtml(doc.department || '')}</div>
+                    </td>
+                    <td style="font-size:12.5px; color:var(--text-secondary);">
+                        <div>${escapeHtml(doc.reference_no || '-')}</div>
+                        <div>${escapeHtml(doc.issue_date || '')}</div>
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                        <a href="${escapeHtml(doc.doc_url)}" target="_blank" rel="noopener noreferrer" class="btn-action-small" title="Open document link">
+                            <span class="material-icons" style="font-size:13px;">open_in_new</span>
+                        </a>
+                        <button type="button" class="btn-action-small" onclick="openAdminDocModal('${escapeHtml(doc.id)}')" title="Rename or edit document">
+                            <span class="material-icons" style="font-size:13px;">edit</span> Rename / Edit
+                        </button>
+                        <button type="button" class="btn-action-small btn-danger" onclick="deleteAdminDocument('${escapeHtml(doc.id)}', '${escapeHtml(doc.title).replace(/'/g, "\\'")}')" title="Delete document">
+                            <span class="material-icons" style="font-size:13px;">delete</span>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openAdminDocModal(docId = null) {
+            if (!isAdminUser(currentUser)) return;
+            let modal = document.getElementById('adminDocModal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'adminDocModal';
+                modal.className = 'portal-modal-backdrop';
+                modal.innerHTML = `
+                    <div class="portal-modal-content" style="max-width:540px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <h3 id="admDocModalTitle" style="margin:0; font-size:18px; font-family:'Google Sans',sans-serif;">Add Document</h3>
+                            <button type="button" onclick="closeAdminDocModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:#5f6368;">&times;</button>
+                        </div>
+                        <input type="hidden" id="admDocId">
+                        <div class="auth-form-group"><label>Document Title *</label><input type="text" id="admDocTitle" class="auth-input" required></div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="auth-form-group"><label>Category</label>
+                                <select id="admDocCategory" class="auth-input">
+                                    <option value="PWD Circulars">PWD Circulars</option>
+                                    <option value="HEWP Guidelines">HEWP Guidelines</option>
+                                    <option value="IS Codes">IS Codes</option>
+                                    <option value="Rate Amendments">Rate Amendments</option>
+                                    <option value="Forms & Formats">Forms &amp; Formats</option>
+                                </select>
+                            </div>
+                            <div class="auth-form-group"><label>Department</label><input type="text" id="admDocDept" class="auth-input" value="PWD B&R Haryana"></div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="auth-form-group"><label>Reference / Circular No.</label><input type="text" id="admDocRef" class="auth-input"></div>
+                            <div class="auth-form-group"><label>Issue Date</label><input type="date" id="admDocDate" class="auth-input"></div>
+                        </div>
+                        <div class="auth-form-group"><label>Document HTTPS URL *</label><input type="url" id="admDocUrl" class="auth-input" placeholder="https://..." required></div>
+                        <div class="auth-form-group"><label>Summary</label><textarea id="admDocSummary" class="auth-input" rows="2"></textarea></div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                            <button type="button" class="btn-dash-action" onclick="closeAdminDocModal()">Cancel</button>
+                            <button type="button" class="btn-submit-auth" id="btnSaveAdminDoc" onclick="saveAdminDocument()" style="width:auto; padding:8px 18px; margin-top:0;">Save Document</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+
+            const existing = docId ? allAdminDocuments.find(d => d.id === docId) : null;
+            document.getElementById('admDocModalTitle').textContent = existing ? 'Rename / Edit Document' : 'Add New Document';
+            document.getElementById('admDocId').value = existing ? existing.id : '';
+            document.getElementById('admDocTitle').value = existing ? (existing.title || '') : '';
+            document.getElementById('admDocCategory').value = existing ? (existing.category || 'PWD Circulars') : 'PWD Circulars';
+            document.getElementById('admDocDept').value = existing ? (existing.department || 'PWD B&R Haryana') : 'PWD B&R Haryana';
+            document.getElementById('admDocRef').value = existing ? (existing.reference_no || '') : '';
+            document.getElementById('admDocDate').value = existing ? (existing.issue_date || '') : '';
+            document.getElementById('admDocUrl').value = existing ? (existing.doc_url || '') : '';
+            document.getElementById('admDocSummary').value = existing ? (existing.summary || '') : '';
+            modal.classList.add('active');
+        }
+
+        function closeAdminDocModal() {
+            const modal = document.getElementById('adminDocModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        async function saveAdminDocument() {
+            if (!isAdminUser(currentUser)) return;
+            const id = document.getElementById('admDocId').value.trim();
+            const payload = {
+                title: document.getElementById('admDocTitle').value.trim(),
+                category: document.getElementById('admDocCategory').value,
+                department: document.getElementById('admDocDept').value.trim(),
+                reference_no: document.getElementById('admDocRef').value.trim(),
+                issue_date: document.getElementById('admDocDate').value || null,
+                doc_url: document.getElementById('admDocUrl').value.trim(),
+                summary: document.getElementById('admDocSummary').value.trim()
+            };
+
+            if (!payload.title || !/^https:\/\//i.test(payload.doc_url)) {
+                showToast("Title and a valid https:// URL are required.", "warning");
+                return;
+            }
+
+            const btn = document.getElementById('btnSaveAdminDoc');
+            btn.disabled = true;
+            try {
+                const client = getSbClient();
+                if (id) {
+                    const { error } = await client.from('civilmate_documents').update(payload).eq('id', id);
+                    if (error) throw error;
+                    showToast("Document updated successfully!", "success");
+                } else {
+                    const { error } = await client.from('civilmate_documents').insert([payload]);
+                    if (error) throw error;
+                    showToast("Document added successfully!", "success");
+                }
+                closeAdminDocModal();
+                loadAdminDocuments();
+            } catch (err) {
+                showToast("Save error: " + (err.message || "Could not save document"), "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function deleteAdminDocument(docId, title) {
+            if (!isAdminUser(currentUser)) return;
+            if (!confirm(`Delete document "${title}"?`)) return;
+            try {
+                const client = getSbClient();
+                const { error } = await client.from('civilmate_documents').delete().eq('id', docId);
+                if (error) throw error;
+                showToast("Document deleted.", "success");
+                loadAdminDocuments();
+            } catch (err) {
+                showToast("Delete error: " + (err.message || "Could not delete document"), "error");
             }
         }
 
@@ -4567,15 +5123,43 @@
             }
         }
 
+        function toggleAppSidebar() {
+            const sb = document.getElementById('appSidebar');
+            if (sb) sb.classList.toggle('mobile-open');
+        }
+
+        function switchWorkspaceTab(tabId) {
+            const titles = {
+                overview: 'Overview & Installs',
+                exports: 'HEWP Export Queue',
+                extractor: 'PDF BoQ Extractor',
+                support: 'Support & Requests'
+            };
+            document.querySelectorAll('.portal-ws-tab, .app-nav-item[data-ws-tab]').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.portal-ws-panel').forEach(panel => panel.classList.remove('active'));
+            document.querySelectorAll(`[data-ws-tab="${tabId}"]`).forEach(btn => btn.classList.add('active'));
+            const panel = document.getElementById(`ws-panel-${tabId}`);
+            if (panel) panel.classList.add('active');
+            const titleEl = document.getElementById('appTopTitle');
+            if (titleEl && titles[tabId]) titleEl.textContent = titles[tabId];
+            const sb = document.getElementById('appSidebar');
+            if (sb && sb.classList.contains('mobile-open')) sb.classList.remove('mobile-open');
+        }
+
         function showView(viewId) {
             document.querySelectorAll('.state-view').forEach(el => {
                 el.classList.remove('active');
                 el.style.display = 'none';
             });
+            if (viewId === 'viewApproved') {
+                document.body.classList.add('portal-app-mode');
+            } else {
+                document.body.classList.remove('portal-app-mode');
+            }
             const target = document.getElementById(viewId);
             if (target) {
                 target.classList.add('active');
-                if (viewId === 'viewLoading') {
+                if (viewId === 'viewLoading' || viewId === 'viewApproved') {
                     target.style.display = 'flex';
                 } else {
                     target.style.display = 'block';

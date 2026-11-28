@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engineering Documents, Circulars &amp; IS Codes Hub - CivilMate</title>
+    <meta name="description" content="Search Haryana PWD B&amp;R circulars, HEWP guidelines, IS codes, rate amendments, and standard engineering formats on CivilMate.">
+    <link rel="canonical" href="https://civilmateindia.github.io/documents.html">
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Engineering Documents &amp; Circulars Hub - CivilMate">
+    <meta property="og:description" content="Find official Haryana PWD circulars, HEWP guides, and IS code references.">
+    <meta property="og:image" content="https://civilmateindia.github.io/logo.jpg">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="nav.js"></script>
+    <style>
+        .doc-hero {
+            background: linear-gradient(135deg, #f8fafd 0%, #e6f4ea 100%);
+            padding: 96px 24px 40px 24px;
+            border-bottom: 1px solid #dadce0;
+            text-align: center;
+        }
+        .doc-hero h1 {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 32px;
+            color: var(--text-primary);
+            margin: 0 0 10px 0;
+        }
+        .doc-hero p {
+            color: var(--text-secondary);
+            max-width: 680px;
+            margin: 0 auto;
+            font-size: 15px;
+        }
+        .doc-main {
+            max-width: 1120px;
+            margin: 28px auto 64px auto;
+            padding: 0 20px;
+        }
+        .doc-filter-bar {
+            background: #ffffff;
+            border: 1px solid #dadce0;
+            border-radius: 12px;
+            padding: 18px;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+        }
+        .doc-input, .doc-select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            background: #fff;
+            box-sizing: border-box;
+        }
+        .doc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 18px;
+            margin-top: 22px;
+        }
+        .doc-card {
+            background: #ffffff;
+            border: 1px solid #dadce0;
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .doc-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+        }
+        .doc-cat-badge {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1967d2;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+        .doc-card h3 {
+            margin: 8px 0 6px 0;
+            font-family: 'Google Sans', sans-serif;
+            font-size: 17px;
+            color: var(--text-primary);
+            line-height: 1.35;
+        }
+        .doc-meta-line {
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .doc-summary {
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            margin: 8px 0 0 0;
+        }
+        .doc-open-btn {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #1a73e8;
+            background: #1a73e8;
+            color: #fff;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .doc-open-btn:hover { background: #1557b0; }
+        .doc-admin-box {
+            display: none;
+            margin-top: 24px;
+            background: #f8fafd;
+            border: 1px solid #aecbfa;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        @media (max-width: 820px) {
+            .doc-filter-bar { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <img src="logo.jpg" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
+            <a href="index.html" style="color: inherit;">CivilMate</a>
+        </div>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu" onclick="toggleMobileNav()">
+            <span class="material-icons">menu</span>
+        </button>
+        <div class="nav-links" id="navLinks">
+            <div class="dropdown">
+                <a href="javascript:void(0)" onclick="toggleMobileDropdown(event)">Tools &#9662;</a>
+                <div class="dropdown-content">
+                    <div class="dropdown-group">CivilMate Suite</div>
+                    <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
+                    <a href="index.html#tools-suite">Engineering Calculators</a>
+                    <a href="letter.html">Official Letter Builder</a>
+                    <div class="dropdown-divider"></div>
+                    <div class="dropdown-group">Legal</div>
+                    <a href="addon-privacy.html">Add-on Privacy Policy</a>
+                    <a href="addon-terms.html">Add-on Terms of Service</a>
+                    <a href="extension-privacy.html">Extension Privacy Policy</a>
+                </div>
+            </div>
+            <a href="hsr-rates.html">HSR Rates</a>
+            <a href="documents.html" style="color: var(--google-blue); font-weight: 600;">Documents</a>
+            <a href="live-tenders.html">Live Tenders</a>
+            <a href="faq.html">FAQ</a>
+            <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
+                <span class="material-icons" style="font-size: 16px;">dashboard</span>
+                Open Portal
+            </a>
+        </div>
+    </header>
+
+    <section class="doc-hero">
+        <h1>Engineering Documents &amp; Circulars Hub</h1>
+        <p>Search curated PWD circulars, HEWP guidelines, IS code references, and rate amendments. Sign in to CivilMate Portal to open verified document links.</p>
+    </section>
+
+    <main class="doc-main">
+        <div class="doc-filter-bar">
+            <input type="text" id="docQuery" class="doc-input" placeholder="Search document title, circular no., or keyword..." onkeydown="if(event.key==='Enter') searchDocuments(1)">
+            <select id="docCategory" class="doc-select" onchange="searchDocuments(1)">
+                <option value="">All Categories</option>
+                <option value="PWD Circulars">PWD Circulars</option>
+                <option value="HEWP Guidelines">HEWP Guidelines</option>
+                <option value="IS Codes">IS Codes</option>
+                <option value="Rate Amendments">Rate Amendments</option>
+                <option value="Forms & Formats">Forms &amp; Formats</option>
+            </select>
+            <select id="docDept" class="doc-select" onchange="searchDocuments(1)">
+                <option value="">All Departments</option>
+                <option value="PWD B&R Haryana">PWD B&amp;R Haryana</option>
+                <option value="Irrigation & WRD">Irrigation &amp; WRD</option>
+                <option value="Public Health Engg.">Public Health Engg.</option>
+                <option value="BIS / Indian Standards">BIS / Indian Standards</option>
+            </select>
+            <button type="button" class="btn btn-primary" onclick="searchDocuments(1)" style="padding: 10px 22px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
+                <span class="material-icons" style="font-size: 18px;">search</span> Search
+            </button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:13px; color:var(--text-secondary); flex-wrap:wrap; gap:8px;">
+            <span id="docStatusText">Loading curated documents...</span>
+            <span id="docAuthBadge"></span>
+        </div>
+
+        <div id="docGrid" class="doc-grid"></div>
+
+        <!-- Admin Quick-Add Box (Visible only to Admin JWT) -->
+        <div id="docAdminBox" class="doc-admin-box">
+            <h3 style="margin:0 0 12px 0; font-family:'Google Sans',sans-serif; font-size:16px; color:#1a73e8;">Admin: Add Verified Document Reference</h3>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+                <input type="text" id="newDocTitle" class="doc-input" placeholder="Document Title *">
+                <select id="newDocCategory" class="doc-select">
+                    <option value="PWD Circulars">PWD Circulars</option>
+                    <option value="HEWP Guidelines">HEWP Guidelines</option>
+                    <option value="IS Codes">IS Codes</option>
+                    <option value="Rate Amendments">Rate Amendments</option>
+                    <option value="Forms & Formats">Forms &amp; Formats</option>
+                </select>
+                <input type="text" id="newDocDept" class="doc-input" value="PWD B&R Haryana" placeholder="Department">
+                <input type="text" id="newDocRef" class="doc-input" placeholder="Reference / Circular No.">
+                <input type="date" id="newDocDate" class="doc-input">
+                <input type="url" id="newDocUrl" class="doc-input" placeholder="https://... (HTTPS Document URL) *">
+            </div>
+            <textarea id="newDocSummary" class="doc-input" rows="2" placeholder="Brief summary..." style="margin-top:10px;"></textarea>
+            <div style="margin-top:10px; display:flex; align-items:center; gap:12px;">
+                <button type="button" class="btn btn-primary" onclick="adminAddDocument()" style="padding:9px 18px; border-radius:8px;">Publish Reference</button>
+                <span id="newDocMsg" style="font-size:13px;"></span>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div>&copy; 2026 CivilMate. All rights reserved.</div>
+        <div class="footer-links">
+            <a href="addon-privacy.html">Add-on Privacy Policy</a>
+            <a href="addon-terms.html">Add-on Terms of Service</a>
+            <a href="extension-privacy.html">Extension Privacy Policy</a>
+        </div>
+    </footer>
+
+    <script>
+        const SUPABASE_CONFIG = {
+            url: "https://qizuppfogzugazpvvaxg.supabase.co",
+            anonKey: "sb_publishable_rWs1g0hoacGIjeorJCfNqw__B_ztAUG"
+        };
+        const ADMIN_EMAIL = 'civilmateindia@gmail.com';
+        let sbClient = null;
+        let currentSession = null;
+
+        function getSbClient() {
+            if (sbClient) return sbClient;
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+                    auth: { persistSession: true, detectSessionInUrl: false }
+                });
+            }
+            return sbClient;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        async function initDocumentsPage() {
+            const client = getSbClient();
+            const badge = document.getElementById('docAuthBadge');
+            if (client) {
+                try {
+                    const { data: { session } } = await client.auth.getSession();
+                    currentSession = session;
+                    if (session && session.user) {
+                        badge.innerHTML = `<span style="color:#137333; font-weight:600;">Signed in (${escapeHtml(session.user.email)})</span> &bull; Document access unlocked`;
+                        if ((session.user.email || '').toLowerCase() === ADMIN_EMAIL) {
+                            document.getElementById('docAdminBox').style.display = 'block';
+                        }
+                    } else {
+                        badge.innerHTML = `<a href="portal.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to open verified document links`;
+                    }
+                } catch (_) {}
+            }
+            searchDocuments(1);
+        }
+
+        async function searchDocuments(page = 1) {
+            const q = (document.getElementById('docQuery').value || '').trim();
+            const cat = document.getElementById('docCategory').value;
+            const dept = document.getElementById('docDept').value;
+            const grid = document.getElementById('docGrid');
+            const status = document.getElementById('docStatusText');
+
+            grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--text-secondary);">Searching documents...</div>';
+            const client = getSbClient();
+            if (!client) return;
+
+            try {
+                const { data, error } = await client.rpc('search_documents_public', {
+                    p_query: q,
+                    p_category: cat,
+                    p_dept: dept,
+                    p_page: page
+                });
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    status.textContent = 'No documents matched your filters.';
+                    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:36px; background:#fff; border:1px solid #dadce0; border-radius:12px; color:var(--text-secondary);">No matching documents found.</div>';
+                    return;
+                }
+
+                status.textContent = `Showing ${data.length} of ${data[0].total_count || data.length} curated document(s)`;
+                grid.innerHTML = '';
+
+                data.forEach(doc => {
+                    const card = document.createElement('div');
+                    card.className = 'doc-card';
+                    const dateStr = doc.issue_date ? new Date(doc.issue_date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : '';
+                    card.innerHTML = `
+                        <div>
+                            <span class="doc-cat-badge">${escapeHtml(doc.category)}</span>
+                            <h3>${escapeHtml(doc.title)}</h3>
+                            <div class="doc-meta-line">
+                                ${doc.department ? `<span><span class="material-icons" style="font-size:13px; vertical-align:middle;">account_balance</span> ${escapeHtml(doc.department)}</span>` : ''}
+                                ${doc.reference_no ? `<span>Ref: ${escapeHtml(doc.reference_no)}</span>` : ''}
+                                ${dateStr ? `<span>${escapeHtml(dateStr)}</span>` : ''}
+                            </div>
+                            ${doc.summary ? `<p class="doc-summary">${escapeHtml(doc.summary)}</p>` : ''}
+                        </div>
+                        <button type="button" class="doc-open-btn" onclick="openProtectedDocument('${escapeHtml(doc.id)}', this)">
+                            <span class="material-icons" style="font-size:17px;">${currentSession ? 'open_in_new' : 'lock'}</span>
+                            ${currentSession ? 'Open Verified Document' : 'Sign In to Open Document'}
+                        </button>
+                    `;
+                    grid.appendChild(card);
+                });
+            } catch (err) {
+                console.warn('Documents search notice:', err);
+                status.textContent = 'Documents catalog ready to connect.';
+                grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:36px; background:#fff; border:1px solid #dadce0; border-radius:12px; color:var(--text-secondary);">Document references are being initialized. Please check back shortly.</div>';
+            }
+        }
+
+        async function openProtectedDocument(docId, btnEl) {
+            if (!currentSession) {
+                window.location.href = 'portal.html';
+                return;
+            }
+            const origHtml = btnEl.innerHTML;
+            btnEl.disabled = true;
+            btnEl.textContent = 'Verifying access...';
+            try {
+                const client = getSbClient();
+                const { data: url, error } = await client.rpc('get_document_link', { p_doc_id: docId });
+                if (error) throw error;
+                if (!url || !/^https:\/\//i.test(url)) {
+                    throw new Error('Invalid or unavailable document link.');
+                }
+                window.open(url, '_blank', 'noopener,noreferrer');
+            } catch (err) {
+                alert(err.message || 'Authorized Portal access is required to open this document.');
+            } finally {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origHtml;
+            }
+        }
+
+        async function adminAddDocument() {
+            const msgEl = document.getElementById('newDocMsg');
+            const title = document.getElementById('newDocTitle').value.trim();
+            const category = document.getElementById('newDocCategory').value;
+            const department = document.getElementById('newDocDept').value.trim();
+            const reference_no = document.getElementById('newDocRef').value.trim();
+            const issue_date = document.getElementById('newDocDate').value || null;
+            const doc_url = document.getElementById('newDocUrl').value.trim();
+            const summary = document.getElementById('newDocSummary').value.trim();
+
+            if (!title || !/^https:\/\//i.test(doc_url)) {
+                msgEl.style.color = '#c5221f';
+                msgEl.textContent = 'Title and a valid https:// URL are required.';
+                return;
+            }
+
+            try {
+                const client = getSbClient();
+                const { error } = await client.from('civilmate_documents').insert([{
+                    title, category, department, reference_no, issue_date, doc_url, summary
+                }]);
+                if (error) throw error;
+                msgEl.style.color = '#137333';
+                msgEl.textContent = 'Document reference published!';
+                document.getElementById('newDocTitle').value = '';
+                document.getElementById('newDocRef').value = '';
+                document.getElementById('newDocUrl').value = '';
+                document.getElementById('newDocSummary').value = '';
+                searchDocuments(1);
+            } catch (err) {
+                msgEl.style.color = '#c5221f';
+                msgEl.textContent = err.message || 'Could not save document.';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', initDocumentsPage);
+    </script>
+</body>
+</html>
