@@ -130,6 +130,29 @@
             gap: 6px;
         }
         .doc-open-btn:hover { background: #1557b0; }
+        .doc-combo-wrap { position: relative; width: 100%; }
+        .doc-combo-list {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            max-height: 220px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            box-shadow: 0 8px 22px rgba(0,0,0,0.12);
+            z-index: 400;
+        }
+        .doc-combo-opt {
+            padding: 8px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            color: var(--text-primary);
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .doc-combo-opt:hover { background: #e8f0fe; color: #1967d2; }
         .doc-admin-box {
             display: none;
             margin-top: 24px;
@@ -187,21 +210,14 @@
     <main class="doc-main">
         <div class="doc-filter-bar">
             <input type="text" id="docQuery" class="doc-input" placeholder="Search document title, circular no., or keyword..." onkeydown="if(event.key==='Enter') searchDocuments(1)">
-            <select id="docCategory" class="doc-select" onchange="searchDocuments(1)">
-                <option value="">All Categories</option>
-                <option value="PWD Circulars">PWD Circulars</option>
-                <option value="HEWP Guidelines">HEWP Guidelines</option>
-                <option value="IS Codes">IS Codes</option>
-                <option value="Rate Amendments">Rate Amendments</option>
-                <option value="Forms & Formats">Forms &amp; Formats</option>
-            </select>
-            <select id="docDept" class="doc-select" onchange="searchDocuments(1)">
-                <option value="">All Departments</option>
-                <option value="PWD B&R Haryana">PWD B&amp;R Haryana</option>
-                <option value="Irrigation & WRD">Irrigation &amp; WRD</option>
-                <option value="Public Health Engg.">Public Health Engg.</option>
-                <option value="BIS / Indian Standards">BIS / Indian Standards</option>
-            </select>
+            <div class="doc-combo-wrap">
+                <input type="text" id="docCategory" class="doc-input" placeholder="All Categories (type to search)" autocomplete="off" onkeydown="if(event.key==='Enter') searchDocuments(1)">
+                <div id="docCategoryList" class="doc-combo-list"></div>
+            </div>
+            <div class="doc-combo-wrap">
+                <input type="text" id="docDept" class="doc-input" placeholder="All Departments (type to search)" autocomplete="off" onkeydown="if(event.key==='Enter') searchDocuments(1)">
+                <div id="docDeptList" class="doc-combo-list"></div>
+            </div>
             <button type="button" class="btn btn-primary" onclick="searchDocuments(1)" style="padding: 10px 22px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
                 <span class="material-icons" style="font-size: 18px;">search</span> Search
             </button>
@@ -219,14 +235,14 @@
             <h3 style="margin:0 0 12px 0; font-family:'Google Sans',sans-serif; font-size:16px; color:#1a73e8;">Admin: Add Verified Document Reference</h3>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
                 <input type="text" id="newDocTitle" class="doc-input" placeholder="Document Title *">
-                <select id="newDocCategory" class="doc-select">
-                    <option value="PWD Circulars">PWD Circulars</option>
-                    <option value="HEWP Guidelines">HEWP Guidelines</option>
-                    <option value="IS Codes">IS Codes</option>
-                    <option value="Rate Amendments">Rate Amendments</option>
-                    <option value="Forms & Formats">Forms &amp; Formats</option>
-                </select>
-                <input type="text" id="newDocDept" class="doc-input" value="PWD B&R Haryana" placeholder="Department">
+                <div class="doc-combo-wrap">
+                    <input type="text" id="newDocCategory" class="doc-input" placeholder="Category (Search or Add New) *" autocomplete="off">
+                    <div id="newDocCategoryList" class="doc-combo-list"></div>
+                </div>
+                <div class="doc-combo-wrap">
+                    <input type="text" id="newDocDept" class="doc-input" value="PWD B&R Haryana" placeholder="Department (Search or Add New)" autocomplete="off">
+                    <div id="newDocDeptList" class="doc-combo-list"></div>
+                </div>
                 <input type="text" id="newDocRef" class="doc-input" placeholder="Reference / Circular No.">
                 <input type="date" id="newDocDate" class="doc-input">
                 <input type="url" id="newDocUrl" class="doc-input" placeholder="https://... (HTTPS Document URL) *">
@@ -274,7 +290,58 @@
                 .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
+        let docCategories = ['PWD Circulars', 'HEWP Guidelines', 'IS Codes', 'Rate Amendments', 'Forms & Formats'];
+        let docDepartments = ['PWD B&R Haryana', 'Irrigation & WRD', 'Public Health Engg.', 'BIS / Indian Standards'];
+
+        function attachDocCombo(inputId, listId, getOptionsFn, allowNew, onPick) {
+            const inp = document.getElementById(inputId);
+            const list = document.getElementById(listId);
+            if (!inp || !list) return;
+
+            const render = (q) => {
+                const term = (q || '').trim().toLowerCase();
+                const opts = getOptionsFn();
+                const matches = opts.filter(o => o.toLowerCase().includes(term));
+                let html = '';
+                if (!allowNew) {
+                    html += `<div class="doc-combo-opt" style="font-weight:600; color:var(--text-secondary);" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value=''; document.getElementById('${listId}').style.display='none'; ${onPick ? onPick + '()' : ''}">All (Clear Filter)</div>`;
+                }
+                html += matches.map(o => `<div class="doc-combo-opt" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(o).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none'; ${onPick ? onPick + '()' : ''}">${escapeHtml(o)}</div>`).join('');
+                const raw = (q || '').trim();
+                if (allowNew && raw && !opts.some(o => o.toLowerCase() === term)) {
+                    html += `<div class="doc-combo-opt" style="color:#1a73e8; font-weight:600;" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(raw).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">+ Add "${escapeHtml(raw)}"</div>`;
+                }
+                list.innerHTML = html || '<div style="padding:8px 12px; font-size:12px; color:var(--text-secondary);">No match</div>';
+                list.style.display = 'block';
+            };
+
+            inp.onfocus = () => render('');
+            inp.oninput = () => render(inp.value);
+            inp.onblur = () => setTimeout(() => { list.style.display = 'none'; }, 150);
+        }
+
+        async function loadDocFilterOptions() {
+            const client = getSbClient();
+            if (!client) return;
+            try {
+                const { data, error } = await client.rpc('get_document_filter_options');
+                if (!error && data) {
+                    if (Array.isArray(data.categories) && data.categories.length) {
+                        docCategories = Array.from(new Set([...docCategories, ...data.categories])).sort((a, b) => a.localeCompare(b));
+                    }
+                    if (Array.isArray(data.departments) && data.departments.length) {
+                        docDepartments = Array.from(new Set([...docDepartments, ...data.departments])).sort((a, b) => a.localeCompare(b));
+                    }
+                }
+            } catch (_) {}
+        }
+
         async function initDocumentsPage() {
+            attachDocCombo('docCategory', 'docCategoryList', () => docCategories, false, 'searchDocuments');
+            attachDocCombo('docDept', 'docDeptList', () => docDepartments, false, 'searchDocuments');
+            attachDocCombo('newDocCategory', 'newDocCategoryList', () => docCategories, true, null);
+            attachDocCombo('newDocDept', 'newDocDeptList', () => docDepartments, true, null);
+
             const client = getSbClient();
             const badge = document.getElementById('docAuthBadge');
             if (client) {
@@ -291,6 +358,7 @@
                     }
                 } catch (_) {}
             }
+            await loadDocFilterOptions();
             searchDocuments(1);
         }
 

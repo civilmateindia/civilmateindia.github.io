@@ -3215,7 +3215,48 @@
             }
         }
 
+        function getUniqueDocValues(field, defaults) {
+            const set = new Set(defaults);
+            allAdminDocuments.forEach(d => {
+                const v = (d[field] || '').trim();
+                if (v) set.add(v);
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b));
+        }
+
+        function refreshAdminDocFilterOptions() {
+            const sel = document.getElementById('adminDocCatFilter');
+            if (!sel) return;
+            const prev = sel.value;
+            const cats = getUniqueDocValues('category', ['PWD Circulars', 'HEWP Guidelines', 'IS Codes', 'Rate Amendments', 'Forms & Formats']);
+            sel.innerHTML = '<option value="">All Categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            if (prev && cats.includes(prev)) sel.value = prev;
+        }
+
+        function setupAdminCombo(inputId, listId, options) {
+            const inp = document.getElementById(inputId);
+            const list = document.getElementById(listId);
+            if (!inp || !list) return;
+
+            const renderList = (q) => {
+                const term = (q || '').trim().toLowerCase();
+                const matches = options.filter(o => o.toLowerCase().includes(term));
+                let html = matches.map(o => `<div class="ms-opt" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(o).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">${escapeHtml(o)}</div>`).join('');
+                const raw = (q || '').trim();
+                if (raw && !options.some(o => o.toLowerCase() === term)) {
+                    html += `<div class="ms-opt" style="color:var(--portal-primary); font-weight:600;" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(raw).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">+ Add "${escapeHtml(raw)}"</div>`;
+                }
+                list.innerHTML = html || '<div style="padding:8px 10px; font-size:12px; color:var(--text-secondary);">Type to add new...</div>';
+                list.style.display = 'block';
+            };
+
+            inp.onfocus = () => renderList('');
+            inp.oninput = () => renderList(inp.value);
+            inp.onblur = () => setTimeout(() => { list.style.display = 'none'; }, 150);
+        }
+
         function filterAdminDocuments() {
+            refreshAdminDocFilterOptions();
             const q = (document.getElementById('adminDocSearch')?.value || '').toLowerCase().trim();
             const cat = document.getElementById('adminDocCatFilter')?.value || '';
             const filtered = allAdminDocuments.filter(d => {
@@ -3281,16 +3322,16 @@
                         <input type="hidden" id="admDocId">
                         <div class="auth-form-group"><label>Document Title *</label><input type="text" id="admDocTitle" class="auth-input" required></div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                            <div class="auth-form-group"><label>Category</label>
-                                <select id="admDocCategory" class="auth-input">
-                                    <option value="PWD Circulars">PWD Circulars</option>
-                                    <option value="HEWP Guidelines">HEWP Guidelines</option>
-                                    <option value="IS Codes">IS Codes</option>
-                                    <option value="Rate Amendments">Rate Amendments</option>
-                                    <option value="Forms & Formats">Forms &amp; Formats</option>
-                                </select>
+                            <div class="auth-form-group" style="position:relative;">
+                                <label>Category (Search or Add New) *</label>
+                                <input type="text" id="admDocCategory" class="auth-input" placeholder="Search or type new category..." autocomplete="off">
+                                <div id="admDocCategoryList" style="display:none; position:absolute; left:0; right:0; top:100%; max-height:180px; overflow-y:auto; background:#fff; border:1px solid #dadce0; border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.12); z-index:20;"></div>
                             </div>
-                            <div class="auth-form-group"><label>Department</label><input type="text" id="admDocDept" class="auth-input" value="PWD B&R Haryana"></div>
+                            <div class="auth-form-group" style="position:relative;">
+                                <label>Department (Search or Add New)</label>
+                                <input type="text" id="admDocDept" class="auth-input" placeholder="Search or type new department..." autocomplete="off">
+                                <div id="admDocDeptList" style="display:none; position:absolute; left:0; right:0; top:100%; max-height:180px; overflow-y:auto; background:#fff; border:1px solid #dadce0; border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.12); z-index:20;"></div>
+                            </div>
                         </div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                             <div class="auth-form-group"><label>Reference / Circular No.</label><input type="text" id="admDocRef" class="auth-input"></div>
@@ -3317,6 +3358,12 @@
             document.getElementById('admDocDate').value = existing ? (existing.issue_date || '') : '';
             document.getElementById('admDocUrl').value = existing ? (existing.doc_url || '') : '';
             document.getElementById('admDocSummary').value = existing ? (existing.summary || '') : '';
+
+            const catOpts = getUniqueDocValues('category', ['PWD Circulars', 'HEWP Guidelines', 'IS Codes', 'Rate Amendments', 'Forms & Formats']);
+            const deptOpts = getUniqueDocValues('department', ['PWD B&R Haryana', 'Irrigation & WRD', 'Public Health Engg.', 'BIS / Indian Standards']);
+            setupAdminCombo('admDocCategory', 'admDocCategoryList', catOpts);
+            setupAdminCombo('admDocDept', 'admDocDeptList', deptOpts);
+
             modal.classList.add('active');
         }
 
