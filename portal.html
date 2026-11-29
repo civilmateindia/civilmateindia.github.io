@@ -1714,7 +1714,7 @@
                 <div class="auto-delete-notice">
                     <span class="material-icons" style="font-size: 18px; color: #1967d2;">info</span>
                     <div>
-                        <strong>Automatic 30-Day Cleanup:</strong> Exported estimate packages are automatically purged after 30 days of export to protect storage and maintain current rate revisions. You can also manually delete records once successfully uploaded to HEWP.
+                        <strong>Automatic 3-Day Cleanup:</strong> Exported estimate packages are automatically purged after 3 days of export to keep your queue fast and maintain current rate revisions. You can also manually delete records once successfully uploaded to HEWP.
                     </div>
                 </div>
             </div>
@@ -1847,7 +1847,7 @@
                 <div class="auto-delete-notice">
                     <span class="material-icons" style="font-size: 18px; color: #137333;">cloud_sync</span>
                     <div>
-                        <strong>Cloud & Connected Workspace:</strong> Extracted estimate and BoQ packages are automatically synchronized to your connected Google Sheets Add-on and Chrome Extension. Records are preserved for 30 days.
+                        <strong>Cloud &amp; Connected Workspace (15-Day Retention):</strong> Extracted estimate and BoQ packages are automatically synchronized to your connected Google Sheets Add-on and Browser Extension, and are retained for 15 days.
                     </div>
                 </div>
             </div>
@@ -3181,6 +3181,10 @@
                 renderAdminUsersTable(allAdminUsers);
                 fetchAdminFeedback();
                 loadAdminDocuments();
+                try {
+                    client.rpc('purge_old_staged_exports');
+                    client.rpc('purge_old_staged_imports');
+                } catch (_) {}
             } catch (err) {
                 console.error("Admin load error:", err);
                 showToast("Admin query note: " + err.message, "error");
