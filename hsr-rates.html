@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HSR Items &amp; Schedule of Rates Viewer - CivilMate</title>
-    <meta name="description" content="Search Haryana Schedule of Rates (HSR 2021 &amp; Amendments) by Item Number, Chapter, or Keyword. View official rates, units, and Labour/Material/Machinery breakups.">
+    <meta name="description" content="Search Haryana Schedule of Rates (HSR 2021 &amp; Amendments) by Item Number, Chapter, or Keyword. Compare latest amendments with HSR 2021 and view non-zero rates.">
     <link rel="canonical" href="https://civilmateindia.github.io/hsr-rates.html">
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <meta property="og:type" content="website">
     <meta property="og:title" content="HSR Items &amp; Schedule of Rates Viewer - CivilMate">
-    <meta property="og:description" content="Fast search across Haryana Schedule of Rates (HSR 2021 &amp; Amendments) for civil engineers and contractors.">
+    <meta property="og:description" content="Multi-select HSR 2021 &amp; Amendment rate search with side-by-side version comparison for civil engineers and contractors.">
     <meta property="og:image" content="https://civilmateindia.github.io/logo.jpg">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,39 +22,39 @@
     <style>
         .hsr-hero {
             background: linear-gradient(135deg, #f8fafd 0%, #e8f0fe 100%);
-            padding: 96px 24px 40px 24px;
+            padding: 96px 24px 36px 24px;
             border-bottom: 1px solid #dadce0;
             text-align: center;
         }
         .hsr-hero h1 {
             font-family: 'Google Sans', sans-serif;
-            font-size: 32px;
+            font-size: 30px;
             color: var(--text-primary);
-            margin: 0 0 10px 0;
+            margin: 0 0 8px 0;
         }
         .hsr-hero p {
             color: var(--text-secondary);
-            max-width: 680px;
+            max-width: 720px;
             margin: 0 auto;
-            font-size: 15px;
+            font-size: 14.5px;
         }
         .hsr-main {
             max-width: 1180px;
-            margin: 28px auto 60px auto;
-            padding: 0 20px;
+            margin: 24px auto 64px auto;
+            padding: 0 16px;
         }
         .hsr-filter-bar {
             background: #ffffff;
             border: 1px solid #dadce0;
             border-radius: 12px;
-            padding: 18px;
+            padding: 16px;
             display: grid;
-            grid-template-columns: 2fr 1fr 1fr auto;
+            grid-template-columns: 2fr 1.1fr 1.2fr auto;
             gap: 12px;
             align-items: center;
             box-shadow: 0 2px 10px rgba(0,0,0,0.03);
         }
-        .hsr-input, .hsr-select {
+        .hsr-input {
             width: 100%;
             padding: 10px 14px;
             border: 1px solid #dadce0;
@@ -64,11 +64,82 @@
             background: #fff;
             box-sizing: border-box;
         }
-        .hsr-input:focus, .hsr-select:focus {
+        .hsr-input:focus {
             outline: none;
             border-color: var(--google-blue);
             box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
         }
+
+        /* Multi-Select Dependent Dropdown */
+        .ms-wrap { position: relative; width: 100%; }
+        .ms-trigger {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            background: #fff;
+            font-size: 13.5px;
+            font-family: inherit;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            text-align: left;
+        }
+        .ms-trigger:hover { border-color: #aecbfa; }
+        .ms-trigger.has-val { border-color: var(--google-blue); background: #f8fafd; font-weight: 500; }
+        .ms-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            min-width: 230px;
+            background: #ffffff;
+            border: 1px solid #dadce0;
+            border-radius: 10px;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.14);
+            z-index: 500;
+            display: none;
+            overflow: hidden;
+        }
+        .ms-menu.open { display: block; }
+        .ms-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e8eaed;
+            font-size: 12px;
+        }
+        .ms-actions button {
+            border: none;
+            background: none;
+            color: var(--google-blue);
+            font-weight: 600;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+        .ms-list {
+            max-height: 240px;
+            overflow-y: auto;
+            padding: 6px;
+        }
+        .ms-opt {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            color: var(--text-primary);
+        }
+        .ms-opt:hover { background: #f1f3f4; }
+        .ms-opt input { width: auto; margin: 0; cursor: pointer; }
+
         .hsr-results-meta {
             display: flex;
             justify-content: space-between;
@@ -79,67 +150,135 @@
             flex-wrap: wrap;
             gap: 10px;
         }
-        .hsr-table-card {
+
+        /* Anti-Copy Protection on Results & Modal */
+        .hsr-protected {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* Responsive Version-Grouped Cards */
+        .hsr-cards-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .hsr-item-card {
             background: #ffffff;
             border: 1px solid #dadce0;
             border-radius: 12px;
             overflow: hidden;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
         }
-        .hsr-table-wrap {
-            overflow-x: auto;
-        }
-        .hsr-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13.5px;
-        }
-        .hsr-table th {
+        .hsr-item-head {
             background: #f8f9fa;
-            color: var(--text-secondary);
-            font-weight: 600;
-            text-align: left;
-            padding: 12px 14px;
-            border-bottom: 1px solid #dadce0;
-            white-space: nowrap;
+            border-bottom: 1px solid #e8eaed;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
         }
-        .hsr-table td {
-            padding: 13px 14px;
-            border-bottom: 1px solid #f1f3f4;
-            vertical-align: top;
-            color: var(--text-primary);
-            line-height: 1.45;
-        }
-        .hsr-table tr:hover td {
-            background: #f8fafd;
+        .hsr-item-head-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
         }
         .hsr-code-pill {
             display: inline-block;
             background: #e8f0fe;
             color: #1967d2;
             font-weight: 700;
-            padding: 3px 8px;
+            padding: 3px 10px;
             border-radius: 6px;
-            font-size: 12.5px;
-            white-space: nowrap;
+            font-size: 13px;
+        }
+        .hsr-meta-chip {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: #ffffff;
+            border: 1px solid #dadce0;
+            padding: 2px 9px;
+            border-radius: 12px;
+        }
+        .hsr-version-row {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f1f3f4;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 14px;
+            align-items: start;
+        }
+        .hsr-version-row:last-child { border-bottom: none; }
+        .hsr-version-row.is-latest { background: #ffffff; }
+        .hsr-version-row.is-older {
+            background: #fafbfc;
+            border-left: 3px solid #dadce0;
+        }
+        .hsr-ver-badges {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
         }
         .hsr-source-pill {
-            display: inline-block;
-            background: #e6f4ea;
-            color: #137333;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             font-weight: 600;
-            padding: 2px 8px;
+            padding: 2px 9px;
             border-radius: 12px;
             font-size: 11.5px;
-            white-space: nowrap;
         }
-        .hsr-rate-val {
-            font-weight: 700;
+        .hsr-source-pill.latest { background: #e6f4ea; color: #137333; }
+        .hsr-source-pill.older { background: #f1f3f4; color: #5f6368; }
+        .hsr-desc-text {
+            font-size: 13.5px;
+            color: var(--text-primary);
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        .hsr-rates-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .hsr-rate-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #f8fafd;
+            border: 1px solid #d2e3fc;
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 12px;
+        }
+        .hsr-rate-chip.primary {
+            background: #e6f4ea;
+            border-color: #ceead6;
             color: #137333;
-            white-space: nowrap;
+            font-weight: 700;
+            font-size: 13px;
         }
+        .hsr-rate-chip .lbl { color: var(--text-secondary); font-weight: 500; }
+        .hsr-rate-chip .val { color: var(--text-primary); font-weight: 700; }
+        .hsr-rate-chip.primary .val { color: #137333; }
+
+        mark.hsr-hl {
+            background: #fff176;
+            color: #1f1f1f;
+            padding: 0 2px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+
         .hsr-btn-sm {
-            padding: 6px 10px;
+            padding: 7px 12px;
             border-radius: 6px;
             border: 1px solid #dadce0;
             background: #fff;
@@ -152,16 +291,13 @@
             gap: 4px;
             white-space: nowrap;
         }
-        .hsr-btn-sm:hover {
-            background: #e8f0fe;
-            border-color: #aecbfa;
-        }
+        .hsr-btn-sm:hover { background: #e8f0fe; border-color: #aecbfa; }
         .hsr-pagination {
             display: flex;
             justify-content: center;
             align-items: center;
             gap: 12px;
-            margin-top: 20px;
+            margin-top: 22px;
         }
         .hsr-modal-backdrop {
             position: fixed;
@@ -182,8 +318,9 @@
             padding: 24px;
             box-shadow: 0 12px 32px rgba(0,0,0,0.2);
         }
-        @media (max-width: 820px) {
+        @media (max-width: 860px) {
             .hsr-filter-bar { grid-template-columns: 1fr; }
+            .hsr-version-row { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -225,52 +362,57 @@
 
     <section class="hsr-hero">
         <h1>Haryana Schedule of Rates (HSR) Viewer</h1>
-        <p>Search official HSR 2021 items and amendments by item code, keyword, or chapter. Sign in to CivilMate Portal to unlock Labour, Material &amp; Machinery rate breakups.</p>
+        <p>Search HSR 2021 and latest Amendments (`AMEND_YYYYMMDD`) with multi-select dependent filters, side-by-side version comparison, and all non-zero rates.</p>
     </section>
 
     <main class="hsr-main">
         <div class="hsr-filter-bar">
-            <input type="text" id="hsrQuery" class="hsr-input" placeholder="Search by Item No. (e.g. 6.1) or keyword (e.g. excavation, concrete, brick)..." onkeydown="if(event.key==='Enter') runHsrSearch(1)">
-            <select id="hsrChapter" class="hsr-select" onchange="runHsrSearch(1)">
-                <option value="">All Chapters</option>
-            </select>
-            <select id="hsrSource" class="hsr-select" onchange="runHsrSearch(1)">
-                <option value="">All Sources</option>
-                <option value="HSR 2021">HSR 2021</option>
-                <option value="AMEND">Amendments</option>
-            </select>
-            <button type="button" class="btn btn-primary" onclick="runHsrSearch(1)" style="padding: 10px 22px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
+            <input type="text" id="hsrQuery" class="hsr-input" placeholder="Search Item No. (e.g. 6.1) or keywords (e.g. brick cement)..." onkeydown="if(event.key==='Enter') runHsrSearch(1)">
+
+            <!-- Multi-Select Chapters Dropdown -->
+            <div class="ms-wrap" id="msChapters">
+                <button type="button" class="ms-trigger" onclick="toggleMsMenu('msChapters', event)">
+                    <span id="msChaptersLabel">All Chapters</span>
+                    <span class="material-icons" style="font-size:18px;">expand_more</span>
+                </button>
+                <div class="ms-menu" id="msChaptersMenu">
+                    <div class="ms-actions">
+                        <button type="button" onclick="clearMultiFilter('chapters')">Clear</button>
+                        <span id="msChaptersCount" style="color:var(--text-secondary);"></span>
+                    </div>
+                    <div class="ms-list" id="msChaptersList"></div>
+                </div>
+            </div>
+
+            <!-- Multi-Select Sources Dropdown (Dependent on Chapters) -->
+            <div class="ms-wrap" id="msSources">
+                <button type="button" class="ms-trigger" onclick="toggleMsMenu('msSources', event)">
+                    <span id="msSourcesLabel">All Sources</span>
+                    <span class="material-icons" style="font-size:18px;">expand_more</span>
+                </button>
+                <div class="ms-menu" id="msSourcesMenu">
+                    <div class="ms-actions">
+                        <button type="button" onclick="clearMultiFilter('sources')">Clear</button>
+                        <span id="msSourcesCount" style="color:var(--text-secondary);"></span>
+                    </div>
+                    <div class="ms-list" id="msSourcesList"></div>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" onclick="runHsrSearch(1)" style="padding: 10px 22px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
                 <span class="material-icons" style="font-size: 18px;">search</span> Search
             </button>
         </div>
 
         <div class="hsr-results-meta">
-            <span id="hsrStatusText">Enter at least 2 characters or select a Chapter to browse HSR items.</span>
+            <span id="hsrStatusText">Enter at least 2 characters or select Chapter/Source filters to view HSR items.</span>
             <span id="hsrAuthHint" style="font-size: 12.5px;"></span>
         </div>
 
-        <div class="hsr-table-card">
-            <div class="hsr-table-wrap">
-                <table class="hsr-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 110px;">Item No.</th>
-                            <th style="width: 115px;">Source</th>
-                            <th>Description</th>
-                            <th style="width: 85px;">Unit</th>
-                            <th style="width: 110px;">Base Rate</th>
-                            <th style="width: 140px; text-align: right;">Breakup / Copy</th>
-                        </tr>
-                    </thead>
-                    <tbody id="hsrTableBody">
-                        <tr>
-                            <td colspan="6" style="text-align: center; padding: 36px 16px; color: var(--text-secondary);">
-                                <span class="material-icons" style="font-size: 36px; color: #9aa0a6; display: block; margin-bottom: 8px;">manage_search</span>
-                                Search by keyword, Item No., or pick a Chapter above to view HSR rates.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+        <div id="hsrResultsArea" class="hsr-cards-stack hsr-protected">
+            <div class="hsr-item-card" style="text-align:center; padding:40px 16px; color:var(--text-secondary);">
+                <span class="material-icons" style="font-size:38px; color:#9aa0a6; display:block; margin-bottom:8px;">manage_search</span>
+                Search by keyword, Item No., or select multi-select Chapters &amp; Sources above.
             </div>
         </div>
 
@@ -281,8 +423,8 @@
         </div>
     </main>
 
-    <!-- Rate Breakup Modal -->
-    <div id="breakupModal" class="hsr-modal-backdrop" onclick="if(event.target===this) closeBreakupModal()">
+    <!-- Rate Breakup Modal (Protected) -->
+    <div id="breakupModal" class="hsr-modal-backdrop hsr-protected" onclick="if(event.target===this) closeBreakupModal()">
         <div class="hsr-modal">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                 <h3 style="margin: 0; font-family: 'Google Sans', sans-serif;" id="bmTitle">Rate Breakup</h3>
@@ -310,6 +452,10 @@
         let currentPage = 1;
         let totalPages = 1;
         let currentSession = null;
+        let selectedChapters = [];
+        let selectedSources = [];
+        let availableChapters = Array.from({length: 40}, (_, i) => String(i + 1));
+        let availableSources = ['HSR 2021'];
 
         function getSbClient() {
             if (sbClient) return sbClient;
@@ -322,22 +468,127 @@
         }
 
         function escapeHtml(str) {
-            if (!str) return '';
+            if (str === null || str === undefined) return '';
             return String(str)
                 .replace(/&/g, "&amp;").replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
-        // Populate Chapters 1-40
-        (function initChapters() {
-            const sel = document.getElementById('hsrChapter');
-            for (let i = 1; i <= 40; i++) {
-                const opt = document.createElement('option');
-                opt.value = String(i);
-                opt.textContent = `Chapter ${i}`;
-                sel.appendChild(opt);
+        function highlightText(rawText, query) {
+            const safe = escapeHtml(rawText || '');
+            const q = (query || '').trim();
+            if (q.length < 2) return safe;
+            const tokens = Array.from(new Set(q.split(/\s+/).filter(t => t.length >= 2)));
+            if (!tokens.length) return safe;
+            const pattern = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            return safe.replace(new RegExp(`(${pattern})`, 'gi'), '<mark class="hsr-hl">$1</mark>');
+        }
+
+        function isNonZeroValue(val) {
+            if (val === null || val === undefined) return false;
+            const s = String(val).trim();
+            if (!s || s === '-' || s === 'null' || s === 'undefined') return false;
+            const num = Number(s.replace(/[^0-9.-]/g, ''));
+            if (!isNaN(num) && s.match(/^[\d.,\s-]+$/) && num === 0) return false;
+            return true;
+        }
+
+        function formatRateVal(val) {
+            const s = String(val).trim();
+            const n = Number(s.replace(/,/g, ''));
+            if (!isNaN(n) && s.match(/^[\d.,-]+$/)) {
+                return '&#8377; ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
-        })();
+            return escapeHtml(s);
+        }
+
+        function toggleMsMenu(id, ev) {
+            if (ev) ev.stopPropagation();
+            const menu = document.getElementById(id + 'Menu');
+            const isOpen = menu.classList.contains('open');
+            document.querySelectorAll('.ms-menu').forEach(m => m.classList.remove('open'));
+            if (!isOpen) menu.classList.add('open');
+        }
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.ms-wrap')) {
+                document.querySelectorAll('.ms-menu').forEach(m => m.classList.remove('open'));
+            }
+        });
+
+        function renderMultiSelects() {
+            const chList = document.getElementById('msChaptersList');
+            const srcList = document.getElementById('msSourcesList');
+            if (chList) {
+                chList.innerHTML = availableChapters.map(ch => `
+                    <label class="ms-opt">
+                        <input type="checkbox" value="${escapeHtml(ch)}" ${selectedChapters.includes(ch) ? 'checked' : ''} onchange="onFilterToggle('chapters', this)">
+                        <span>Chapter ${escapeHtml(ch)}</span>
+                    </label>
+                `).join('') || '<div style="padding:10px; font-size:12px; color:var(--text-secondary);">No chapters</div>';
+            }
+            if (srcList) {
+                srcList.innerHTML = availableSources.map(src => `
+                    <label class="ms-opt">
+                        <input type="checkbox" value="${escapeHtml(src)}" ${selectedSources.includes(src) ? 'checked' : ''} onchange="onFilterToggle('sources', this)">
+                        <span>${escapeHtml(src)}</span>
+                    </label>
+                `).join('') || '<div style="padding:10px; font-size:12px; color:var(--text-secondary);">No sources</div>';
+            }
+
+            const chTrig = document.querySelector('#msChapters .ms-trigger');
+            const srcTrig = document.querySelector('#msSources .ms-trigger');
+            document.getElementById('msChaptersLabel').textContent = selectedChapters.length ? `Chapters (${selectedChapters.length})` : 'All Chapters';
+            document.getElementById('msSourcesLabel').textContent = selectedSources.length ? `Sources (${selectedSources.length})` : 'All Sources';
+            document.getElementById('msChaptersCount').textContent = `${availableChapters.length} available`;
+            document.getElementById('msSourcesCount').textContent = `${availableSources.length} available`;
+            chTrig.classList.toggle('has-val', selectedChapters.length > 0);
+            srcTrig.classList.toggle('has-val', selectedSources.length > 0);
+        }
+
+        async function refreshDependentFilters() {
+            const client = getSbClient();
+            if (!client) { renderMultiSelects(); return; }
+            try {
+                const { data, error } = await client.rpc('get_hsr_filter_options', {
+                    p_chapters: selectedChapters.length ? selectedChapters : null,
+                    p_sources: selectedSources.length ? selectedSources : null
+                });
+                if (!error && data) {
+                    if (Array.isArray(data.chapters) && data.chapters.length) {
+                        availableChapters = data.chapters;
+                        selectedChapters = selectedChapters.filter(c => availableChapters.includes(c));
+                    }
+                    if (Array.isArray(data.sources) && data.sources.length) {
+                        availableSources = data.sources;
+                        selectedSources = selectedSources.filter(s => availableSources.includes(s));
+                    }
+                }
+            } catch (_) {}
+            renderMultiSelects();
+        }
+
+        async function onFilterToggle(kind, checkbox) {
+            const val = checkbox.value;
+            const arr = kind === 'chapters' ? selectedChapters : selectedSources;
+            if (checkbox.checked && !arr.includes(val)) arr.push(val);
+            if (!checkbox.checked) {
+                const idx = arr.indexOf(val);
+                if (idx >= 0) arr.splice(idx, 1);
+            }
+            await refreshDependentFilters();
+            if (selectedChapters.length || selectedSources.length || (document.getElementById('hsrQuery').value || '').trim().length >= 2) {
+                runHsrSearch(1);
+            }
+        }
+
+        async function clearMultiFilter(kind) {
+            if (kind === 'chapters') selectedChapters = [];
+            else selectedSources = [];
+            await refreshDependentFilters();
+            if (selectedChapters.length || selectedSources.length || (document.getElementById('hsrQuery').value || '').trim().length >= 2) {
+                runHsrSearch(1);
+            }
+        }
 
         async function checkAuthBadge() {
             const client = getSbClient();
@@ -347,82 +598,151 @@
                 const { data: { session } } = await client.auth.getSession();
                 currentSession = session;
                 if (session && session.user) {
-                    hint.innerHTML = `<span style="color:#137333; font-weight:600;">Signed in (${escapeHtml(session.user.email)})</span> &bull; Full rate breakup unlocked`;
+                    hint.innerHTML = `<span style="color:#137333; font-weight:600;">Signed in (${escapeHtml(session.user.email)})</span> &bull; Breakup unlocked`;
                 } else {
                     hint.innerHTML = `<a href="portal.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to unlock Labour/Material/Machinery breakup`;
                 }
             } catch (_) {}
         }
 
+        function buildRateChips(row) {
+            const fields = [
+                { key: 'rate', label: 'Base Rate', primary: true },
+                { key: 'through_rate', label: 'Through Rate', primary: !isNonZeroValue(row.rate) },
+                { key: 'carriage_cost', label: 'Carriage' },
+                { key: 'addl_lead_cost', label: 'Addl. Lead' },
+                { key: 'premium_pct', label: 'Premium %' },
+                { key: 'factor_instr', label: 'Govt. Factor' },
+                { key: 'km_1', label: '1 km' },
+                { key: 'km_2', label: '2 km' },
+                { key: 'km_3', label: '3 km' },
+                { key: 'km_4', label: '4 km' },
+                { key: 'km_5', label: '5 km' },
+                { key: 'km_5_10', label: '5-10 km' },
+                { key: 'km_10_20', label: '10-20 km' },
+                { key: 'km_beyond_20', label: '>20 km' }
+            ];
+            return fields
+                .filter(f => isNonZeroValue(row[f.key]))
+                .map(f => `<span class="hsr-rate-chip ${f.primary ? 'primary' : ''}"><span class="lbl">${f.label}:</span> <span class="val">${f.key === 'factor_instr' || f.key === 'premium_pct' ? escapeHtml(row[f.key]) : formatRateVal(row[f.key])}</span></span>`)
+                .join('');
+        }
+
         async function runHsrSearch(page = 1) {
             currentPage = Math.max(1, page);
             const q = (document.getElementById('hsrQuery').value || '').trim();
-            const ch = document.getElementById('hsrChapter').value;
-            const src = document.getElementById('hsrSource').value;
-            const tbody = document.getElementById('hsrTableBody');
+            const area = document.getElementById('hsrResultsArea');
             const status = document.getElementById('hsrStatusText');
             const pag = document.getElementById('hsrPagination');
 
-            if (q.length < 2 && !ch && !src) {
-                status.textContent = 'Enter at least 2 characters or select a Chapter/Source.';
+            if (q.length < 2 && selectedChapters.length === 0 && selectedSources.length === 0) {
+                status.textContent = 'Enter at least 2 characters or select Chapter/Source filters.';
                 pag.style.display = 'none';
                 return;
             }
 
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-secondary);">Searching HSR schedule...</td></tr>';
+            area.innerHTML = '<div class="hsr-item-card" style="text-align:center; padding:32px; color:var(--text-secondary);">Searching HSR schedule...</div>';
             const client = getSbClient();
-            if (!client) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:#c5221f;">Service unavailable. Please refresh.</td></tr>';
-                return;
-            }
+            if (!client) return;
 
             try {
-                const { data, error } = await client.rpc('search_hsr_public', {
+                let rows = null;
+                let totalGroups = 0;
+
+                const v2 = await client.rpc('search_hsr_public_v2', {
                     p_query: q,
-                    p_chapter: ch,
-                    p_source: src,
+                    p_chapters: selectedChapters.length ? selectedChapters : null,
+                    p_sources: selectedSources.length ? selectedSources : null,
                     p_page: currentPage
                 });
 
-                if (error) throw error;
+                if (!v2.error && Array.isArray(v2.data)) {
+                    rows = v2.data;
+                    totalGroups = rows.length ? Number(rows[0].total_groups || 0) : 0;
+                } else {
+                    // Fallback to v1 RPC if v2 SQL hasn't been executed yet
+                    const v1 = await client.rpc('search_hsr_public', {
+                        p_query: q,
+                        p_chapter: selectedChapters[0] || '',
+                        p_source: selectedSources[0] || '',
+                        p_page: currentPage
+                    });
+                    if (v1.error) throw v1.error;
+                    rows = v1.data || [];
+                    totalGroups = rows.length ? Number(rows[0].total_count || rows.length) : 0;
+                }
 
-                if (!data || data.length === 0) {
+                if (!rows || rows.length === 0) {
                     status.textContent = 'No matching HSR items found.';
                     pag.style.display = 'none';
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:32px; color:var(--text-secondary);">No items matched your search. Try another keyword or chapter.</td></tr>';
+                    area.innerHTML = '<div class="hsr-item-card" style="text-align:center; padding:32px; color:var(--text-secondary);">No items matched your filters. Try adjusting Chapters, Sources, or keywords.</div>';
                     return;
                 }
 
-                const total = Number(data[0].total_count || data.length);
-                totalPages = Math.max(1, Math.ceil(total / 25));
-                status.textContent = `Showing ${data.length} of ${total} matching HSR items`;
+                // Group rows by item_no (already ordered latest AMEND_YYYYMMDD first, HSR 2021 last)
+                const groups = new Map();
+                rows.forEach(r => {
+                    if (!groups.has(r.item_no)) groups.set(r.item_no, []);
+                    groups.get(r.item_no).push(r);
+                });
+
+                totalPages = Math.max(1, Math.ceil(totalGroups / 25));
+                status.textContent = `Showing ${groups.size} item codes (${totalGroups} total matching items)`;
                 document.getElementById('hsrPageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
                 document.getElementById('btnPrevPage').disabled = (currentPage <= 1);
                 document.getElementById('btnNextPage').disabled = (currentPage >= totalPages);
-                pag.style.display = total > 25 ? 'flex' : 'none';
+                pag.style.display = totalGroups > 25 ? 'flex' : 'none';
 
-                tbody.innerHTML = '';
-                data.forEach(item => {
-                    const rate = Number(item.rate) > 0 ? Number(item.rate) : Number(item.through_rate || 0);
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td><span class="hsr-code-pill">${escapeHtml(item.item_no)}</span><div style="font-size:11px; color:var(--text-secondary); margin-top:4px;">Ch. ${escapeHtml(item.chapter || '-')}</div></td>
-                        <td><span class="hsr-source-pill">${escapeHtml(item.source || 'HSR 2021')}</span></td>
-                        <td>${escapeHtml(item.description || '')}</td>
-                        <td style="white-space:nowrap;">${escapeHtml(item.unit || '-')}</td>
-                        <td class="hsr-rate-val">&#8377; ${rate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        <td style="text-align: right;">
-                            <button type="button" class="hsr-btn-sm" onclick="viewBreakup('${escapeHtml(item.item_no)}', '${escapeHtml(item.source || 'HSR 2021')}')">
-                                <span class="material-icons" style="font-size:14px;">analytics</span> Breakup
-                            </button>
-                        </td>
+                area.innerHTML = '';
+                groups.forEach((versions, itemNo) => {
+                    const first = versions[0];
+                    const card = document.createElement('div');
+                    card.className = 'hsr-item-card';
+
+                    const versionsHtml = versions.map((v, idx) => {
+                        const isLatest = (idx === 0);
+                        const rateChips = buildRateChips(v);
+                        return `
+                            <div class="hsr-version-row ${isLatest ? 'is-latest' : 'is-older'}">
+                                <div>
+                                    <div class="hsr-ver-badges">
+                                        <span class="hsr-source-pill ${isLatest ? 'latest' : 'older'}">
+                                            ${isLatest && versions.length > 1 ? '&#9733; Latest &bull; ' : ''}${highlightText(v.source || 'HSR 2021', q)}
+                                        </span>
+                                        ${!isLatest ? '<span style="font-size:11px; color:var(--text-secondary);">Previous / Base Version</span>' : ''}
+                                        ${isNonZeroValue(v.premium_date) ? `<span style="font-size:11px; color:var(--text-secondary);">Date: ${escapeHtml(v.premium_date)}</span>` : ''}
+                                    </div>
+                                    <div class="hsr-desc-text">${highlightText(v.description || '', q)}</div>
+                                    <div class="hsr-rates-wrap">
+                                        ${rateChips || '<span class="hsr-meta-chip">Refer Breakup / Notes</span>'}
+                                    </div>
+                                </div>
+                                <div style="display:flex; align-items:flex-start;">
+                                    <button type="button" class="hsr-btn-sm" onclick="viewBreakup('${escapeHtml(itemNo)}', '${escapeHtml(v.source || 'HSR 2021')}')">
+                                        <span class="material-icons" style="font-size:14px;">analytics</span> Breakup
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    card.innerHTML = `
+                        <div class="hsr-item-head">
+                            <div class="hsr-item-head-left">
+                                <span class="hsr-code-pill">${highlightText(itemNo, q)}</span>
+                                <span class="hsr-meta-chip">Chapter ${escapeHtml(first.chapter || '-')}</span>
+                                <span class="hsr-meta-chip">Unit: ${escapeHtml(first.unit || '-')}</span>
+                            </div>
+                            <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">${versions.length} ${versions.length === 1 ? 'source' : 'sources (Latest on top)'}</span>
+                        </div>
+                        ${versionsHtml}
                     `;
-                    tbody.appendChild(tr);
+                    area.appendChild(card);
                 });
             } catch (err) {
                 console.warn('HSR search notice:', err);
                 status.textContent = 'HSR search could not complete.';
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-secondary);">HSR viewer is being initialized. Please try again shortly or use the Google Sheets&trade; Add-On.</td></tr>';
+                area.innerHTML = '<div class="hsr-item-card" style="text-align:center; padding:28px; color:var(--text-secondary);">Please run the latest HSR SQL update or try again shortly.</div>';
             }
         }
 
@@ -461,25 +781,29 @@
                     body.innerHTML = '<p>No component breakup available for this item.</p>';
                     return;
                 }
+                const cards = [
+                    { lbl: 'Labour', val: Number(row.labour || 0), color: '#1a73e8' },
+                    { lbl: 'Material', val: Number(row.material || 0), color: '#137333' },
+                    { lbl: 'Machinery', val: Number(row.machinery || 0), color: '#b06000' }
+                ].filter(c => c.val > 0);
+
+                if (!cards.length) {
+                    body.innerHTML = '<p>All component breakup values are 0 for this item.</p>';
+                    return;
+                }
+
                 body.innerHTML = `
-                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; text-align:center;">
-                        <div style="background:#f8f9fa; padding:12px; border-radius:8px; border:1px solid #dadce0;">
-                            <div style="font-size:11.5px; color:var(--text-secondary);">Labour</div>
-                            <div style="font-size:16px; font-weight:700; color:#1a73e8; margin-top:4px;">&#8377; ${Number(row.labour || 0).toFixed(2)}</div>
-                        </div>
-                        <div style="background:#f8f9fa; padding:12px; border-radius:8px; border:1px solid #dadce0;">
-                            <div style="font-size:11.5px; color:var(--text-secondary);">Material</div>
-                            <div style="font-size:16px; font-weight:700; color:#137333; margin-top:4px;">&#8377; ${Number(row.material || 0).toFixed(2)}</div>
-                        </div>
-                        <div style="background:#f8f9fa; padding:12px; border-radius:8px; border:1px solid #dadce0;">
-                            <div style="font-size:11.5px; color:var(--text-secondary);">Machinery</div>
-                            <div style="font-size:16px; font-weight:700; color:#b06000; margin-top:4px;">&#8377; ${Number(row.machinery || 0).toFixed(2)}</div>
-                        </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; margin:12px 0; text-align:center;">
+                        ${cards.map(c => `
+                            <div style="background:#f8f9fa; padding:12px; border-radius:8px; border:1px solid #dadce0;">
+                                <div style="font-size:11.5px; color:var(--text-secondary);">${c.lbl}</div>
+                                <div style="font-size:16px; font-weight:700; color:${c.color}; margin-top:4px;">&#8377; ${c.val.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+                            </div>
+                        `).join('')}
                     </div>
-                    <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:0;">Tip: Use the CivilMate Google Sheets&trade; Add-On to insert <strong>${escapeHtml(itemNo)}</strong> directly into your estimate.</p>
                 `;
             } catch (err) {
-                body.innerHTML = `<p style="color:#c5221f;">${escapeHtml(err.message || 'Authorized Portal access required to view rate breakup.')}</p>`;
+                body.innerHTML = `<p style="color:#c5221f;">${escapeHtml(err.message || 'Authorized Portal access required.')}</p>`;
             }
         }
 
@@ -487,7 +811,27 @@
             document.getElementById('breakupModal').classList.remove('active');
         }
 
-        document.addEventListener('DOMContentLoaded', checkAuthBadge);
+        // Anti-Copy Friction on protected rate containers
+        ['hsrResultsArea', 'breakupModal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            ['contextmenu', 'copy', 'cut', 'dragstart'].forEach(evt => {
+                el.addEventListener(evt, e => e.preventDefault());
+            });
+        });
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'u', 's'].includes(e.key.toLowerCase())) {
+                const activeTag = (document.activeElement && document.activeElement.tagName) || '';
+                if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+                    e.preventDefault();
+                }
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuthBadge();
+            refreshDependentFilters();
+        });
     </script>
 </body>
 </html>
