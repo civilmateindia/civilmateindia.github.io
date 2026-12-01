@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -1247,7 +1247,6 @@
             </div>
             <a href="hsr-rates.html">HSR Rates</a>
             <a href="documents.html">Documents</a>
-            <a href="live-tenders.html">Live Tenders</a>
             <a href="faq.html">FAQ</a>
             <!-- Active Portal Navigation Link -->
             <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
@@ -1513,9 +1512,6 @@
                     </a>
                     <a href="letter.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
                         <span class="material-icons">description</span> Letter Builder
-                    </a>
-                    <a href="live-tenders.html" target="_blank" rel="noopener noreferrer" class="app-nav-item">
-                        <span class="material-icons">gavel</span> Live Tenders
                     </a>
                 </div>
 
@@ -4501,7 +4497,7 @@
                         let rateType = '';
 
                         if (type === 'HSR') {
-                            const itemMatch = description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);
+                            const itemMatch = description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-â€“â€”:]/i);
                             if (itemMatch) itemNo = itemMatch[1].trim();
                             const rateMatch = description.match(/HSR\s*Rate\s*\(\s*Rs\.?\s*\)\s*[\d\.,]+\s+([\s\S]*)/i);
                             if (rateMatch) rateType = rateMatch[1].trim();
@@ -4612,7 +4608,7 @@
             for (let item of extractedItems) {
                 if (item.type === 'HSR') {
                     if (!item.itemNo) {
-                        const itemMatch = item.description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);
+                        const itemMatch = item.description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-â€“â€”:]/i);
                         if (itemMatch) {
                             item.itemNo = itemMatch[1].trim();
                             if (/^(1|2)\.([A-Za-z].*)$/.test(item.itemNo)) {
@@ -4624,7 +4620,7 @@
                     if (rateMatch) {
                         item.rateType = rateMatch[1].trim().replace(/\n/g, ' ').replace(/\s+/g, ' ');
                     }
-                    item.description = item.description.replace(/^(?:HSR Item\s*)?[A-Za-z0-9\._]+\s*[-–—:]\s*/i, '');
+                    item.description = item.description.replace(/^(?:HSR Item\s*)?[A-Za-z0-9\._]+\s*[-â€“â€”:]\s*/i, '');
                     item.description = item.description.replace(/\s*HSR\s*Rate\s*\(\s*Rs\.?\s*\)\s*[\d\.,]+\s+[\s\S]*$/i, '');
                 }
                 if (item.description) {
