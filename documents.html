@@ -18,6 +18,7 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="app-config.js"></script>
     <script src="nav.js"></script>
     <style>
         .doc-hero {
@@ -265,29 +266,17 @@
     </footer>
 
     <script>
-        const SUPABASE_CONFIG = {
-            url: "https://qizuppfogzugazpvvaxg.supabase.co",
-            anonKey: "sb_publishable_rWs1g0hoacGIjeorJCfNqw__B_ztAUG"
-        };
         const ADMIN_EMAIL = 'civilmateindia@gmail.com';
-        let sbClient = null;
         let currentSession = null;
 
         function getSbClient() {
-            if (sbClient) return sbClient;
-            if (window.supabase && typeof window.supabase.createClient === 'function') {
-                sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
-                    auth: { persistSession: true, detectSessionInUrl: false }
-                });
-            }
-            return sbClient;
+            return typeof window.getCivilMateClient === 'function'
+                ? window.getCivilMateClient({ persistSession: true, detectSessionInUrl: false })
+                : null;
         }
 
         function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            return typeof window.civilmateEscapeHtml === 'function' ? window.civilmateEscapeHtml(str) : String(str || '');
         }
 
         let docCategories = ['PWD Circulars', 'HEWP Guidelines', 'IS Codes', 'Rate Amendments', 'Forms & Formats'];

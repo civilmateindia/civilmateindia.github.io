@@ -15,8 +15,9 @@
     <!-- Core Style -->
     <link rel="stylesheet" href="style.css">
 
-    <!-- CivilMate Cloud Client -->
+    <!-- CivilMate Cloud Client & Shared Config -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="app-config.js"></script>
     <!-- Universal Mobile Navigation -->
     <script src="nav.js"></script>
     <!-- PDF.js Client Library for Cloud PDF Extraction -->
@@ -2394,12 +2395,6 @@
 
     <!-- ================= JAVASCRIPT & CLOUD WORKSPACE LOGIC ================= -->
     <script>
-        const SUPABASE_CONFIG = {
-            url: "https://qizuppfogzugazpvvaxg.supabase.co",
-            anonKey: "sb_publishable_rWs1g0hoacGIjeorJCfNqw__B_ztAUG"
-        };
-
-        let sbClient = null;
         let currentUser = null;
         let currentProfile = null;
         let authMode = 'login'; // 'login' or 'signup'
@@ -2408,21 +2403,9 @@
         let currentViewPayload = null;
 
         function getSbClient() {
-            if (sbClient) return sbClient;
-            if (window.supabase && typeof window.supabase.createClient === 'function') {
-                try {
-                    sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
-                        auth: {
-                            persistSession: true,
-                            autoRefreshToken: true,
-                            detectSessionInUrl: true
-                        }
-                    });
-                } catch (e) {
-                    console.error("Supabase client init error:", e);
-                }
-            }
-            return sbClient;
+            return typeof window.getCivilMateClient === 'function'
+                ? window.getCivilMateClient({ persistSession: true, autoRefreshToken: true, detectSessionInUrl: true })
+                : null;
         }
         getSbClient();
 

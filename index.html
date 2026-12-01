@@ -23,10 +23,23 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
-    <!-- CivilMate Cloud Client -->
+    <!-- CivilMate Cloud Client & Shared Config -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- Universal Mobile Navigation -->
+    <script src="app-config.js"></script>
+    <!-- Universal Mobile Navigation & Chrome -->
     <script src="nav.js"></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "CivilMate",
+      "operatingSystem": "Web, Google Sheets, Chrome, Microsoft Edge",
+      "applicationCategory": "BusinessApplication",
+      "url": "https://civilmateindia.github.io/",
+      "description": "Civil Engineering Estimating, Rebar BBS, IS 1200 Earthwork, Haryana PWD B&R Plinth Area Rough Cost, BoQ PDF Extraction, and HEWP Automation Suite.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+    }
+    </script>
 </head>
 <body>
 
@@ -1199,22 +1212,8 @@
     /*
      * CivilMate Landing Page Controller
      */
-    const SUPABASE_CONFIG = {
-        url: "https://qizuppfogzugazpvvaxg.supabase.co",
-        anonKey: "sb_publishable_rWs1g0hoacGIjeorJCfNqw__B_ztAUG"
-    };
-
-    let sbClient = null;
     function getSbClient() {
-        if (sbClient) return sbClient;
-        if (window.supabase && typeof window.supabase.createClient === 'function') {
-            try {
-                sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-            } catch (e) {
-                console.error("Supabase init error:", e);
-            }
-        }
-        return sbClient;
+        return typeof window.getCivilMateClient === 'function' ? window.getCivilMateClient() : null;
     }
     getSbClient();
 
