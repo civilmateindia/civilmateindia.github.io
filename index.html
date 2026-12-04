@@ -1226,25 +1226,15 @@
             let approvedSeats = 0;
             const maxVacancies = 100;
 
-            let rpcSucceeded = false;
             try {
                 const { data, error } = await client.rpc('get_beta_program_stats');
                 if (!error && data) {
-                    rpcSucceeded = true;
                     const p = data.profiles || data;
                     totalApps = p.total_applications || 0;
                     approvedSeats = p.allocated_seats || 0;
                 }
             } catch (e) {
                 console.warn("RPC stats note:", e);
-            }
-
-            if (!rpcSucceeded) {
-                const { data: profiles } = await client.from('user_profiles').select('status');
-                if (profiles && profiles.length > 0) {
-                    totalApps = profiles.length;
-                    approvedSeats = profiles.filter(p => p.status === 'approved').length;
-                }
             }
 
             const availableSeats = Math.max(0, maxVacancies - approvedSeats);
