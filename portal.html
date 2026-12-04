@@ -4772,8 +4772,8 @@
             const item = list.find(x => x.id === id);
             if (!item) return;
             const title = (item.work_name || item.name || 'Package') + ' (' + (item.doc_type || 'Data') + ')';
-            const subtitle = 'Status: ' + (item.status || 'Ready') + ' &bull; Created: ' + formatKolkataTimestamp(item.created_at);
-            openPayloadModal(title, subtitle, item.details || {});
+            const subtitle = 'Status: ' + (item.status || 'Ready') + ' • Created: ' + formatKolkataTimestamp(item.created_at);
+            openPayloadModal(title, subtitle, item.payload || item.details || {});
         }
 
         let currentModalDisplayItems = [];
