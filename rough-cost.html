@@ -65,8 +65,20 @@
         .seg-toggle { display: inline-flex; background: #e8eaed; border-radius: 8px; padding: 2px; gap: 2px; }
         .seg-toggle button { border: none; background: transparent; padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--subtext); border-radius: 6px; cursor: pointer; transition: 0.15s; }
         .seg-toggle button.on { background: white; color: var(--primary); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
-        .tax-row { display: grid; grid-template-columns: 28px minmax(140px, 1.3fr) 84px 76px 90px minmax(150px, 1.2fr) 34px; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: #f8f9fa; }
-        @media (max-width: 820px) { .tax-row { grid-template-columns: 28px 1fr 1fr; } }
+        .tax-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #f8f9fa; }
+        .tax-card.off { opacity: 0.6; background: #f1f3f4; }
+        .tax-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .tax-letter { background: var(--primary-container); color: var(--primary); font-weight: 700; min-width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; padding: 0 6px; }
+        .tax-pill { border: 1px solid var(--border); background: white; color: var(--text); font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: 0.15s; white-space: nowrap; }
+        .tax-pill:hover { border-color: var(--primary); color: var(--primary); }
+        .tax-pill.plus { background: #e6f4ea; color: #137333; border-color: #ceead6; }
+        .tax-pill.minus { background: #fce8e6; color: #c5221f; border-color: #fad2cf; }
+        .tax-formula-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #dadce0; font-size: 12px; }
+        .tax-chips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+        .f-chip { border: 1px solid #dadce0; background: white; color: var(--subtext); font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 14px; cursor: pointer; transition: 0.15s; }
+        .f-chip:hover { border-color: var(--primary); color: var(--primary); }
+        .f-chip.on { background: var(--primary); color: white; border-color: var(--primary); }
+        .tax-preview { font-weight: 600; color: var(--primary); font-size: 12px; }
         .rc-main input[type=checkbox], .rc-modal input[type=checkbox] { width: auto; transform: scale(1.1); margin: 0; }
         label.ck { flex-direction: row !important; align-items: center; gap: 8px; color: var(--text); cursor: pointer; background: var(--surface); padding: 8px 12px; border-radius: 6px; border: 1px solid transparent; }
         label.ck:hover { border-color: #c2e0ff; background: #e8f0fe; color: var(--primary); }
@@ -94,8 +106,7 @@
         tr.gt td { font-weight: 700; background: #e8f0fe; color: var(--primary); font-size: 13px; }
         tr.grp td { background: #f0f4f9; font-weight: 700; color: var(--text); padding-top: 14px; }
 
-        .tax-row { display: grid; grid-template-columns: 28px minmax(160px, 1.4fr) 90px 100px minmax(160px, 1.2fr) 36px; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: #f8f9fa; }
-        @media (max-width: 780px) { .tax-row { grid-template-columns: 28px 1fr 1fr; } }
+        /* deprecated tax-row placeholder removed */
 
         .wn { background: #fef7e0; color: #b06000; border: 1px solid #fce8b2; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
         .mu { color: var(--subtext); font-size: 12px; }
@@ -170,7 +181,10 @@
                 <span class="material-icons" style="font-size:24px;">domain</span>
                 Rough Cost Estimate (Plinth Area Rates)
             </h1>
-            <span class="norm-pill">As per Haryana PWD B&amp;R Circulars &amp; Norms</span>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <a href="portal.html" id="authPill" class="norm-pill" style="background:#f0f4f9; color:#5f6368; text-decoration:none;">Guest &bull; Sign in to Save</a>
+                <span class="norm-pill">As per Haryana PWD B&amp;R Circulars &amp; Norms</span>
+            </div>
         </div>
         <div class="rc-subbar-row2">
             <div class="live-total-pill" title="Live Grand Total (updates as you type)">
@@ -229,11 +243,14 @@
 
  <div class="box">
   <div class="box-hdr">
-   <h2>Financials &amp; Taxes</h2>
-   <button class="b s sm" id="btnAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button>
+   <h2>Financials &amp; Taxes <span id="taxBaseRef" style="font-weight:500; text-transform:none; color:var(--primary); margin-left:8px;"></span></h2>
+   <div style="display:flex; gap:6px; flex-wrap:wrap;">
+    <button type="button" class="b s sm" id="btnSaveTaxDefaults" title="Save your default taxes &amp; charges to your account"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Tax Defaults</button>
+    <button type="button" class="b s sm" id="btnAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button>
+   </div>
   </div>
   <div id="taxRows"></div>
-  <p class="mu" style="margin: 6px 0 0;">Customize names, +/- sign, %, or which base sum each charge applies to. Blank Contingency % uses the official PWD 4-tier slab.</p>
+  <p class="mu" style="margin: 6px 0 0;">Quickly toggle <b>% / &#8377; L.S.</b> or edit the value inline, or click <b>Edit</b> to customize the formula (<b>A</b>, <b>B</b>, <b>C</b>...). Blank Contingency % uses the official PWD 4-tier slab.</p>
  </div>
 
  <div class="box" style="border-color: var(--primary);"><h2>Final Abstract</h2><div class="sc" id="out"></div></div>
@@ -327,6 +344,76 @@
   <div class="bar" style="justify-content:flex-end; margin:0;">
    <button class="b s" id="btnImportKeepTax">Keep Template Taxes</button>
    <button class="b" id="btnImportUseMyTax">Apply My Default GST</button>
+  </div>
+ </div>
+</div>
+
+<!-- Tax / Charge Formula Builder Modal -->
+<div class="rc-modal-bg" id="taxModal">
+ <div class="rc-modal" style="max-width:560px;">
+  <div class="rc-modal-hdr">
+   <h3 id="taxModalTitle"><span class="material-icons">calculate</span> Edit Tax / Charge Formula</h3>
+   <button class="b s sm" data-close="taxModal">Close</button>
+  </div>
+  <div style="display:grid; gap:12px;">
+   <label>Charge / Tax Name<input type="text" id="tmName" placeholder="e.g. GST, Labour Cess, Rebate"></label>
+   <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; align-items:end;">
+    <div>
+     <div style="font-size:12px; font-weight:500; color:var(--subtext); margin-bottom:4px;">Sign</div>
+     <div class="seg-toggle" id="tmOpToggle" style="width:100%;">
+      <button type="button" class="on" data-tmop="+" style="flex:1;">+ Add</button>
+      <button type="button" data-tmop="-" style="flex:1;">&minus; Less</button>
+     </div>
+    </div>
+    <div>
+     <div style="font-size:12px; font-weight:500; color:var(--subtext); margin-bottom:4px;">Mode</div>
+     <div class="seg-toggle" id="tmModeToggle" style="width:100%;">
+      <button type="button" class="on" data-tmmode="pct" style="flex:1;">%</button>
+      <button type="button" data-tmmode="ls" style="flex:1;">&#8377; L.S.</button>
+     </div>
+    </div>
+    <label id="tmValLabel">Rate (%)<input type="number" step="0.01" id="tmVal" placeholder="e.g. 5.35"></label>
+   </div>
+   <div id="tmFormulaWrap" style="padding:12px; border:1px solid var(--border); border-radius:8px; background:#f8f9fa;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+     <span style="font-size:12px; font-weight:700; color:var(--subtext);">FORMULA EXPRESSION (Click buttons below)</span>
+     <button type="button" class="f-chip" id="tmAllPrevBtn">All Prev</button>
+    </div>
+    <input type="text" id="tmExpr" placeholder="e.g. A + B" style="font-family:monospace; font-weight:700; font-size:14px; margin-bottom:8px;">
+    <div style="margin-bottom:6px; font-size:11px; font-weight:600; color:var(--subtext);">Components:</div>
+    <div class="tax-chips" id="tmVarBtns" style="margin-bottom:8px;"></div>
+    <div style="margin-bottom:6px; font-size:11px; font-weight:600; color:var(--subtext);">Operators:</div>
+    <div class="tax-chips" id="tmOpBtns">
+     <button type="button" class="f-chip" data-tmins=" + ">+</button>
+     <button type="button" class="f-chip" data-tmins=" - ">&minus;</button>
+     <button type="button" class="f-chip" data-tmins=" * ">&times;</button>
+     <button type="button" class="f-chip" data-tmins=" / ">&divide;</button>
+     <button type="button" class="f-chip" data-tmins="(">(</button>
+     <button type="button" class="f-chip" data-tmins=")">)</button>
+     <button type="button" class="f-chip" id="tmBackBtn">&#9003;</button>
+     <button type="button" class="f-chip" id="tmClearBtn">Clear</button>
+    </div>
+   </div>
+   <div id="tmPreview" style="padding:8px 12px; background:#e8f0fe; color:var(--primary); border-radius:6px; font-weight:600; font-size:13px;"></div>
+   <div class="bar" style="justify-content:flex-end; margin:4px 0 0;">
+    <button type="button" class="b s" data-close="taxModal">Cancel</button>
+    <button type="button" class="b" id="tmSaveBtn"><span class="material-icons" style="font-size:16px;">check</span> Save Charge</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- Login Required Modal -->
+<div class="rc-modal-bg" id="loginReqModal">
+ <div class="rc-modal" style="max-width:440px;">
+  <div class="rc-modal-hdr">
+   <h3><span class="material-icons">lock</span> Sign In Required to Save</h3>
+   <button class="b s sm" data-close="loginReqModal">Close</button>
+  </div>
+  <p style="margin-top:0; font-size:13.5px; line-height:1.5;">To save your default taxes &amp; office settings, personal templates, or share to the community, please sign in to your CivilMate account.</p>
+  <div class="bar" style="justify-content:flex-end; margin:12px 0 0;">
+   <button class="b s" data-close="loginReqModal">Cancel</button>
+   <a href="portal.html" class="b" style="text-decoration:none;"><span class="material-icons" style="font-size:16px;">login</span> Sign in via Portal</a>
   </div>
  </div>
 </div>
@@ -750,14 +837,13 @@ const CON=[
 ['Estate E.I. (security / street light) is charged on campus area, and estate services of PHC / CHC on plot area - enter that area as the quantity.','info']];
 const QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system (as per requirement)',0]];
 
-let P={dept:'',circle:'',division:'',subdiv:'',office:'',area:'rural',gst:5.35,psz:'A4',por:'portrait',pmg:12,pfs:9,sig1d:'Junior Engineer (Civil)',sig1n:'',sig2d:'Sub-Divisional Engineer',sig2n:'',sig3d:'Executive Engineer',sig3n:''};
-try { const savedPref = localStorage.getItem('civilmate_par_prefs'); if (savedPref) P = {...P, ...JSON.parse(savedPref)}; } catch(_) {}
+let P={dept:'',circle:'',division:'',subdiv:'',office:'',area:'rural',gst:5.35,charges:null,psz:'A4',por:'portrait',pmg:12,pfs:9,sig1d:'Junior Engineer (Civil)',sig1n:'',sig2d:'Sub-Divisional Engineer',sig2n:'',sig3d:'Executive Engineer',sig3n:''};
 
-const defCharges=()=>[
- {id:'land',on:false,name:'Landscaping',op:'+',pct:1,base:'civil',autoSlab:false},
- {id:'cons',on:false,name:'Consultancy services',op:'+',pct:1,base:'civil',autoSlab:false},
- {id:'gst',on:true,name:'GST',op:'+',pct:P.gst,base:'running',autoSlab:false},
- {id:'cont',on:true,name:'Contingency',op:'+',pct:'',base:'running',autoSlab:true}
+const defCharges=()=> Array.isArray(P.charges)&&P.charges.length ? JSON.parse(JSON.stringify(P.charges)) : [
+ {id:'land',on:false,name:'Landscaping',op:'+',mode:'pct',pct:1,refs:['A'],autoRunning:false,autoSlab:false},
+ {id:'cons',on:false,name:'Consultancy services',op:'+',mode:'pct',pct:1,refs:['A'],autoRunning:false,autoSlab:false},
+ {id:'gst',on:true,name:'GST',op:'+',mode:'pct',pct:P.gst,refs:['A'],autoRunning:true,autoSlab:false},
+ {id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',refs:['A'],autoRunning:true,autoSlab:true}
 ];
 
 const blank=()=>({meta:{work:'',loc:'',tehsil:'',district:'',area:P.area,dept:P.dept,circle:P.circle,division:P.division,subdiv:P.subdiv,office:P.office,date:new Date().toISOString().slice(0,10)},
@@ -768,8 +854,6 @@ const TPL_COMMUNITY_BUILTIN=[
  {id:'comm_phc',name:'Sample PHC Building (4,000 sft)',cat:'Medical',desc:'Primary Health Centre (Rural) with default E.I. & P.H. charges',work:'Construction of Primary Health Centre',dept:'Haryana PWD (B&R)',district:'Karnal',area:'rural',date:'2026-05-01',src:'community',state:(()=>{const s=blank();s.meta.work='Construction of Primary Health Centre';s.meta.dept='Haryana PWD (B&R)';s.meta.district='Karnal';s.items=[it0('med_p')];s.items[0].q=4000;return s;})()}
 ];
 let S=blank();
-const hasAutosave=!!localStorage.getItem('civilmate_par_autosave');
-try { const autoS = localStorage.getItem('civilmate_par_autosave'); if (autoS) S = {...blank(), ...JSON.parse(autoS)}; } catch(_) {}
 
 const f2=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -790,16 +874,36 @@ function extras(){
 }
 
 function migrateCharges(s){
- if(Array.isArray(s.charges)) return;
- const t=s.t||{};
- s.charges=[
-  {id:'land',on:!!t.landOn,name:'Landscaping',op:'+',pct:t.land??1,base:'civil',autoSlab:false},
-  {id:'cons',on:!!t.consOn,name:'Consultancy services',op:'+',pct:t.cons??1,base:'civil',autoSlab:false},
-  {id:'gst',on:true,name:'GST',op:'+',pct:t.gst??P.gst,base:'running',autoSlab:false},
-  {id:'cont',on:true,name:'Contingency',op:'+',pct:t.cont??'',base:'running',autoSlab:true}
- ];
+ if(!Array.isArray(s.charges)){
+  const t=s.t||{};
+  s.charges=[
+   {id:'land',on:!!t.landOn,name:'Landscaping',op:'+',mode:'pct',pct:t.land??1,refs:['civil'],autoRunning:false,autoSlab:false},
+   {id:'cons',on:!!t.consOn,name:'Consultancy services',op:'+',mode:'pct',pct:t.cons??1,refs:['civil'],autoRunning:false,autoSlab:false},
+   {id:'gst',on:true,name:'GST',op:'+',mode:'pct',pct:t.gst??P.gst,refs:['A'],autoRunning:true,autoSlab:false},
+   {id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:t.cont??'',refs:['A'],autoRunning:true,autoSlab:true}
+  ];
+ }
+ s.charges.forEach(ch=>{
+  if(!ch.mode) ch.mode='pct';
+  if(!Array.isArray(ch.refs) && !ch.expr && ch.autoRunning===undefined){
+   if(ch.base==='civil'){ ch.refs=['civil']; ch.autoRunning=false; }
+   else if(ch.base==='sub'){ ch.refs=['A']; ch.autoRunning=false; }
+   else if(ch.base==='ab'){ ch.refs=['civil','A']; ch.autoRunning=false; }
+   else { ch.refs=['A']; ch.autoRunning=true; }
+  }
+ });
 }
 
+function evalTaxExpr(expr, vals){
+ const clean = String(expr||'A').replace(/Civil\s*Cost/gi,'civil').replace(/[^0-9A-Za-z+\-*/().\s]/g,'').trim();
+ if(!clean) return vals.A||0;
+ const replaced = clean.replace(/\b(civil|[A-Z])\b/gi, m => {
+  const k = m.toLowerCase()==='civil' ? 'civil' : m.toUpperCase();
+  return vals[k]!==undefined ? `(${+vals[k]||0})` : '0';
+ });
+ if(/[^0-9+\-*/().\s]/.test(replaced)) return 0;
+ try{ const v = Function('"use strict";return ('+replaced+')')(); return Number.isFinite(v) ? v : 0; }catch(_){ return 0; }
+}
 function calc(){
  const ex=extras(), R=[];
  let civil=0, sub=0;
@@ -832,11 +936,14 @@ function calc(){
   else{const q=(+it.n||0)*(+it.l||1)*(+it.b||1)*(+it.h||1);P(nm,q,it.u,rate,q*rate,1)}
  });
  migrateCharges(S);
- const T=[]; let run=sub; T.push(['Sub-total (B)',sub]);
- let nextCode=67; // 'C'
- const prevLetters=['B'];
- S.charges.forEach(ch=>{
-  if(!ch.on) return;
+ const T=[]; let run=sub;
+ T.push(['Sub-total (A)',sub]);
+ const vals={civil, A:sub};
+ let nextCode=66; // 'B'
+ const activeLetters=['A'];
+ const taxInfo=[];
+ S.charges.forEach((ch,idx)=>{
+  if(!ch.on){ taxInfo[idx]={letter:'',amt:0,expr:''}; return; }
   const letter=String.fromCharCode(nextCode++);
   const mode=ch.mode||'pct';
   const sign=ch.op==='-'?-1:1;
@@ -844,27 +951,32 @@ function calc(){
   if(mode==='ls'){
    const amt=(+ch.pct||0)*sign;
    run+=amt;
-   T.push([`[${letter}] ${verb} ${ch.name} (Lump Sum)`,amt]);
-   prevLetters.push(letter);
+   vals[letter]=amt;
+   T.push([`${letter}. ${verb} ${ch.name} (Lump Sum)`,amt]);
+   activeLetters.push(letter);
+   taxInfo[idx]={letter,amt,expr:'Lump Sum'};
    return;
   }
-  const baseAmt = ch.base==='civil'?civil : ch.base==='sub'?sub : ch.base==='ab'?(civil+sub) : run;
-  const baseExpr = ch.base==='civil'?'A (Building Civil Cost)' : ch.base==='sub'?'B (Sub-total)' : ch.base==='ab'?'A+B' : prevLetters.join('+');
+  const rawExpr = ch.autoRunning ? activeLetters.join(' + ') : (ch.expr || (ch.refs&&ch.refs.length ? ch.refs.map(k=>k==='civil'?'Civil':k).join(' + ') : 'A'));
+  const baseAmt = evalTaxExpr(rawExpr, vals);
+  const exprTxt = /[+\-*/]/.test(rawExpr) ? `(${rawExpr})` : rawExpr;
+  let pc=+ch.pct||0, mn=0, amt=0;
   if(ch.autoSlab && (ch.pct===''||ch.pct==null)){
-   const [pc,mn]=baseAmt<=1e7?[1,0]:baseAmt<=5e7?[.75,1e5]:baseAmt<=2e8?[.5,3.75e5]:[.25,1e6];
-   const amt=Math.max(baseAmt*pc/100,mn)*sign;
-   run+=amt;
-   T.push([`[${letter}] ${verb} ${ch.name} @ ${pc}% on ${baseExpr}`+(mn&&Math.abs(amt)===mn?` (min Rs.${f2(mn)})`:''),amt]);
+   [pc,mn]=baseAmt<=1e7?[1,0]:baseAmt<=5e7?[.75,1e5]:baseAmt<=2e8?[.5,3.75e5]:[.25,1e6];
+   amt=Math.max(baseAmt*pc/100,mn)*sign;
+   T.push([`${letter}. ${verb} ${ch.name} @ ${pc}% on ${exprTxt}`+(mn&&Math.abs(amt)===mn?` (min Rs.${f2(mn)})`:''),amt]);
   } else {
-   const pc=+ch.pct||0;
-   const amt=(baseAmt*pc/100)*sign;
-   run+=amt;
-   T.push([`[${letter}] ${verb} ${ch.name} @ ${pc}% on ${baseExpr}`,amt]);
+   amt=(baseAmt*pc/100)*sign;
+   T.push([`${letter}. ${verb} ${ch.name} @ ${pc}% on ${exprTxt}`,amt]);
   }
-  prevLetters.push(letter);
+  run+=amt;
+  vals[letter]=amt;
+  activeLetters.push(letter);
+  taxInfo[idx]={letter,amt,expr:`${pc}% of ${exprTxt}`};
  });
- T.push([`G. Total (${prevLetters.join('+')})`,run,'gt']); T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);
- return {R,T,ex,grand:run,civil,sub};
+ T.push([`Grand Total (${activeLetters.join(' + ')})`,run,'gt']);
+ T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);
+ return {R,T,ex,grand:run,civil,sub,taxInfo,activeLetters,vals};
 }
 
 function estTable(r){const n=v=>v===''||v==null?'':v;
@@ -877,7 +989,7 @@ function upd(){
  const r=calc();
  $('out').innerHTML=estTable(r);
  $('topTotal').innerHTML=`&#8377; ${f2(r.grand)} (${f2(r.grand/1e5)} lakh)`;
- try{ localStorage.setItem('civilmate_par_autosave', JSON.stringify(S)); }catch(_){}
+ renderTaxes(r);
  const parts=[];
  if(r.ex.all.length) parts.push('All-Floor: '+r.ex.all.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.allAdd}/sqm</b>)`);
  if(r.ex.gf.length) parts.push('GF-Only: '+r.ex.gf.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.gfAdd}/sqm GF</b>)`);
@@ -906,23 +1018,32 @@ function items(){
   <label style="margin-bottom: 8px;">Description (blank = category name)<input data-i="${i}" data-f="d" value="${esc(it.d)}"></label><div class="g">${g}</div>${k==='b'?elBlock(i):''}</div>`}).join('')||'<p class="mu" style="text-align: center; padding: 20px; background: #f8f9fa; border: 1px dashed #dadce0; border-radius: 8px;">No items yet. Add one below.</p>';
 }
 
-function renderTaxes(){
+function renderTaxes(r){
  migrateCharges(S);
+ r = r || calc();
+ $('taxBaseRef').innerHTML = `(A: &#8377;${f2(r.sub)})`;
  $('taxRows').innerHTML=S.charges.map((ch,idx)=>{
   const isLs=(ch.mode||'pct')==='ls';
-  return `<div class="tax-row">
-   <input type="checkbox" data-tx="${idx}" data-tf="on" ${ch.on?'checked':''} aria-label="Enable charge">
-   <input type="text" data-tx="${idx}" data-tf="name" value="${esc(ch.name)}" placeholder="Charge / Tax name">
-   <select data-tx="${idx}" data-tf="op"><option value="+" ${ch.op==='+'?'selected':''}>+ Add</option><option value="-" ${ch.op==='-'?'selected':''}>- Less</option></select>
-   <select data-tx="${idx}" data-tf="mode"><option value="pct" ${!isLs?'selected':''}>%</option><option value="ls" ${isLs?'selected':''}>&#8377; L.S.</option></select>
-   <input type="number" step="0.01" data-tx="${idx}" data-tf="pct" value="${esc(ch.pct)}" placeholder="${isLs?'Amount ₹':(ch.autoSlab?'Auto %':'%')}">
-   <select data-tx="${idx}" data-tf="base" ${isLs?'disabled style="opacity:0.5;"':''}>
-    <option value="civil" ${ch.base==='civil'?'selected':''}>on A (Civil Cost)</option>
-    <option value="sub" ${ch.base==='sub'?'selected':''}>on B (Sub-total)</option>
-    <option value="ab" ${ch.base==='ab'?'selected':''}>on A + B</option>
-    <option value="running" ${ch.base==='running'?'selected':''}>on Running (B+C...)</option>
-   </select>
-   <button class="b x sm" data-txdel="${idx}" title="Remove tax/charge" style="justify-content:center; padding:6px;"><span class="material-icons" style="font-size:15px;">close</span></button>
+  const info=(r.taxInfo&&r.taxInfo[idx])||{letter:'',amt:0,expr:''};
+  const letter=info.letter||'Off';
+  const amtTxt=ch.on?`${ch.op==='-'?'-':''}&#8377;${f2(Math.abs(info.amt))}`:'Disabled';
+  const descTxt=ch.on?esc(info.expr):(isLs?'Lump Sum':(ch.autoSlab&&ch.pct===''?'Auto Slab':`${ch.pct||0}%`));
+  return `<div class="tax-card ${ch.on?'':'off'}" style="padding:8px 12px; margin-bottom:8px;">
+   <div class="tax-top" style="justify-content:space-between;">
+    <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:190px;">
+     <input type="checkbox" data-tx="${idx}" data-tf="on" ${ch.on?'checked':''} aria-label="Enable charge">
+     <span class="tax-letter">${letter}</span>
+     <strong>${esc(ch.name)}</strong>
+     <span class="mu">(${ch.op==='-'?'Less':'Add'} &bull; ${descTxt})</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+     <button type="button" class="tax-pill" data-txmode="${idx}" title="Quick toggle % or Lump Sum" style="padding:4px 8px;">${isLs?'&#8377; L.S.':'%'}</button>
+     <input type="number" step="0.01" data-tx="${idx}" data-tf="pct" value="${esc(ch.pct)}" placeholder="${isLs?'Amount ₹':(ch.autoSlab?'Auto %':'%')}" style="width:84px; padding:5px 7px;">
+     <span class="tax-preview" style="min-width:86px; text-align:right;">${amtTxt}</span>
+     <button type="button" class="b s sm" data-txedit="${idx}"><span class="material-icons" style="font-size:14px;">edit</span> Edit</button>
+     <button type="button" class="b x sm" data-txdel="${idx}" title="Remove tax/charge" style="padding:5px 7px;"><span class="material-icons" style="font-size:14px;">close</span></button>
+    </div>
+   </div>
   </div>`;
  }).join('');
 }
@@ -1090,15 +1211,19 @@ async function initCloudPAR(){
    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))
   ]);
   sbSession = sessRes?.data?.session || null;
+  const ap = $('authPill');
   if(sbSession?.user?.email){
+   if(ap){ ap.textContent = 'Signed in: ' + sbSession.user.email; ap.style.background = '#e6f4ea'; ap.style.color = '#137333'; }
    const {data:rcePrefs} = await sbClient.rpc('get_rce_preferences');
    if(rcePrefs && typeof rcePrefs==='object' && Object.keys(rcePrefs).length){
     P = {...P, ...rcePrefs};
-    try{ localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); }catch(_){}
     prefUI();
     ['dept','circle','division','subdiv','office'].forEach(k=>{ if(!S.meta[k] && P[k]) S.meta[k]=P[k]; });
-    bind();
+    if(!S.items.length && Array.isArray(P.charges) && P.charges.length) S.charges = JSON.parse(JSON.stringify(P.charges));
+    bind(); upd();
    }
+  } else if(ap) {
+   ap.textContent = 'Guest • Sign in to Save';
   }
   await fetchCloudTemplates();
  }catch(e){ console.warn('PAR Cloud init fallback:', e.message||e); }
@@ -1129,16 +1254,13 @@ async function fetchCloudTemplates(){
  }catch(_){}
 }
 
-function getPersonalTpls(){try{return JSON.parse(localStorage.getItem('civilmate_par_templates')||'[]');}catch(_){return [];}}
-function getCommunityTpls(){try{return [...JSON.parse(localStorage.getItem('civilmate_par_community')||'[]'),...TPL_COMMUNITY_BUILTIN];}catch(_){return [...TPL_COMMUNITY_BUILTIN];}}
 let pendingImportTpl=null, activePersonalTpl=null;
 function renderTemplates(){
  const q=($('tplSearch').value||'').toLowerCase();
  const cf=$('tplCatFilter').value, sf=$('tplSrcFilter').value;
  const merged=[
   ...cloudTpls,
-  ...getPersonalTpls().map((t,idx)=>({...t,src:'personal',lidx:idx})),
-  ...getCommunityTpls().map((t,idx)=>({...t,src:'community',lcidx:idx}))
+  ...TPL_COMMUNITY_BUILTIN.map(t=>({...t,src:'community'}))
  ];
  renderedTplList = merged.filter(t=>{
   if(cf && t.cat!==cf) return false;
@@ -1154,7 +1276,7 @@ function renderTemplates(){
    <td>${esc([t.district,t.dept].filter(Boolean).join(' • ')||'-')}</td>
    <td>${esc(t.area==='urban'?'Urban':'Rural')}</td>
    <td><span class="tag ${t.src==='community'?'a':''}">${t.src==='community'?'Community':'Personal'}</span></td>
-   <td class="r"><button class="b sm" onclick="pickListedTpl(${i})">Use</button>${(t.src==='personal'&&(t.is_owner||!t.cloud))?` <button class="b x sm" onclick="delListedTpl(${i})">Del</button>`:''}</td>
+   <td class="r"><button class="b sm" onclick="pickListedTpl(${i})">Use</button>${(t.src==='personal'&&t.is_owner)?` <button class="b x sm" onclick="delListedTpl(${i})">Del</button>`:''}</td>
   </tr>`).join('')+'</table>';
 }
 window.pickListedTpl = i => {
@@ -1163,26 +1285,20 @@ window.pickListedTpl = i => {
   pendingImportTpl=JSON.parse(JSON.stringify(t.state));
   migrateCharges(pendingImportTpl);
   $('warnMyGst').textContent=P.gst;
-  const rows=(pendingImportTpl.charges||[]).filter(c=>c.on).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.op==='-'?'Less':'Add'}</td><td>${c.mode==='ls'?'&#8377; '+c.pct:(c.pct===''?'Auto Slab':c.pct+'%')}</td><td>${c.mode==='ls'?'Lump Sum':esc(c.base)}</td></tr>`).join('');
+  const rows=(pendingImportTpl.charges||[]).filter(c=>c.on).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.op==='-'?'Less':'Add'}</td><td>${c.mode==='ls'?'&#8377; '+c.pct:(c.pct===''?'Auto Slab':c.pct+'%')}</td><td>${c.mode==='ls'?'Lump Sum':(c.autoRunning?'Running Total':(c.refs||['A']).join('+'))}</td></tr>`).join('');
   $('taxWarnTable').innerHTML=`<table><tr><th>Template Charge/Tax</th><th>Op</th><th>Rate</th><th>Applied On</th></tr>${rows||'<tr><td colspan="4" class="mu">No active taxes</td></tr>'}</table>`;
   closeModal('tplModal'); openModal('taxWarnModal');
  } else {
   if(S.items.length && !confirm('Replace the current estimate with this template?')) return;
-  activePersonalTpl = (t.src==='personal' && (t.is_owner || !t.cloud)) ? { id:t.id||null, lidx:t.lidx, name:t.name, desc:t.desc||'', cat:t.cat||'Other', cloud:!!t.cloud } : null;
+  activePersonalTpl = (t.src==='personal' && t.is_owner) ? { id:t.id, name:t.name, desc:t.desc||'', cat:t.cat||'Other', cloud:true } : null;
   loadData(JSON.parse(JSON.stringify(t.state)));
   show('est'); closeModal('tplModal'); toast(`Loaded "${t.name}"`);
  }
 };
 window.delListedTpl = async i => {
- const t=renderedTplList[i]; if(!t)return;
- if(t.cloud && t.id && sbClient && sbSession){
-  await sbClient.from('PAR_Estimates').delete().eq('id', t.id);
-  await fetchCloudTemplates();
- } else if(t.lidx!==undefined){
-  const list=getPersonalTpls(); list.splice(t.lidx,1);
-  localStorage.setItem('civilmate_par_templates',JSON.stringify(list));
-  renderTemplates();
- }
+ const t=renderedTplList[i]; if(!t || !t.id || !sbClient || !sbSession) return;
+ await sbClient.from('PAR_Estimates').delete().eq('id', t.id);
+ await fetchCloudTemplates();
 };
 
 function exportCsv(){
@@ -1209,7 +1325,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.id==='rf')ratesTab()});
 
 document.addEventListener('click', e => {
- const el = e.target.closest('[data-t],[data-el],[data-del],[data-q],[data-txdel]');
+ const el = e.target.closest('[data-t],[data-el],[data-del],[data-q],[data-txdel],[data-txedit],[data-txmode]');
  if (!el) return;
  const d = el.dataset;
  if(d.t) show(d.t);
@@ -1222,8 +1338,84 @@ document.addEventListener('click', e => {
  }
  if(d.del !== undefined) { S.items.splice(+d.del, 1); items(); upd(); }
  if(d.q !== undefined) { const q = QUICK[+d.q]; S.items.push({...it0('ls'), d: q[0], rate: q[1]||''}); items(); upd(); }
- if(d.txdel !== undefined) { S.charges.splice(+d.txdel, 1); renderTaxes(); upd(); }
+ if(d.txdel !== undefined) { S.charges.splice(+d.txdel, 1); upd(); }
+ if(d.txmode !== undefined) { const ch=S.charges[+d.txmode]; ch.mode = ch.mode==='ls'?'pct':'ls'; upd(); }
+ if(d.txedit !== undefined) openTaxModal(+d.txedit);
 });
+
+let tmIdx=-1, tmOp='+', tmMode='pct', tmAutoRun=false;
+function openTaxModal(idx){
+ tmIdx = idx;
+ const r = calc();
+ const isNew = idx < 0;
+ const ch = isNew ? {name:'New Charge / Tax',op:'+',mode:'pct',pct:1,autoRunning:true,expr:''} : S.charges[idx];
+ $('taxModalTitle').innerHTML = `<span class="material-icons">calculate</span> ${isNew?'Add Tax / Charge':'Edit Tax / Charge'}`;
+ $('tmName').value = ch.name || '';
+ tmOp = ch.op || '+';
+ tmMode = ch.mode || 'pct';
+ tmAutoRun = !!ch.autoRunning;
+ $('tmVal').value = ch.pct ?? '';
+ const prevLetters = ['A'];
+ for(let j=0; j<(isNew?S.charges.length:idx); j++){
+  if(S.charges[j].on && r.taxInfo[j]?.letter) prevLetters.push(r.taxInfo[j].letter);
+ }
+ $('tmExpr').value = tmAutoRun ? prevLetters.join(' + ') : (ch.expr || (ch.refs&&ch.refs.length ? ch.refs.map(k=>k==='civil'?'A':k).join(' + ') : 'A'));
+ $('tmVarBtns').innerHTML = prevLetters.map(l=>`<button type="button" class="f-chip" data-tmins="${l}">${l==='A'?'A (Sub-total)':l}</button>`).join('');
+ syncTaxModalUI(prevLetters, r.vals);
+ openModal('taxModal');
+}
+function syncTaxModalUI(prevLetters, vals){
+ $('tmOpToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.tmop===tmOp));
+ $('tmModeToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.tmmode===tmMode));
+ $('tmValLabel').firstChild.textContent = tmMode==='ls' ? 'Amount (₹)' : 'Rate (%)';
+ $('tmVal').placeholder = tmMode==='ls' ? 'e.g. 50000' : 'e.g. 5.35 (blank=Auto)';
+ $('tmFormulaWrap').style.display = tmMode==='pct' ? 'block' : 'none';
+ $('tmAllPrevBtn').classList.toggle('on', tmAutoRun);
+ const r = calc();
+ const vMap = vals || r.vals;
+ const val = +$('tmVal').value || 0;
+ if(tmMode==='ls'){
+  $('tmPreview').innerHTML = `Result: ${tmOp==='-'?'-':''}&#8377;${f2(val)} (Fixed Lump Sum)`;
+ } else {
+  const expr = $('tmExpr').value.trim() || 'A';
+  const baseAmt = evalTaxExpr(expr, vMap);
+  const amt = baseAmt * val / 100;
+  $('tmPreview').innerHTML = `Base (${esc(expr)}) = &#8377;${f2(baseAmt)} &rarr; ${val}% = <b>${tmOp==='-'?'-':''}&#8377;${f2(amt)}</b>`;
+ }
+}
+$('tmOpToggle').onclick = e => { const b=e.target.closest('[data-tmop]'); if(!b)return; tmOp=b.dataset.tmop; syncTaxModalUI(); };
+$('tmModeToggle').onclick = e => { const b=e.target.closest('[data-tmmode]'); if(!b)return; tmMode=b.dataset.tmmode; syncTaxModalUI(); };
+$('tmVal').oninput = () => syncTaxModalUI();
+$('tmExpr').oninput = () => { tmAutoRun=false; syncTaxModalUI(); };
+$('taxModal').addEventListener('click', e => {
+ const b = e.target.closest('[data-tmins]'); if(!b)return;
+ tmAutoRun = false;
+ const inp = $('tmExpr');
+ const tok = b.dataset.tmins;
+ const cur = inp.value;
+ inp.value = (cur && !/[\s(]$/.test(cur) && !/^[+\-*/)\s]/.test(tok)) ? (cur + ' + ' + tok) : (cur + tok);
+ syncTaxModalUI();
+});
+$('tmBackBtn').onclick = () => { tmAutoRun=false; $('tmExpr').value=$('tmExpr').value.slice(0,-1); syncTaxModalUI(); };
+$('tmClearBtn').onclick = () => { tmAutoRun=false; $('tmExpr').value=''; syncTaxModalUI(); };
+$('tmAllPrevBtn').onclick = () => {
+ tmAutoRun = true;
+ const r = calc();
+ const prev=['A'];
+ for(let j=0; j<(tmIdx<0?S.charges.length:tmIdx); j++) if(S.charges[j].on && r.taxInfo[j]?.letter) prev.push(r.taxInfo[j].letter);
+ $('tmExpr').value = prev.join(' + ');
+ syncTaxModalUI();
+};
+$('tmSaveBtn').onclick = () => {
+ const name = ($('tmName').value || 'Charge / Tax').trim();
+ const pct = $('tmVal').value==='' ? '' : +$('tmVal').value;
+ const expr = $('tmExpr').value.trim() || 'A';
+ const obj = { id: tmIdx>=0?S.charges[tmIdx].id:('c_'+Date.now()), on:true, name, op:tmOp, mode:tmMode, pct, expr, refs:[], autoRunning:tmAutoRun, autoSlab: tmIdx>=0?!!S.charges[tmIdx].autoSlab:false };
+ if(tmIdx>=0) S.charges[tmIdx] = obj;
+ else S.charges.push(obj);
+ closeModal('taxModal');
+ upd();
+};
 
 let printNotesMode='list';
 $('printNotesToggle').onclick = e => {
@@ -1233,85 +1425,70 @@ $('printNotesToggle').onclick = e => {
  $('printNotes').placeholder=printNotesMode==='list'?'Enter site-specific notes or additional conditions (each line becomes a numbered point)...':'Enter site-specific notes or additional conditions as paragraphs...';
 };
 $('addb').onclick = () => { S.items.push(it0('lb')); items(); upd(); };
-$('btnAddTax').onclick = () => { S.charges.push({id:'c_'+Date.now(),on:true,name:'New Charge / Tax',op:'+',mode:'pct',pct:1,base:'running',autoSlab:false}); renderTaxes(); upd(); };
+$('btnAddTax').onclick = () => openTaxModal(-1);
 $('quick').innerHTML = QUICK.map((q,i) => `<button class="b s sm" data-q="${i}">+ ${esc(q[0].split('(')[0])}</button>`).join('');
 $('rf').oninput = ratesTab;
 $('pgo').onclick = () => { closeModal('printModal'); print_(); };
+function requireAuth(){ if(sbClient && sbSession?.user?.email) return true; openModal('loginReqModal'); return false; }
 $('btnSaveTpl').onclick = () => {
+ if(!requireAuth()) return;
  openModal('saveTplModal');
  if(activePersonalTpl){
-  $('tplName').value = activePersonalTpl.name || S.meta.work || '';
+  $('tplName').value = S.meta.work || activePersonalTpl.name || '';
   $('tplDesc').value = activePersonalTpl.desc || '';
   $('tplCat').value = activePersonalTpl.cat || 'Other';
   $('btnUpdatePersonalTpl').style.display = 'inline-flex';
  } else {
+  $('tplName').value = S.meta.work || '';
   $('btnUpdatePersonalTpl').style.display = 'none';
  }
 };
-async function saveTplToCloudOrLocal(isComm, isUpdate){
+async function saveTplToCloud(isComm, isUpdate){
+ if(!requireAuth()) return;
  const name = ($('tplName').value || S.meta.work || (isComm?'Community PAR Template':'Untitled Template')).trim();
  const desc = ($('tplDesc').value || '').trim();
  const catVal = $('tplCat').value;
  const cleanState = JSON.parse(JSON.stringify(S));
  if(isComm){ cleanState.meta.circle=''; cleanState.meta.division=''; cleanState.meta.subdiv=''; cleanState.meta.office=''; cleanState.meta.loc=''; cleanState.meta.tehsil=''; }
- if(sbClient && sbSession?.user?.email){
-  const r = calc();
-  const rowPayload = {
-   category: catVal,
-   template_name: name,
-   description: desc,
-   work_name: S.meta.work||'',
-   department: S.meta.dept||'',
-   district: S.meta.district||'',
-   area_type: S.meta.area||'rural',
-   estimate_date: S.meta.date||null,
-   estimated_cost: r.grand||0,
-   taxes_summary: (S.charges||[]).filter(c=>c.on),
-   payload: cleanState,
-   updated_at: new Date().toISOString()
-  };
-  if(isUpdate && activePersonalTpl?.cloud && activePersonalTpl?.id){
-   const {error} = await sbClient.from('PAR_Estimates').update(rowPayload).eq('id', activePersonalTpl.id);
-   if(!error){
-    activePersonalTpl = { ...activePersonalTpl, name, desc, cat:catVal };
-    await fetchCloudTemplates();
-    closeModal('saveTplModal');
-    toast(`Updated "${name}" in Cloud Templates!`);
-    return;
-   }
-  } else {
-   const {data:insData, error} = await sbClient.from('PAR_Estimates').insert({
-    user_email: sbSession.user.email,
-    is_template: true,
-    is_community: isComm,
-    ...rowPayload
-   }).select('id').single();
-   if(!error){
-    if(!isComm && insData?.id) activePersonalTpl = { id:insData.id, name, desc, cat:catVal, cloud:true };
-    await fetchCloudTemplates();
-    closeModal('saveTplModal');
-    toast(isComm?`Shared "${name}" to Cloud Community!`:`Saved "${name}" to your Cloud Templates!`);
-    return;
-   }
-  }
- }
- const key = isComm ? 'civilmate_par_community' : 'civilmate_par_templates';
- const list = JSON.parse(localStorage.getItem(key) || '[]');
- const entry = { name, cat:catVal, desc, work:S.meta.work, district:S.meta.district, dept:S.meta.dept, area:S.meta.area, date:S.meta.date, savedAt: new Date().toISOString(), state: cleanState };
- if(isUpdate && !isComm && activePersonalTpl && activePersonalTpl.lidx!==undefined && list[activePersonalTpl.lidx]){
-  list[activePersonalTpl.lidx] = entry;
+ const r = calc();
+ const rowPayload = {
+  category: catVal,
+  template_name: name,
+  description: desc,
+  work_name: S.meta.work||'',
+  department: S.meta.dept||'',
+  district: S.meta.district||'',
+  area_type: S.meta.area||'rural',
+  estimate_date: S.meta.date||null,
+  estimated_cost: r.grand||0,
+  taxes_summary: (S.charges||[]).filter(c=>c.on),
+  payload: cleanState,
+  updated_at: new Date().toISOString()
+ };
+ if(isUpdate && activePersonalTpl?.id){
+  const {error} = await sbClient.from('PAR_Estimates').update(rowPayload).eq('id', activePersonalTpl.id);
+  if(error){ toast('Update failed: '+error.message); return; }
   activePersonalTpl = { ...activePersonalTpl, name, desc, cat:catVal };
- } else {
-  list.unshift(entry);
-  if(!isComm) activePersonalTpl = { lidx:0, name, desc, cat:catVal, cloud:false };
+  await fetchCloudTemplates();
+  closeModal('saveTplModal');
+  toast(`Updated "${name}" in Cloud Templates!`);
+  return;
  }
- localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
+ const {data:insData, error} = await sbClient.from('PAR_Estimates').insert({
+  user_email: sbSession.user.email,
+  is_template: true,
+  is_community: isComm,
+  ...rowPayload
+ }).select('id').single();
+ if(error){ toast('Save failed: '+error.message); return; }
+ if(!isComm && insData?.id) activePersonalTpl = { id:insData.id, name, desc, cat:catVal, cloud:true };
+ await fetchCloudTemplates();
  closeModal('saveTplModal');
- toast(isUpdate?`Updated "${name}" locally!`:(isComm?`Shared "${name}" locally (sign in via Portal to publish to Cloud)`:`Saved "${name}" locally!`));
+ toast(isComm?`Shared "${name}" to Cloud Community!`:`Saved "${name}" to your Cloud Templates!`);
 }
-$('btnUpdatePersonalTpl').onclick = () => saveTplToCloudOrLocal(false, true);
-$('btnSavePersonalTpl').onclick = () => saveTplToCloudOrLocal(false, false);
-$('btnShareCommunity').onclick = () => saveTplToCloudOrLocal(true, false);
+$('btnUpdatePersonalTpl').onclick = () => saveTplToCloud(false, true);
+$('btnSavePersonalTpl').onclick = () => saveTplToCloud(false, false);
+$('btnShareCommunity').onclick = () => saveTplToCloud(true, false);
 $('btnPickBlank').onclick = () => {
  if(S.items.length && !confirm('Replace the current estimate with a Blank Estimate?')) return;
  activePersonalTpl = null;
@@ -1326,10 +1503,9 @@ $('btnImportKeepTax').onclick = () => {
 };
 $('btnImportUseMyTax').onclick = () => {
  if(!pendingImportTpl)return;
- const gstRow=pendingImportTpl.charges.find(c=>c.id==='gst'||c.name.toLowerCase()==='gst');
- if(gstRow) gstRow.pct=P.gst;
+ pendingImportTpl.charges = defCharges();
  ['dept','circle','division','subdiv','office'].forEach(k=>{pendingImportTpl.meta[k]=pendingImportTpl.meta[k]||P[k];});
- loadData(pendingImportTpl); pendingImportTpl=null; closeModal('taxWarnModal'); show('est'); toast(`Imported with your default GST (${P.gst}%)`);
+ loadData(pendingImportTpl); pendingImportTpl=null; closeModal('taxWarnModal'); show('est'); toast('Imported with your saved default taxes!');
 };
 $('tplSearch').oninput = renderTemplates;
 $('tplCatFilter').onchange = renderTemplates;
@@ -1347,21 +1523,40 @@ $('btnToggleRates').onclick = () => show($('rates').classList.contains('on') ? '
 $('btnBackToEst').onclick = () => show('est');
 $('s5').onchange = () => { $('sigFields').style.display = $('s5').checked ? 'block' : 'none'; };
 
-$('btnSaveDefaults').onclick = async () => {
- ['dept','circle','division','subdiv','office','area'].forEach(k => P[k] = S.meta[k] || '');
+$('btnSaveTaxDefaults').onclick = async () => {
+ if(!requireAuth()) return;
+ P.charges = JSON.parse(JSON.stringify(S.charges));
  const gstRow = S.charges.find(c => c.id === 'gst' || c.name.toLowerCase() === 'gst');
  if (gstRow && gstRow.pct !== '') P.gst = +gstRow.pct;
- try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); } catch(_) {}
- if(sbClient && sbSession?.user?.email){ try{ await sbClient.rpc('save_rce_preferences',{p_prefs:P}); toast('Project defaults saved to Cloud!'); return; }catch(_){} }
- toast('Project defaults saved locally!');
+ try{
+  const {error} = await sbClient.rpc('save_rce_preferences',{p_prefs:P});
+  if(error) throw error;
+  toast('Tax & Charge defaults saved to Cloud!');
+ }catch(e){ toast('Could not save tax defaults: '+(e.message||e)); }
+};
+
+$('btnSaveDefaults').onclick = async () => {
+ if(!requireAuth()) return;
+ ['dept','circle','division','subdiv','office','area'].forEach(k => P[k] = S.meta[k] || '');
+ P.charges = JSON.parse(JSON.stringify(S.charges));
+ const gstRow = S.charges.find(c => c.id === 'gst' || c.name.toLowerCase() === 'gst');
+ if (gstRow && gstRow.pct !== '') P.gst = +gstRow.pct;
+ try{
+  const {error} = await sbClient.rpc('save_rce_preferences',{p_prefs:P});
+  if(error) throw error;
+  toast('Project & Tax defaults saved to Cloud!');
+ }catch(e){ toast('Could not save defaults: '+(e.message||e)); }
 };
 
 $('psave').onclick = async () => {
+ if(!requireAuth()) return;
  P.psz = $('psz').value; P.por = $('por').value; P.pmg = +$('pmg').value; P.pfs = +$('pfs').value;
  ['sig1d','sig1n','sig2d','sig2n','sig3d','sig3n'].forEach(id => P[id] = $(id).value);
- try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); } catch(_) {}
- if(sbClient && sbSession?.user?.email){ try{ await sbClient.rpc('save_rce_preferences',{p_prefs:P}); toast('Print preferences saved to Cloud!'); return; }catch(_){} }
- toast('Print preferences saved locally!');
+ try{
+  const {error} = await sbClient.rpc('save_rce_preferences',{p_prefs:P});
+  if(error) throw error;
+  toast('Print preferences saved to Cloud!');
+ }catch(e){ toast('Could not save print preferences: '+(e.message||e)); }
 };
 
 function prefUI() {
@@ -1371,7 +1566,7 @@ function prefUI() {
 prefUI();
 loadData(S);
 initCloudPAR();
-if(!hasAutosave && !S.items.length) openModal('tplModal');
+if(!S.items.length) openModal('tplModal');
 </script>
 </body>
 </html>
