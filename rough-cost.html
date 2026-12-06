@@ -3,20 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Free Rough Cost Estimate (Plinth Area Rates) - CivilMate</title>
-    <meta name="description" content="Prepare free, print-ready Rough Cost Estimates using official Haryana PWD B&amp;R Plinth Area Rates, P.H. Internal/Estate &amp; Electrical (E.I.) provisions.">
-    <link rel="canonical" href="https://civilmateindia.github.io/rough-cost.html">
+    <title>Rough Cost Estimate (Plinth Area Rates) - CivilMate</title>
+    <meta name="description" content="Prepare print-ready Rough Cost Estimates using official Haryana PWD B&amp;R Plinth Area Rates, P.H. Internal/Estate &amp; Electrical (E.I.) provisions.">
     <link rel="icon" type="image/jpeg" href="logo.jpg">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Free Rough Cost Estimate (Plinth Area Rates) - CivilMate">
-    <meta property="og:description" content="Instant Haryana PWD B&amp;R Plinth Area Rough Cost Estimator with E.I. services, P.H. charges, and print-ready PDF reports.">
-    <meta property="og:image" content="https://civilmateindia.github.io/logo.jpg">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="app-config.js"></script>
     <script src="nav.js"></script>
     <style>
         :root {
@@ -34,58 +30,79 @@
             top: 64px;
             z-index: 40;
         }
-        .rc-subbar-inner { max-width: 1200px; margin: 0 auto; }
-        .rc-subbar-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
-        .rc-subbar-top h1 { font-family: 'Google Sans', sans-serif; font-size: 20px; font-weight: 700; margin: 0; color: var(--primary); display: flex; align-items: center; gap: 8px; }
-        .rc-nav { display: flex; gap: 18px; overflow-x: auto; }
-        .rc-nav button { border: none; background: none; padding: 10px 4px; font-size: 14px; font-weight: 500; color: var(--subtext); cursor: pointer; border-bottom: 3px solid transparent; transition: 0.2s; white-space: nowrap; }
-        .rc-nav button:hover { color: var(--text); }
-        .rc-nav button.on { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+        .rc-subbar-inner { max-width: 1240px; margin: 0 auto; }
+        .rc-subbar-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+        .rc-subbar-top h1 { font-family: 'Google Sans', sans-serif; font-size: 19px; font-weight: 700; margin: 0; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        .norm-pill { font-size: 12px; color: #137333; background: #e6f4ea; padding: 4px 11px; border-radius: 12px; font-weight: 600; }
 
-        .rc-main { padding: 20px 16px 60px 16px; max-width: 1200px; margin: auto; }
-        .rc-sec { display: none; animation: fadeIn 0.25s ease; }
+        .rc-subbar-row2 { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 10px; }
+        .live-total-pill { display: inline-flex; align-items: center; gap: 8px; background: #e8f0fe; color: var(--primary); padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid #c2e0ff; }
+        .live-total-pill span.amt { font-size: 14px; font-weight: 700; }
+        .rc-top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+        .rc-main { padding: 20px 16px 60px 16px; max-width: 1240px; margin: auto; }
+        .rc-sec { display: none; animation: fadeIn 0.2s ease; }
         .rc-sec.on { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
         .box { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .box-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--surface); padding-bottom: 8px; margin-bottom: 12px; }
+        .box-hdr h2 { border-bottom: none; padding-bottom: 0; margin: 0; }
         .box h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--outline); margin: 0 0 12px 0; border-bottom: 1px solid var(--surface); padding-bottom: 8px; }
 
-        .g { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-        .rc-main label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--subtext); }
-        .rc-main input, .rc-main select, .rc-main textarea { width: 100%; font-family: 'Roboto', sans-serif; font-size: 13px; padding: 8px 12px; border: 1px solid #dadce0; border-radius: 6px; background: white; color: var(--text); transition: 0.2s; outline: none; box-sizing: border-box; }
-        .rc-main input:focus, .rc-main select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-container); }
-        .rc-main input[type=checkbox] { width: auto; transform: scale(1.1); margin: 0; }
+        .g { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .rc-main label, .rc-modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--subtext); }
+        .rc-main input, .rc-main select, .rc-main textarea,
+        .rc-modal input, .rc-modal select, .rc-modal textarea { width: 100%; font-family: 'Roboto', sans-serif; font-size: 13px; padding: 8px 10px; border: 1px solid #dadce0; border-radius: 6px; background: white; color: var(--text); transition: 0.2s; outline: none; box-sizing: border-box; }
+        .rc-main select, .rc-modal select {
+            appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 30px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='%235f6368'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
+        }
+        .rc-main textarea, .rc-modal textarea { padding: 10px 12px; border-radius: 8px; line-height: 1.5; resize: vertical; }
+        .rc-main input:focus, .rc-main select:focus, .rc-main textarea:focus,
+        .rc-modal input:focus, .rc-modal select:focus, .rc-modal textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-container); }
+        .seg-toggle { display: inline-flex; background: #e8eaed; border-radius: 8px; padding: 2px; gap: 2px; }
+        .seg-toggle button { border: none; background: transparent; padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--subtext); border-radius: 6px; cursor: pointer; transition: 0.15s; }
+        .seg-toggle button.on { background: white; color: var(--primary); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .tax-row { display: grid; grid-template-columns: 28px minmax(140px, 1.3fr) 84px 76px 90px minmax(150px, 1.2fr) 34px; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: #f8f9fa; }
+        @media (max-width: 820px) { .tax-row { grid-template-columns: 28px 1fr 1fr; } }
+        .rc-main input[type=checkbox], .rc-modal input[type=checkbox] { width: auto; transform: scale(1.1); margin: 0; }
         label.ck { flex-direction: row !important; align-items: center; gap: 8px; color: var(--text); cursor: pointer; background: var(--surface); padding: 8px 12px; border-radius: 6px; border: 1px solid transparent; }
         label.ck:hover { border-color: #c2e0ff; background: #e8f0fe; color: var(--primary); }
 
         .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
-        button.b { font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 600; padding: 8px 16px; border: none; background: var(--primary); color: white; border-radius: 6px; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        button.b { font-family: 'Roboto', sans-serif; font-size: 12.5px; font-weight: 600; padding: 7px 13px; border: none; background: var(--primary); color: white; border-radius: 6px; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 5px; }
         button.b:hover { background: #0842a0; box-shadow: 0 2px 4px rgba(11,87,208,0.2); }
         button.b.s { background: #e8f0fe; color: var(--primary); }
         button.b.s:hover { background: #d3e3fd; box-shadow: none; }
         button.b.x { background: #fce8e6; color: var(--danger); }
         button.b.x:hover { background: #fad2cf; }
+        button.b.sm { padding: 5px 10px; font-size: 12px; }
 
         .it { border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #f8f9fa; }
         .it .top { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
         .it-num { background: var(--primary-container); color: var(--primary); font-weight: 700; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; flex-shrink: 0; }
 
         .sc { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
-        .rc-main table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: white; }
-        .rc-main th, .rc-main td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; }
-        .rc-main th { background: #f8f9fa; color: var(--subtext); font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--border); }
+        .rc-main table, .rc-modal table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: white; }
+        .rc-main th, .rc-main td, .rc-modal th, .rc-modal td { border-bottom: 1px solid var(--border); padding: 9px 11px; text-align: left; }
+        .rc-main th, .rc-modal th { background: #f8f9fa; color: var(--subtext); font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--border); font-size: 11px; }
         .r { text-align: right !important; } .c { text-align: center !important; }
         .rc-main tr:hover td { background: #f8fafd; }
         tr.tot td { font-weight: 600; background: #f8f9fa; }
         tr.gt td { font-weight: 700; background: #e8f0fe; color: var(--primary); font-size: 13px; }
         tr.grp td { background: #f0f4f9; font-weight: 700; color: var(--text); padding-top: 14px; }
 
+        .tax-row { display: grid; grid-template-columns: 28px minmax(160px, 1.4fr) 90px 100px minmax(160px, 1.2fr) 36px; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; background: #f8f9fa; }
+        @media (max-width: 780px) { .tax-row { grid-template-columns: 28px 1fr 1fr; } }
+
         .wn { background: #fef7e0; color: #b06000; border: 1px solid #fce8b2; border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
         .mu { color: var(--subtext); font-size: 12px; }
         ol.cn { padding-left: 24px; margin: 0; font-size: 13px; line-height: 1.6; }
         ol.cn li { margin-bottom: 6px; }
-        .tag { font-size: 10px; font-weight: 700; border-radius: 12px; padding: 2px 8px; margin-left: 8px; background: var(--surface); color: var(--subtext); }
-        .tag.a { background: #e8f0fe; color: var(--primary); }
+        .tag { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; border-radius: 12px; padding: 2px 8px; margin-left: 8px; background: var(--surface); color: var(--subtext); vertical-align: middle; }
+        .tag.a { background: #e6f4ea; color: #137333; }
 
         .cb { position: relative; flex: 1; }
         .cbi { font-weight: 600; }
@@ -100,7 +117,13 @@
         .elt td, .elt th { padding: 6px 8px; border-bottom: 1px solid #f1f3f4; }
         .elt input[type=number] { width: 80px; padding: 6px; }
 
-        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #202124; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; display: none; z-index: 999; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .rc-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+        .rc-modal-bg.open { display: flex; }
+        .rc-modal { background: white; border-radius: 12px; max-width: 660px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.22); }
+        .rc-modal-hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+        .rc-modal-hdr h3 { margin: 0; font-size: 16px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #202124; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; display: none; z-index: 1100; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
         #pa { display: none; }
         @media print { body > *:not(#pa) { display: none !important; } #pa { display: block; } }
     </style>
@@ -132,7 +155,6 @@
         </div>
         <a href="hsr-rates.html">HSR Rates</a>
         <a href="documents.html">Documents</a>
-        <a href="live-tenders.html">Live Tenders</a>
         <a href="faq.html">FAQ</a>
         <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
             <span class="material-icons" style="font-size: 16px;">dashboard</span>
@@ -144,39 +166,59 @@
 <div class="rc-subbar">
     <div class="rc-subbar-inner">
         <div class="rc-subbar-top">
-            <h1><span class="material-icons">architecture</span> Free Rough Cost Estimate (Plinth Area Rates)</h1>
-            <span style="font-size:12px; color:#137333; background:#e6f4ea; padding:4px 10px; border-radius:12px; font-weight:600;">100% Free &bull; Haryana PWD B&amp;R Norms</span>
+            <h1>
+                <span class="material-icons" style="font-size:24px;">domain</span>
+                Rough Cost Estimate (Plinth Area Rates)
+            </h1>
+            <span class="norm-pill">As per Haryana PWD B&amp;R Circulars &amp; Norms</span>
         </div>
-        <nav class="rc-nav" id="nav">
-            <button data-t="est" class="on">Estimate Canvas</button>
-            <button data-t="rates">Rates &amp; Conditions</button>
-            <button data-t="store">Saved Drafts</button>
-            <button data-t="prn">Print Report</button>
-            <button data-t="pref">Preferences</button>
-        </nav>
+        <div class="rc-subbar-row2">
+            <div class="live-total-pill" title="Live Grand Total (updates as you type)">
+                <span>Est. Total:</span>
+                <span class="amt" id="topTotal">&#8377; 0.00 (0.00 lakh)</span>
+            </div>
+            <div class="rc-top-actions">
+                <button class="b s sm" id="btnOpenTpl"><span class="material-icons" style="font-size:16px;">note_add</span> New / Templates</button>
+                <button class="b sm" id="btnSaveTpl"><span class="material-icons" style="font-size:16px;">bookmark_add</span> Save as Template</button>
+                <button class="b s sm" id="btnExportCsv"><span class="material-icons" style="font-size:16px;">download</span> CSV</button>
+                <button class="b s sm" id="btnToggleRates"><span class="material-icons" style="font-size:16px;">search</span> Rates &amp; Conditions</button>
+                <button class="b s sm" id="btnOpenPrint"><span class="material-icons" style="font-size:16px;">print</span> Print Report</button>
+            </div>
+        </div>
     </div>
 </div>
 
 <main class="rc-main">
 <section id="est" class="rc-sec on">
- <div class="box"><h2>Project Metadata</h2><div class="g">
-  <label>Start from a template<select id="tpl"></select></label>
-  <label>Name of work<input data-k="meta.work" placeholder="e.g. Construction of PHC Building"></label>
-  <label>Site / location<input data-k="meta.loc" placeholder="e.g. Village / District"></label>
-  <label>Area type<select data-k="meta.area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
-  <label>Office / department<input data-k="meta.office" placeholder="e.g. PWD B&amp;R"></label>
-  <label>Date<input type="date" data-k="meta.date"></label>
-  <label>Prepared by<input data-k="meta.by"></label></div></div>
+ <div class="box">
+  <div class="box-hdr">
+   <h2>Project Details</h2>
+   <button class="b s sm" id="btnSaveDefaults" title="Save Department, Circle, Division, Sub-Division, Office, Area Type &amp; GST% as defaults"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Defaults</button>
+  </div>
+  <div class="g">
+   <label style="grid-column: span 2;">Name of work<input data-k="meta.work" placeholder="e.g. Construction of PHC Building"></label>
+   <label>Area type<select data-k="meta.area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
+   <label>Date<input type="date" id="metaDate" data-k="meta.date"></label>
+   <label>Site / Location<input data-k="meta.loc" placeholder="e.g. Village Jhanda"></label>
+   <label>Tehsil / Block<input data-k="meta.tehsil" placeholder="e.g. Karnal"></label>
+   <label>District<input data-k="meta.district" placeholder="e.g. Karnal"></label>
+   <label>Department<input data-k="meta.dept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
+   <label>Circle<input data-k="meta.circle" placeholder="e.g. Karnal Circle"></label>
+   <label>Division<input data-k="meta.division" placeholder="e.g. Provincial Division No. 1"></label>
+   <label>Sub-Division<input data-k="meta.subdiv" placeholder="e.g. Sub-Division No. 2"></label>
+   <label>Office<input data-k="meta.office" placeholder="e.g. Nirman Sadan, Karnal"></label>
+  </div>
+ </div>
 
- <details class="box"><summary style="cursor: pointer; font-weight: 700; color: var(--primary);">Global Rate Conditions <span style="font-weight: 400; font-size: 12px; color: var(--subtext);">(Apply to all building items)</span></summary><div class="g" style="margin-top:12px">
+ <details class="box"><summary style="cursor: pointer; font-weight: 700; color: var(--primary);">Global Rate Conditions <span style="font-weight: 400; font-size: 12px; color: var(--subtext);">(Ground-Floor-only foundation extras vs All-Floor plinth extras)</span></summary><div class="g" style="margin-top:12px">
   <label>Number of storeys<input type="number" min="1" data-k="ext.storeys"></label>
   <label>Fire fighting<select data-k="ext.fire"><option value="0">Not provided</option><option value="500">&#8377;500 &ndash; wet riser not required</option><option value="1000">&#8377;1000 &ndash; wet riser</option><option value="1500">&#8377;1500 &ndash; wet riser + sprinkler</option></select></label>
   <label>Floor height (m)<input type="number" step="0.05" data-k="ext.height"></label>
   <label>Foundation depth (m)<input type="number" step="0.05" data-k="ext.depth"></label>
-  <label>Low safe bearing capacity extra (&#8377;/sqm)<input type="number" data-k="ext.sbc"></label>
-  <label class="ck"><input type="checkbox" data-k="ext.raft">Raft foundation +&#8377;4200</label>
-  <label class="ck"><input type="checkbox" data-k="ext.pile">Pile foundation +&#8377;13000</label>
-  <label class="ck"><input type="checkbox" data-k="ext.sulph">Sulphate / chloride prone +&#8377;300</label>
+  <label>Low safe bearing capacity extra (&#8377;/sqm GF)<input type="number" data-k="ext.sbc"></label>
+  <label class="ck"><input type="checkbox" data-k="ext.raft">Raft foundation +&#8377;4200 (GF)</label>
+  <label class="ck"><input type="checkbox" data-k="ext.pile">Pile foundation +&#8377;13000 (GF)</label>
+  <label class="ck"><input type="checkbox" data-k="ext.sulph">Sulphate / chloride prone +&#8377;300 (GF)</label>
   <label class="ck"><input type="checkbox" data-k="ext.heavy">Heavy load (700&ndash;1200 kg) +&#8377;1800</label></div>
   <div id="exsum" class="mu" style="margin-top:12px; padding: 8px; background: var(--surface); border-radius: 6px;"></div><div id="warn"></div></details>
 
@@ -185,62 +227,155 @@
    <span class="mu" style="margin-left: 12px;">Quick Additions:</span></div>
   <div class="bar" id="quick"></div></div>
 
- <div class="box"><h2>Financials &amp; Taxes</h2><div class="g">
-  <label class="ck"><input type="checkbox" data-k="t.landOn">Landscaping (%)<input type="number" step="0.1" data-k="t.land" style="width:70px; margin-left: 8px;"></label>
-  <label class="ck"><input type="checkbox" data-k="t.consOn">Consultancy (%)<input type="number" step="0.1" data-k="t.cons" style="width:70px; margin-left: 8px;"></label>
-  <label>GST %<input type="number" step="0.01" data-k="t.gst"></label>
-  <label>Contingency % (Blank = Auto)<input type="number" step="0.01" data-k="t.cont" placeholder="Auto"></label></div></div>
+ <div class="box">
+  <div class="box-hdr">
+   <h2>Financials &amp; Taxes</h2>
+   <button class="b s sm" id="btnAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button>
+  </div>
+  <div id="taxRows"></div>
+  <p class="mu" style="margin: 6px 0 0;">Customize names, +/- sign, %, or which base sum each charge applies to. Blank Contingency % uses the official PWD 4-tier slab.</p>
+ </div>
 
- <div class="box" style="border-color: var(--primary);"><h2>Final Abstract</h2><div class="sc" id="out"></div>
-  <div class="bar" style="margin-top: 16px;">
-   <button class="b" id="btnSaveLocal"><span class="material-icons" style="font-size: 18px;">save</span> Save Draft</button>
-   <button class="b s" id="btnExportCsv"><span class="material-icons" style="font-size: 18px;">download</span> Download CSV</button>
-   <button class="b s" data-go="prn"><span class="material-icons" style="font-size: 18px;">print</span> Print Report</button>
-  </div></div>
+ <div class="box" style="border-color: var(--primary);"><h2>Final Abstract</h2><div class="sc" id="out"></div></div>
 </section>
 
 <section id="rates" class="rc-sec">
- <div class="box"><h2>Plinth Area Rates (Memo 85806-85818/WI)</h2>
-  <label>Search Filter<input id="rf" placeholder="e.g. hostel, office, basement"></label>
-  <div class="sc" id="rtab" style="margin-top:12px"></div></div>
- <div class="box"><h2>Electrical (E.I.) Rates</h2><div class="sc" id="etab"></div></div>
- <div class="box"><h2>Contingencies</h2><div class="sc" id="ctab"></div></div>
- <div class="box"><h2>Governing Conditions</h2><div id="ctxt" style="background: #f8f9fa; padding: 16px; border-radius: 8px; border: 1px solid var(--border);"></div></div>
-</section>
-
-<section id="store" class="rc-sec">
-  <div class="box">
-    <h2>Saved Browser Drafts</h2>
-    <p class="mu">Save rough cost estimates locally in your browser so you can resume or print them anytime for free.</p>
-    <div class="bar">
-      <button class="b" id="btnSaveDraftTab"><span class="material-icons" style="font-size:18px;">save</span> Save Current Estimate</button>
-    </div>
-    <div id="savedDraftsList" style="margin-top:12px;"></div>
+ <div class="box" style="margin-bottom:12px;">
+  <div class="box-hdr" style="margin-bottom:10px;">
+   <h2>Official Reference: Civil &amp; Electrical (E.I.) Rates</h2>
+   <button class="b s sm" id="btnBackToEst"><span class="material-icons" style="font-size:15px;">arrow_back</span> Back to Estimate</button>
   </div>
+  <div class="g" style="align-items:end;">
+   <label>Search Civil / E.I. / Conditions<input id="rf" placeholder="e.g. hospital, hostel, lift, substation, basement"></label>
+   <div style="display:flex; gap:6px; flex-wrap:wrap;" id="rateScopeBar">
+    <button type="button" class="b sm" data-rscope="all">All</button>
+    <button type="button" class="b s sm" data-rscope="civil">Civil Rates</button>
+    <button type="button" class="b s sm" data-rscope="ei">Electrical / E.I. Rates</button>
+    <button type="button" class="b s sm" data-rscope="cond">Conditions &amp; Slabs</button>
+   </div>
+  </div>
+ </div>
+ <div class="box" id="boxCivilRates">
+  <div class="box-hdr"><h2>Civil Plinth Area Rates (Memo No. 85806-85818/WI dt. 26.05.2021)</h2><span class="tag a">CIVIL</span></div>
+  <div class="sc" id="rtab"></div>
+ </div>
+ <div class="box" id="boxEiRates">
+  <div class="box-hdr"><h2>Electrical (E.I.) Plinth Area Rates (Memo No. 97580-97594 dt. 11.06.2021)</h2><span class="tag" style="background:#fef7e0; color:#b06000;">ELECTRICAL (E.I.)</span></div>
+  <div class="sc" id="etab"></div>
+ </div>
+ <div class="box" id="boxCondRates">
+  <h2>Contingencies &amp; Governing Conditions</h2>
+  <div class="sc" id="ctab" style="margin-bottom:14px;"></div>
+  <div id="ctxt" style="background: #f8f9fa; padding: 16px; border-radius: 8px; border: 1px solid var(--border);"></div>
+ </div>
 </section>
-
-<section id="prn" class="rc-sec"><div class="box"><h2>Print Configuration</h2><div class="g">
-  <label>Paper Size<select id="psz"><option>A4</option><option>Legal</option><option>Letter</option></select></label>
-  <label>Orientation<select id="por"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-  <label>Margin (mm)<input type="number" id="pmg" value="12" min="5" max="30"></label>
-  <label>Font Size (pt)<input type="number" id="pfs" value="9" min="7" max="13" step="0.5"></label></div>
-  <div class="bar" style="background: var(--surface); padding: 12px; border-radius: 8px; margin-top: 12px;"><label class="ck"><input type="checkbox" id="s1" checked>Estimate</label>
-  <label class="ck"><input type="checkbox" id="s2" checked>Conditions Applied</label>
-  <label class="ck"><input type="checkbox" id="s3">Plinth Area Rates</label>
-  <label class="ck"><input type="checkbox" id="s4">Conditions of Rates</label>
-  <label class="ck"><input type="checkbox" id="s5" checked>Signature Block</label></div>
-  <div class="bar"><button class="b" id="pgo"><span class="material-icons" style="font-size: 18px;">print</span> Generate PDF / Print</button></div>
-  <p class="mu" style="margin-top: 12px;"><span class="material-icons" style="font-size: 14px; vertical-align: middle;">info</span> Ensure margins are set to "Default/None" in your browser print dialog.</p></div></section>
-
-<section id="pref" class="rc-sec"><div class="box"><h2>Global Preferences</h2><p class="mu">Saved locally in your browser for all new Rough Cost Estimates.</p><div class="g">
- <label>Office / Department<input data-pf="office"></label><label>Prepared By<input data-pf="by"></label>
- <label>Default Area Type<select data-pf="area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
- <label>Default GST %<input type="number" step="0.01" data-pf="gst"></label>
- <label>Paper Size<select data-pf="psz"><option>A4</option><option>Legal</option><option>Letter</option></select></label>
- <label>Orientation<select data-pf="por"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
- <label>Margin (mm)<input type="number" data-pf="pmg"></label><label>Font Size (pt)<input type="number" step="0.5" data-pf="pfs"></label></div>
- <div class="bar"><button class="b" id="psave">Save Preferences</button></div></div></section>
 </main>
+
+<!-- Templates Modal -->
+<div class="rc-modal-bg" id="tplModal">
+ <div class="rc-modal" style="max-width:780px;">
+  <div class="rc-modal-hdr">
+   <h3><span class="material-icons">note_add</span> Start New Estimate or Search Templates</h3>
+   <button class="b s sm" data-close="tplModal">Close</button>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #c2e0ff;border-radius:8px;background:#e8f0fe;margin-bottom:14px;">
+   <div><strong style="color:var(--primary); font-size:14px;">Blank Estimate</strong><div class="mu">Start fresh with an empty Rough Cost Estimate</div></div>
+   <button class="b sm" id="btnPickBlank">Start Blank</button>
+  </div>
+  <div style="border-top:1px solid var(--border); padding-top:12px;">
+   <div style="font-size:12px; font-weight:700; color:var(--subtext); text-transform:uppercase; margin-bottom:8px;">Search Personal &amp; Community Templates</div>
+   <div class="g" style="margin-bottom:10px;">
+    <label>Search<input type="text" id="tplSearch" placeholder="Work name, district, department..."></label>
+    <label>Category<select id="tplCatFilter"><option value="">All Categories</option><option>Medical</option><option>Educational</option><option>Technical Education</option><option>Residential</option><option>Offices</option><option>Transport / Roads</option><option>Other</option></select></label>
+    <label>Source<select id="tplSrcFilter"><option value="">All (Personal + Community)</option><option value="personal">Personal</option><option value="community">Community</option></select></label>
+   </div>
+   <div class="sc" id="tplList" style="max-height:300px; overflow-y:auto;"></div>
+  </div>
+ </div>
+</div>
+
+<!-- Save as Template Modal -->
+<div class="rc-modal-bg" id="saveTplModal">
+ <div class="rc-modal">
+  <div class="rc-modal-hdr">
+   <h3><span class="material-icons">bookmark_add</span> Save as Template</h3>
+   <button class="b s sm" data-close="saveTplModal">Close</button>
+  </div>
+  <div style="display:grid; gap:12px;">
+   <label>Template Name<input type="text" id="tplName" placeholder="e.g. Standard 50-Bed Hospital PAR"></label>
+   <label>Category<select id="tplCat"><option>Medical</option><option>Educational</option><option>Technical Education</option><option>Residential</option><option>Offices</option><option>Transport / Roads</option><option>Other</option></select></label>
+   <label>Description (optional)<input type="text" id="tplDesc" placeholder="e.g. 2-storey RCC + E.I. + Ramp"></label>
+   <p class="mu" style="margin:0;">Community sharing includes Work Name, Category, Date, District, Department, Area (Rural/Urban), Items, and Taxes (private Sub-Division/Office details are omitted).</p>
+   <div class="bar" style="justify-content:flex-end; flex-wrap:wrap; margin:4px 0 0;">
+    <button class="b s" id="btnShareCommunity"><span class="material-icons" style="font-size:16px;">public</span> Share to Community</button>
+    <button class="b s" id="btnUpdatePersonalTpl" style="display:none;"><span class="material-icons" style="font-size:16px;">save</span> Update Existing</button>
+    <button class="b" id="btnSavePersonalTpl"><span class="material-icons" style="font-size:16px;">person</span> Save as New Personal</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- Tax Comparison Warning Modal (for Community Template Import) -->
+<div class="rc-modal-bg" id="taxWarnModal">
+ <div class="rc-modal">
+  <div class="rc-modal-hdr">
+   <h3><span class="material-icons" style="color:var(--warning);">warning</span> Verify Taxes &amp; Charges Before Importing</h3>
+   <button class="b s sm" data-close="taxWarnModal">Cancel</button>
+  </div>
+  <p class="mu" style="margin-top:0;">This community template includes its own tax/charge settings. Compare them with your saved default GST (<b><span id="warnMyGst"></span>%</b>) before loading:</p>
+  <div class="sc" id="taxWarnTable" style="margin-bottom:14px;"></div>
+  <div class="bar" style="justify-content:flex-end; margin:0;">
+   <button class="b s" id="btnImportKeepTax">Keep Template Taxes</button>
+   <button class="b" id="btnImportUseMyTax">Apply My Default GST</button>
+  </div>
+ </div>
+</div>
+
+<!-- Print Configuration Modal -->
+<div class="rc-modal-bg" id="printModal">
+ <div class="rc-modal">
+  <div class="rc-modal-hdr">
+   <h3><span class="material-icons">print</span> Print Report Settings</h3>
+   <button class="b s sm" data-close="printModal">Close</button>
+  </div>
+  <div class="g">
+   <label>Paper Size<select id="psz"><option>A4</option><option>Legal</option><option>Letter</option></select></label>
+   <label>Orientation<select id="por"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+   <label>Margin (mm)<input type="number" id="pmg" value="12" min="5" max="30"></label>
+   <label>Font Size (pt)<input type="number" id="pfs" value="9" min="7" max="13" step="0.5"></label>
+  </div>
+  <div class="bar" style="background: var(--surface); padding: 12px; border-radius: 8px; margin-top: 12px;">
+   <label class="ck"><input type="checkbox" id="s1" checked>Estimate</label>
+   <label class="ck"><input type="checkbox" id="s2" checked>Conditions Applied</label>
+   <label class="ck"><input type="checkbox" id="s3">Plinth Area Rates</label>
+   <label class="ck"><input type="checkbox" id="s4">Conditions of Rates</label>
+   <label class="ck"><input type="checkbox" id="s5" checked>Signature Block</label>
+  </div>
+  <div id="sigFields" style="margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:8px; background:#f8f9fa;">
+   <div style="font-size:12px; font-weight:700; color:var(--subtext); margin-bottom:8px;">SIGNATORIES (Designation required, Name optional)</div>
+   <div class="g">
+    <label>Prepared By (Designation)<input type="text" id="sig1d" placeholder="e.g. Junior Engineer (Civil)"><input type="text" id="sig1n" placeholder="Name (optional)" style="margin-top:4px;"></label>
+    <label>Checked By (Designation)<input type="text" id="sig2d" placeholder="e.g. Sub-Divisional Engineer"><input type="text" id="sig2n" placeholder="Name (optional)" style="margin-top:4px;"></label>
+    <label>Approved By (Designation)<input type="text" id="sig3d" placeholder="e.g. Executive Engineer"><input type="text" id="sig3n" placeholder="Name (optional)" style="margin-top:4px;"></label>
+   </div>
+  </div>
+  <div style="margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:8px; background:#f8f9fa;">
+   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+    <span style="font-size:12px; font-weight:700; color:var(--subtext);">NOTE / OTHER CONDITIONS (Optional — prints in report)</span>
+    <div class="seg-toggle" id="printNotesToggle">
+     <button type="button" class="on" data-nmode="list">Numbered Points</button>
+     <button type="button" data-nmode="para">Paragraph</button>
+    </div>
+   </div>
+   <textarea id="printNotes" rows="3" placeholder="Enter site-specific notes or additional conditions (each line becomes a numbered point)..."></textarea>
+  </div>
+  <div class="bar" style="justify-content: space-between; margin-top: 16px;">
+   <button class="b s" id="psave"><span class="material-icons" style="font-size:16px;">bookmark</span> Save Print Preferences</button>
+   <button class="b" id="pgo"><span class="material-icons" style="font-size:16px;">print</span> Generate PDF / Print</button>
+  </div>
+  <p class="mu" style="margin-top: 6px;"><span class="material-icons" style="font-size: 14px; vertical-align: middle;">info</span> Ensure margins are set to "Default/None" in your browser print dialog.</p>
+ </div>
+</div>
 
 <footer>
     <div>&copy; 2026 CivilMate. All rights reserved.</div>
@@ -255,7 +390,6 @@
 
 <script>
 const SQFT=0.09290304,FT=0.3048;
-const E=[10,7];
 const C=[
 ['med_h','1. Medical buildings (RCC)','Hospitals',20000,'sqm','b',12],
 ['med_c','1. Medical buildings (RCC)','Community Health Centres',15000,'sqm','b',12],
@@ -265,8 +399,8 @@ const C=[
 ['edu_sr','2. Educational buildings (RCC)','Schools (Rural)',15000,'sqm','b',7],
 ['edu_l','2. Educational buildings (RCC)','Library buildings',15000,'sqm','b',7],
 ['edu_h','2. Educational buildings (RCC)','Hostels',16000,'sqm','b',18],
-['edu_cy','2. Educational buildings (RCC)','Cycle stands',11000,'sqm','b',18],
-['edu_cp','2. Educational buildings (RCC)','Connecting passages',10000,'sqm','b',18],
+['edu_cy','2. Educational buildings (RCC)','Cycle stands',11000,'sqm','b',0,0,0],
+['edu_cp','2. Educational buildings (RCC)','Connecting passages',10000,'sqm','b',0,0,0],
 ['te_e','3. Technical education (RCC)','Engineering colleges, Polytechnics',15000,'sqm','b',10],
 ['te_i','3. Technical education (RCC)','I.T.I.s',14500,'sqm','b',10],
 ['te_s','3. Technical education (RCC)','Science blocks',16000,'sqm','b',12],
@@ -283,8 +417,8 @@ const C=[
 ['bs2','9. Basement (RCC, height up to 3.35 m, kota stone/HDPE membrane incl. integral crystalline waterproofing)','2nd basement',24000,'sqm','b',0,0,0],
 ['bs3','9. Basement (RCC, height up to 3.35 m, kota stone/HDPE membrane incl. integral crystalline waterproofing)','3rd basement',30000,'sqm','b',0,0,0],
 ['oth','10-12. Other buildings','All other buildings not in above categories (RCC)',16000,'sqm','b',12],
-['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',12],
-['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',12],
+['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',0,0,0],
+['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',0,0,0],
 ['bw','13-15. Boundary walls & roads','Boundary wall 5\'-11.5" high, 9" thick, CM 1:4 - brick work (per m)',8000,'rmt','l'],
 ['bwc','13-15. Boundary walls & roads','Boundary wall - beam and column (per m)',10000,'rmt','l'],
 ['hsw','13-15. Boundary walls & roads','High security boundary wall 8\'6" high, 25 mm MS bars (judicial complexes etc.) (per m)',13000,'rmt','l'],
@@ -292,6 +426,7 @@ const C=[
 ['rd_r','13-15. Boundary walls & roads','Approach road / internal roads / parking - rigid (cement concrete)',2650,'sqm','a'],
 ['rd_p','13-15. Boundary walls & roads','Approach road / internal roads / parking - paver block',1700,'sqm','a']
 ].map(a=>({id:a[0],g:a[1],n:a[2],r:a[3],u:a[4],k:a[5],ph:a[6]||0,er:a[7]??(a[6]?10:0),eu:a[8]??(a[6]?7:0)}));
+const NO_GF_EXTRAS = new Set(['bs1','bs2','bs3','edu_cy','edu_cp']);
 const SP=[{id:'ls',n:'Lump sum (L.S.)',k:'ls',r:0,ph:0,er:0,eu:0},{id:'ca',n:'Area item - own rate (per sqm)',k:'a',r:0,ph:0,er:0,eu:0},
  {id:'cl',n:'Linear item - own rate (per m)',k:'l',r:0,ph:0,er:0,eu:0},{id:'m',n:'Manual: N x L x B x H x rate',k:'m',r:0,ph:0,er:0,eu:0}];
 const cat=id=>C.find(c=>c.id===id)||SP.find(c=>c.id===id)||SP[0];
@@ -435,7 +570,7 @@ wc|Water cooler, RO etc.|10L|N
 ei|Internal E.I. incl. fans|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
 #res_multi|Residential|Multi-storey houses / flats
-ei|Internal E.I. incl. fans (verify rate per site)|800|S
+ei|Internal E.I. incl. fans (circular typo Rs.8000 -> verify site)|800|S
 est|Estate E.I. - security / street light (campus area)|70|A
 mtr|Metering panel / pedestal, cabling, earthing, energy meters etc.|10L|N
 lift|Lifts 8/10 passengers (each, up to 3 storeys)|14L|N
@@ -566,7 +701,7 @@ const PKMAP={med_c:'med_chc',med_p:'med_phc',edu_c:'edu_col',edu_su:'edu_sch',ed
 function elDef(o){o.el={};const l=o.pk&&PK[o.pk]&&PK[o.pk].lines.find(x=>x.c==='ei');if(l)o.el.ei={on:true,q:'',r:''}}
 function elRows(it,q,P){const p=PK[it.pk];if(!p||!it.el)return;[...p.lines,...CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const r=e.r!==''&&e.r!=null?+e.r:l.r,qt=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q);P('Add E.I.: '+l.l,qt,U[l.b],r,qt*r)})}
 function elBlock(i){const it=S.items[i],p=PK[it.pk];it.el=it.el||{};let t='';
- if(p)t=`<div class="bar" style="border-top: 1px solid #f1f3f4; padding-top: 8px;"><button class="b s" data-el="std" data-i="${i}" style="font-size: 11px; padding: 4px 8px;">Tick all per-sqm</button><button class="b x" data-el="none" data-i="${i}" style="font-size: 11px; padding: 4px 8px;">Clear all</button></div><div class="sc"><table class="elt" style="width:100%"><tr><th></th><th style="text-align:left">Service</th><th>Quantity</th><th>Unit</th><th>Rate &#8377;</th></tr>`+[...p.lines,...CM].map(l=>{const e=it.el[l.c]||{};return `<tr><td><input type="checkbox" data-i="${i}" data-c="${l.c}" data-e="on" ${e.on?'checked':''} aria-label="Include"></td><td>${esc(l.l)}</td><td>${l.b==='S'?'<small>plinth area</small>':`<input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="q" value="${esc(e.q??'')}" placeholder="${l.b==='N'?1:0}">`}</td><td>${U[l.b]}</td><td><input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="r" value="${esc(e.r??'')}" placeholder="${l.r}"></td></tr>`}).join('')+'</table></div>';
+ if(p)t=`<div class="bar" style="border-top: 1px solid #f1f3f4; padding-top: 8px;"><button class="b s sm" data-el="std" data-i="${i}">Tick all per-sqm</button><button class="b x sm" data-el="none" data-i="${i}">Clear all</button></div><div class="sc"><table class="elt" style="width:100%"><tr><th></th><th style="text-align:left">Service</th><th>Quantity</th><th>Unit</th><th>Rate &#8377;</th></tr>`+[...p.lines,...CM].map(l=>{const e=it.el[l.c]||{};return `<tr><td><input type="checkbox" data-i="${i}" data-c="${l.c}" data-e="on" ${e.on?'checked':''} aria-label="Include"></td><td>${esc(l.l)}</td><td>${l.b==='S'?'<small>plinth area</small>':`<input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="q" value="${esc(e.q??'')}" placeholder="${l.b==='N'?1:0}">`}</td><td>${U[l.b]}</td><td><input type="number" step="any" data-i="${i}" data-c="${l.c}" data-e="r" value="${esc(e.r??'')}" placeholder="${l.r}"></td></tr>`}).join('')+'</table></div>';
  return `<details class="el" ${p?'open':''}><summary><span class="material-icons" style="font-size: 16px; vertical-align: middle;">electrical_services</span> Electrical (E.I.) Services</summary><label style="margin-top:12px; font-weight: 600;">Electrical Package (Type to search)${cb('pkg',i,it.pk)}</label>${t}</details>`}
 
 const CB={cat:()=>[...C.map(c=>({v:c.id,l:c.n+' - Rs.'+c.r+'/'+c.u,g:c.g})),...SP.map(c=>({v:c.id,l:c.n,g:'Other items'}))],pkg:()=>[{v:'',l:'None - no electrical services',g:'-'},...PL.map(p=>({v:p.id,l:p.n,g:'E.I. - '+p.g}))]};
@@ -593,7 +728,7 @@ const CON=[
 ['Latest economy committee specifications approved by the Govt. apply.','info'],
 ['Buildings to be designed and built to latest IS codes for earthquake-resistant structures.','info'],
 ['Sulphate / chloride prone areas: extra Rs.300/sqm of ground-floor area in the rough cost estimate.','auto'],
-['Rates assume safe bearing capacity of 10 t/sqm; if less, extra cost shall be added.','auto'],
+['Rates assume safe bearing capacity of 10 t/sqm; if less, extra cost shall be added on ground-floor area.','auto'],
 ['Rates do not include furniture of any type.','info'],
 ['External P.H. estate services to be provided per site requirement if no sewerage disposal system exists in the area.','quick'],
 ['Rates are for floor height 3.6 m; add Rs.300/sqm for every additional 0.3 m.','auto'],
@@ -601,8 +736,8 @@ const CON=[
 ['Rates do not include earth filling in the campus area; make separate provision per site condition.','quick'],
 ['Rain water harvesting system to be provided per site condition.','quick'],
 ['Stronger structural members for heavy load above 700 kg/sqm and up to 1200 kg/sqm: Rs.1800/sqm extra.','auto'],
-['Landscaping @ 1% of building cost; consultancy services @ 1% of building cost (optional in Totals).','auto'],
-['P.H. internal % and P.H. estate % (10% rural / 7% urban; rest houses 8% / 5%) are added on civil cost. E.I. rates for medical buildings are to be decided by the Electrical wing; other E.I. is entered per sqm by the user.','info'],
+['Landscaping @ 1% of building cost; consultancy services @ 1% of building cost (optional in Financials & Taxes).','auto'],
+['P.H. internal % and P.H. estate % (10% rural / 7% urban; rest houses 8% / 5%) are added on civil cost. E.I. rates are as per Electrical Wing Memo No. 97580-97594 dated 11.06.2021.','info'],
 ['Plinth area rates are only for preparation of rough cost estimates / preliminary project reports and are not to be used for assessment of costs, fixing rent of buildings or any other purpose.','info'],
 ['E.I. rates follow the Electrical wing memo 97580-97594 dated 11.06.2021 (EIC E,M&H). Pick the electrical package for each building and tick the services required; internal E.I. is ticked by default.','auto'],
 ['Modular OTs: provision of OT lighting is not included.','info'],
@@ -615,54 +750,139 @@ const CON=[
 ['Estate E.I. (security / street light) is charged on campus area, and estate services of PHC / CHC on plot area - enter that area as the quantity.','info']];
 const QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system (as per requirement)',0]];
 
-let P={office:'',by:'',area:'rural',gst:5.35,psz:'A4',por:'portrait',pmg:12,pfs:9};
+let P={dept:'',circle:'',division:'',subdiv:'',office:'',area:'rural',gst:5.35,psz:'A4',por:'portrait',pmg:12,pfs:9,sig1d:'Junior Engineer (Civil)',sig1n:'',sig2d:'Sub-Divisional Engineer',sig2n:'',sig3d:'Executive Engineer',sig3n:''};
 try { const savedPref = localStorage.getItem('civilmate_par_prefs'); if (savedPref) P = {...P, ...JSON.parse(savedPref)}; } catch(_) {}
 
-const blank=()=>({meta:{work:'',loc:'',area:P.area,office:P.office,date:new Date().toISOString().slice(0,10),by:P.by},
+const defCharges=()=>[
+ {id:'land',on:false,name:'Landscaping',op:'+',pct:1,base:'civil',autoSlab:false},
+ {id:'cons',on:false,name:'Consultancy services',op:'+',pct:1,base:'civil',autoSlab:false},
+ {id:'gst',on:true,name:'GST',op:'+',pct:P.gst,base:'running',autoSlab:false},
+ {id:'cont',on:true,name:'Contingency',op:'+',pct:'',base:'running',autoSlab:true}
+];
+
+const blank=()=>({meta:{work:'',loc:'',tehsil:'',district:'',area:P.area,dept:P.dept,circle:P.circle,division:P.division,subdiv:P.subdiv,office:P.office,date:new Date().toISOString().slice(0,10)},
  ext:{storeys:3,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},
- t:{landOn:false,land:1,consOn:false,cons:1,gst:P.gst,cont:''},items:[]});
-const it0=c=>{const o={cat:c,d:'',n:1,l:'',b:'',h:'',q:'',ded:0,u:({b:'sft',a:'sft',l:'rft',ls:'ls',m:''})[cat(c).k],rate:'',phI:'',phE:'',pk:'',el:{}};if(cat(c).k==='b'){o.pk=PKMAP[c]||'';elDef(o)}return o};
-const TPL={'Blank Estimate':()=>blank(),'Sample PHC Building':()=>{const s=blank();s.meta.work='Construction of PHC Building';s.items=[it0('med_p')];s.items[0].q=4000;return s;}};
+ charges:defCharges(),items:[]});
+const it0=c=>{const o={cat:c,d:'',n:1,l:'',b:'',h:'',q:'',gf:'',ded:0,u:({b:'sft',a:'sft',l:'rft',ls:'ls',m:''})[cat(c).k],rate:'',phI:'',phE:'',pk:'',el:{}};if(cat(c).k==='b'){o.pk=PKMAP[c]||'';elDef(o)}return o};
+const TPL_COMMUNITY_BUILTIN=[
+ {id:'comm_phc',name:'Sample PHC Building (4,000 sft)',cat:'Medical',desc:'Primary Health Centre (Rural) with default E.I. & P.H. charges',work:'Construction of Primary Health Centre',dept:'Haryana PWD (B&R)',district:'Karnal',area:'rural',date:'2026-05-01',src:'community',state:(()=>{const s=blank();s.meta.work='Construction of Primary Health Centre';s.meta.dept='Haryana PWD (B&R)';s.meta.district='Karnal';s.items=[it0('med_p')];s.items[0].q=4000;return s;})()}
+];
 let S=blank();
+const hasAutosave=!!localStorage.getItem('civilmate_par_autosave');
+try { const autoS = localStorage.getItem('civilmate_par_autosave'); if (autoS) S = {...blank(), ...JSON.parse(autoS)}; } catch(_) {}
 
 const f2=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const up=x=>Math.ceil(+x.toFixed(6));
-function extras(){const e=S.ext,a=[];
- if(e.storeys>3)a.push([`Foundation for ${e.storeys-3} additional storey(s) @ Rs.800`,(e.storeys-3)*800]);
- if(e.raft)a.push(['Raft foundation',4200]);if(e.pile)a.push(['Pile foundation',13000]);
- if(+e.fire)a.push(['Fire fighting system',+e.fire]);if(e.sulph)a.push(['Sulphate / chloride prone area',300]);
- if(+e.sbc>0)a.push(['Low safe bearing capacity (<10 t/sqm)',+e.sbc]);
- if(e.height>3.6)a.push([`Floor height ${e.height} m (${up((e.height-3.6)/0.3)} x 0.3 m extra @ Rs.300)`,up((e.height-3.6)/0.3)*300]);
- if(e.depth>1.2)a.push([`Foundation depth ${e.depth} m (${up((e.depth-1.2)/0.3)} x 0.3 m extra @ Rs.125)`,up((e.depth-1.2)/0.3)*125]);
- if(e.heavy)a.push(['Heavy load 700-1200 kg/sqm',1800]);return a;}
-function calc(){const ex=extras(),add=ex.reduce((s,x)=>s+x[1],0),R=[];let civil=0,sub=0;
- S.items.forEach((it,i)=>{const c=cat(it.cat),rate=it.rate!==''&&it.rate!=null?+it.rate:c.r,nm=it.d||c.n;
+
+function extras(){
+ const e=S.ext, gf=[], all=[];
+ if(e.storeys>3) gf.push([`Foundation for ${e.storeys-3} addl. storey(s) @ Rs.800/sqm GF`,(e.storeys-3)*800]);
+ if(e.raft) gf.push(['Raft foundation (GF)',4200]);
+ if(e.pile) gf.push(['Pile foundation (GF)',13000]);
+ if(e.sulph) gf.push(['Sulphate / chloride prone area (GF)',300]);
+ if(+e.sbc>0) gf.push(['Low safe bearing capacity <10 t/sqm (GF)',+e.sbc]);
+ if(e.depth>1.2) gf.push([`Foundation depth ${e.depth} m (${up((e.depth-1.2)/0.3)} x 0.3 m extra @ Rs.125/sqm GF)`,up((e.depth-1.2)/0.3)*125]);
+ if(+e.fire) all.push(['Fire fighting system',+e.fire]);
+ if(e.height>3.6) all.push([`Floor height ${e.height} m (${up((e.height-3.6)/0.3)} x 0.3 m extra @ Rs.300)`,up((e.height-3.6)/0.3)*300]);
+ if(e.heavy) all.push(['Heavy load 700-1200 kg/sqm',1800]);
+ return {gf,all,gfAdd:gf.reduce((s,x)=>s+x[1],0),allAdd:all.reduce((s,x)=>s+x[1],0)};
+}
+
+function migrateCharges(s){
+ if(Array.isArray(s.charges)) return;
+ const t=s.t||{};
+ s.charges=[
+  {id:'land',on:!!t.landOn,name:'Landscaping',op:'+',pct:t.land??1,base:'civil',autoSlab:false},
+  {id:'cons',on:!!t.consOn,name:'Consultancy services',op:'+',pct:t.cons??1,base:'civil',autoSlab:false},
+  {id:'gst',on:true,name:'GST',op:'+',pct:t.gst??P.gst,base:'running',autoSlab:false},
+  {id:'cont',on:true,name:'Contingency',op:'+',pct:t.cont??'',base:'running',autoSlab:true}
+ ];
+}
+
+function calc(){
+ const ex=extras(), R=[];
+ let civil=0, sub=0;
+ S.items.forEach((it,i)=>{
+  const c=cat(it.cat), rate=it.rate!==''&&it.rate!=null?+it.rate:c.r, nm=it.d||c.n;
   const P=(d,q,u,r,a,first)=>{R.push({sr:first?i+1:'',d,q,u,r,a,it:first?it:null});sub+=a};
-  if(c.k==='b'){const q=it.u==='sft'?it.q*SQFT:+it.q||0,r=rate+add,a=q*r;civil+=a;
-   P(nm+(it.u==='sft'?` [${it.q} sft]`:'')+(add?` (incl. extras Rs.${add}/sqm)`:''),q,'Sqm.',r,a,1);
+  if(c.k==='b'){
+   const q=it.u==='sft'?it.q*SQFT:+it.q||0;
+   const r=rate+ex.allAdd, a=q*r;
+   let gfQ=0;
+   if(ex.gfAdd>0){
+    if(it.gf!==''&&it.gf!=null&&+it.gf>=0) gfQ=it.u==='sft'?(+it.gf*SQFT):+it.gf;
+    else if(!NO_GF_EXTRAS.has(it.cat)) gfQ=S.ext.storeys>1?(q/S.ext.storeys):q;
+   }
+   const gfAmt=gfQ*ex.gfAdd;
+   const itemCivil=a+gfAmt;
+   civil+=itemCivil;
+   P(nm+(it.u==='sft'?` [${it.q} sft]`:'')+(ex.allAdd?` (incl. all-floor extras Rs.${ex.allAdd}/sqm)`:''),q,'Sqm.',r,a,1);
+   if(gfAmt>0){
+    const gfLbl=it.gf!==''&&it.gf!=null?`${it.gf} ${it.u}`:(S.ext.storeys>1?`Plinth/${S.ext.storeys} storeys`:'GF');
+    P(`Add Ground-floor foundation/site extras (${gfLbl})`,gfQ,'Sqm.',ex.gfAdd,gfAmt);
+   }
    elRows(it,q,P);
-   const pi=it.phI!==''?+it.phI:c.ph,pe=it.phE!==''?+it.phE:(S.meta.area==='rural'?c.er:c.eu);
-   if(pi+pe>0)P(`Add P.H. Charges ${pi}% for internal and ${pe}% for estate services`,'','','',a*(pi+pe)/100);}
+   const pi=it.phI!==''?+it.phI:c.ph, pe=it.phE!==''?+it.phE:(S.meta.area==='rural'?c.er:c.eu);
+   if(pi+pe>0) P(`Add P.H. Charges ${pi}% for internal and ${pe}% for estate services`,'','','',itemCivil*(pi+pe)/100);
+  }
   else if(c.k==='a'){const q=(+it.n||0)*(+it.l||0)*(+it.b||0),s=it.u==='sft'?q*SQFT:q;P(nm+(it.u==='sft'?` [${f2(q)} sft]`:''),s,'Sqm.',rate,s*rate,1)}
   else if(c.k==='l'){const len=(+it.n||0)*(+it.l||0)-(+it.ded||0),m=it.u==='rft'?len*FT:len;P(nm+(it.u==='rft'?` [${f2(len)} rft]`:''),m,'Rmt',rate,m*rate,1)}
   else if(c.k==='ls')P(nm,+it.n||0,'L.S.',rate,(+it.n||0)*rate,1);
-  else{const q=(+it.n||0)*(+it.l||1)*(+it.b||1)*(+it.h||1);P(nm,q,it.u,rate,q*rate,1)}});
- const T=[];let run=sub;T.push(['Sub-total',sub]);
- if(S.t.landOn){const a=civil*S.t.land/100;run+=a;T.push([`Add landscaping ${S.t.land}% of building cost`,a])}
- if(S.t.consOn){const a=civil*S.t.cons/100;run+=a;T.push([`Add consultancy services ${S.t.cons}% of building cost`,a])}
- if(run!==sub)T.push(['Total',run]);
- const g=run*(+S.t.gst||0)/100;T.push([`Add GST ${S.t.gst}%`,g]);run+=g;T.push(['Total',run]);
- let pc,mn=0;if(S.t.cont!==''&&S.t.cont!=null)pc=+S.t.cont;else[pc,mn]=run<=1e7?[1,0]:run<=5e7?[.75,1e5]:run<=2e8?[.5,3.75e5]:[.25,1e6];
- const ct=Math.max(run*pc/100,mn);run+=ct;T.push([`Add contingency ${pc}%`+(mn&&ct===mn?` (minimum Rs.${f2(mn)})`:''),ct]);
- T.push(['G. Total',run,'gt']);T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);return{R,T,add,ex,grand:run};}
+  else{const q=(+it.n||0)*(+it.l||1)*(+it.b||1)*(+it.h||1);P(nm,q,it.u,rate,q*rate,1)}
+ });
+ migrateCharges(S);
+ const T=[]; let run=sub; T.push(['Sub-total (B)',sub]);
+ let nextCode=67; // 'C'
+ const prevLetters=['B'];
+ S.charges.forEach(ch=>{
+  if(!ch.on) return;
+  const letter=String.fromCharCode(nextCode++);
+  const mode=ch.mode||'pct';
+  const sign=ch.op==='-'?-1:1;
+  const verb=ch.op==='-'?'Less':'Add';
+  if(mode==='ls'){
+   const amt=(+ch.pct||0)*sign;
+   run+=amt;
+   T.push([`[${letter}] ${verb} ${ch.name} (Lump Sum)`,amt]);
+   prevLetters.push(letter);
+   return;
+  }
+  const baseAmt = ch.base==='civil'?civil : ch.base==='sub'?sub : ch.base==='ab'?(civil+sub) : run;
+  const baseExpr = ch.base==='civil'?'A (Building Civil Cost)' : ch.base==='sub'?'B (Sub-total)' : ch.base==='ab'?'A+B' : prevLetters.join('+');
+  if(ch.autoSlab && (ch.pct===''||ch.pct==null)){
+   const [pc,mn]=baseAmt<=1e7?[1,0]:baseAmt<=5e7?[.75,1e5]:baseAmt<=2e8?[.5,3.75e5]:[.25,1e6];
+   const amt=Math.max(baseAmt*pc/100,mn)*sign;
+   run+=amt;
+   T.push([`[${letter}] ${verb} ${ch.name} @ ${pc}% on ${baseExpr}`+(mn&&Math.abs(amt)===mn?` (min Rs.${f2(mn)})`:''),amt]);
+  } else {
+   const pc=+ch.pct||0;
+   const amt=(baseAmt*pc/100)*sign;
+   run+=amt;
+   T.push([`[${letter}] ${verb} ${ch.name} @ ${pc}% on ${baseExpr}`,amt]);
+  }
+  prevLetters.push(letter);
+ });
+ T.push([`G. Total (${prevLetters.join('+')})`,run,'gt']); T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);
+ return {R,T,ex,grand:run,civil,sub};
+}
 
 function estTable(r){const n=v=>v===''||v==null?'':v;
  let h='<table><tr><th>S.No.</th><th>Description</th><th>NO.</th><th>L</th><th>B</th><th>H</th><th>Unit</th><th>Qty.</th><th>Rate</th><th>Amount</th></tr>';
  r.R.forEach(x=>{const t=x.it;h+=`<tr><td class="c">${x.sr}</td><td>${esc(x.d)}</td><td class="c">${t&&cat(t.cat).k!=='b'?n(t.n):''}</td><td class="c">${t&&'alm'.includes(cat(t.cat).k)?n(t.l):''}</td><td class="c">${t&&'am'.includes(cat(t.cat).k)?n(t.b):''}</td><td class="c">${t&&cat(t.cat).k==='m'?n(t.h):''}</td><td class="c">${x.u}</td><td class="r">${x.q===''?'':f2(x.q)}</td><td class="r">${x.r===''?'':f2(x.r)}</td><td class="r">${f2(x.a)}</td></tr>`});
  r.T.forEach(t=>h+=`<tr class="tot ${t[2]||''}"><td></td><td colspan="8" class="c">${esc(t[0])}</td><td class="r">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`);
  return h+'</table>'}
-function upd(){const r=calc();$('out').innerHTML=estTable(r);$('exsum').innerHTML=r.ex.length?'Applied Adders: '+r.ex.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` &rarr; <b style="color: var(--primary);">+&#8377;${r.add}/sqm</b>`:'No extra conditions applied.';
+
+function upd(){
+ const r=calc();
+ $('out').innerHTML=estTable(r);
+ $('topTotal').innerHTML=`&#8377; ${f2(r.grand)} (${f2(r.grand/1e5)} lakh)`;
+ try{ localStorage.setItem('civilmate_par_autosave', JSON.stringify(S)); }catch(_){}
+ const parts=[];
+ if(r.ex.all.length) parts.push('All-Floor: '+r.ex.all.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.allAdd}/sqm</b>)`);
+ if(r.ex.gf.length) parts.push('GF-Only: '+r.ex.gf.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.gfAdd}/sqm GF</b>)`);
+ $('exsum').innerHTML=parts.length?parts.join(' | '):'No extra conditions applied.';
+
  const w=[],e=S.ext;
  if(e.storeys>3&&S.items.some(i=>['lb','stilt'].includes(i.cat)))w.push('Load-bearing rate is valid up to 3 storeys only - use an RCC framed category for taller buildings.');
  if(e.raft&&e.pile)w.push('Raft and pile are both ticked - confirm that both apply.');
@@ -671,37 +891,130 @@ function upd(){const r=calc();$('out').innerHTML=estTable(r);$('exsum').innerHTM
  S.items.forEach((x,j)=>{if(cat(x.cat).k!=='b')return;if(!x.pk)w.push(`Item ${j+1}: no electrical package selected - E.I. is not included.`);else[...PK[x.pk].lines,...CM].forEach(l=>{const e=(x.el||{})[l.c];if(e&&e.on&&l.b!=='S'&&l.b!=='N'&&!+e.q)w.push(`Item ${j+1}: enter a quantity for "${l.l}".`)})});
  $('warn').innerHTML=w.map(x=>`<div class="wn"><span class="material-icons" style="font-size: 16px;">warning</span> ${esc(x)}</div>`).join('');
 }
-function fld(i,f,lb,ty,ph){return `<label>${lb}<input ${ty==='number'?'type="number" step="any"':''} data-i="${i}" data-f="${f}" value="${esc(S.items[i][f])}" placeholder="${ph||''}"></label>`}
+
+function fld(i,f,lb,ty,ph){return `<label>${lb}<input ${ty==='number'?'type="number" step="any"':''} data-i="${i}" data-f="${f}" value="${esc(S.items[i][f]??'')}" placeholder="${ph||''}"></label>`}
 function items(){
  $('items').innerHTML=S.items.map((it,i)=>{const c=cat(it.cat),k=c.k,ph=c.r||'';
   const un=a=>`<label>Unit<select data-i="${i}" data-f="u">${a.map(u=>`<option ${u===it.u?'selected':''}>${u}</option>`).join('')}</select></label>`;
-  let g=k==='b'?fld(i,'q','Plinth area','number')+un(['sft','sqm'])+fld(i,'rate','Rate override &#8377;/sqm','number',ph)+fld(i,'phI','P.H. internal %','number','auto '+c.ph)+fld(i,'phE','P.H. estate %','number','auto '+(S.meta.area==='rural'?c.er:c.eu))
+  const gfPh=NO_GF_EXTRAS.has(it.cat)?'0 (excl.)':(S.ext.storeys>1?'auto plinth/'+S.ext.storeys:'auto = plinth');
+  let g=k==='b'?fld(i,'q','Plinth area','number')+fld(i,'gf','Ground floor area (optional)','number',gfPh)+un(['sft','sqm'])+fld(i,'rate','Rate override &#8377;/sqm','number',ph)+fld(i,'phI','P.H. internal %','number','auto '+c.ph)+fld(i,'phE','P.H. estate %','number','auto '+(S.meta.area==='rural'?c.er:c.eu))
    :k==='a'?fld(i,'n','NO.','number')+fld(i,'l','L','number')+fld(i,'b','B','number')+un(['sft','sqm'])+fld(i,'rate','Rate &#8377;/sqm','number',ph)
    :k==='l'?fld(i,'n','NO.','number')+fld(i,'l','Length','number')+fld(i,'ded','Less (gate etc.)','number')+un(['rft','rmt'])+fld(i,'rate','Rate &#8377;/m','number',ph)
    :k==='ls'?fld(i,'n','NO.','number')+fld(i,'rate','Amount &#8377; each','number')
    :fld(i,'n','NO.','number')+fld(i,'l','L','number')+fld(i,'b','B','number')+fld(i,'h','H','number')+fld(i,'u','Unit')+fld(i,'rate','Rate &#8377;','number');
-  return `<div class="it"><div class="top"><div class="it-num">${i+1}</div>${cb('cat',i,it.cat)}<button class="b x" data-del="${i}" aria-label="Remove item"><span class="material-icons" style="font-size: 16px;">delete</span></button></div>
-  <label style="margin-bottom: 8px;">Description (blank = category name)<input data-i="${i}" data-f="d" value="${esc(it.d)}"></label><div class="g">${g}</div>${k==='b'?elBlock(i):''}</div>`}).join('')||'<p class="mu" style="text-align: center; padding: 20px; background: #f8f9fa; border: 1px dashed #dadce0; border-radius: 8px;">No items yet. Add one below.</p>';}
-function ratesTab(){const q=($('rf').value||'').toLowerCase();let g='',h='<table class="rt"><tr><th>Description</th><th>Civil rate</th><th>P.H. internal</th><th>P.H. estate (R / U)</th><th>E.I.</th></tr>';
+  return `<div class="it"><div class="top"><div class="it-num">${i+1}</div>${cb('cat',i,it.cat)}<button class="b x sm" data-del="${i}" aria-label="Remove item"><span class="material-icons" style="font-size: 16px;">delete</span></button></div>
+  <label style="margin-bottom: 8px;">Description (blank = category name)<input data-i="${i}" data-f="d" value="${esc(it.d)}"></label><div class="g">${g}</div>${k==='b'?elBlock(i):''}</div>`}).join('')||'<p class="mu" style="text-align: center; padding: 20px; background: #f8f9fa; border: 1px dashed #dadce0; border-radius: 8px;">No items yet. Add one below.</p>';
+}
+
+function renderTaxes(){
+ migrateCharges(S);
+ $('taxRows').innerHTML=S.charges.map((ch,idx)=>{
+  const isLs=(ch.mode||'pct')==='ls';
+  return `<div class="tax-row">
+   <input type="checkbox" data-tx="${idx}" data-tf="on" ${ch.on?'checked':''} aria-label="Enable charge">
+   <input type="text" data-tx="${idx}" data-tf="name" value="${esc(ch.name)}" placeholder="Charge / Tax name">
+   <select data-tx="${idx}" data-tf="op"><option value="+" ${ch.op==='+'?'selected':''}>+ Add</option><option value="-" ${ch.op==='-'?'selected':''}>- Less</option></select>
+   <select data-tx="${idx}" data-tf="mode"><option value="pct" ${!isLs?'selected':''}>%</option><option value="ls" ${isLs?'selected':''}>&#8377; L.S.</option></select>
+   <input type="number" step="0.01" data-tx="${idx}" data-tf="pct" value="${esc(ch.pct)}" placeholder="${isLs?'Amount ₹':(ch.autoSlab?'Auto %':'%')}">
+   <select data-tx="${idx}" data-tf="base" ${isLs?'disabled style="opacity:0.5;"':''}>
+    <option value="civil" ${ch.base==='civil'?'selected':''}>on A (Civil Cost)</option>
+    <option value="sub" ${ch.base==='sub'?'selected':''}>on B (Sub-total)</option>
+    <option value="ab" ${ch.base==='ab'?'selected':''}>on A + B</option>
+    <option value="running" ${ch.base==='running'?'selected':''}>on Running (B+C...)</option>
+   </select>
+   <button class="b x sm" data-txdel="${idx}" title="Remove tax/charge" style="justify-content:center; padding:6px;"><span class="material-icons" style="font-size:15px;">close</span></button>
+  </div>`;
+ }).join('');
+}
+
+let rateScope='all';
+function ratesTab(){const q=($('rf').value||'').toLowerCase();let g='',h='<table class="rt"><tr><th>Description</th><th>Civil rate</th><th>P.H. internal</th><th>P.H. estate (R / U)</th><th>E.I. Reference</th></tr>';
  C.filter(c=>(c.g+c.n).toLowerCase().includes(q)).forEach(c=>{if(c.g!==g){g=c.g;h+=`<tr class="grp"><td colspan="5">${esc(g)}</td></tr>`}
-  h+=`<tr><td>${esc(c.n)}</td><td class="r">&#8377;${c.r.toLocaleString('en-IN')} /${c.u==='sqm'?'sqm':'m'}</td><td class="c">${c.k==='b'&&c.ph?c.ph+'%':'-'}</td><td class="c">${c.k==='b'&&c.er?c.er+'% / '+c.eu+'%':'-'}</td><td class="c">${c.k==='b'?(c.g[0]==='1'?'Per Electrical wing':'User input'):'-'}</td></tr>`});
+  const eiLabel=c.k!=='b'?'-':(PKMAP[c.id]&&PK[PKMAP[c.id]]?PK[PKMAP[c.id]].n:'Select Hospital Bed Package');
+  h+=`<tr><td>${esc(c.n)}</td><td class="r">&#8377;${c.r.toLocaleString('en-IN')} /${c.u==='sqm'?'sqm':'m'}</td><td class="c">${c.k==='b'&&c.ph?c.ph+'%':'-'}</td><td class="c">${c.k==='b'&&c.er?c.er+'% / '+c.eu+'%':'-'}</td><td class="c">${esc(eiLabel)}</td></tr>`});
  $('rtab').innerHTML=h+'</table>';$('ctab').innerHTML='<table class="rt"><tr><th>Estimated cost</th><th>Contingency</th><th>Minimum</th></tr><tr><td>Up to &#8377;1.00 crore</td><td>1%</td><td>-</td></tr><tr><td>&#8377;1 - 5 crore</td><td>0.75%</td><td>&#8377;1.00 lakh</td></tr><tr><td>&#8377;5 - 20 crore</td><td>0.50%</td><td>&#8377;3.75 lakh</td></tr><tr><td>Above &#8377;20 crore</td><td>0.25%</td><td>&#8377;10.00 lakh</td></tr></table>';
  $('etab').innerHTML='<table class="rt"><tr><th>Service</th><th>Rate</th><th>Basis</th></tr>'+PL.map(p=>{const ls=p.lines.filter(l=>!q||(p.n+' '+p.g+' '+l.l).toLowerCase().includes(q));return ls.length?`<tr class="grp"><td colspan="3">${esc(p.g)} - ${esc(p.n)}</td></tr>`+ls.map(l=>`<tr><td>${esc(l.l)}</td><td class="r">${rfm(l.r)}</td><td class="c">${BS[l.b]}</td></tr>`).join(''):''}).join('')+'<tr class="grp"><td colspan="3">Common add-ons (any building)</td></tr>'+CM.map(l=>`<tr><td>${esc(l.l)}</td><td class="r">${rfm(l.r)}</td><td class="c">${BS[l.b]}</td></tr>`).join('')+'</table>';
- $('ctxt').innerHTML=condHTML();}
-function condHTML(){return '<ol class="cn">'+CON.map(c=>`<li>${esc(c[0])}<span class="tag ${c[1]==='auto'?'a':''}">${{auto:'Applied by Tool',quick:'Add as Line Item',info:'Reminder'}[c[1]]}</span></li>`).join('')+'</ol>'}
+ $('ctxt').innerHTML=condHTML(false);
+ $('boxCivilRates').style.display=(rateScope==='all'||rateScope==='civil')?'block':'none';
+ $('boxEiRates').style.display=(rateScope==='all'||rateScope==='ei')?'block':'none';
+ $('boxCondRates').style.display=(rateScope==='all'||rateScope==='cond')?'block':'none';
+}
+
+function condHTML(forPrint){
+ const fmt=arr=>'<ol class="cn">'+arr.map(c=>{
+  if(forPrint) return `<li>${esc(c[0])}</li>`;
+  const badge=c[1]==='auto'
+   ? `<span class="tag a"><span class="material-icons" style="font-size:12px;">check_circle</span> Applied</span>`
+   : c[1]==='quick'
+   ? `<span class="tag">Add as Line Item</span>`
+   : `<span class="tag">Reminder</span>`;
+  return `<li>${esc(c[0])}${badge}</li>`;
+ }).join('')+'</ol>';
+ const civil=CON.slice(0,19), ei=CON.slice(19);
+ return `<h4 style="margin:0 0 8px;color:var(--primary);">Civil Building Conditions (Memo No. 85806-85818/WI)</h4>${fmt(civil)}<h4 style="margin:16px 0 8px;color:#b06000;">Electrical (E.I.) Notes &amp; Conditions (Memo No. 97580-97594)</h4>${fmt(ei)}`;
+}
+
 function ratesPrint(){let g='',h='<table class="et"><tr><th>Description</th><th>Civil rate</th><th>P.H. int.</th><th>P.H. estate (R/U)</th></tr>';
  C.forEach(c=>{if(c.g!==g){g=c.g;h+=`<tr><td colspan="4"><b>${esc(g)}</b></td></tr>`}h+=`<tr><td>${esc(c.n)}</td><td class="r">Rs.${c.r}/${c.u==='sqm'?'sqm':'m'}</td><td class="c">${c.k==='b'&&c.ph?c.ph+'%':'-'}</td><td class="c">${c.k==='b'&&c.er?c.er+'% / '+c.eu+'%':'-'}</td></tr>`});return h+'</table>'}
 
-const RCSS=f=>`body{font:${f}pt/1.35 "Times New Roman",serif;color:#000;margin:0}h1{font-size:1.3em;text-align:center;margin:0 0 4px}h3{font-size:1.1em;margin:12px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:2px 4px;vertical-align:top}th{background:#eee}.r{text-align:right}.c{text-align:center}tr{page-break-inside:avoid}.tot td{font-weight:bold}.mt td{border:0;padding:1px 6px}.sg{display:flex;justify-content:space-between;margin-top:36px}.sg div{text-align:center;width:30%;border-top:1px solid #000;padding-top:3px}ol{margin:0;padding-left:22px}li{margin-bottom:3px}`;
+const RCSS=f=>`body{font:${f}pt/1.4 "Times New Roman",serif;color:#111;margin:0}
+ .hdr-dept{text-align:center;font-weight:bold;font-size:1.15em;text-transform:uppercase;letter-spacing:.4px}
+ .hdr-sub{text-align:center;font-size:.95em;color:#333;margin-bottom:8px}
+ h1{font-size:1.25em;text-align:center;margin:6px 0 8px;padding:6px 8px;border:1.5px solid #000;background:#f4f6f9;text-transform:uppercase}
+ h3{font-size:1.05em;margin:14px 0 5px;border-bottom:1px solid #000;padding-bottom:2px;text-transform:uppercase}
+ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+ thead{display:table-header-group}
+ th,td{border:1px solid #222;padding:3px 5px;vertical-align:top}
+ th{background:#eceff4;font-weight:bold;text-align:center}
+ .r{text-align:right}.c{text-align:center}
+ tr{page-break-inside:avoid}
+ .tot td{font-weight:bold;background:#fafafa}
+ .gt td{font-weight:bold;background:#e8eef7;font-size:1.05em}
+ .mt{margin-bottom:8px;border:1px solid #666}
+ .mt td{border:1px solid #ccc;padding:3px 6px;font-size:.92em}
+ .summary-box{margin-top:10px;padding:8px 12px;border:1.5px solid #000;background:#f8f9fa;display:flex;justify-content:space-between;font-weight:bold;font-size:1.05em}
+ .sg{display:flex;justify-content:space-between;margin-top:46px;page-break-inside:avoid}
+ .sg div{text-align:center;width:28%;border-top:1px solid #000;padding-top:4px;font-size:.95em}
+ ol{margin:0;padding-left:22px}li{margin-bottom:3px}`;
+function fmtDMY(iso){if(!iso)return '';const p=iso.split('-');return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:iso;}
 function report(){const r=calc(),m=S.meta,c=id=>$(id).checked;let h='';
- h+=`<h1>ROUGH COST ESTIMATE FOR ${esc((m.work||'WORK').toUpperCase())}</h1>${m.office?`<div class="c">${esc(m.office)}</div>`:''}<table class="mt"><tr><td>Site: ${esc(m.loc)}</td><td>Area type: ${m.area==='rural'?'Rural':'Urban'}</td><td class="r">Date: ${esc(m.date)}</td></tr></table>`;
- if(c('s1'))h+=estTable(r);
- if(c('s2')){h+='<h3>Rate conditions applied</h3>';h+=r.ex.length?'<ul>'+r.ex.map(x=>`<li>${esc(x[0])}: Rs.${x[1]}/sqm</li>`).join('')+'</ul>':'<div>Normal site conditions up to three storeys; no extra conditions applied.</div>';
-  h+=`<div>Plinth area rates as on 26.05.2021 (EIC Bldgs. memo 85806-85818/WI). Storeys: ${S.ext.storeys}.</div>`}
- if(c('s3'))h+='<h3>Plinth area rates</h3>'+ratesPrint();
- if(c('s4'))h+='<h3>Conditions</h3>'+condHTML();
- if(c('s5'))h+=`<div class="sg"><div>${esc(m.by)||'Prepared by'}</div><div>Checked by</div><div>Approved by</div></div>`;
- h+='<p style="font-size:.85em;margin-top:10px">Plinth area rates are for rough cost estimates / preliminary project reports only, not for assessment of costs or fixing rent.</p>';return h}
+ const deptTitle=(m.dept||'').trim();
+ const officeParts=[
+  ['Circle',m.circle],['Division',m.division],['Sub-Division',m.subdiv],['Office',m.office]
+ ].map(([lb,v])=>(v||'').trim()?`<b>${lb}:</b> ${esc(v.trim())}`:'').filter(Boolean);
+ const siteParts=[
+  ['Site/Location',m.loc],['Tehsil/Block',m.tehsil],['District',m.district]
+ ].map(([lb,v])=>(v||'').trim()?`<b>${lb}:</b> ${esc(v.trim())}`:'').filter(Boolean);
+ const dateStr=fmtDMY((m.date||'').trim());
+ if(deptTitle) h+=`<div class="hdr-dept">${esc(deptTitle)}</div>`;
+ if(officeParts.length) h+=`<div class="hdr-sub">${officeParts.join(' &bull; ')}</div>`;
+ h+=`<h1>ROUGH COST ESTIMATE OF ${esc((m.work||'WORK').toUpperCase())}</h1>`;
+ h+=`<table class="mt"><tr>${siteParts.length?`<td>${siteParts.join(' &nbsp;|&nbsp; ')}</td>`:''}<td><b>Area Type:</b> ${m.area==='rural'?'Rural':'Urban'}</td>${dateStr?`<td class="r"><b>Date:</b> ${esc(dateStr)}</td>`:''}</tr></table>`;
+ if(c('s1'))h+=estTable(r)+`<div class="summary-box"><span>GRAND TOTAL (ESTIMATED COST): &#8377; ${f2(r.grand)}</span><span>SAY: &#8377; ${f2(r.grand/1e5)} LAKH</span></div>`;
+ if(c('s2')){
+  const exList=[...r.ex.all.map(x=>`${x[0]}: Rs.${x[1]}/sqm (All-floor)`),...r.ex.gf.map(x=>`${x[0]}: Rs.${x[1]}/sqm (GF area)`)];
+  h+='<h3>Rate Conditions &amp; Circular Reference</h3>';
+  h+=exList.length?'<ul>'+exList.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div>Normal site conditions up to three storeys; no extra conditions applied.</div>';
+  h+=`<div style="margin-top:4px;"><b>Reference:</b> Haryana PWD (B&amp;R) Plinth Area Rates Memo No. 85806-85818/WI dt. 26.05.2021 &amp; EIC (E,M&amp;H) Memo No. 97580-97594 dt. 11.06.2021.</div>`;
+ }
+ const customNotes=($('printNotes').value||'').trim();
+ if(customNotes){
+  h+='<h3>Note / Additional Conditions</h3>';
+  if(printNotesMode==='list'){
+   const lines=customNotes.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+   h+='<ol>'+lines.map(l=>`<li>${esc(l)}</li>`).join('')+'</ol>';
+  } else {
+   h+=customNotes.split(/\r?\n\s*\r?\n/).map(p=>`<p style="margin:4px 0;">${esc(p).replace(/\r?\n/g,'<br>')}</p>`).join('');
+  }
+ }
+ if(c('s3'))h+='<h3>Plinth Area Rates Reference</h3>'+ratesPrint();
+ if(c('s4'))h+='<h3>Governing Conditions</h3>'+condHTML(true);
+ if(c('s5')){
+  const sig=(dEl,nEl,fb)=>`<div>${nEl.value?`<strong>${esc(nEl.value)}</strong><br>`:''}${esc(dEl.value||fb)}</div>`;
+  h+=`<div class="sg">${sig($('sig1d'),$('sig1n'),'Prepared by')}${sig($('sig2d'),$('sig2n'),'Checked by')}${sig($('sig3d'),$('sig3n'),'Approved by')}</div>`;
+ }
+ h+='<p style="font-size:.82em;margin-top:12px;color:#444;">Note: Plinth area rates are for preparation of Rough Cost Estimates / Preliminary Project Reports only, not for assessment of costs or fixing rent.</p>';return h}
+
 function print_(){const sz=$('psz').value,or=$('por').value,mg=$('pmg').value,fs=$('pfs').value;
  const page=`@page{size:${sz} ${or};margin:${mg}mm}`,body=report();
  const w=window.open('','_blank');
@@ -710,117 +1023,355 @@ function print_(){const sz=$('psz').value,or=$('por').value,mg=$('pmg').value,fs
 
 function $(id){return document.getElementById(id)}
 function toast(t){const e=$('toast');e.innerHTML=`<span class="material-icons" style="font-size:16px; vertical-align:middle;">info</span> ${t}`;e.style.display='block';setTimeout(()=>e.style.display='none',3000)}
-function show(t){document.querySelectorAll('.rc-sec').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('.rc-nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='rates')ratesTab();if(t==='store')renderSavedDrafts();}
+function show(t){document.querySelectorAll('.rc-sec').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='rates')ratesTab();$('btnToggleRates').classList.toggle('s',t!=='rates');}
 function setPath(k,v){const p=k.split('.');let o=S;while(p.length>1)o=o[p.shift()];o[p[0]]=v}
 function bind(){document.querySelectorAll('[data-k]').forEach(e=>{const p=e.dataset.k.split('.');const v=S[p[0]][p[1]];if(e.type==='checkbox')e.checked=!!v;else e.value=v??''})}
-function loadData(s){S=s;bind();items();upd()}
+function loadData(s){migrateCharges(s);S=s;bind();items();renderTaxes();upd()}
 
-function saveDraftLocal(){
-  try {
-    const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
-    const title = (S.meta.work || 'Untitled Rough Cost Estimate').trim();
-    const r = calc();
-    drafts.unshift({ id: Date.now(), title, total: r.grand, savedAt: new Date().toLocaleString('en-IN'), state: S });
-    localStorage.setItem('civilmate_par_drafts', JSON.stringify(drafts.slice(0, 20)));
-    toast('Draft saved locally in your browser!');
-    renderSavedDrafts();
-  } catch (e) { toast('Could not save draft locally.'); }
-}
+function openModal(id){$(id).classList.add('open');if(id==='tplModal')renderTemplates();if(id==='saveTplModal'){$('tplName').value=S.meta.work||'';$('tplDesc').value='';}}
+function closeModal(id){$(id).classList.remove('open');}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)closeModal(c.dataset.close);if(e.target.classList.contains('rc-modal-bg'))e.target.classList.remove('open');});
 
-function renderSavedDrafts(){
-  const container = $('savedDraftsList');
-  if (!container) return;
-  let drafts = [];
-  try { drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]'); } catch(_) {}
-  if (!drafts.length) {
-    container.innerHTML = '<p class="mu">No saved drafts yet. Click "Save Draft" on your Estimate Canvas.</p>';
-    return;
+function applyParCatalog(catData){
+ if(!catData || !Array.isArray(catData.civil_rates) || !catData.civil_rates.length) return;
+ C.length=0; NO_GF_EXTRAS.clear();
+ catData.civil_rates.forEach(r=>{
+  C.push({id:r.id,g:r.group_name,n:r.description,r:+r.rate,u:r.unit,k:r.calc_kind,ph:+r.ph_internal||0,er:+r.ph_estate_rural||0,eu:+r.ph_estate_urban||0});
+  if(r.no_gf_extras) NO_GF_EXTRAS.add(r.id);
+  if(r.default_ei_pkg) PKMAP[r.id]=r.default_ei_pkg;
+ });
+ if(Array.isArray(catData.ei_packages) && Array.isArray(catData.ei_services)){
+  PL.length=0; CM.length=0; Object.keys(PK).forEach(k=>delete PK[k]);
+  catData.ei_packages.forEach(p=>{
+   if(p.is_common) return;
+   const obj={id:p.id,g:p.group_name,n:p.package_name,lines:[]};
+   PL.push(obj); PK[p.id]=obj;
+  });
+  catData.ei_services.forEach(s=>{
+   const row={c:s.service_code,l:s.label,r:+s.rate,b:s.basis};
+   if(s.package_id==='common') CM.push(row);
+   else if(PK[s.package_id]) PK[s.package_id].lines.push(row);
+  });
+ }
+ if(Array.isArray(catData.conditions) && catData.conditions.length){
+  const civ=catData.conditions.filter(x=>x.section==='civil');
+  const ei=catData.conditions.filter(x=>x.section==='ei');
+  const qa=catData.conditions.filter(x=>x.section==='quick_add');
+  if(civ.length || ei.length){
+   CON.length=0;
+   civ.forEach(x=>CON.push([x.title,x.tag]));
+   ei.forEach(x=>CON.push([x.title,x.tag]));
   }
-  container.innerHTML = '<div class="sc"><table><tr><th>Work Name</th><th>Grand Total</th><th>Saved At</th><th class="r">Action</th></tr>' +
-    drafts.map((d, idx) => `<tr><td><strong>${esc(d.title)}</strong></td><td>&#8377; ${f2(d.total)}</td><td>${esc(d.savedAt)}</td><td class="r"><button class="b s" style="padding:4px 10px; font-size:12px;" onclick="loadDraftByIndex(${idx})">Load</button> <button class="b x" style="padding:4px 10px; font-size:12px;" onclick="deleteDraftByIndex(${idx})">Delete</button></td></tr>`).join('') +
-    '</table></div>';
+  if(qa.length){
+   QUICK.length=0;
+   qa.forEach(x=>QUICK.push([x.title, +(x.meta&&x.meta.rate)||0]));
+   $('quick').innerHTML = QUICK.map((q,i) => `<button class="b s sm" data-q="${i}">+ ${esc(q[0].split('(')[0])}</button>`).join('');
+  }
+ }
+ items(); upd();
+ if($('rates').classList.contains('on')) ratesTab();
 }
-window.loadDraftByIndex = idx => {
-  const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
-  if (drafts[idx] && drafts[idx].state) { loadData(drafts[idx].state); show('est'); toast('Draft loaded!'); }
+try { const cachedCat = JSON.parse(localStorage.getItem('civilmate_par_catalog_v1')||'null'); if(cachedCat) applyParCatalog(cachedCat); } catch(_){}
+
+let sbClient=null, sbSession=null, cloudTpls=[], renderedTplList=[];
+async function initCloudPAR(){
+ try{
+  sbClient = typeof getCivilMateClient==='function' ? getCivilMateClient() : null;
+  if(!sbClient) return;
+  const {data:catData, error:catErr} = await sbClient.rpc('get_par_catalog');
+  if(!catErr && catData && Array.isArray(catData.civil_rates) && catData.civil_rates.length){
+   applyParCatalog(catData);
+   try{ localStorage.setItem('civilmate_par_catalog_v1', JSON.stringify(catData)); }catch(_){}
+   const pill=document.querySelector('.norm-pill');
+   if(pill) pill.textContent='As per Haryana PWD B&R Norms • Cloud Synced';
+  }
+  const sessRes = await Promise.race([
+   sbClient.auth.getSession(),
+   new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))
+  ]);
+  sbSession = sessRes?.data?.session || null;
+  if(sbSession?.user?.email){
+   const {data:rcePrefs} = await sbClient.rpc('get_rce_preferences');
+   if(rcePrefs && typeof rcePrefs==='object' && Object.keys(rcePrefs).length){
+    P = {...P, ...rcePrefs};
+    try{ localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); }catch(_){}
+    prefUI();
+    ['dept','circle','division','subdiv','office'].forEach(k=>{ if(!S.meta[k] && P[k]) S.meta[k]=P[k]; });
+    bind();
+   }
+  }
+  await fetchCloudTemplates();
+ }catch(e){ console.warn('PAR Cloud init fallback:', e.message||e); }
+}
+
+async function fetchCloudTemplates(){
+ if(!sbClient) return;
+ try{
+  const {data, error} = await sbClient.rpc('list_par_templates', {p_search:'', p_category:'', p_source:'all'});
+  if(!error && Array.isArray(data)){
+   cloudTpls = data.map(r=>({
+    id: r.id,
+    name: r.template_name,
+    cat: r.category,
+    desc: r.description,
+    work: r.work_name,
+    district: r.district,
+    dept: r.department,
+    area: r.area_type,
+    date: r.estimate_date,
+    src: r.source,
+    is_owner: !!r.is_owner,
+    cloud: true,
+    state: r.payload
+   }));
+   if($('tplModal').classList.contains('open')) renderTemplates();
+  }
+ }catch(_){}
+}
+
+function getPersonalTpls(){try{return JSON.parse(localStorage.getItem('civilmate_par_templates')||'[]');}catch(_){return [];}}
+function getCommunityTpls(){try{return [...JSON.parse(localStorage.getItem('civilmate_par_community')||'[]'),...TPL_COMMUNITY_BUILTIN];}catch(_){return [...TPL_COMMUNITY_BUILTIN];}}
+let pendingImportTpl=null, activePersonalTpl=null;
+function renderTemplates(){
+ const q=($('tplSearch').value||'').toLowerCase();
+ const cf=$('tplCatFilter').value, sf=$('tplSrcFilter').value;
+ const merged=[
+  ...cloudTpls,
+  ...getPersonalTpls().map((t,idx)=>({...t,src:'personal',lidx:idx})),
+  ...getCommunityTpls().map((t,idx)=>({...t,src:'community',lcidx:idx}))
+ ];
+ renderedTplList = merged.filter(t=>{
+  if(cf && t.cat!==cf) return false;
+  if(sf && t.src!==sf) return false;
+  const hay=[t.name,t.desc,t.cat,t.work,t.district,t.dept,t.area].join(' ').toLowerCase();
+  return !q || hay.includes(q);
+ });
+ if(!renderedTplList.length){$('tplList').innerHTML='<p class="mu" style="padding:14px;text-align:center;">No matching templates found.</p>';return;}
+ $('tplList').innerHTML=`<table><tr><th>Work / Template Name</th><th>Category</th><th>District / Dept</th><th>Area</th><th>Source</th><th class="r">Action</th></tr>`+
+  renderedTplList.map((t,i)=>`<tr>
+   <td><strong>${esc(t.name)}</strong><div class="mu">${esc(t.desc||t.work||'')}</div></td>
+   <td>${esc(t.cat||'Other')}</td>
+   <td>${esc([t.district,t.dept].filter(Boolean).join(' • ')||'-')}</td>
+   <td>${esc(t.area==='urban'?'Urban':'Rural')}</td>
+   <td><span class="tag ${t.src==='community'?'a':''}">${t.src==='community'?'Community':'Personal'}</span></td>
+   <td class="r"><button class="b sm" onclick="pickListedTpl(${i})">Use</button>${(t.src==='personal'&&(t.is_owner||!t.cloud))?` <button class="b x sm" onclick="delListedTpl(${i})">Del</button>`:''}</td>
+  </tr>`).join('')+'</table>';
+}
+window.pickListedTpl = i => {
+ const t=renderedTplList[i]; if(!t)return;
+ if(t.src==='community'){
+  pendingImportTpl=JSON.parse(JSON.stringify(t.state));
+  migrateCharges(pendingImportTpl);
+  $('warnMyGst').textContent=P.gst;
+  const rows=(pendingImportTpl.charges||[]).filter(c=>c.on).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.op==='-'?'Less':'Add'}</td><td>${c.mode==='ls'?'&#8377; '+c.pct:(c.pct===''?'Auto Slab':c.pct+'%')}</td><td>${c.mode==='ls'?'Lump Sum':esc(c.base)}</td></tr>`).join('');
+  $('taxWarnTable').innerHTML=`<table><tr><th>Template Charge/Tax</th><th>Op</th><th>Rate</th><th>Applied On</th></tr>${rows||'<tr><td colspan="4" class="mu">No active taxes</td></tr>'}</table>`;
+  closeModal('tplModal'); openModal('taxWarnModal');
+ } else {
+  if(S.items.length && !confirm('Replace the current estimate with this template?')) return;
+  activePersonalTpl = (t.src==='personal' && (t.is_owner || !t.cloud)) ? { id:t.id||null, lidx:t.lidx, name:t.name, desc:t.desc||'', cat:t.cat||'Other', cloud:!!t.cloud } : null;
+  loadData(JSON.parse(JSON.stringify(t.state)));
+  show('est'); closeModal('tplModal'); toast(`Loaded "${t.name}"`);
+ }
 };
-window.deleteDraftByIndex = idx => {
-  const drafts = JSON.parse(localStorage.getItem('civilmate_par_drafts') || '[]');
-  drafts.splice(idx, 1);
-  localStorage.setItem('civilmate_par_drafts', JSON.stringify(drafts));
-  renderSavedDrafts();
+window.delListedTpl = async i => {
+ const t=renderedTplList[i]; if(!t)return;
+ if(t.cloud && t.id && sbClient && sbSession){
+  await sbClient.from('PAR_Estimates').delete().eq('id', t.id);
+  await fetchCloudTemplates();
+ } else if(t.lidx!==undefined){
+  const list=getPersonalTpls(); list.splice(t.lidx,1);
+  localStorage.setItem('civilmate_par_templates',JSON.stringify(list));
+  renderTemplates();
+ }
 };
 
 function exportCsv(){
-  const r = calc();
-  const rows = [['S.No.','Description','NO.','L','B','H','Unit','Qty','Rate','Amount']];
-  r.R.forEach(x => {
-    const t = x.it;
-    rows.push([x.sr, `"${String(x.d||'').replace(/"/g,'""')}"`, t&&cat(t.cat).k!=='b'?t.n:'', t&&'alm'.includes(cat(t.cat).k)?t.l:'', t&&'am'.includes(cat(t.cat).k)?t.b:'', t&&cat(t.cat).k==='m'?t.h:'', x.u, x.q, x.r, x.a]);
-  });
-  r.T.forEach(t => rows.push(['', `"${t[0]}"`, '','','','','','','', t[1]]));
-  const csv = rows.map(r => r.join(',')).join('\n');
-  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (S.meta.work || 'rough-cost-estimate').replace(/[^a-z0-9_-]/gi, '_') + '.csv';
-  a.click();
+ const r = calc();
+ const rows = [['S.No.','Description','NO.','L','B','H','Unit','Qty','Rate','Amount']];
+ r.R.forEach(x => {
+  const t = x.it;
+  rows.push([x.sr, `"${String(x.d||'').replace(/"/g,'""')}"`, t&&cat(t.cat).k!=='b'?t.n:'', t&&'alm'.includes(cat(t.cat).k)?t.l:'', t&&'am'.includes(cat(t.cat).k)?t.b:'', t&&cat(t.cat).k==='m'?t.h:'', x.u, x.q, x.r, x.a]);
+ });
+ r.T.forEach(t => rows.push(['', `"${t[0]}"`, '','','','','','','', t[1]]));
+ const csv = rows.map(r => r.join(',')).join('\n');
+ const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+ const a = document.createElement('a');
+ a.href = URL.createObjectURL(blob);
+ a.download = (S.meta.work || 'rough-cost-estimate').replace(/[^a-z0-9_-]/gi, '_') + '.csv';
+ a.click();
 }
 
 document.addEventListener('input',e=>{const t=e.target;
- if(t.dataset.k){const v=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?(t.dataset.k==='t.cont'?'':0):+t.value):t.value;setPath(t.dataset.k,v);if(t.dataset.k==='meta.area')items();upd()}
+ if(t.dataset.k){const v=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?0:+t.value):t.value;setPath(t.dataset.k,v);if(t.dataset.k==='meta.area'||t.dataset.k==='ext.storeys')items();upd()}
  else if(t.dataset.f){const i=+t.dataset.i,f=t.dataset.f;if(f==='cat'){S.items[i]={...it0(t.value),d:S.items[i].d,n:S.items[i].n};items()}else S.items[i][f]=t.type==='number'&&t.value!==''?+t.value:t.value;upd()}
  else if(t.dataset.c){const it=S.items[+t.dataset.i];it.el=it.el||{};const e=it.el[t.dataset.c]=it.el[t.dataset.c]||{on:false,q:'',r:''},f=t.dataset.e;e[f]=f==='on'?t.checked:(t.value===''?'':+t.value);if(f!=='on'&&t.value!==''&&!e.on){e.on=true;t.closest('tr').querySelector('[data-e=on]').checked=true}upd()}
- else if(t.dataset.pf)P[t.dataset.pf]=t.type==='number'?+t.value:t.value;
+ else if(t.dataset.tx!==undefined){const ch=S.charges[+t.dataset.tx],f=t.dataset.tf;ch[f]=f==='on'?t.checked:(f==='pct'?(t.value===''?'':+t.value):t.value);if(f==='mode')renderTaxes();upd()}
  else if(t.id==='rf')ratesTab()});
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-t],[data-go],[data-el],[data-del],[data-q]');
-  if (!el) return;
-  const d = el.dataset;
-  if(d.t) show(d.t);
-  if(d.go) show(d.go);
-  if(d.el) {
-    const it = S.items[+d.i];
-    it.el = it.el || {};
-    if(d.el === 'std') PK[it.pk].lines.forEach(l => { if(l.b === 'S') (it.el[l.c] = it.el[l.c] || {q:'', r:''}).on = true });
-    else it.el = {};
-    items(); upd();
-  }
-  if(d.del !== undefined) { S.items.splice(+d.del, 1); items(); upd(); }
-  if(d.q !== undefined) { const q = QUICK[+d.q]; S.items.push({...it0('ls'), d: q[0], rate: q[1]||''}); items(); upd(); }
+ const el = e.target.closest('[data-t],[data-el],[data-del],[data-q],[data-txdel]');
+ if (!el) return;
+ const d = el.dataset;
+ if(d.t) show(d.t);
+ if(d.el) {
+  const it = S.items[+d.i];
+  it.el = it.el || {};
+  if(d.el === 'std') PK[it.pk].lines.forEach(l => { if(l.b === 'S') (it.el[l.c] = it.el[l.c] || {q:'', r:''}).on = true });
+  else it.el = {};
+  items(); upd();
+ }
+ if(d.del !== undefined) { S.items.splice(+d.del, 1); items(); upd(); }
+ if(d.q !== undefined) { const q = QUICK[+d.q]; S.items.push({...it0('ls'), d: q[0], rate: q[1]||''}); items(); upd(); }
+ if(d.txdel !== undefined) { S.charges.splice(+d.txdel, 1); renderTaxes(); upd(); }
 });
 
+let printNotesMode='list';
+$('printNotesToggle').onclick = e => {
+ const b=e.target.closest('[data-nmode]'); if(!b)return;
+ printNotesMode=b.dataset.nmode;
+ $('printNotesToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ $('printNotes').placeholder=printNotesMode==='list'?'Enter site-specific notes or additional conditions (each line becomes a numbered point)...':'Enter site-specific notes or additional conditions as paragraphs...';
+};
 $('addb').onclick = () => { S.items.push(it0('lb')); items(); upd(); };
-$('quick').innerHTML = QUICK.map((q,i) => `<button class="b s" data-q="${i}">+ ${esc(q[0].split('(')[0])}</button>`).join('');
+$('btnAddTax').onclick = () => { S.charges.push({id:'c_'+Date.now(),on:true,name:'New Charge / Tax',op:'+',mode:'pct',pct:1,base:'running',autoSlab:false}); renderTaxes(); upd(); };
+$('quick').innerHTML = QUICK.map((q,i) => `<button class="b s sm" data-q="${i}">+ ${esc(q[0].split('(')[0])}</button>`).join('');
 $('rf').oninput = ratesTab;
-$('pgo').onclick = print_;
-$('btnSaveLocal').onclick = saveDraftLocal;
-$('btnSaveDraftTab').onclick = saveDraftLocal;
+$('pgo').onclick = () => { closeModal('printModal'); print_(); };
+$('btnSaveTpl').onclick = () => {
+ openModal('saveTplModal');
+ if(activePersonalTpl){
+  $('tplName').value = activePersonalTpl.name || S.meta.work || '';
+  $('tplDesc').value = activePersonalTpl.desc || '';
+  $('tplCat').value = activePersonalTpl.cat || 'Other';
+  $('btnUpdatePersonalTpl').style.display = 'inline-flex';
+ } else {
+  $('btnUpdatePersonalTpl').style.display = 'none';
+ }
+};
+async function saveTplToCloudOrLocal(isComm, isUpdate){
+ const name = ($('tplName').value || S.meta.work || (isComm?'Community PAR Template':'Untitled Template')).trim();
+ const desc = ($('tplDesc').value || '').trim();
+ const catVal = $('tplCat').value;
+ const cleanState = JSON.parse(JSON.stringify(S));
+ if(isComm){ cleanState.meta.circle=''; cleanState.meta.division=''; cleanState.meta.subdiv=''; cleanState.meta.office=''; cleanState.meta.loc=''; cleanState.meta.tehsil=''; }
+ if(sbClient && sbSession?.user?.email){
+  const r = calc();
+  const rowPayload = {
+   category: catVal,
+   template_name: name,
+   description: desc,
+   work_name: S.meta.work||'',
+   department: S.meta.dept||'',
+   district: S.meta.district||'',
+   area_type: S.meta.area||'rural',
+   estimate_date: S.meta.date||null,
+   estimated_cost: r.grand||0,
+   taxes_summary: (S.charges||[]).filter(c=>c.on),
+   payload: cleanState,
+   updated_at: new Date().toISOString()
+  };
+  if(isUpdate && activePersonalTpl?.cloud && activePersonalTpl?.id){
+   const {error} = await sbClient.from('PAR_Estimates').update(rowPayload).eq('id', activePersonalTpl.id);
+   if(!error){
+    activePersonalTpl = { ...activePersonalTpl, name, desc, cat:catVal };
+    await fetchCloudTemplates();
+    closeModal('saveTplModal');
+    toast(`Updated "${name}" in Cloud Templates!`);
+    return;
+   }
+  } else {
+   const {data:insData, error} = await sbClient.from('PAR_Estimates').insert({
+    user_email: sbSession.user.email,
+    is_template: true,
+    is_community: isComm,
+    ...rowPayload
+   }).select('id').single();
+   if(!error){
+    if(!isComm && insData?.id) activePersonalTpl = { id:insData.id, name, desc, cat:catVal, cloud:true };
+    await fetchCloudTemplates();
+    closeModal('saveTplModal');
+    toast(isComm?`Shared "${name}" to Cloud Community!`:`Saved "${name}" to your Cloud Templates!`);
+    return;
+   }
+  }
+ }
+ const key = isComm ? 'civilmate_par_community' : 'civilmate_par_templates';
+ const list = JSON.parse(localStorage.getItem(key) || '[]');
+ const entry = { name, cat:catVal, desc, work:S.meta.work, district:S.meta.district, dept:S.meta.dept, area:S.meta.area, date:S.meta.date, savedAt: new Date().toISOString(), state: cleanState };
+ if(isUpdate && !isComm && activePersonalTpl && activePersonalTpl.lidx!==undefined && list[activePersonalTpl.lidx]){
+  list[activePersonalTpl.lidx] = entry;
+  activePersonalTpl = { ...activePersonalTpl, name, desc, cat:catVal };
+ } else {
+  list.unshift(entry);
+  if(!isComm) activePersonalTpl = { lidx:0, name, desc, cat:catVal, cloud:false };
+ }
+ localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
+ closeModal('saveTplModal');
+ toast(isUpdate?`Updated "${name}" locally!`:(isComm?`Shared "${name}" locally (sign in via Portal to publish to Cloud)`:`Saved "${name}" locally!`));
+}
+$('btnUpdatePersonalTpl').onclick = () => saveTplToCloudOrLocal(false, true);
+$('btnSavePersonalTpl').onclick = () => saveTplToCloudOrLocal(false, false);
+$('btnShareCommunity').onclick = () => saveTplToCloudOrLocal(true, false);
+$('btnPickBlank').onclick = () => {
+ if(S.items.length && !confirm('Replace the current estimate with a Blank Estimate?')) return;
+ activePersonalTpl = null;
+ const s = blank();
+ ['dept','circle','division','subdiv','office'].forEach(k=>{s.meta[k]=s.meta[k]||P[k];});
+ loadData(s); show('est'); closeModal('tplModal'); toast('Started Blank Estimate');
+};
+$('btnImportKeepTax').onclick = () => {
+ if(!pendingImportTpl)return;
+ ['dept','circle','division','subdiv','office'].forEach(k=>{pendingImportTpl.meta[k]=pendingImportTpl.meta[k]||P[k];});
+ loadData(pendingImportTpl); pendingImportTpl=null; closeModal('taxWarnModal'); show('est'); toast('Imported community template (template taxes kept)');
+};
+$('btnImportUseMyTax').onclick = () => {
+ if(!pendingImportTpl)return;
+ const gstRow=pendingImportTpl.charges.find(c=>c.id==='gst'||c.name.toLowerCase()==='gst');
+ if(gstRow) gstRow.pct=P.gst;
+ ['dept','circle','division','subdiv','office'].forEach(k=>{pendingImportTpl.meta[k]=pendingImportTpl.meta[k]||P[k];});
+ loadData(pendingImportTpl); pendingImportTpl=null; closeModal('taxWarnModal'); show('est'); toast(`Imported with your default GST (${P.gst}%)`);
+};
+$('tplSearch').oninput = renderTemplates;
+$('tplCatFilter').onchange = renderTemplates;
+$('tplSrcFilter').onchange = renderTemplates;
+$('rateScopeBar').onclick = e => {
+ const b=e.target.closest('[data-rscope]'); if(!b)return;
+ rateScope=b.dataset.rscope;
+ $('rateScopeBar').querySelectorAll('button').forEach(x=>x.classList.toggle('s',x!==b));
+ ratesTab();
+};
 $('btnExportCsv').onclick = exportCsv;
+$('btnOpenTpl').onclick = () => openModal('tplModal');
+$('btnOpenPrint').onclick = () => openModal('printModal');
+$('btnToggleRates').onclick = () => show($('rates').classList.contains('on') ? 'est' : 'rates');
+$('btnBackToEst').onclick = () => show('est');
+$('s5').onchange = () => { $('sigFields').style.display = $('s5').checked ? 'block' : 'none'; };
 
-$('tpl').innerHTML = '<option value="">Choose a template...</option>' + Object.keys(TPL).map(n => `<option>${esc(n)}</option>`).join('');
-$('tpl').onchange = () => {
-  const n = $('tpl').value;
-  if(!n) return;
-  if(S.items.length && !confirm('Replace the current estimate with this template?')) { $('tpl').value = ''; return; }
-  const s = TPL[n]();
-  s.meta.office = s.meta.office || P.office;
-  s.meta.by = s.meta.by || P.by;
-  loadData(s);
-  $('tpl').value = '';
+$('btnSaveDefaults').onclick = async () => {
+ ['dept','circle','division','subdiv','office','area'].forEach(k => P[k] = S.meta[k] || '');
+ const gstRow = S.charges.find(c => c.id === 'gst' || c.name.toLowerCase() === 'gst');
+ if (gstRow && gstRow.pct !== '') P.gst = +gstRow.pct;
+ try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); } catch(_) {}
+ if(sbClient && sbSession?.user?.email){ try{ await sbClient.rpc('save_rce_preferences',{p_prefs:P}); toast('Project defaults saved to Cloud!'); return; }catch(_){} }
+ toast('Project defaults saved locally!');
+};
+
+$('psave').onclick = async () => {
+ P.psz = $('psz').value; P.por = $('por').value; P.pmg = +$('pmg').value; P.pfs = +$('pfs').value;
+ ['sig1d','sig1n','sig2d','sig2n','sig3d','sig3n'].forEach(id => P[id] = $(id).value);
+ try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); } catch(_) {}
+ if(sbClient && sbSession?.user?.email){ try{ await sbClient.rpc('save_rce_preferences',{p_prefs:P}); toast('Print preferences saved to Cloud!'); return; }catch(_){} }
+ toast('Print preferences saved locally!');
 };
 
 function prefUI() {
-  document.querySelectorAll('[data-pf]').forEach(e => e.value = P[e.dataset.pf]);
-  $('psz').value = P.psz; $('por').value = P.por; $('pmg').value = P.pmg; $('pfs').value = P.pfs;
+ $('psz').value = P.psz; $('por').value = P.por; $('pmg').value = P.pmg; $('pfs').value = P.pfs;
+ ['sig1d','sig1n','sig2d','sig2n','sig3d','sig3n'].forEach(id => $(id).value = P[id] || '');
 }
-$('psave').onclick = () => {
-  try { localStorage.setItem('civilmate_par_prefs', JSON.stringify(P)); toast('Preferences saved!'); } catch(_) {}
-};
-
 prefUI();
 loadData(S);
+initCloudPAR();
+if(!hasAutosave && !S.items.length) openModal('tplModal');
 </script>
 </body>
 </html>
