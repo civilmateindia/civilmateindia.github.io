@@ -196,6 +196,14 @@
   .meas-deduct, .meas-deduct td { background: #fff5f5 !important; color: #c5221f !important; }
   .meas-deduct input, .meas-deduct select, .meas-deduct .mm-qty { color: #c5221f !important; }
   .item-flash, .item-flash td { background: #fef08a !important; box-shadow: 0 0 0 2px #facc15; transition: background 0.6s ease; }
+  .est-clip .item-desc-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 620px; display: block; }
+  .qty-zero { border-color: #f59e0b !important; background: #fffbeb !important; }
+  .qty-meas { border-color: var(--primary) !important; background: #eff6ff !important; color: var(--primary); cursor: not-allowed; }
+  .btn-icon.meas-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-icon.meas-on .cnt-dot { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+  .mm-drag { cursor: grab; color: var(--subtext); text-align: center; user-select: none; font-size: 13px; padding: 0 4px !important; }
+  .mm-drag:active { cursor: grabbing; }
+  tr.mm-over td { border-top: 2px solid var(--primary) !important; }
 
   .toast { position: fixed; bottom: 20px; right: 24px; background: #202124; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 1100; box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
   #printArea { display: none; }
@@ -271,7 +279,7 @@
             </label>
           </div>
         </div>
-        <div class="card"><h2><span>My Project Folders (<span id="projCount">0</span>)</span></h2><div id="projectList"></div></div>
+        <div class="card"><h2><span>My Project Folders (<span id="projCount">0</span>)</span><div class="bar"><span class="pill pill-gray" id="cloudSyncPill" style="font-size:11px;">Local Only</span><button type="button" class="btn btn-soft btn-sm" id="btnCloudSyncProj"><span class="material-icons" style="font-size:15px;">cloud_sync</span> Sync Cloud</button></div></h2><div id="projectList"></div></div>
       </section>
 
       <!-- VIEW 2: INTEGRATED ROUGH COST ESTIMATE (RCE) -->
@@ -333,6 +341,20 @@
             <button class="btn btn-soft btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
           </div>
         </div>
+        <div class="bar" style="margin-bottom:10px; padding:8px 12px; background:#fff; border:1px solid var(--border); border-radius:10px; justify-content:space-between;">
+          <div class="bar" style="flex:1;">
+            <input id="estSearch" placeholder="Search items by code or description..." style="max-width:280px;">
+            <select id="estCompFilter" style="width:auto; min-width:170px;"><option value="">All Components</option></select>
+            <label class="ck" style="padding:5px 9px; font-size:12px;"><input type="checkbox" id="estClipDesc"> Clip descriptions</label>
+          </div>
+          <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
+            <strong id="estBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
+            <select id="estBulkRt" style="width:auto; padding:3px 6px; font-size:11.5px;"><option value="Through Rate">Through Rate</option><option value="Labour Rate">Labour Rate</option><option value="Material Rate">Material Rate</option><option value="Machinery Rate">Machinery Rate</option></select>
+            <button type="button" class="btn btn-primary btn-sm" id="estBulkApplyRt">Set Rate Type</button>
+            <button type="button" class="btn btn-danger btn-sm" id="estBulkDel">Delete</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="estBulkClr">Clear</button>
+          </div>
+        </div>
         <div id="estTree"></div>
       </section>
 
@@ -367,6 +389,10 @@
 
       <!-- VIEW 5: CATEGORIZED PROFILE & PREFERENCES -->
       <section class="view" id="view-profile">
+        <div class="card" id="profAccountCard">
+          <h2><span>Account &amp; Workspace Usage</span><button type="button" class="btn btn-soft btn-sm" onclick="$('authPill').click()"><span class="material-icons" style="font-size:15px;">account_circle</span> Manage Account</button></h2>
+          <div class="bar" style="gap:10px; flex-wrap:wrap;" id="profUsagePills"></div>
+        </div>
         <div class="card">
           <h2>
             <span>Preferences &amp; Defaults</span>
@@ -418,13 +444,18 @@
   <div class="modal">
     <div class="modal-hdr"><h3><span class="material-icons">create_new_folder</span> Project Folder Details</h3><button class="btn btn-ghost btn-sm" data-close="projModal">Close</button></div>
     <div class="grid">
-      <label class="fld" style="grid-column:span 2;">Name of Work<input id="pmWork"></label>
+      <label class="fld" style="grid-column:span 2;">Name of Work<input id="pmWork" placeholder="e.g. Construction of Boundary Wall at..."></label>
       <label class="fld">Area Type<select id="pmArea"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
       <label class="fld">Date<input type="date" id="pmDate"></label>
-      <label class="fld">Site / Location<input id="pmLoc"></label><label class="fld">Tehsil / Block<input id="pmTehsil"></label><label class="fld">District<input id="pmDistrict"></label>
-      <label class="fld">Department<input id="pmDept"></label><label class="fld">Circle<input id="pmCircle"></label><label class="fld">Division<input id="pmDivision"></label><label class="fld">Sub-Division<input id="pmSubdiv"></label><label class="fld">Office<input id="pmOffice"></label>
     </div>
-    <div class="bar" style="justify-content:flex-end; margin-top:14px;"><button class="btn btn-ghost" data-close="projModal">Cancel</button><button class="btn btn-primary" id="pmSaveBtn">Save Project Folder</button></div>
+    <details id="pmOptDetails" style="margin-top:10px; border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--surface-2);">
+      <summary style="cursor:pointer; font-weight:600; font-size:12px; color:var(--primary);">Optional Project Details (Location, Dept, Division...)</summary>
+      <div class="grid" style="margin-top:8px;">
+        <label class="fld">Site / Location<input id="pmLoc"></label><label class="fld">Tehsil / Block<input id="pmTehsil"></label><label class="fld">District<input id="pmDistrict"></label>
+        <label class="fld">Department<input id="pmDept"></label><label class="fld">Circle<input id="pmCircle"></label><label class="fld">Division<input id="pmDivision"></label><label class="fld">Sub-Division<input id="pmSubdiv"></label><label class="fld">Office<input id="pmOffice"></label>
+      </div>
+    </details>
+    <div class="bar" style="justify-content:flex-end; margin-top:14px;"><button class="btn btn-ghost" data-close="projModal">Cancel</button><button class="btn btn-soft" id="pmSaveBtn">Save Project Folder</button><button class="btn btn-primary" id="pmSaveOpenBtn">Save &amp; Open Estimate &rarr;</button></div>
   </div>
 </div>
 
@@ -461,7 +492,7 @@
     <div class="mu" style="font-size:11px; margin-bottom:4px;">Tip: Write <b>&ldquo;DEDUCT&rdquo;</b> in Description or use <b>&ldquo;-&rdquo;</b> in any measurement for deduction.</div>
     <div class="meas-scroll">
       <table class="meas-table">
-        <thead><tr><th>Description</th><th style="width:60px;">No.</th><th style="width:72px;">L</th><th style="width:72px;">B</th><th style="width:72px;">H</th><th style="width:92px;">Direct Qty</th><th style="width:88px;" class="r">Qty</th><th style="width:36px;"></th></tr></thead>
+        <thead><tr><th style="width:24px;"></th><th>Description</th><th style="width:60px;">No.</th><th style="width:72px;">L</th><th style="width:72px;">B</th><th style="width:72px;">H</th><th style="width:92px;">Direct Qty</th><th style="width:88px;" class="r">Qty</th><th style="width:36px;"></th></tr></thead>
         <tbody id="mmBody"></tbody>
       </table>
     </div>
@@ -767,6 +798,7 @@
       <h3><span class="material-icons">description</span> <span id="rptTitle">Report</span></h3>
       <div class="bar">
         <label class="ck" id="rptHideZeroWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="rptHideZero"> Hide 0 Qty items</label>
+        <button type="button" class="btn btn-soft btn-sm" id="btnRptCsv" title="Download Excel-compatible CSV"><span class="material-icons" style="font-size:15px;">download</span> Excel (CSV)</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnRptPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
         <button class="btn btn-ghost btn-sm" data-close="reportModal">Close</button>
       </div>
@@ -871,6 +903,7 @@ let PROJECTS=[{
  },
  bill:defBillState(true)
 }];
+try{const savedP=JSON.parse(localStorage.getItem('cm_projects_v1')||'null');if(Array.isArray(savedP)&&savedP.length)PROJECTS=savedP;}catch(_){}
 let ACTIVE_ID=localStorage.getItem('cm_active_proj')||'proj_demo_1';
 let ACTIVE_VIEW=localStorage.getItem('cm_active_view')||'projects';
 const curProj=()=>PROJECTS.find(p=>p.id===ACTIVE_ID)||PROJECTS[0]||null;
@@ -904,9 +937,16 @@ function renderProjects(){
   $('activeProjBadge').textContent=`${cp.meta.work.slice(0,48)}${cp.meta.work.length>48?'...':''} • ${fmtDMY(cp.meta.date)}`;
  }
  $('projSubBar').style.display=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill')&&cp?'block':'none';
- $('projectList').innerHTML=PROJECTS.map(p=>`<div class="folder-card ${p.id===ACTIVE_ID?'active-folder':''}">
+ $('projectList').innerHTML=PROJECTS.map(p=>{
+  const est=calcEst(p);
+  let totIt=0, measIt=0;
+  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{totIt++;if(Math.abs(itemQty(it,est.qMap))>1e-9)measIt++;})));
+  const estCompact=est.grand>=1e7?`₹${(est.grand/1e7).toFixed(2)} Cr`:(est.grand>=1e5?`₹${(est.grand/1e5).toFixed(2)} L`:`₹${f2(est.grand)}`);
+  const progPill=totIt?`<span class="pill ${measIt===totIt?'pill-green':'pill-amber'}" style="font-size:10.5px;">${measIt}/${totIt} measured</span>`:`<span class="pill pill-gray" style="font-size:10.5px;">Empty estimate</span>`;
+  const hewpPill=measIt>0?`<span class="pill pill-blue" style="font-size:10.5px;">HEWP Ready</span>`:'';
+  return `<div class="folder-card ${p.id===ACTIVE_ID?'active-folder':''}">
   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
-   <div><strong style="font-size:15px; color:var(--primary); cursor:pointer;" onclick="ACTIVE_ID='${p.id}';renderAll();">${esc(p.meta.work)}</strong>
+   <div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:15px; color:var(--primary); cursor:pointer;" onclick="ACTIVE_ID='${p.id}';renderAll();">${esc(p.meta.work)}</strong>${progPill}${hewpPill}</div>
    <div class="mu" style="margin-top:2px;">${esc([p.meta.dept,p.meta.district,p.meta.area==='urban'?'Urban':'Rural',fmtDMY(p.meta.date)].filter(Boolean).join(' • '))}</div></div>
    <div class="bar">
     <button class="btn btn-ghost btn-sm" onclick="openProjModal('${p.id}')">Edit</button>
@@ -916,10 +956,11 @@ function renderProjects(){
   </div>
   <div class="bar" style="margin-top:10px; padding-top:10px; border-top:1px solid #eef0f3;">
    <button class="doc-chip has-doc" onclick="ACTIVE_ID='${p.id}';switchView('rce')"><span class="material-icons" style="font-size:15px;">domain</span> Rough Cost (RCE): ₹${f2(calcRce(p).grand)}</button>
-   <button class="doc-chip has-doc" onclick="ACTIVE_ID='${p.id}';switchView('estimate')"><span class="material-icons" style="font-size:15px;">calculate</span> Detailed Estimate: ₹${f2(calcEst(p).grand)}</button>
+   <button class="doc-chip has-doc" title="Exact: ₹${f2(est.grand)}" onclick="ACTIVE_ID='${p.id}';switchView('estimate')"><span class="material-icons" style="font-size:15px;">calculate</span> Detailed Estimate: ${estCompact}</button>
    <button class="doc-chip has-doc" onclick="ACTIVE_ID='${p.id}';switchView('bill')"><span class="material-icons" style="font-size:15px;">receipt_long</span> ${p.bill.billType==='final'?'Final Bill':'Running Bill'}: ₹${f2(calcBill(p).net)}</button>
   </div>
- </div>`).join('');
+ </div>`;
+ }).join('');
 }
 window.backupProject=id=>{const p=PROJECTS.find(x=>x.id===id);if(!p)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=(p.meta.work||'project').replace(/[^a-z0-9_-]/gi,'_')+'.civilmate';a.click();};
 $('importBackupInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);p.id='proj_'+Date.now();PROJECTS.unshift(p);ACTIVE_ID=p.id;renderAll();toast('Project backup restored!');}catch(_){toast('Invalid backup file');}};r.readAsText(f);};
@@ -928,16 +969,22 @@ let editProjId=null;
 window.openProjModal=id=>{
  editProjId=id||null; const m=id?PROJECTS.find(x=>x.id===id).meta:{...PREFS,work:'',loc:'',tehsil:'',district:'',date:new Date().toISOString().slice(0,10)};
  ['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>$('pm'+k[0].toUpperCase()+k.slice(1)).value=m[k]||'');
+ $('pmOptDetails').open=false;
  $('projModal').classList.add('open');
+ setTimeout(()=>{try{$('pmWork').focus();$('pmWork').select();}catch(_){}},30);
 };
-$('btnNewProjectModal').onclick=()=>openProjModal(null);
-$('pmSaveBtn').onclick=()=>{
+function saveProjModal(openEst){
  const meta={};['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>meta[k]=$('pm'+k[0].toUpperCase()+k.slice(1)).value.trim());
  meta.work=meta.work||'Untitled Work';
  if(editProjId) PROJECTS.find(x=>x.id===editProjId).meta=meta;
  else{const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:3,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},items:[],charges:[{id:'gst',on:true,name:'GST',op:'+',mode:'pct',pct:PREFS.rceGst||5.35,autoRunning:true,expr:'A'},{id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',autoRunning:true,expr:'A + B',autoSlab:true}]},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},bill:defBillState()};PROJECTS.unshift(np);ACTIVE_ID=np.id;}
- $('projModal').classList.remove('open');renderAll();toast('Project folder saved!');
-};
+ $('projModal').classList.remove('open');
+ if(openEst){switchView('estimate');toast('Project saved — ready to add items!');}
+ else{renderAll();toast('Project folder saved!');}
+}
+$('btnNewProjectModal').onclick=()=>openProjModal(null);
+$('pmSaveBtn').onclick=()=>saveProjModal(false);
+$('pmSaveOpenBtn').onclick=()=>saveProjModal(true);
 
 // Shared Safe Formula Evaluator
 function evalExpr(expr,vals){
@@ -1268,7 +1315,19 @@ function renderEstimate(){
  let srNo=1;
  const itemMetaMap={}; let mSr=1;
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(x=>{itemMetaMap[x.id]={sr:mSr++,code:x.isNs?'NS':x.code};})));
- $('estTree').innerHTML=p.estimate.components.map((mc,mi)=>`
+ const qFilter=($('estSearch')?.value||'').trim().toLowerCase(), compFilter=$('estCompFilter')?.value||'';
+ if($('estCompFilter')){
+  const prevC=$('estCompFilter').value;
+  $('estCompFilter').innerHTML='<option value="">All Components</option>'+p.estimate.components.map((mc,mi)=>`<option value="${mi}">${esc(mc.name)}</option>`).join('');
+  $('estCompFilter').value=prevC;
+ }
+ $('estTree').classList.toggle('est-clip',!!$('estClipDesc')?.checked);
+ $('estTree').innerHTML=p.estimate.components.map((mc,mi)=>{
+  if(compFilter!==''&&String(mi)!==compFilter){
+   mc.subs.forEach(sc=>sc.items.forEach(()=>{srNo++;}));
+   return '';
+  }
+  return `
   <div class="comp-card" id="mc_${mi}">
    <div class="comp-hdr">
     <div style="display:flex; align-items:center; gap:8px; flex:1;"><span class="material-icons" style="color:var(--primary);">layers</span><input value="${esc(mc.name)}" data-mci="${mi}" style="font-weight:700; max-width:360px;"></div>
@@ -1291,20 +1350,25 @@ function renderEstimate(){
      </div>
     </div>
     <div style="overflow-x:auto;"><table class="std est-tbl">
-     <thead><tr><th style="width:46px;">S. No.</th><th style="width:110px;">Item No.</th><th class="r" style="width:118px;">Total Qty.</th><th style="width:52px;">Unit</th><th style="width:125px; max-width:125px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:102px;">Amount</th><th style="width:92px;"></th></tr></thead>
+     <thead><tr><th class="c" style="width:28px;"><input type="checkbox" class="est-sub-ck" data-subck="${mi},${si}" title="Select all in sub-component"></th><th style="width:52px;">S. No.</th><th style="width:110px;">Item No.</th><th class="r" style="width:118px;">Total Qty.</th><th style="width:52px;">Unit</th><th style="width:125px; max-width:125px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:102px;">Amount</th><th style="width:92px;"></th></tr></thead>
      <tbody>${sc.items.map((it,ii)=>{
-      const mySr=srNo++, qty=itemQty(it,e.qMap), rtType=getItemRateType(it), fRate=calcFinalRate(it), amt=Math.round(qty*fRate);
+      const mySr=srNo++;
+      if(qFilter && !((it.code||'')+' '+(it.desc||'')).toLowerCase().includes(qFilter)) return '';
+      const qty=itemQty(it,e.qMap), rtType=getItemRateType(it), fRate=calcFinalRate(it), amt=Math.round(qty*fRate);
       const availRtNames=HSR_RATE_KEYS.map(x=>x[0]).filter(k=>(it.rates&&+it.rates[k]>0)||k===rtType||(!it.isNs&&!it._breakupLoaded&&(it.rates&&+it.rates['Through Rate']>0)&&['Labour Rate','Material Rate','Machinery Rate'].includes(k)));
       const ms=it.meas||[], canQuickQty=ms.length===0||(ms.length===1&&!ms[0].linkId&&!ms[0].desc&&(+ms[0].no===1)&&ms[0].l===''&&ms[0].b===''&&ms[0].h===''&&ms[0].direct!=='');
+      const isZero=Math.abs(qty)<1e-9, qtyCls=isZero?'qty-zero':(!canQuickQty?'qty-meas':''), rulerCls=(!canQuickQty&&!isZero)?'meas-on':'';
+      const zeroDot=isZero?'<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-left:3px;vertical-align:middle;" title="Unmeasured (0.000)"></span>':'';
       return `<tr class="item-desc-row" data-itemid="${esc(it.id)}">
-       <td><span class="sr-badge">#${mySr}</span></td>
+       <td class="c" rowspan="2" style="vertical-align:middle;"><input type="checkbox" class="est-item-ck" data-ick="${mi},${si},${ii}"></td>
+       <td><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
        <td><input value="${esc(it.code||'NS')}" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center;"></td>
-       <td colspan="6" style="font-weight:500;">${esc(it.desc)}</td>
+       <td colspan="6" style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
       </tr>
       <tr class="item-data-row">
        <td></td>
        <td class="mu" style="font-size:10.5px; text-align:center;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</td>
-       <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:78px; text-align:right; font-weight:700; font-family:'Roboto Mono',monospace; ${canQuickQty?'':'background:var(--surface-2);cursor:not-allowed;'}"></div></td>
+       <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon ${rulerCls}" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" class="${qtyCls}" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:78px; text-align:right; font-weight:700; font-family:'Roboto Mono',monospace;"></div></td>
        <td>${esc(it.unit)}</td>
        <td style="width:125px; max-width:125px;">${it.isNs?'<span class="pill pill-amber">NS Rate</span>':`<select data-est="${mi},${si},${ii}" data-ef="rateType">${availRtNames.map(k=>`<option value="${esc(k)}" ${k===rtType?'selected':''}>${esc(k)}</option>`).join('')}</select>`}</td>
        <td class="r">
@@ -1323,10 +1387,12 @@ function renderEstimate(){
        </td>
       </tr>`;
      }).join('')}
-     <tr class="item-desc-row"><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
+     <tr class="item-desc-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
      </tbody></table></div>
    </div>`).join('')}
-  </div>`).join('')||`<div class="card" style="text-align:center;padding:32px;color:var(--subtext);"><span class="material-icons" style="font-size:36px;color:var(--primary);display:block;margin-bottom:8px;">playlist_add</span><div style="font-weight:600;color:var(--text);margin-bottom:4px;">No Components in this Detailed Estimate yet</div><div class="mu" style="margin-bottom:12px;">Add a Main Component to start adding HSR or NS items.</div><button type="button" class="btn btn-primary btn-sm" onclick="$('btnAddMainComp').click()"><span class="material-icons" style="font-size:15px;">add</span> Add Main Component</button></div>`;
+  </div>`;
+ }).join('')||`<div class="card" style="text-align:center;padding:32px;color:var(--subtext);"><span class="material-icons" style="font-size:36px;color:var(--primary);display:block;margin-bottom:8px;">playlist_add</span><div style="font-weight:600;color:var(--text);margin-bottom:4px;">No Components in this Detailed Estimate yet</div><div class="mu" style="margin-bottom:12px;">Add a Main Component to start adding HSR or NS items.</div><button type="button" class="btn btn-primary btn-sm" onclick="$('btnAddMainComp').click()"><span class="material-icons" style="font-size:15px;">add</span> Add Main Component</button></div>`;
+ syncEstBulkBar();
 
  $('deHsrBasePill').textContent='A1: ₹'+f2(e.hsr);
  $('deNsBasePill').textContent='A2: ₹'+f2(e.ns);
@@ -1341,6 +1407,41 @@ window.moveItem=(mi,si,ii,d)=>{const a=curProj().estimate.components[mi].subs[si
 window.dupSub=(mi,si)=>{const a=curProj().estimate.components[mi].subs,cp=JSON.parse(JSON.stringify(a[si]));cp.id='sc_'+Date.now();cp.name+=' (Copy)';cp.items.forEach(x=>x.id='it_'+Date.now()+'_'+Math.random());a.splice(si+1,0,cp);renderAll();toast('Sub-Component duplicated!');};
 window.dupItem=(mi,si,ii)=>{const a=curProj().estimate.components[mi].subs[si].items,cp=JSON.parse(JSON.stringify(a[ii]));cp.id='it_'+Date.now()+'_'+Math.random();a.splice(ii+1,0,cp);renderAll();toast('Item duplicated!');};
 window.jumpToItem=id=>{const el=document.querySelector(`[data-itemid="${id}"]`);if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);};
+function syncEstBulkBar(){
+ const cks=[...document.querySelectorAll('.est-item-ck:checked')];
+ $('estBulkBar').style.display=cks.length?'flex':'none';
+ $('estBulkCount').textContent=`${cks.length} selected`;
+}
+$('estSearch').oninput=renderEstimate;
+$('estCompFilter').onchange=renderEstimate;
+$('estClipDesc').onchange=renderEstimate;
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.classList.contains('est-sub-ck')){
+  const tbl=t.closest('table'); if(tbl) tbl.querySelectorAll('.est-item-ck').forEach(c=>c.checked=t.checked);
+  syncEstBulkBar();
+ } else if(t.classList.contains('est-item-ck')){ syncEstBulkBar(); }
+});
+$('estBulkClr').onclick=()=>{document.querySelectorAll('.est-item-ck,.est-sub-ck').forEach(c=>c.checked=false);syncEstBulkBar();};
+$('estBulkApplyRt').onclick=()=>{
+ const p=curProj(), rt=$('estBulkRt').value, cks=[...document.querySelectorAll('.est-item-ck:checked')];
+ if(!p||!cks.length)return;
+ cks.forEach(c=>{
+  const[mi,si,ii]=c.dataset.ick.split(',').map(Number), it=p.estimate.components[mi]?.subs[si]?.items[ii];
+  if(!it||it.isNs)return;
+  it.rateType=rt;
+  if(it.rates&&it.rates[rt]>0){it.baseRate=it.rates[rt];it.rate=calcFinalRate(it);}
+  else fetchItemBreakup(it);
+ });
+ renderAll(); toast(`Updated Rate Type to ${rt}`);
+};
+$('estBulkDel').onclick=()=>{
+ const p=curProj(), cks=[...document.querySelectorAll('.est-item-ck:checked')];
+ if(!p||!cks.length)return;
+ const coords=cks.map(c=>c.dataset.ick.split(',').map(Number)).sort((a,b)=>b[0]-a[0]||b[1]-a[1]||b[2]-a[2]);
+ coords.forEach(([mi,si,ii])=>p.estimate.components[mi]?.subs[si]?.items.splice(ii,1));
+ renderAll(); toast(`Deleted ${coords.length} item(s)`);
+};
 window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
 function getNextNsCode(){
  const p=curProj(), nums=[];
@@ -1474,13 +1575,37 @@ function showReportModal(title, html, showHideZero=false){
  $('reportModal').classList.add('open');
 }
 $('rptHideZero').onchange=()=>{if(rptRenderFn)rptRenderFn();};
-$('btnRptPrint').onclick=()=>{
+$('btnRptCsv').onclick=()=>{
+ const rTab=$('resRptTabs')?.querySelector('button.on')?.dataset.rtab;
+ const root=rTab==='analysis'?$('rtab-analysis'):(rTab==='abstract'?$('rtab-abstract'):$('rptBody'));
+ const tbls=[...root.querySelectorAll('table')].filter(t=>t.offsetParent!==null);
+ if(!tbls.length){toast('No visible table to export');return;}
+ const lines=[];
+ tbls.forEach((tbl,ti)=>{
+  if(ti>0)lines.push('');
+  [...tbl.querySelectorAll('tr')].forEach(tr=>{
+   if(tr.style.display==='none')return;
+   const cells=[...tr.children].map(td=>{
+    const inp=td.querySelector('input');
+    const txt=(inp?inp.value:td.innerText).replace(/\s+/g,' ').trim();
+    return '"'+txt.replace(/"/g,'""')+'"';
+   });
+   lines.push(cells.join(','));
+  });
+ });
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+ a.download=($('rptTitle').textContent||'Report').replace(/[^a-z0-9]+/gi,'_')+'.csv';
+ a.click(); toast('Downloaded CSV for Excel!');
+};
+function printReportHelper(){
  let title=$('rptTitle').textContent, bodyHtml=$('rptBody').innerHTML;
  const rTab=$('resRptTabs')?.querySelector('button.on')?.dataset.rtab;
  if(rTab==='analysis'){title='Resource Analysis';bodyHtml=$('rtab-analysis')?.innerHTML||bodyHtml;}
  else if(rTab==='abstract'){title='Resource Abstract';bodyHtml=$('rtab-abstract')?.innerHTML||bodyHtml;}
  printDocument(title, bodyHtml);
-};
+}
+$('btnRptPrint').onclick=printReportHelper;
 $('btnRptDoq').onclick=()=>{
  rptRenderFn=()=>{
   const p=curProj(); if(!p)return; const e=calcEst(p), hideZ=$('rptHideZero').checked;
@@ -1527,7 +1652,26 @@ $('btnRptAoc').onclick=()=>{
    if(mcRows.length) rows.push(`<tr class="tot"><td colspan="9">MAIN COMPONENT: ${esc(mc.name.toUpperCase())}</td></tr>`,...mcRows);
   });
   const absHtml=`<table class="std" style="margin-top:14px;"><tbody>${e.T.map(t=>`<tr class="${t[2]||''}"><td>${esc(t[0])}</td><td class="r mono">₹ ${f2(t[1])}</td></tr>`).join('')}</tbody></table>`;
-  showReportModal('Abstract of Cost (AOC)', `<table class="std"><thead><tr><th style="width:40px;">S.No</th><th style="width:64px;">Item No.</th><th style="width:70px;">Source</th><th style="min-width:300px;">Description</th><th class="r" style="width:68px;">Qty</th><th style="width:46px;">Unit</th><th style="width:84px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:92px;">Amount</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="9" class="c mu">No items</td></tr>'}</tbody></table>${absHtml}`,true);
+  const compBreakup=p.estimate.components.map(mc=>{
+   let amt=0; mc.subs.forEach(sc=>sc.items.forEach(it=>{amt+=Math.round(itemQty(it,e.qMap)*calcFinalRate(it));}));
+   return {name:mc.name,amt};
+  }).filter(x=>x.amt>0);
+  const maxComp=Math.max(0,...compBreakup.map(x=>x.amt)), minComp=Math.min(...compBreakup.map(x=>x.amt));
+  const allItems=[]; let aSr=1;
+  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
+   const q=itemQty(it,e.qMap), amt=Math.round(q*calcFinalRate(it));
+   if(amt>0) allItems.push({sr:aSr,code:it.code||'NS',desc:it.desc,qty:q,unit:it.unit,amt});
+   aSr++;
+  })));
+  allItems.sort((a,b)=>b.amt-a.amt);
+  const top10=allItems.slice(0,10), totSub=e.sub||1;
+  const ovHtml=`<div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;align-items:start;">
+   <div class="card" style="margin:0;"><h2>Component-wise Cost Breakup</h2><table class="std"><thead><tr><th>Component</th><th class="r">Amount</th><th style="width:120px;">Share</th></tr></thead><tbody>${compBreakup.map(c=>{const pct=((c.amt/totSub)*100).toFixed(1);const badge=compBreakup.length>1?(c.amt===maxComp?' <span class="pill pill-blue" style="font-size:9.5px;">MAX</span>':(c.amt===minComp?' <span class="pill pill-gray" style="font-size:9.5px;">MIN</span>':'')):'';return `<tr><td><b>${esc(c.name)}</b>${badge}</td><td class="r mono">₹${f2(c.amt)}</td><td><div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;height:7px;background:#e2e8f0;border-radius:4px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:var(--primary);"></div></div><span class="mono" style="font-size:11px;">${pct}%</span></div></td></tr>`;}).join('')||'<tr><td colspan="3" class="c mu">No measured items</td></tr>'}</tbody></table></div>
+   <div class="card" style="margin:0;"><h2>Top Cost-Driving Items</h2><table class="std"><thead><tr><th>#</th><th>Code &amp; Description</th><th class="r">Amount</th><th class="r">%</th></tr></thead><tbody>${top10.map((x,idx)=>`<tr><td>${idx+1}</td><td><b>${esc(x.code)}</b> — ${esc(x.desc.slice(0,48))}${x.desc.length>48?'...':''}</td><td class="r mono">₹${f2(x.amt)}</td><td class="r mono">${((x.amt/totSub)*100).toFixed(1)}%</td></tr>`).join('')||'<tr><td colspan="4" class="c mu">No measured items</td></tr>'}</tbody></table></div>
+  </div>`;
+  const aocTabs=`<div class="seg-toggle" id="aocRptTabs" style="margin-bottom:10px;"><button type="button" class="on" data-atab="table">Abstract Table</button><button type="button" data-atab="overview">Overview &amp; Top Items</button></div>`;
+  showReportModal('Abstract of Cost (AOC)', `${aocTabs}<div id="atab-table"><table class="std"><thead><tr><th style="width:40px;">S.No</th><th style="width:64px;">Item No.</th><th style="width:70px;">Source</th><th style="min-width:300px;">Description</th><th class="r" style="width:68px;">Qty</th><th style="width:46px;">Unit</th><th style="width:84px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:92px;">Amount</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="9" class="c mu">No items</td></tr>'}</tbody></table>${absHtml}</div><div id="atab-overview" style="display:none;">${ovHtml}</div>`,true);
+  $('aocRptTabs').onclick=ev=>{const b=ev.target.closest('[data-atab]');if(!b)return;$('aocRptTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('atab-table').style.display=b.dataset.atab==='table'?'block':'none';$('atab-overview').style.display=b.dataset.atab==='overview'?'block':'none';};
  };
  rptRenderFn();
 };
@@ -1587,20 +1731,31 @@ $('btnRptRes').onclick=async()=>{
     const lowRate=hasLoc?Math.min(hsrLocRate,+locRate):hsrLocRate;
     const finAmt=Math.round(convQty*lowRate); subFin+=finAmt;
     const saved=hsrAmt-finAmt;
-    const bifRows=v.items.map(b=>`<tr><td><b>${esc(b.code)}</b></td><td>${esc(b.desc.slice(0,68))}</td><td class="r mono">${f3(b.itemQty)} ${esc(b.unit)}</td><td class="r mono">× ${f3(b.factor)}</td><td class="r mono"><b>${f3(b.reqQty)} ${esc(v.unit)}</b></td></tr>`).join('');
-    return `<tr><td class="c">${i+1}</td><td><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 4px;font-weight:600;text-align:left;color:var(--primary);" onclick="const tr=this.closest('tr').nextElementSibling;tr.style.display=tr.style.display==='none'?'table-row':'none'" title="Click to expand item-wise bifurcation">${esc(v.name)} <span class="pill pill-gray" style="font-size:10px;padding:0 5px;">${v.items.length} items ▾</span></button></td><td>${esc(v.unit)}</td><td class="r mono">${f3(v.totalQty)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td><input data-resid="${esc(v.id)}" data-resf="localUnit" value="${esc(lUnit)}" placeholder="Unit" style="width:58px;padding:2px 5px;font-size:11.5px;"></td><td><input type="number" step="0.001" data-resid="${esc(v.id)}" data-resf="factor" value="${esc(cFac)}" placeholder="1.000" style="width:62px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono">${f3(convQty)}</td><td><input type="number" step="0.01" data-resid="${esc(v.id)}" data-resf="localRate" value="${esc(locRate)}" placeholder="${f2(hsrLocRate)}" style="width:88px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono"><b>₹${f2(finAmt)}</b>${saved>0?`<div style="font-size:10px;color:#137333;">-₹${f2(saved)}</div>`:''}</td></tr>
-    <tr style="display:none;background:#f8fafc;"><td></td><td colspan="10" style="padding:6px 10px;"><table class="std" style="font-size:11px;background:#fff;"><thead><tr><th style="width:68px;">Item</th><th>Description</th><th class="r" style="width:95px;">Item Qty</th><th class="r" style="width:74px;">Factor</th><th class="r" style="width:105px;">Resource Qty</th></tr></thead><tbody>${bifRows}</tbody></table></td></tr>`;
+    const bifRows=v.items.map(b=>`<tr><td><b>${esc(b.code)}</b></td><td>${esc(b.desc.slice(0,60))}</td><td class="r mono">${f3(b.itemQty)} ${esc(b.unit)}</td><td class="r mono">× ${f3(b.factor)}</td><td class="r mono"><b>${f3(b.reqQty)} ${esc(v.unit)}</b></td><td class="r mono">${v.totalQty?((b.reqQty/v.totalQty)*100).toFixed(1):'0.0'}%</td></tr>`).join('');
+    const zeroDot=v.rate<=0?'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#dc2626;margin-right:4px;" title="Zero HSR rate"></span>':'';
+    const pctDiff=(hasLoc&&hsrLocRate>0)?(((+locRate-hsrLocRate)/hsrLocRate)*100):0;
+    const diffBadge=(hasLoc&&Math.abs(pctDiff)>=0.1)?`<div style="font-size:10px;font-weight:700;color:${pctDiff>0?'#c5221f':'#137333'};">${pctDiff>0?'↑':'↓'} ${Math.abs(pctDiff).toFixed(1)}%</div>`:'';
+    return `<tr><td class="c">${i+1}</td><td><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 4px;font-weight:600;text-align:left;color:var(--primary);" onclick="const tr=this.closest('tr').nextElementSibling;tr.style.display=tr.style.display==='none'?'table-row':'none'" title="Click to expand item-wise bifurcation">${zeroDot}${esc(v.name)} <span class="pill pill-gray" style="font-size:10px;padding:0 5px;">${v.items.length} items ▾</span></button></td><td>${esc(v.unit)}</td><td class="r mono">${f3(v.totalQty)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td><input data-resid="${esc(v.id)}" data-resf="localUnit" value="${esc(lUnit)}" placeholder="Unit" style="width:58px;padding:2px 5px;font-size:11.5px;"></td><td><input type="number" step="0.001" data-resid="${esc(v.id)}" data-resf="factor" value="${esc(cFac)}" placeholder="1.000" style="width:62px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono">${f3(convQty)}</td><td><input type="number" step="0.01" data-resid="${esc(v.id)}" data-resf="localRate" value="${esc(locRate)}" placeholder="${f2(hsrLocRate)}" style="width:88px;text-align:right;padding:2px 5px;font-size:11.5px;">${diffBadge}</td><td class="r mono"><b>₹${f2(finAmt)}</b>${saved>0?`<div style="font-size:10px;color:#137333;">-₹${f2(saved)}</div>`:''}</td></tr>
+    <tr style="display:none;background:#f8fafc;"><td></td><td colspan="10" style="padding:6px 10px;"><table class="std" style="font-size:11px;background:#fff;"><thead><tr><th style="width:68px;">Item</th><th>Description</th><th class="r" style="width:95px;">Item Qty</th><th class="r" style="width:74px;">Factor</th><th class="r" style="width:105px;">Resource Qty</th><th class="r" style="width:58px;">Share</th></tr></thead><tbody>${bifRows}</tbody></table></td></tr>`;
    }).join('');
    if(isMat){totMatHsr=subHsr;totMatFin=subFin;} else {totLabHsr=subHsr;totLabFin=subFin;}
    return r?`<tr class="tot"><td colspan="11">${lbl}</td></tr>${r}<tr class="tot"><td colspan="5">Sub-total (${lbl})</td><td class="r mono">₹${f2(subHsr)}</td><td colspan="4"></td><td class="r mono">₹${f2(subFin)}</td></tr>`:'';
   };
   const bodyHtml=summaryMap.size?`${buildAbs(mats,'Materials',true)}${buildAbs(labs,'Labour / Machinery',false)}`:'<tr><td colspan="11" class="mu c">No resource abstract rows yet (requires MCD/LCD/MFD/LFD recipes).</td></tr>';
-  const totHsr=totMatHsr+totLabHsr, totFin=totMatFin+totLabFin, diff=totHsr-totFin;
-  const kpiStrip=`<div class="bar" style="gap:10px;margin-bottom:10px;flex-wrap:wrap;">
-   <span class="pill pill-blue">Materials: ₹${f2(totMatFin)} (HSR: ₹${f2(totMatHsr)})</span>
-   <span class="pill pill-amber">Labour/Mach.: ₹${f2(totLabFin)} (HSR: ₹${f2(totLabHsr)})</span>
-   <span class="pill ${diff>=0?'pill-green':'pill-gray'}">Grand Total: ₹${f2(totFin)}${diff>0?` (Saved ₹${f2(diff)})`:''}</span>
-   ${unRows.length?`<span class="pill pill-gray" title="See Resource Analysis tab for un-analyzed items">${unRows.length} item(s) without MCD/LCD recipe</span>`:''}
+  const totHsr=totMatHsr+totLabHsr, totFin=totMatFin+totLabFin, diff=totHsr-totFin, pctVar=totHsr>0?(((totFin-totHsr)/totHsr)*100):0;
+  let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+  const libOpts=Object.keys(libs).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');
+  const kpiStrip=`<div class="bar" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:space-between;">
+   <div class="bar" style="gap:8px;flex-wrap:wrap;">
+    <span class="pill pill-blue">Materials: ₹${f2(totMatFin)} (HSR: ₹${f2(totMatHsr)})</span>
+    <span class="pill pill-amber">Labour/Mach.: ₹${f2(totLabFin)} (HSR: ₹${f2(totLabHsr)})</span>
+    <span class="pill ${diff>=0?'pill-green':'pill-gray'}">Grand Total: ₹${f2(totFin)}${diff>0?` (Saved ₹${f2(diff)} / ${Math.abs(pctVar).toFixed(1)}% Below HSR)`:''}</span>
+    ${unRows.length?`<span class="pill pill-gray" title="See Resource Analysis tab for un-analyzed items">${unRows.length} item(s) without MCD/LCD recipe</span>`:''}
+   </div>
+   <div class="bar">
+    <select id="resLibSel" style="width:auto;padding:3px 6px;font-size:11.5px;"><option value="">Apply Rate Library...</option>${libOpts}</select>
+    <button type="button" class="btn btn-soft btn-sm" id="btnSaveRateLib"><span class="material-icons" style="font-size:14px;">bookmark_add</span> Save Library</button>
+   </div>
   </div>`;
   return `${kpiStrip}<table class="std"><thead><tr><th style="width:42px;">S.No</th><th>Resource Name (click to expand bifurcation)</th><th style="width:52px;">Unit</th><th class="r" style="width:76px;">Total Qty</th><th class="r" style="width:76px;">HSR Rate</th><th class="r" style="width:86px;">HSR Amt</th><th style="width:66px;">Loc. Unit</th><th class="r" style="width:70px;">Conv. Fac</th><th class="r" style="width:76px;">Conv. Qty</th><th class="r" style="width:96px;">Loc. Rate</th><th class="r" style="width:92px;">Final Amt</th></tr></thead><tbody>${bodyHtml}</tbody></table>`;
  };
@@ -1610,7 +1765,29 @@ $('btnRptRes').onclick=async()=>{
  const abstractPane=`<div id="rtab-abstract" style="display:none;">${renderAbsTable()}</div>`;
  showReportModal('Resources (Analysis & Abstract)', `${loginBar}${tabBar}${analysisPane}${abstractPane}`);
  $('resRptTabs').onclick=ev=>{const b=ev.target.closest('[data-rtab]');if(!b)return;$('resRptTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('rtab-analysis').style.display=b.dataset.rtab==='analysis'?'block':'none';$('rtab-abstract').style.display=b.dataset.rtab==='abstract'?'block':'none';};
- $('rtab-abstract').onchange=ev=>{const el=ev.target;if(!el.dataset.resid)return;p.estimate.resOverrides[el.dataset.resid]=p.estimate.resOverrides[el.dataset.resid]||{};p.estimate.resOverrides[el.dataset.resid][el.dataset.resf]=el.type==='number'&&el.value!==''?+el.value:el.value;$('rtab-abstract').innerHTML=renderAbsTable();};
+ $('rtab-abstract').onchange=ev=>{
+  const el=ev.target;
+  if(el.id==='resLibSel'&&el.value){
+   let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+   const lib=libs[el.value];
+   if(lib){Object.entries(lib).forEach(([rid,ov])=>{p.estimate.resOverrides[rid]={...(p.estimate.resOverrides[rid]||{}),...ov};});$('rtab-abstract').innerHTML=renderAbsTable();toast(`Applied Rate Library "${el.value}"`);}
+   return;
+  }
+  if(!el.dataset.resid)return;
+  p.estimate.resOverrides[el.dataset.resid]=p.estimate.resOverrides[el.dataset.resid]||{};
+  p.estimate.resOverrides[el.dataset.resid][el.dataset.resf]=el.type==='number'&&el.value!==''?+el.value:el.value;
+  $('rtab-abstract').innerHTML=renderAbsTable();
+ };
+ $('rtab-abstract').onclick=ev=>{
+  if(ev.target.closest('#btnSaveRateLib')){
+   const nm=prompt('Name this Local Rate Library (e.g. Karnal 2026 Market Rates):','District Market Rates');
+   if(!nm)return;
+   let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+   libs[nm.trim()]=JSON.parse(JSON.stringify(p.estimate.resOverrides||{}));
+   localStorage.setItem('cm_rate_libraries',JSON.stringify(libs));
+   $('rtab-abstract').innerHTML=renderAbsTable(); toast(`Saved Rate Library "${nm.trim()}"!`);
+  }
+ };
 };
 $('btnExportHewp').onclick=async()=>{
  const p=curProj(); if(!p)return;
@@ -1648,7 +1825,7 @@ $('btnExportHewp').onclick=async()=>{
  const btn=$('btnExportHewp'), oldTxt=btn.innerHTML;
  btn.disabled=true; btn.innerHTML='<span class="material-icons" style="font-size:15px;">sync</span> Staging...';
  try{
-  const row={user_id:sbSession.user.id,user_email:sbSession.user.email,work_name:p.meta.work||'Untitled Estimate',doc_type:'Estimate',payload:hewpData,status:'Ready'};
+  const row={user_email:sbSession.user.email,work_name:p.meta.work||'Untitled Estimate',doc_type:'Estimate',payload:hewpData,status:'Ready'};
   let {error}=await sbClient.from('staged_exports').insert([row]);
   if(error && (error.code==='42703'||error.code==='PGRST204')){
    delete row.status;
@@ -1812,7 +1989,8 @@ function renderMeasRows(){
    const pct=m.linkPct!==undefined?+m.linkPct:100;
    const prefix=formatLinkPrefix(pct, m.linkCode||'');
    m.desc=prefix;
-   return `<tr class="${cls}">
+   return `<tr class="${cls}" draggable="true" data-mmi="${i}">
+    <td class="mm-drag" title="Drag to reorder">⋮⋮</td>
     <td><div style="display:flex;align-items:center;gap:6px;padding:3px 6px;">
      <div style="display:inline-flex;align-items:center;gap:3px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:5px;padding:2px 6px;white-space:nowrap;">
       <span style="font-size:11px;font-weight:700;color:#1d4ed8;">Qty. @</span>
@@ -1831,7 +2009,8 @@ function renderMeasRows(){
     <td><button class="btn btn-danger btn-sm" title="Unlink row" onclick="mmRows.splice(${i},1);renderMeasRows();autoSaveMeas();">×</button></td>
    </tr>`;
   }
-  return `<tr class="${cls}">
+  return `<tr class="${cls}" ${i<mmRows.length-1?`draggable="true" data-mmi="${i}"`:''}>
+   <td class="${i<mmRows.length-1?'mm-drag':''}" title="${i<mmRows.length-1?'Drag to reorder':''}">${i<mmRows.length-1?'⋮⋮':''}</td>
    <td><input data-mi="${i}" data-mf="desc" value="${esc(m.desc)}" placeholder="Location / Deduct..."></td>
    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="no" value="${fmtM3(m.no)}"></td>
    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="l" value="${fmtM3(m.l)}"></td>
@@ -1848,6 +2027,33 @@ function updateMeasTotal(){
  const tot=mmRows.reduce((s,m)=>s+rowMeasQty(m,mmUnitSys,mmQMap),0);
  $('mmTotal').textContent=`Total Qty: ${f3(tot)}`;
 }
+let mmDragIdx=null;
+$('mmBody').addEventListener('dragstart',e=>{
+ const tr=e.target.closest('tr[data-mmi]'); if(!tr){e.preventDefault();return;}
+ mmDragIdx=+tr.dataset.mmi; e.dataTransfer.effectAllowed='move';
+});
+$('mmBody').addEventListener('dragover',e=>{
+ if(mmDragIdx===null)return;
+ const tr=e.target.closest('tr[data-mmi]'); if(!tr)return;
+ e.preventDefault();
+ $('mmBody').querySelectorAll('tr.mm-over').forEach(r=>r.classList.remove('mm-over'));
+ tr.classList.add('mm-over');
+});
+$('mmBody').addEventListener('dragleave',e=>{const tr=e.target.closest('tr');if(tr)tr.classList.remove('mm-over');});
+$('mmBody').addEventListener('drop',e=>{
+ if(mmDragIdx===null)return;
+ const tr=e.target.closest('tr[data-mmi]');
+ $('mmBody').querySelectorAll('tr.mm-over').forEach(r=>r.classList.remove('mm-over'));
+ if(!tr){mmDragIdx=null;return;}
+ e.preventDefault();
+ const toIdx=+tr.dataset.mmi;
+ if(toIdx!==mmDragIdx && toIdx<mmRows.length-1){
+  const [moved]=mmRows.splice(mmDragIdx,1);
+  mmRows.splice(toIdx,0,moved);
+  renderMeasRows(); autoSaveMeas();
+ }
+ mmDragIdx=null;
+});
 $('mmBody').addEventListener('focusin',e=>{
  const t=e.target;
  if(t.dataset.mf==='linkPct'){
@@ -1911,7 +2117,10 @@ $('mmBody').oninput=e=>{
   mmRows.push({desc:'',no:1,l:'',b:'',h:'',direct:''});
   const delCell=t.closest('tr')?.querySelector('td:last-child');
   if(delCell) delCell.innerHTML=`<button class="btn btn-danger btn-sm" onclick="mmRows.splice(${i},1);renderMeasRows();autoSaveMeas();">×</button>`;
+  const dragCell=t.closest('tr')?.querySelector('td:first-child');
+  if(dragCell){dragCell.className='mm-drag';dragCell.textContent='⋮⋮';const rEl=t.closest('tr');rEl.draggable=true;rEl.dataset.mmi=i;}
   $('mmBody').insertAdjacentHTML('beforeend',`<tr class="">
+   <td></td>
    <td><input data-mi="${ni}" data-mf="desc" value="" placeholder="Location / Deduct..."></td>
    <td><input type="text" class="mm-num" data-mi="${ni}" data-mf="no" value="1.000"></td>
    <td><input type="text" class="mm-num" data-mi="${ni}" data-mf="l" value=""></td>
@@ -2106,8 +2315,36 @@ function renderHsrCodeCell(it, terms, extraPad){
  const codeBtn=vers.length>1
   ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="openHsrVersions('${esc(it.item_no)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
   : `<b>${hlText(it.item_no,terms)}</b>`;
- return `<td style="${extraPad?'padding-left:14px;':''}"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${codeBtn}<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:10px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>${it.date?`<span class="mu mono" style="font-size:10px;">${fmtDMY(it.date)}</span>`:''}</div></td>`;
+ const analBtn=!it.isNs?`<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="previewHsrBreakup('${esc(it.item_no)}','${esc(it.source||'HSR 2021')}')" title="Preview Rate Breakup / Analysis"><span class="material-icons" style="font-size:13px;color:var(--primary);">analytics</span></button>`:'';
+ return `<td style="${extraPad?'padding-left:14px;':''}"><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${codeBtn}${analBtn}<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:10px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>${it.date?`<span class="mu mono" style="font-size:10px;">${fmtDMY(it.date)}</span>`:''}</div></td>`;
 }
+window.previewHsrBreakup=async(code,source)=>{
+ const item=(hsrVersionsMap[code]||[]).find(x=>(x.source||'HSR 2021')===source)||hsrList.find(x=>x.item_no===code);
+ if(!item)return;
+ $('hvTitle').textContent=`Rate Breakup — ${code} (${source})`;
+ const rates=extractHsrRates(item);
+ let extra='<div class="mu" style="margin-top:8px;">Sign in to load Labour / Material / Machinery breakup &amp; MCD/LCD recipes.</div>';
+ if(sbClient&&sbSession?.user){
+  extra='<div class="mu" style="margin-top:8px;">Loading Cloud breakup &amp; recipes...</div>';
+  $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${extra}`;
+  $('hsrVersionsModal').classList.add('open');
+  try{
+   const [bk,mf,lf]=await Promise.all([
+    sbClient.rpc('get_hsr_item_breakup',{p_item_no:code,p_source:source}),
+    sbClient.from('mfd').select('*').ilike('hsr_item_code',code).limit(30),
+    sbClient.from('lfd').select('*').ilike('hsr_item_code',code).limit(30)
+   ]);
+   const row=bk.data&&bk.data[0];
+   const bkHtml=row?`<div class="bar" style="margin:8px 0;">${row.labour>0?`<span class="pill pill-blue">Labour: ₹${f2(+row.labour)}</span>`:''}${row.material>0?`<span class="pill pill-green">Material: ₹${f2(+row.material)}</span>`:''}${row.machinery>0?`<span class="pill pill-amber">Machinery: ₹${f2(+row.machinery)}</span>`:''}</div>`:'';
+   const recs=[...(mf.data||[]).map(r=>({t:'Material',id:r.material_id||r.res_id,f:r.factor})),...(lf.data||[]).map(r=>({t:'Labour/Mach.',id:r.labour_id||r.res_id,f:r.factor}))];
+   const recHtml=recs.length?`<table class="std est-tbl" style="margin-top:8px;"><thead><tr><th>Type</th><th>Resource ID</th><th class="r">Factor</th></tr></thead><tbody>${recs.map(r=>`<tr><td>${r.t}</td><td class="mono">${esc(r.id)}</td><td class="r mono">${f3(+r.f||0)}</td></tr>`).join('')}</tbody></table>`:'<div class="mu" style="margin-top:6px;">No MFD/LFD recipe rows for this code.</div>';
+   $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${bkHtml}${recHtml}`;
+  }catch(_){}
+  return;
+ }
+ $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${extra}`;
+ $('hsrVersionsModal').classList.add('open');
+};
 window.openHsrVersions=code=>{
  const vers=hsrVersionsMap[code]||[]; if(!vers.length)return;
  $('hvTitle').textContent=`Item ${code} — Version History (${vers.length})`;
@@ -2288,6 +2525,12 @@ $('prefTabBar').onclick=e=>{
  document.querySelectorAll('.ptab-pane').forEach(p=>p.style.display=p.id==='ptab-'+b.dataset.ptab?'grid':'none');
 };
 function renderProfile(){
+ const nsCnt=getLocalNsLib().length;
+ let libCnt=0; try{libCnt=Object.keys(JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}')).length;}catch(_){}
+ const email=sbSession?.user?.email;
+ if($('profUsagePills')){
+  $('profUsagePills').innerHTML=`<span class="pill ${email?'pill-green':'pill-gray'}">${email?'Signed in: '+esc(email):'Guest (Local Storage)'}</span><span class="pill pill-blue">Projects: ${PROJECTS.length}</span><span class="pill pill-amber">Local NS Items: ${nsCnt}</span><span class="pill pill-gray">Rate Libraries: ${libCnt}</span>`;
+ }
  $('pfDept').value=PREFS.dept||'';$('pfCircle').value=PREFS.circle||'';$('pfDivision').value=PREFS.division||'';$('pfSubdiv').value=PREFS.subdiv||'';$('pfOffice').value=PREFS.office||'';$('pfArea').value=PREFS.area||'rural';
  $('pfRceGst').value=PREFS.rceGst??5.35;$('pfPsz').value=PREFS.psz||'A4';$('pfSig1d').value=PREFS.sig1d||'';$('pfSig2d').value=PREFS.sig2d||'';$('pfSig3d').value=PREFS.sig3d||'';
  $('pfDeUnit').value=PREFS.deUnit||'metric';$('pfDeCont').value=PREFS.deCont??1;$('pfDeDept').value=PREFS.deDept??1;$('pfDeGst').value=PREFS.deGst??18;
@@ -2387,6 +2630,7 @@ $('btnLoginSubmit').onclick=async()=>{
  const {error}=await sbClient.auth.signInWithPassword({email,password});
  if(error){toast(error.message);return;}
  await refreshAuthSession();
+ try{const{data:rp}=await sbClient.rpc('get_rce_preferences');if(rp&&typeof rp==='object'){PREFS={...PREFS,...rp};const lTs=+(localStorage.getItem('cm_projects_ts')||0),cTs=+(rp.cloudProjectsTs||0);if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cTs>lTs){PROJECTS=rp.cloudProjects;localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(cTs));}renderAll();}}catch(_){}
  $('loginModal').classList.remove('open');
  toast('Signed in successfully!');
 };
@@ -2394,9 +2638,39 @@ $('btnSignOut').onclick=async()=>{
  if(!sbClient)return;
  await sbClient.auth.signOut();
  await refreshAuthSession();
+ try{const{data:rp}=await sbClient.rpc('get_rce_preferences');if(rp&&typeof rp==='object'){PREFS={...PREFS,...rp};const lTs=+(localStorage.getItem('cm_projects_ts')||0),cTs=+(rp.cloudProjectsTs||0);if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cTs>lTs){PROJECTS=rp.cloudProjects;localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(cTs));}renderAll();}}catch(_){}
  $('loginModal').classList.remove('open');
  toast('Signed out');
 };
+let cloudSyncTimer=null;
+function saveProjectsLocal(){
+ try{localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(Date.now()));}catch(_){}
+ if(sbClient&&sbSession?.user?.email){
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer=setTimeout(()=>syncProjectsToCloud(false),1500);
+ }
+}
+async function syncProjectsToCloud(manual=false){
+ if(!sbClient||!sbSession?.user?.email){
+  if(manual){$('authPill').click();toast('Sign in to sync Project Folders to Cloud');}
+  return;
+ }
+ const pill=$('cloudSyncPill');
+ if(pill){pill.textContent='Syncing...';pill.className='pill pill-blue';}
+ try{
+  const ts=Date.now();
+  PREFS={...PREFS,cloudProjects:PROJECTS,cloudProjectsTs:ts};
+  const {error}=await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
+  if(error) throw error;
+  localStorage.setItem('cm_projects_ts',String(ts));
+  if(pill){pill.textContent='Cloud Synced • '+new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});pill.className='pill pill-green';}
+  if(manual) toast('All Project Folders synced to Cloud!');
+ }catch(e){
+  if(pill){pill.textContent='Sync Error';pill.className='pill pill-amber';}
+  if(manual) toast('Cloud Sync failed: '+(e.message||'Try again'));
+ }
+}
+$('btnCloudSyncProj').onclick=()=>syncProjectsToCloud(true);
 async function initCloud(){
  try{
   sbClient=typeof getCivilMateClient==='function'?getCivilMateClient():null;
@@ -2413,7 +2687,17 @@ async function initCloud(){
   await refreshAuthSession();
   if(sbSession?.user?.email){
    const {data:rp}=await sbClient.rpc('get_rce_preferences');
-   if(rp&&typeof rp==='object'){PREFS={...PREFS,...rp};renderProfile();}
+   if(rp&&typeof rp==='object'){
+    PREFS={...PREFS,...rp};
+    const localTs=+(localStorage.getItem('cm_projects_ts')||0), cloudTs=+(rp.cloudProjectsTs||0);
+    if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cloudTs>localTs){
+     PROJECTS=rp.cloudProjects;
+     localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
+     localStorage.setItem('cm_projects_ts',String(cloudTs));
+     if($('cloudSyncPill')){$('cloudSyncPill').textContent='Cloud Loaded';$('cloudSyncPill').className='pill pill-green';}
+    }
+    renderProfile();
+   }
   }
  }catch(_){}
  renderAll();
@@ -2798,7 +3082,7 @@ $('eiPrintBtn').onclick=()=>{
  printDocument('Electrical Installation (EI) Annexure', html);
 };
 
-function renderAll(){renderProjects();renderRce();renderEstimate();renderBill();renderProfile();}
+function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();}
 switchView(ACTIVE_VIEW);
 initCloud();
 </script>
