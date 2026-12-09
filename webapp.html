@@ -128,6 +128,12 @@
   table.est-tbl input, table.est-tbl select { padding: 3px 6px; font-size: 11.5px; }
   tr.item-desc-row td { background: #f8fafc; border-bottom: none; padding-top: 7px; padding-bottom: 4px; }
   tr.item-data-row td { background: #fff; border-bottom: 1px solid #e2e8f0; padding-top: 3px; padding-bottom: 7px; }
+  tr.est-single-row td { background: #fff; border-bottom: 1px solid #e2e8f0; vertical-align: middle; padding: 6px 7px; }
+  tr.est-single-row:hover td { background: #f8fafc; }
+  tr.est-single-row.est-drag-over td { border-top: 2px solid var(--primary); background: var(--primary-soft); }
+  .drag-handle { cursor: grab; color: var(--subtext); font-size: 16px !important; vertical-align: middle; display: none; user-select: none; }
+  .est-reorder .drag-handle { display: inline-block; }
+  .est-reorder tr.est-single-row { cursor: grab; }
 
   /* Tables & Misc */
   table.std { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -196,7 +202,7 @@
   .meas-deduct, .meas-deduct td { background: #fff5f5 !important; color: #c5221f !important; }
   .meas-deduct input, .meas-deduct select, .meas-deduct .mm-qty { color: #c5221f !important; }
   .item-flash, .item-flash td { background: #fef08a !important; box-shadow: 0 0 0 2px #facc15; transition: background 0.6s ease; }
-  .est-clip .item-desc-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 620px; display: block; }
+  .est-clip .item-desc-text { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .qty-zero { border-color: #f59e0b !important; background: #fffbeb !important; }
   .qty-meas { border-color: var(--primary) !important; background: #eff6ff !important; color: var(--primary); cursor: not-allowed; }
   .btn-icon.meas-on { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -345,7 +351,8 @@
           <div class="bar" style="flex:1;">
             <input id="estSearch" placeholder="Search items by code or description..." style="max-width:280px;">
             <select id="estCompFilter" style="width:auto; min-width:170px;"><option value="">All Components</option></select>
-            <label class="ck" style="padding:5px 9px; font-size:12px;"><input type="checkbox" id="estClipDesc"> Clip descriptions</label>
+            <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 8px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnToggleReorder" title="Toggle Drag &amp; Drop Reorder Mode" style="padding:4px 8px;"><span class="material-icons" style="font-size:16px;">drag_indicator</span> Reorder</button>
           </div>
           <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
             <strong id="estBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
@@ -366,6 +373,8 @@
           <div><div class="kpi-label">Net Payable Amount</div><div class="kpi-val" id="billKpiNet" style="color:#86efac;">₹ 0</div></div>
           <div class="bar">
             <button class="btn btn-soft btn-sm" id="btnBillImportEst"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Estimate</button>
+            <button class="btn btn-soft btn-sm" id="btnBillCsv"><span class="material-icons" style="font-size:15px;">download</span> Export CSV</button>
+            <button class="btn btn-soft btn-sm" id="btnBillPrint"><span class="material-icons" style="font-size:15px;">print</span> Print Bill</button>
             <button class="btn btn-primary btn-sm" id="btnBillAddHsr"><span class="material-icons" style="font-size:15px;">add</span> Add Bill Item</button>
           </div>
         </div>
@@ -383,16 +392,68 @@
             <label class="fld">Bill Date<input type="date" id="billDateInput"></label>
           </div>
         </div>
-        <div class="card"><h2><span>Bill Measurement &amp; Variation Register</span><span class="mu" style="text-transform:none;">Click the Ruler icon to enter Present Qty</span></h2><div id="billListWrap"></div></div>
+        <div class="card">
+          <h2>
+            <span>Bill Measurement &amp; Variation Register</span>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <input id="billSearchInput" placeholder="Search bill item / code..." style="width:190px; padding:4px 8px; font-size:12px;">
+              <div class="seg-toggle" id="billFilterToggle">
+                <button type="button" class="on" data-bfilt="all">All</button>
+                <button type="button" data-bfilt="pos">Measured</button>
+                <button type="button" data-bfilt="zero">Zero</button>
+                <button type="button" data-bfilt="over">Over-DNIT</button>
+              </div>
+            </div>
+          </h2>
+          <div id="billListWrap"></div>
+        </div>
         <div class="card"><h2><span>Bill Calculations (Add-On Standard Bill)</span></h2><div id="billCalcRows"></div></div>
       </section>
 
       <!-- VIEW 5: CATEGORIZED PROFILE & PREFERENCES -->
       <section class="view" id="view-profile">
-        <div class="card" id="profAccountCard">
-          <h2><span>Account &amp; Workspace Usage</span><button type="button" class="btn btn-soft btn-sm" onclick="$('authPill').click()"><span class="material-icons" style="font-size:15px;">account_circle</span> Manage Account</button></h2>
-          <div class="bar" style="gap:10px; flex-wrap:wrap;" id="profUsagePills"></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:12px;">
+          <!-- Section 1: Profile -->
+          <div class="card" id="profAccountCard" style="margin:0;">
+            <h2><span>Profile</span><div class="bar"><button type="button" class="btn btn-soft btn-sm" id="btnEditProfileInfo"><span class="material-icons" style="font-size:14px;">edit</span> Edit</button><button type="button" class="btn btn-ghost btn-sm" onclick="$('authPill').click()"><span class="material-icons" style="font-size:14px;">account_circle</span> Account</button></div></h2>
+            <div id="profIdentityWrap" style="display:flex; align-items:center; gap:12px;"></div>
+            <div id="profEditWrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+              <div class="grid" style="grid-template-columns:1fr 1fr 1fr; gap:8px;">
+                <label class="fld">First Name<input id="pfFirstName" placeholder="First Name"></label>
+                <label class="fld">Last Name<input id="pfLastName" placeholder="Last Name"></label>
+                <label class="fld">Phone No.<input id="pfPhone" placeholder="+91 ..."></label>
+              </div>
+              <div class="bar" style="justify-content:flex-end; margin-top:8px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnCancelProfileInfo">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveProfileInfo">Save Profile</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Professional Details -->
+          <div class="card" style="margin:0;">
+            <h2><span>Professional Details</span><button type="button" class="btn btn-soft btn-sm" onclick="$('btnSaveProfile').click()"><span class="material-icons" style="font-size:14px;">save</span> Save</button></h2>
+            <div class="grid" style="grid-template-columns:1fr 1fr; gap:8px;">
+              <label class="fld">Organisation Type<select id="pfOrgType"><option value="Government">Government</option><option value="PSU">PSU</option><option value="Private">Private</option><option value="Consultant">Consultant</option><option value="Student">Student</option><option value="Other">Other</option></select></label>
+              <label class="fld">Department / Organisation<input id="pfDept" placeholder="e.g. Haryana PWD B&amp;R"></label>
+              <label class="fld">Designation / Job Title<input id="pfDesignation" placeholder="e.g. Junior Engineer / SDO"></label>
+              <label class="fld">Office Location<input id="pfOffice" placeholder="e.g. Karnal"></label>
+            </div>
+          </div>
+
+          <!-- Section 3: Plan & Subscription -->
+          <div class="card" style="margin:0;">
+            <h2><span>Plan &amp; Subscription</span><a href="portal.html" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">rocket_launch</span> Upgrade Plan</a></h2>
+            <div id="profPlanWrap" style="display:grid; gap:6px; font-size:12px;"></div>
+          </div>
+
+          <!-- Section 4: Workspace Usage -->
+          <div class="card" style="margin:0;">
+            <h2><span>Workspace Usage</span></h2>
+            <div id="profUsagePills" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px;"></div>
+          </div>
         </div>
+
         <div class="card">
           <h2>
             <span>Preferences &amp; Defaults</span>
@@ -405,11 +466,9 @@
             <button type="button" data-ptab="bill">Bills</button>
           </div>
           <div id="ptab-common" class="ptab-pane grid">
-            <label class="fld">Department<input id="pfDept"></label>
             <label class="fld">Circle<input id="pfCircle"></label>
             <label class="fld">Division<input id="pfDivision"></label>
             <label class="fld">Sub-Division<input id="pfSubdiv"></label>
-            <label class="fld">Office<input id="pfOffice"></label>
             <label class="fld">Default Area Type<select id="pfArea"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
           </div>
           <div id="ptab-rce" class="ptab-pane grid" style="display:none;">
@@ -558,14 +617,24 @@
   </div>
 </div>
 
-<!-- MODAL: CREATE / SAVE NS ITEM POPUP -->
+<!-- MODAL: CREATE / SAVE NS ITEM & RATE ANALYSIS BUILDER -->
 <div class="modal-bg" id="nsCreateModal">
-  <div class="modal" style="max-width:520px;">
-    <div class="modal-hdr"><h3><span class="material-icons">add_box</span> Create / Save NS Item</h3><button class="btn btn-ghost btn-sm" data-close="nsCreateModal">Close</button></div>
+  <div class="modal" style="max-width:820px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">add_box</span> Create / Analyze NS Item</h3>
+      <div class="bar">
+        <div class="seg-toggle" id="nsModeToggle">
+          <button type="button" class="on" data-nsmode="direct">Direct Rate</button>
+          <button type="button" data-nsmode="builder">Rate Analysis Builder</button>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-close="nsCreateModal">Close</button>
+      </div>
+    </div>
     <div style="display:grid; gap:10px;">
-      <div class="grid">
+      <div class="grid" style="grid-template-columns:160px 1fr 1fr;">
         <label class="fld">NS Code (Auto-Assigned)<input id="nsCode" readonly style="background:var(--surface-2); font-weight:700; color:var(--primary);"></label>
         <label class="fld">Category<input id="nsCat" placeholder="e.g. Cement, Steel, Civil"></label>
+        <label class="fld">Source / Quotation Reference<input id="nsSource" value="Local Market" placeholder="e.g. Market Quotation"></label>
       </div>
       <label class="fld">Description<textarea id="nsDesc" rows="2" placeholder="Full Non-Schedule item description..."></textarea></label>
       <div class="grid">
@@ -573,7 +642,30 @@
         <label class="fld">Rate (₹)<input type="number" step="0.01" id="nsRate" value="0"></label>
         <label class="fld">Rate Date<input type="date" id="nsDate"></label>
       </div>
-      <label class="fld">Source / Quotation Reference<input id="nsSource" value="Local Market" placeholder="e.g. Market Quotation"></label>
+      <div id="nsBuilderBox" style="display:none; border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--surface-2);">
+        <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:12px; color:var(--primary);">NS RATE ANALYSIS BUILDER (RESOURCES + NESTED HSR)</strong>
+          <div class="bar" style="gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btnNsAddRes">+ Resource (MCD/LCD)</button>
+            <input id="nsHsrCodeInp" placeholder="HSR Code (e.g. 6.1.8)" style="width:145px; padding:3px 7px; font-size:11.5px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btnNsAddHsr">+ Nested HSR</button>
+          </div>
+        </div>
+        <div style="max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:6px;">
+          <table class="std est-tbl" style="font-size:11.5px;">
+            <thead><tr><th style="width:86px;">Kind</th><th>Resource / HSR Item Description</th><th style="width:68px;">Unit</th><th class="r" style="width:76px;">Qty/Fac</th><th class="r" style="width:84px;">Rate (₹)</th><th class="r" style="width:88px;">Amount</th><th style="width:30px;"></th></tr></thead>
+            <tbody id="nsBuilderBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <div class="bar" style="gap:10px; flex-wrap:wrap;">
+            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">OH &amp; Profit % <input type="number" step="0.5" id="nsOhPct" value="10" style="width:54px;padding:2px 5px;text-align:right;"></label>
+            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">GST % <input type="number" step="0.5" id="nsGstPct" value="0" style="width:54px;padding:2px 5px;text-align:right;"></label>
+            <label class="ck" style="padding:3px 7px;font-size:11px;margin:0;" title="Apply Overheads &amp; GST only on (W - A) so nested HSR items are not taxed twice"><input type="checkbox" id="nsExcludeNested" checked> Exclude Nested HSR (W - A)</label>
+          </div>
+          <div id="nsBuilderSummary" class="mono" style="font-size:11.5px; text-align:right;"></div>
+        </div>
+      </div>
       <div class="bar" style="justify-content:flex-end;">
         <button type="button" class="btn btn-primary btn-sm" id="btnAddNsItem"><span class="material-icons" style="font-size:15px;">save</span> Save &amp; Add NS</button>
       </div>
@@ -625,6 +717,7 @@
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="footing" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">foundation</span> RCC Footings</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="pipe" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">plumbing</span> Pipe &amp; Trench</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="struct" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">hardware</span> Struct. Steel</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-tstool="pdf" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">picture_as_pdf</span> PDF Utilities</button>
       </div>
       <div style="min-width:0;">
         <div id="ts-pane-bbs" class="ts-pane">
@@ -738,7 +831,50 @@
             <div style="grid-column:span 4; display:flex; justify-content:flex-end;"><button type="button" class="btn btn-primary btn-sm" id="btnAddStructCus"><span class="material-icons" style="font-size:15px;">add</span> Queue Custom Plate</button></div>
           </div>
         </div>
-        <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
+        <div id="ts-pane-pdf" class="ts-pane" style="display:none;">
+          <div class="bar" style="justify-content:space-between; margin-bottom:10px;">
+            <div class="seg-toggle" id="pdfModeToggle">
+              <button type="button" class="on" data-pdfmode="merge">Merge PDFs</button>
+              <button type="button" data-pdfmode="split">Split PDF</button>
+              <button type="button" data-pdfmode="extract">Extract Pages</button>
+            </div>
+            <span class="pill pill-green" id="pdfLibStatus">100% Client-Side (pdf-lib)</span>
+          </div>
+          <div id="pdf-box-merge">
+            <div class="bar" style="justify-content:space-between; margin-bottom:8px;">
+              <input type="file" id="pdfMergeFiles" accept="application/pdf" multiple style="font-size:12px;">
+              <div class="bar">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnPdfMergeClear">Clear</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnPdfMergeRun"><span class="material-icons" style="font-size:15px;">merge_type</span> Merge &amp; Download</button>
+              </div>
+            </div>
+            <div style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+              <table class="std est-tbl"><thead><tr><th style="width:38px;">#</th><th>File Name</th><th class="r" style="width:80px;">Pages</th><th class="r" style="width:80px;">Size</th><th style="width:78px;">Order</th></tr></thead><tbody id="pdfMergeList"><tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr></tbody></table>
+            </div>
+          </div>
+          <div id="pdf-box-split" style="display:none;">
+            <div class="grid" style="grid-template-columns:1fr 180px 180px; gap:8px; align-items:end;">
+              <label class="fld">Select PDF File<input type="file" id="pdfSplitFile" accept="application/pdf"></label>
+              <label class="fld">Split Mode<select id="pdfSplitMode"><option value="single">Every Page (1 each)</option><option value="chunk">Every N Pages</option></select></label>
+              <label class="fld">Pages per Chunk<input type="number" id="pdfSplitN" value="2" min="1"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:10px;">
+              <span class="mu" id="pdfSplitInfo">No file loaded</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPdfSplitRun"><span class="material-icons" style="font-size:15px;">content_cut</span> Split &amp; Download</button>
+            </div>
+          </div>
+          <div id="pdf-box-extract" style="display:none;">
+            <div class="grid" style="grid-template-columns:1fr 1fr; gap:8px; align-items:end;">
+              <label class="fld">Select PDF File<input type="file" id="pdfExtFile" accept="application/pdf"></label>
+              <label class="fld">Page Ranges (e.g. 1-3, 5, 7-9)<input id="pdfExtRange" placeholder="1-3, 5"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:10px;">
+              <span class="mu" id="pdfExtInfo">No file loaded</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPdfExtRun"><span class="material-icons" style="font-size:15px;">file_download</span> Extract &amp; Download</button>
+            </div>
+          </div>
+        </div>
+        <div id="tsQueueWrap" style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
           <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
             <strong style="font-size:12px; color:var(--primary);">STAGED MEASUREMENTS BATCH (<span id="tsQueueCount">0</span>)</strong>
             <div class="bar">
@@ -1304,6 +1440,21 @@ $('reSaveBtn').onclick=()=>{
  it.rate=calcFinalRate(it);
  $('rateEditModal').classList.remove('open'); renderAll(); toast('Item rate updated!');
 };
+let estClipLines=false, estReorderMode=false;
+function syncEstToolbarState(){
+ $('estTree').classList.toggle('est-clip',estClipLines);
+ $('estTree').classList.toggle('est-reorder',estReorderMode);
+ if($('btnToggleDescLines')){
+  $('btnToggleDescLines').classList.toggle('btn-primary',estClipLines);
+  $('btnToggleDescLines').classList.toggle('btn-soft',!estClipLines);
+  $('btnToggleDescLines').innerHTML=`<span class="material-icons" style="font-size:16px;">${estClipLines?'short_text':'wrap_text'}</span>`;
+  $('btnToggleDescLines').title=estClipLines?'Single-line descriptions (click for multi-line)':'Multi-line descriptions (click for single-line)';
+ }
+ if($('btnToggleReorder')){
+  $('btnToggleReorder').classList.toggle('btn-primary',estReorderMode);
+  $('btnToggleReorder').classList.toggle('btn-soft',!estReorderMode);
+ }
+}
 function renderEstimate(){
  const p=curProj();if(!p)return;
  const e=calcEst(p);
@@ -1321,7 +1472,7 @@ function renderEstimate(){
   $('estCompFilter').innerHTML='<option value="">All Components</option>'+p.estimate.components.map((mc,mi)=>`<option value="${mi}">${esc(mc.name)}</option>`).join('');
   $('estCompFilter').value=prevC;
  }
- $('estTree').classList.toggle('est-clip',!!$('estClipDesc')?.checked);
+ syncEstToolbarState();
  $('estTree').innerHTML=p.estimate.components.map((mc,mi)=>{
   if(compFilter!==''&&String(mi)!==compFilter){
    mc.subs.forEach(sc=>sc.items.forEach(()=>{srNo++;}));
@@ -1350,7 +1501,7 @@ function renderEstimate(){
      </div>
     </div>
     <div style="overflow-x:auto;"><table class="std est-tbl">
-     <thead><tr><th class="c" style="width:28px;"><input type="checkbox" class="est-sub-ck" data-subck="${mi},${si}" title="Select all in sub-component"></th><th style="width:52px;">S. No.</th><th style="width:110px;">Item No.</th><th class="r" style="width:118px;">Total Qty.</th><th style="width:52px;">Unit</th><th style="width:125px; max-width:125px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:102px;">Amount</th><th style="width:92px;"></th></tr></thead>
+     <thead><tr><th class="c" style="width:42px;"><input type="checkbox" class="est-sub-ck" data-subck="${mi},${si}" title="Select all in sub-component"></th><th style="width:46px;">S.No</th><th style="width:94px;">Item No.</th><th style="min-width:240px;">Description</th><th class="r" style="width:120px;">Total Qty.</th><th style="width:48px;">Unit</th><th class="r" style="width:138px;">Final Rate</th><th class="r" style="width:92px;">Amount</th><th style="width:58px;"></th></tr></thead>
      <tbody>${sc.items.map((it,ii)=>{
       const mySr=srNo++;
       if(qFilter && !((it.code||'')+' '+(it.desc||'')).toLowerCase().includes(qFilter)) return '';
@@ -1359,35 +1510,31 @@ function renderEstimate(){
       const ms=it.meas||[], canQuickQty=ms.length===0||(ms.length===1&&!ms[0].linkId&&!ms[0].desc&&(+ms[0].no===1)&&ms[0].l===''&&ms[0].b===''&&ms[0].h===''&&ms[0].direct!=='');
       const isZero=Math.abs(qty)<1e-9, qtyCls=isZero?'qty-zero':(!canQuickQty?'qty-meas':''), rulerCls=(!canQuickQty&&!isZero)?'meas-on':'';
       const zeroDot=isZero?'<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-left:3px;vertical-align:middle;" title="Unmeasured (0.000)"></span>':'';
-      return `<tr class="item-desc-row" data-itemid="${esc(it.id)}">
-       <td class="c" rowspan="2" style="vertical-align:middle;"><input type="checkbox" class="est-item-ck" data-ick="${mi},${si},${ii}"></td>
+      const rtCtrl=it.isNs
+       ?`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">NS Rate</span>${it.date?`<span class="mu mono" style="font-size:10px;margin-left:4px;">${fmtDMY(it.date)}</span>`:''}`
+       :`<select data-est="${mi},${si},${ii}" data-ef="rateType" style="width:128px;font-size:10.5px;">${availRtNames.map(k=>`<option value="${esc(k)}" ${k===rtType?'selected':''}>${esc(k)}</option>`).join('')}</select>`;
+      return `<tr class="est-single-row" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}" ${estReorderMode?'draggable="true"':''}>
+       <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span><input type="checkbox" class="est-item-ck" data-ick="${mi},${si},${ii}"></td>
        <td><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
-       <td><input value="${esc(it.code||'NS')}" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center;"></td>
-       <td colspan="6" style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
-      </tr>
-      <tr class="item-data-row">
-       <td></td>
-       <td class="mu" style="font-size:10.5px; text-align:center;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</td>
-       <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon ${rulerCls}" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" class="${qtyCls}" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:78px; text-align:right; font-weight:700; font-family:'Roboto Mono',monospace;"></div></td>
+       <td><input value="${esc(it.code||'NS')}" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</div></td>
+       <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
+       <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon ${rulerCls}" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" class="${qtyCls}" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:76px; text-align:right; font-weight:700; font-family:'Roboto Mono',monospace;"></div></td>
        <td>${esc(it.unit)}</td>
-       <td style="width:125px; max-width:125px;">${it.isNs?'<span class="pill pill-amber">NS Rate</span>':`<select data-est="${mi},${si},${ii}" data-ef="rateType">${availRtNames.map(k=>`<option value="${esc(k)}" ${k===rtType?'selected':''}>${esc(k)}</option>`).join('')}</select>`}</td>
        <td class="r">
-        <div style="display:flex; align-items:center; justify-content:flex-end; gap:5px;">
+        <div style="display:flex; align-items:center; justify-content:flex-end; gap:4px;">
          <div class="mono"><b>₹${f2(fRate)}</b></div>
          <button type="button" class="btn btn-soft btn-sm" style="padding:2px 5px;" onclick="openRateEditModal(${mi},${si},${ii})" title="Edit Base Rate / Factor / Premium %"><span class="material-icons" style="font-size:14px;">edit</span></button>
         </div>
-        ${it.isNs&&it.date?`<div class="mu mono" style="font-size:10.5px;">Date: ${fmtDMY(it.date)}</div>`:''}
+        <div style="margin-top:3px; display:flex; justify-content:flex-end;">${rtCtrl}</div>
        </td>
        <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
        <td class="r" style="white-space:nowrap;">
-        <button class="btn btn-ghost btn-sm" style="padding:2px 4px;" onclick="moveItem(${mi},${si},${ii},-1)" title="Move Up" ${ii===0?'disabled':''}><span class="material-icons" style="font-size:13px;">arrow_upward</span></button>
-        <button class="btn btn-ghost btn-sm" style="padding:2px 4px;" onclick="moveItem(${mi},${si},${ii},1)" title="Move Down" ${ii===sc.items.length-1?'disabled':''}><span class="material-icons" style="font-size:13px;">arrow_downward</span></button>
         <button class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupItem(${mi},${si},${ii})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
         <button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="curProj().estimate.components[${mi}].subs[${si}].items.splice(${ii},1);renderAll();">×</button>
        </td>
       </tr>`;
      }).join('')}
-     <tr class="item-desc-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
+     <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
      </tbody></table></div>
    </div>`).join('')}
   </div>`;
@@ -1414,7 +1561,36 @@ function syncEstBulkBar(){
 }
 $('estSearch').oninput=renderEstimate;
 $('estCompFilter').onchange=renderEstimate;
-$('estClipDesc').onchange=renderEstimate;
+$('btnToggleDescLines').onclick=()=>{estClipLines=!estClipLines;syncEstToolbarState();};
+$('btnToggleReorder').onclick=()=>{estReorderMode=!estReorderMode;renderEstimate();toast(estReorderMode?'Drag & Drop Reorder ON — drag rows to reorder':'Reorder Mode OFF');};
+let estDragSrc=null;
+$('estTree').addEventListener('dragstart',e=>{
+ const tr=e.target.closest('tr[data-dragloc]'); if(!tr||!estReorderMode)return;
+ estDragSrc=tr.dataset.dragloc.split(',').map(Number);
+ e.dataTransfer.effectAllowed='move';
+});
+$('estTree').addEventListener('dragover',e=>{
+ const tr=e.target.closest('tr[data-dragloc]'); if(!tr||!estDragSrc)return;
+ e.preventDefault();
+ document.querySelectorAll('tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));
+ tr.classList.add('est-drag-over');
+});
+$('estTree').addEventListener('dragleave',e=>{const tr=e.target.closest('tr[data-dragloc]');if(tr)tr.classList.remove('est-drag-over');});
+$('estTree').addEventListener('drop',e=>{
+ const tr=e.target.closest('tr[data-dragloc]');
+ document.querySelectorAll('tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));
+ if(!tr||!estDragSrc)return;
+ e.preventDefault();
+ const dst=tr.dataset.dragloc.split(',').map(Number), [smi,ssi,sii]=estDragSrc, [dmi,dsi,dii]=dst;
+ if(smi===dmi&&ssi===dsi&&sii!==dii){
+  const arr=curProj().estimate.components[smi].subs[ssi].items;
+  const [moved]=arr.splice(sii,1);
+  arr.splice(dii,0,moved);
+  renderAll();
+ }
+ estDragSrc=null;
+});
+$('estTree').addEventListener('dragend',()=>{estDragSrc=null;document.querySelectorAll('tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));});
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.classList.contains('est-sub-ck')){
@@ -1577,7 +1753,7 @@ function showReportModal(title, html, showHideZero=false){
 $('rptHideZero').onchange=()=>{if(rptRenderFn)rptRenderFn();};
 $('btnRptCsv').onclick=()=>{
  const rTab=$('resRptTabs')?.querySelector('button.on')?.dataset.rtab;
- const root=rTab==='analysis'?$('rtab-analysis'):(rTab==='abstract'?$('rtab-abstract'):$('rptBody'));
+ const root=rTab==='analysis'?$('rtab-analysis'):(rTab==='abstract'?$('rtab-abstract'):(rTab==='justification'?$('rtab-justification'):$('rptBody')));
  const tbls=[...root.querySelectorAll('table')].filter(t=>t.offsetParent!==null);
  if(!tbls.length){toast('No visible table to export');return;}
  const lines=[];
@@ -1603,6 +1779,7 @@ function printReportHelper(){
  const rTab=$('resRptTabs')?.querySelector('button.on')?.dataset.rtab;
  if(rTab==='analysis'){title='Resource Analysis';bodyHtml=$('rtab-analysis')?.innerHTML||bodyHtml;}
  else if(rTab==='abstract'){title='Resource Abstract';bodyHtml=$('rtab-abstract')?.innerHTML||bodyHtml;}
+ else if(rTab==='justification'){title='Market Rate Justification Statement';bodyHtml=$('rtab-justification')?.innerHTML||bodyHtml;}
  printDocument(title, bodyHtml);
 }
 $('btnRptPrint').onclick=printReportHelper;
@@ -1759,24 +1936,60 @@ $('btnRptRes').onclick=async()=>{
   </div>`;
   return `${kpiStrip}<table class="std"><thead><tr><th style="width:42px;">S.No</th><th>Resource Name (click to expand bifurcation)</th><th style="width:52px;">Unit</th><th class="r" style="width:76px;">Total Qty</th><th class="r" style="width:76px;">HSR Rate</th><th class="r" style="width:86px;">HSR Amt</th><th style="width:66px;">Loc. Unit</th><th class="r" style="width:70px;">Conv. Fac</th><th class="r" style="width:76px;">Conv. Qty</th><th class="r" style="width:96px;">Loc. Rate</th><th class="r" style="width:92px;">Final Amt</th></tr></thead><tbody>${bodyHtml}</tbody></table>`;
  };
+ const renderJustTable=()=>{
+  let jTotHsr=0, jTotMkt=0;
+  const buildJust=(arr,lbl)=>{
+   let sH=0, sM=0;
+   const rows=arr.map((v,i)=>{
+    const ov=p.estimate.resOverrides[v.id]||{};
+    const c=convMap.get(v.id)||{localUnit:'',factor:''};
+    const lUnit=ov.localUnit!==undefined?ov.localUnit:(c.localUnit||v.unit);
+    const cFac=ov.factor!==undefined?ov.factor:(c.factor||'');
+    const locRate=ov.localRate!==undefined?ov.localRate:'';
+    const hsrAmt=Math.round(v.totalQty*v.rate); sH+=hsrAmt;
+    const convQty=cFac?v.totalQty*(+cFac):v.totalQty;
+    const hsrLocRate=cFac?(v.rate/(+cFac)):v.rate;
+    const hasLoc=locRate!==''&&!isNaN(+locRate);
+    const mktRate=hasLoc?+locRate:hsrLocRate;
+    const mktAmt=Math.round(convQty*mktRate); sM+=mktAmt;
+    const pct=hsrAmt>0?(((mktAmt-hsrAmt)/hsrAmt)*100):0;
+    const cls=pct>0.1?'color:#c5221f;':(pct<-0.1?'color:#137333;':'');
+    return `<tr><td class="c">${i+1}</td><td><b>${esc(v.name)}</b></td><td>${esc(lbl)}</td><td class="r mono">${f3(v.totalQty)} ${esc(v.unit)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td class="r mono">${f3(convQty)} ${esc(lUnit)}</td><td class="r mono">₹${f2(mktRate)}</td><td class="r mono"><b>₹${f2(mktAmt)}</b></td><td class="r mono" style="font-weight:700;${cls}">${pct>=0?'+':''}${pct.toFixed(2)}%</td></tr>`;
+   }).join('');
+   jTotHsr+=sH; jTotMkt+=sM;
+   return rows?`${rows}<tr class="tot"><td colspan="5">Sub-total (${lbl})</td><td class="r mono">₹${f2(sH)}</td><td colspan="2"></td><td class="r mono">₹${f2(sM)}</td><td class="r mono">${sH>0?(((sM-sH)/sH)*100).toFixed(2):'0.00'}%</td></tr>`:'';
+  };
+  const body=summaryMap.size?`${buildJust(mats,'Material')}${buildJust(labs,'Labour/Mach.')}`:'<tr><td colspan="10" class="c mu">No resource rows available for justification.</td></tr>';
+  const netDiff=jTotMkt-jTotHsr, netPct=jTotHsr>0?((netDiff/jTotHsr)*100):0;
+  const dirTxt=Math.abs(netPct)<0.01?'AT PAR WITH HSR':(netPct>0?`${netPct.toFixed(2)}% ABOVE HSR`:`${Math.abs(netPct).toFixed(2)}% BELOW HSR`);
+  const badgeCls=netPct>0.01?'pill-amber':'pill-green';
+  return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+   <div><strong style="font-size:13px;color:var(--primary);">MARKET RATE JUSTIFICATION STATEMENT</strong><div class="mu" style="font-size:11.5px;">Work: <b>${esc(p.meta?.work||'Project')}</b> • Date: ${esc(p.meta?.date||'—')}</div></div>
+   <div class="bar" style="gap:8px;"><span class="pill pill-blue">HSR Cost: ₹${f2(jTotHsr)}</span><span class="pill pill-gray">Market Cost: ₹${f2(jTotMkt)}</span><span class="pill ${badgeCls}" style="font-weight:700;">${dirTxt}</span></div>
+  </div>
+  <table class="std"><thead><tr><th style="width:40px;">S.No</th><th>Resource Description</th><th style="width:82px;">Category</th><th class="r" style="width:94px;">HSR Qty</th><th class="r" style="width:76px;">HSR Rate</th><th class="r" style="width:88px;">HSR Amt</th><th class="r" style="width:96px;">Local Qty</th><th class="r" style="width:82px;">Mkt Rate</th><th class="r" style="width:92px;">Mkt Amt</th><th class="r" style="width:72px;">Var %</th></tr></thead><tbody>${body}<tr class="gt"><td colspan="5">GRAND TOTAL (HSR vs MARKET)</td><td class="r mono">₹${f2(jTotHsr)}</td><td colspan="2"></td><td class="r mono">₹${f2(jTotMkt)}</td><td class="r mono">${dirTxt}</td></tr></tbody></table>
+  <div class="mu" style="margin-top:12px;font-size:11px;display:flex;justify-content:space-between;padding-top:18px;"><span>Prepared &amp; Verified by: Junior Engineer</span><span>Checked by: Sub-Divisional Engineer</span><span>Approved by: Executive Engineer</span></div>`;
+ };
  const loginBar=!sbSession?`<div class="bar" style="margin-bottom:10px;padding:8px 12px;background:var(--warning-bg);border-radius:8px;justify-content:space-between;"><span class="mu" style="color:var(--warning);">Sign in via Portal to fetch live MCD, LCD, MFD &amp; LFD resource recipes.</span><a href="portal.html" class="btn btn-primary btn-sm">Sign In</a></div>`:'';
- const tabBar=`<div class="seg-toggle" id="resRptTabs" style="margin-bottom:10px;"><button type="button" class="on" data-rtab="analysis">Resource Analysis</button><button type="button" data-rtab="abstract">Resource Abstract</button></div>`;
+ const tabBar=`<div class="seg-toggle" id="resRptTabs" style="margin-bottom:10px;"><button type="button" class="on" data-rtab="analysis">Resource Analysis</button><button type="button" data-rtab="abstract">Resource Abstract</button><button type="button" data-rtab="justification">Justification Statement</button></div>`;
  const analysisPane=`<div id="rtab-analysis"><table class="std"><thead><tr><th>S.No.</th><th>Item Code</th><th>Description / Resource</th><th class="r">Item Qty</th><th>Unit</th><th>Res Unit</th><th class="r">Factor</th><th class="r">Total Req.</th></tr></thead><tbody>${anRows.join('')||'<tr><td colspan="8" class="mu c">No analyzed recipes loaded.</td></tr>'}</tbody></table>${unRows.length?`<h4 style="margin:14px 0 6px;color:var(--danger);">UN-ANALYZED / NON-SCHEDULED ITEMS</h4><table class="std"><thead><tr><th>S.No.</th><th>Item Code</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Status</th></tr></thead><tbody>${unRows.join('')}</tbody></table>`:''}</div>`;
  const abstractPane=`<div id="rtab-abstract" style="display:none;">${renderAbsTable()}</div>`;
- showReportModal('Resources (Analysis & Abstract)', `${loginBar}${tabBar}${analysisPane}${abstractPane}`);
- $('resRptTabs').onclick=ev=>{const b=ev.target.closest('[data-rtab]');if(!b)return;$('resRptTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('rtab-analysis').style.display=b.dataset.rtab==='analysis'?'block':'none';$('rtab-abstract').style.display=b.dataset.rtab==='abstract'?'block':'none';};
+ const justPane=`<div id="rtab-justification" style="display:none;">${renderJustTable()}</div>`;
+ showReportModal('Resources (Analysis & Abstract)', `${loginBar}${tabBar}${analysisPane}${abstractPane}${justPane}`);
+ $('resRptTabs').onclick=ev=>{const b=ev.target.closest('[data-rtab]');if(!b)return;$('resRptTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('rtab-analysis').style.display=b.dataset.rtab==='analysis'?'block':'none';$('rtab-abstract').style.display=b.dataset.rtab==='abstract'?'block':'none';$('rtab-justification').style.display=b.dataset.rtab==='justification'?'block':'none';};
  $('rtab-abstract').onchange=ev=>{
   const el=ev.target;
   if(el.id==='resLibSel'&&el.value){
    let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
    const lib=libs[el.value];
-   if(lib){Object.entries(lib).forEach(([rid,ov])=>{p.estimate.resOverrides[rid]={...(p.estimate.resOverrides[rid]||{}),...ov};});$('rtab-abstract').innerHTML=renderAbsTable();toast(`Applied Rate Library "${el.value}"`);}
+   if(lib){Object.entries(lib).forEach(([rid,ov])=>{p.estimate.resOverrides[rid]={...(p.estimate.resOverrides[rid]||{}),...ov};});$('rtab-abstract').innerHTML=renderAbsTable();$('rtab-justification').innerHTML=renderJustTable();toast(`Applied Rate Library "${el.value}"`);}
    return;
   }
   if(!el.dataset.resid)return;
   p.estimate.resOverrides[el.dataset.resid]=p.estimate.resOverrides[el.dataset.resid]||{};
   p.estimate.resOverrides[el.dataset.resid][el.dataset.resf]=el.type==='number'&&el.value!==''?+el.value:el.value;
   $('rtab-abstract').innerHTML=renderAbsTable();
+  $('rtab-justification').innerHTML=renderJustTable();
  };
  $('rtab-abstract').onclick=ev=>{
   if(ev.target.closest('#btnSaveRateLib')){
@@ -1863,34 +2076,50 @@ function calcBill(p){
  const otherDed=(+b.alreadyPaid||0)+(+b.secAdvRec||0)+(+b.recAmt||0)+(+b.ldAmt||0);
  return{hsr,ns,tend,totAmt,gross,sd,it,lc,tds,coop,taxDed,otherDed,net:gross-taxDed-otherDed};
 }
+let billFilter='all';
 function renderBill(){
  const p=curProj();if(!p)return;
  const b=p.bill, c=calcBill(p);
  $('billKpiGross').textContent='₹ '+f2(c.gross); $('billKpiDed').textContent='- ₹ '+f2(c.taxDed+c.otherDed); $('billKpiNet').textContent='₹ '+f2(c.net);
  $('billTypeToggle').querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.btype===b.billType));
  $('billTitleInput').value=b.title||''; $('billTenderPct').value=b.tenderPct??0; $('billDateInput').value=b.date||'';
+ const bq=($('billSearchInput')?.value||'').trim().toLowerCase();
+ const visItems=b.items.map((it,i)=>({it,i})).filter(({it})=>{
+  const pq=itemQty(it,null), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+  if(bq && !(String(it.code||'')+' '+String(it.desc||'')).toLowerCase().includes(bq)) return false;
+  if(billFilter==='pos' && pq<=0) return false;
+  if(billFilter==='zero' && Math.abs(pq)>1e-9) return false;
+  if(billFilter==='over' && vari>=0) return false;
+  return true;
+ });
 
- $('billListWrap').innerHTML=b.items.length?`<div style="overflow-x:auto;"><table class="std est-tbl">
-  <thead><tr><th style="width:46px;">Sr.</th><th style="width:90px;">Item No.</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">DNIT Qty</th><th class="r" style="width:95px;">Prev Qty</th><th class="r" style="width:120px;">Present Qty</th><th class="r" style="width:88px;">Rate</th><th class="r" style="width:105px;">Amount</th><th class="r" style="width:95px;">Variation</th><th style="width:34px;"></th></tr></thead>
-  <tbody>${b.items.map((it,i)=>{
+ $('billListWrap').innerHTML=visItems.length?`<div style="overflow-x:auto;"><table class="std est-tbl">
+  <thead><tr><th style="width:46px;">Sr.</th><th style="width:90px;">Item No.</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">DNIT Qty</th><th class="r" style="width:95px;">Prev Qty</th><th class="r" style="width:142px;">Present Qty</th><th class="r" style="width:88px;">Rate</th><th class="r" style="width:105px;">Amount</th><th class="r" style="width:95px;">Variation</th><th style="width:34px;"></th></tr></thead>
+  <tbody>${visItems.map(({it,i})=>{
    const pq=itemQty(it,null), amt=pq*(+it.rate||0), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-   return `<tr class="item-desc-row">
+   const mLen=(it.meas||[]).length;
+   const canDirect=mLen===0||(mLen===1&&!it.meas[0].linkId&&(+it.meas[0].no||1)===1&&it.meas[0].l===''&&it.meas[0].b===''&&it.meas[0].h==='');
+   const rowSt=(pq<0||vari<0)?'background:#fef2f2;color:#b91c1c;':(Math.abs(pq)<1e-9?'opacity:0.65;background:#f8fafc;':'');
+   const qtyCell=canDirect
+    ?`<input type="number" step="0.001" value="${pq||''}" placeholder="0.000" data-bdirect="${i}" style="width:76px;text-align:right;padding:2px 5px;font-weight:700;">`
+    :`<b style="${pq<0?'color:#b91c1c;':''}">${f3(pq)}</b>`;
+   return `<tr class="item-desc-row" style="${rowSt}">
     <td><span class="sr-badge">#${i+1}</span></td>
     <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?'NS':it.code)}</span></td>
     <td colspan="8" style="font-weight:500;">${esc(it.desc)}</td>
    </tr>
-   <tr class="item-data-row">
+   <tr class="item-data-row" style="${rowSt}">
     <td colspan="2"></td>
     <td><b>${esc(it.unit)}</b></td>
     <td class="r mono">${f3(it.dnitQty)}</td>
     <td class="r"><input type="number" step="0.001" data-bi="${i}" data-bf="prevQty" value="${it.prevQty}" style="width:84px;text-align:right;"></td>
-    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:5px;"><b>${f3(pq)}</b><button class="btn-icon" style="width:26px;height:26px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${(it.meas||[]).length}</span></button></div></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:5px;">${qtyCell}<button class="btn-icon" style="width:26px;height:26px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
     <td class="r mono">₹${f2(it.rate)}</td>
-    <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
+    <td class="r mono" style="color:${pq<0?'#b91c1c':'var(--primary)'};font-weight:700;">₹${f2(amt)}</td>
     <td class="r"><span class="pill ${vari>=0?'pill-green':'pill-amber'}" style="${vari<0?'background:var(--danger-bg);color:var(--danger);':''}">${f3(vari)}</span></td>
     <td><button class="btn btn-danger btn-sm" onclick="curProj().bill.items.splice(${i},1);renderAll();">×</button></td>
    </tr>`;
-  }).join('')}</tbody></table></div>`:'<p class="mu">No bill items. Click "Pull from Estimate" or "+ Add Bill Item".</p>';
+  }).join('')}</tbody></table></div>`:(b.items.length?'<p class="mu">No bill items match your search/filter.</p>':'<p class="mu">No bill items. Click "Pull from Estimate" or "+ Add Bill Item".</p>');
 
  const inp=(k,v)=>`<input type="number" step="0.01" data-billf="${k}" value="${v}" style="width:110px; text-align:right; padding:4px 8px;">`;
  $('billCalcRows').innerHTML=`<table class="std"><tbody>
@@ -1924,6 +2153,39 @@ $('billTypeToggle').onclick=e=>{const btn=e.target.closest('[data-btype]');if(!b
  p.bill.items=items; renderBill(); toast(`Pulled ${items.length} items from Detailed Estimate`);
 };
 $('btnBillAddHsr').onclick=()=>openHsrPicker(-1,-1);
+$('billSearchInput').oninput=renderBill;
+$('billFilterToggle').onclick=e=>{const b=e.target.closest('[data-bfilt]');if(!b)return;billFilter=b.dataset.bfilt;$('billFilterToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderBill();};
+$('billListWrap').onchange=e=>{
+ const t=e.target;
+ if(t.dataset.bdirect!==undefined){
+  const it=curProj().bill.items[+t.dataset.bdirect]; if(!it)return;
+  const val=t.value.trim();
+  it.meas=val===''?[]:[{desc:'',no:1,l:'',b:'',h:'',direct:+val}];
+  renderAll();
+ }
+};
+$('btnBillCsv').onclick=()=>{
+ const p=curProj(); if(!p)return;
+ const b=p.bill, c=calcBill(p);
+ const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","Amount","Variation"'];
+ b.items.forEach((it,i)=>{
+  const pq=itemQty(it,null), amt=pq*(+it.rate||0), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+  lines.push([i+1,it.isNs?'NS':it.code,it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+ });
+ lines.push('');
+ lines.push(`"Total Gross Amount","${f2(c.gross)}"`);
+ lines.push(`"Total Deductions","${f2(c.taxDed+c.otherDed)}"`);
+ lines.push(`"Net Payable Amount","${f2(c.net)}"`);
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+ a.download=((b.title||'Bill')+'_'+(p.meta?.work||'Project')).replace(/[^a-z0-9]+/gi,'_')+'.csv';
+ a.click(); toast('Exported Bill CSV for Excel!');
+};
+$('btnBillPrint').onclick=()=>{
+ const p=curProj(); if(!p)return;
+ const b=p.bill;
+ printDocument(`${b.title||'Running / Final Bill'} — ${p.meta?.work||'Project'}`, ($('billListWrap').innerHTML||'')+'<h3 style="margin-top:14px;">Bill Summary</h3>'+($('billCalcRows').innerHTML||''));
+};
 
 // Measurement Ruler Modal (Always-ready blank row, Metric/Imperial, Direct Qty, Link/Copy)
 let mmTarget=null, mmRows=[], mmUnitSys='metric';
@@ -2242,10 +2504,82 @@ $('mmDoneBtn').onclick=()=>{
 let hsrCtx={mi:0,si:0}, hsrDbMode='hsr', hsrList=[...SAMPLE_HSR], hsrTray=[];
 for(let ch=1;ch<=40;ch++) $('hsrChapFilter').innerHTML+=`<option value="${ch}">Chapter ${ch}</option>`;
 upgradeSearchableSelect($('hsrChapFilter'));
-window.openNsCreateModal=(mi,si)=>{
+let nsMode='direct', nsCompRows=[];
+function calcNsAnalysis(){
+ let resAmt=0, hsrAmt=0;
+ nsCompRows.forEach(r=>{const amt=(+r.qty||0)*(+r.rate||0); if(r.kind==='HSR')hsrAmt+=amt; else resAmt+=amt;});
+ const W=resAmt+hsrAmt, A=hsrAmt;
+ const ohPct=+$('nsOhPct')?.value||0, gstPct=+$('nsGstPct')?.value||0, excl=$('nsExcludeNested')?.checked;
+ const taxBase=excl?Math.max(0,W-A):W;
+ const ohAmt=taxBase*(ohPct/100), gstAmt=taxBase*(gstPct/100), finalRate=Math.round((W+ohAmt+gstAmt)*100)/100;
+ if($('nsBuilderSummary')){
+  $('nsBuilderSummary').innerHTML=`Res: <b>₹${f2(resAmt)}</b> | Nested HSR (A): <b>₹${f2(A)}</b> | Direct (W): <b>₹${f2(W)}</b> | Tax Base (${excl?'W-A':'W'}): <b>₹${f2(taxBase)}</b><br><span style="color:var(--primary);font-weight:700;">Analyzed Rate: ₹${f2(finalRate)}</span>`;
+ }
+ if(nsMode==='builder') $('nsRate').value=finalRate.toFixed(2);
+ return {resAmt,hsrAmt:A,W,taxBase,ohPct,gstPct,excl,finalRate};
+}
+function renderNsBuilder(){
+ $('nsBuilderBody').innerHTML=nsCompRows.map((r,i)=>`<tr>
+  <td><select data-nsi="${i}" data-nsf="kind" style="padding:2px 4px;font-size:11px;"><option ${r.kind==='Material'?'selected':''}>Material</option><option ${r.kind==='Labour'?'selected':''}>Labour</option><option ${r.kind==='Machinery'?'selected':''}>Machinery</option><option ${r.kind==='HSR'?'selected':''}>HSR</option></select></td>
+  <td><input data-nsi="${i}" data-nsf="name" value="${esc(r.name)}" placeholder="Resource / Item name" style="padding:2px 5px;font-size:11.5px;"></td>
+  <td><input data-nsi="${i}" data-nsf="unit" value="${esc(r.unit)}" placeholder="Unit" style="padding:2px 5px;font-size:11.5px;"></td>
+  <td class="r"><input type="number" step="0.001" data-nsi="${i}" data-nsf="qty" value="${r.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
+  <td class="r"><input type="number" step="0.01" data-nsi="${i}" data-nsf="rate" value="${r.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
+  <td class="r mono"><b>₹${f2((+r.qty||0)*(+r.rate||0))}</b></td>
+  <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="nsCompRows.splice(${i},1);renderNsBuilder();">×</button></td>
+ </tr>`).join('')||'<tr><td colspan="7" class="c mu">Add Material/Labour/Machinery resources or Nested HSR items to build rate.</td></tr>';
+ calcNsAnalysis();
+}
+function setNsMode(m){
+ nsMode=m;
+ $('nsModeToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.nsmode===m));
+ $('nsBuilderBox').style.display=m==='builder'?'block':'none';
+ $('nsRate').readOnly=(m==='builder');
+ $('nsRate').style.background=(m==='builder')?'var(--surface-2)':'';
+ if(m==='builder') renderNsBuilder();
+}
+$('nsModeToggle').onclick=e=>{const b=e.target.closest('[data-nsmode]');if(b)setNsMode(b.dataset.nsmode);};
+$('nsBuilderBody').oninput=e=>{const t=e.target;if(t.dataset.nsi===undefined)return;const r=nsCompRows[+t.dataset.nsi];r[t.dataset.nsf]=t.type==='number'?(+t.value||0):t.value;if(t.dataset.nsf==='qty'||t.dataset.nsf==='rate'){t.closest('tr').children[5].innerHTML='<b>₹'+f2((+r.qty||0)*(+r.rate||0))+'</b>';calcNsAnalysis();}};
+$('nsBuilderBody').onchange=e=>{const t=e.target;if(t.dataset.nsi!==undefined&&t.dataset.nsf==='kind'){nsCompRows[+t.dataset.nsi].kind=t.value;calcNsAnalysis();}};
+['nsOhPct','nsGstPct','nsExcludeNested'].forEach(id=>$(id).oninput=calcNsAnalysis);
+$('btnNsAddRes').onclick=async()=>{
+ let added=false;
+ if(sbClient&&sbSession?.user){
+  const q=prompt('Search Cloud MCD/LCD resource (leave blank for custom row):','Cement');
+  if(q===null)return;
+  if(q.trim()){
+   try{
+    const [m,l]=await Promise.all([sbClient.from('mcd').select('*').ilike('Item_Description','%'+q.trim()+'%').limit(5),sbClient.from('lcd').select('*').ilike('Item_Description','%'+q.trim()+'%').limit(5)]);
+    const row=(m.data&&m.data[0])||(l.data&&l.data[0]);
+    if(row){nsCompRows.push({kind:(m.data&&m.data[0])?'Material':'Labour',name:row.Item_Description||row.description||q,unit:row.Unit||row.unit||'Unit',qty:1,rate:+(row.Rate||row.rate||0)});added=true;}
+   }catch(_){}
+  }
+ }
+ if(!added) nsCompRows.push({kind:'Material',name:'Material / Labour Resource',unit:'Unit',qty:1,rate:0});
+ renderNsBuilder();
+};
+$('btnNsAddHsr').onclick=async()=>{
+ const code=$('nsHsrCodeInp').value.trim(); if(!code){toast('Enter an HSR code first');return;}
+ const hit=await quickLookupItem(code);
+ if(hit&&hit!=='OPEN_NS_PICKER'){
+  const r=hit.rate!==undefined?+hit.rate:getHsrRate(hit);
+  const hCode=hit.code||hit.item_no||code, hDesc=hit.desc||hit.description||'';
+  nsCompRows.push({kind:'HSR',name:`${hCode} — ${String(hDesc).slice(0,70)}`,unit:hit.unit||'Unit',qty:1,rate:r,hsrCode:hCode});
+  $('nsHsrCodeInp').value=''; renderNsBuilder();
+ } else toast(`HSR "${code}" not found`);
+};
+window.openNsCreateModal=(mi,si,existing=null)=>{
  if(mi!==undefined)hsrCtx={mi,si};
- $('nsDate').value=new Date().toISOString().slice(0,10);
- $('nsCode').value=getNextNsCode();
+ $('nsDate').value=existing?.date||new Date().toISOString().slice(0,10);
+ $('nsCode').value=existing?.item_no||getNextNsCode();
+ $('nsCat').value=existing?.category||'';
+ $('nsDesc').value=existing?.description||'';
+ $('nsUnit').value=existing?.unit||'Sqm';
+ $('nsRate').value=existing?.rate??0;
+ $('nsSource').value=existing?.source||'Local Market';
+ nsCompRows=existing?.analysis?.rows?JSON.parse(JSON.stringify(existing.analysis.rows)):[];
+ if(existing?.analysis){$('nsOhPct').value=existing.analysis.ohPct??10;$('nsGstPct').value=existing.analysis.gstPct??0;$('nsExcludeNested').checked=existing.analysis.excl!==false;setNsMode('builder');}
+ else setNsMode('direct');
  $('nsCreateModal').classList.add('open');
  setTimeout(()=>$('nsDesc').focus(),60);
 };
@@ -2469,12 +2803,16 @@ $('btnAddTrayToEst').onclick=()=>{
  $('hsrModal').classList.remove('open'); renderAll(); toast(`Added ${hsrTray.length} item(s)!`);
 };
 $('btnAddNsItem').onclick=async()=>{
- const p=curProj(), code=$('nsCode').value.trim()||getNextNsCode(), cat=$('nsCat').value.trim()||'Uncategorized', desc=$('nsDesc').value.trim(), unit=$('nsUnit').value.trim()||'Sqm', rate=+$('nsRate').value||0, date=$('nsDate').value||new Date().toISOString().slice(0,10), source=$('nsSource').value.trim()||'Local Market';
+ const p=curProj(), code=$('nsCode').value.trim()||getNextNsCode(), cat=$('nsCat').value.trim()||'Uncategorized', desc=$('nsDesc').value.trim(), unit=$('nsUnit').value.trim()||'Sqm', date=$('nsDate').value||new Date().toISOString().slice(0,10), source=$('nsSource').value.trim()||'Local Market';
+ const analysis=nsMode==='builder'?{...calcNsAnalysis(),rows:JSON.parse(JSON.stringify(nsCompRows))}:null;
+ const rate=analysis?analysis.finalRate:(+$('nsRate').value||0);
  if(!desc){toast('Enter NS Item description');return;}
- saveLocalNsLib({item_no:code,category:cat,description:desc,unit,rate,date,source,isNs:true});
- if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,meas:[]});
- else p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push({id:'it_'+Date.now(),code,source,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[]});
- $('nsDesc').value=''; $('nsCode').value=''; $('nsCreateModal').classList.remove('open'); $('hsrModal').classList.remove('open'); renderAll(); toast(`Saved & added ${code}!`);
+ const nsObj={item_no:code,category:cat,description:desc,unit,rate,date,source,isNs:true,analysis};
+ saveLocalNsLib(nsObj);
+ if(sbClient&&sbSession?.user){try{await sbClient.from('ns_items').upsert({item_no:code,category:cat,description:desc,unit,rate,source,rate_date:date,analysis},{onConflict:'item_no'});}catch(_){}}
+ if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,meas:[],analysis});
+ else p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push({id:'it_'+Date.now(),code,source,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis});
+ $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open'); $('hsrModal').classList.remove('open'); renderAll(); toast(`Saved & added ${code}!`);
 };
 
 // Formula Modal (Shared for RCE & DE Charges)
@@ -2527,15 +2865,68 @@ $('prefTabBar').onclick=e=>{
 function renderProfile(){
  const nsCnt=getLocalNsLib().length;
  let libCnt=0; try{libCnt=Object.keys(JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}')).length;}catch(_){}
- const email=sbSession?.user?.email;
- if($('profUsagePills')){
-  $('profUsagePills').innerHTML=`<span class="pill ${email?'pill-green':'pill-gray'}">${email?'Signed in: '+esc(email):'Guest (Local Storage)'}</span><span class="pill pill-blue">Projects: ${PROJECTS.length}</span><span class="pill pill-amber">Local NS Items: ${nsCnt}</span><span class="pill pill-gray">Rate Libraries: ${libCnt}</span>`;
+ const user=sbSession?.user, meta=user?.user_metadata||{}, email=user?.email;
+ const fullName=(PREFS.firstName||PREFS.lastName)?`${PREFS.firstName||''} ${PREFS.lastName||''}`.trim():(meta.full_name||meta.name||(email?email.split('@')[0]:'Guest Engineer'));
+ const parts=fullName.split(' ');
+ if(!PREFS.firstName&&parts[0]) PREFS.firstName=parts[0];
+ if(!PREFS.lastName&&parts.length>1) PREFS.lastName=parts.slice(1).join(' ');
+ const avatar=meta.avatar_url||meta.picture||'';
+ const initials=fullName.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'CE';
+ const phone=PREFS.phone||user?.phone||'Not set';
+ const subStatus=email?'Active (Beta)':'Guest Mode';
+ if($('profIdentityWrap')){
+  $('profIdentityWrap').innerHTML=`
+   ${avatar?`<img src="${esc(avatar)}" alt="Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--primary-border);">`:`<div style="width:52px;height:52px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;border:2px solid var(--primary-border);flex-shrink:0;">${esc(initials)}</div>`}
+   <div style="min-width:0; flex:1;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:14px;">${esc(fullName)}</strong><span class="pill ${email?'pill-green':'pill-gray'}" style="font-size:10.5px;">${subStatus}</span></div>
+    <div class="mu" style="font-size:12px;">${esc(email||'Local Workspace (Sign in via Portal for Cloud Sync)')}</div>
+    <div class="mu" style="font-size:11.5px; margin-top:2px;">Phone: <b>${esc(phone)}</b></div>
+   </div>`;
  }
+ if($('pfFirstName')) $('pfFirstName').value=PREFS.firstName||'';
+ if($('pfLastName')) $('pfLastName').value=PREFS.lastName||'';
+ if($('pfPhone')) $('pfPhone').value=PREFS.phone||'';
+ if($('profPlanWrap')){
+  const started=user?.created_at?fmtDMY(user.created_at.slice(0,10)):'—';
+  const planNm=email?'CivilMate Pro (Beta Access)':'Free Local Workspace';
+  $('profPlanWrap').innerHTML=`
+   <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+    <div><span class="mu">Plan:</span> <b>${planNm}</b></div>
+    <div><span class="mu">Status:</span> <span class="pill ${email?'pill-green':'pill-amber'}" style="font-size:10.5px;">${email?'Active':'Local Only'}</span></div>
+    <div><span class="mu">Started:</span> <b>${started}</b></div>
+    <div><span class="mu">Trial / Cycle:</span> <b>${email?'Open Beta (Unlimited)':'N/A'}</b></div>
+   </div>
+   <div style="margin-top:4px; padding-top:6px; border-top:1px dashed var(--border);">
+    <span class="mu">Inclusions:</span> <span style="font-size:11.5px;">Cloud HSR &amp; Amendments • MCD/LCD/MFD/LFD Resource Analysis • Cloud Project Sync • HEWP Export • Engineering Suite</span>
+   </div>`;
+ }
+ if($('profUsagePills')){
+  const rceCnt=PROJECTS.filter(x=>x.rce&&x.rce.items&&x.rce.items.length).length;
+  const deCnt=PROJECTS.filter(x=>x.estimate&&x.estimate.components&&x.estimate.components.some(mc=>mc.subs.some(sc=>sc.items.length))).length;
+  const billCnt=PROJECTS.filter(x=>x.bill&&x.bill.items&&x.bill.items.length).length;
+  const box=(lbl,val,cls)=>`<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);"><div class="mu" style="font-size:10.5px;">${lbl}</div><div style="font-size:16px;font-weight:700;color:${cls};">${val}</div></div>`;
+  $('profUsagePills').innerHTML=box('Projects',PROJECTS.length,'var(--primary)')+box('Rough Cost Est.',rceCnt,'#0f766e')+box('Detailed Est.',deCnt,'#1d4ed8')+box('Bills',billCnt,'#7c3aed')+box('NS Items',nsCnt,'#b45309')+box('Rate Libraries',libCnt,'var(--text)');
+ }
+ if($('pfOrgType')) $('pfOrgType').value=PREFS.orgType||'Government';
+ if($('pfDesignation')) $('pfDesignation').value=PREFS.designation||'';
  $('pfDept').value=PREFS.dept||'';$('pfCircle').value=PREFS.circle||'';$('pfDivision').value=PREFS.division||'';$('pfSubdiv').value=PREFS.subdiv||'';$('pfOffice').value=PREFS.office||'';$('pfArea').value=PREFS.area||'rural';
  $('pfRceGst').value=PREFS.rceGst??5.35;$('pfPsz').value=PREFS.psz||'A4';$('pfSig1d').value=PREFS.sig1d||'';$('pfSig2d').value=PREFS.sig2d||'';$('pfSig3d').value=PREFS.sig3d||'';
  $('pfDeUnit').value=PREFS.deUnit||'metric';$('pfDeCont').value=PREFS.deCont??1;$('pfDeDept').value=PREFS.deDept??1;$('pfDeGst').value=PREFS.deGst??18;
  $('pfBillTend').value=PREFS.billTend??0;$('pfBillSd').value=PREFS.billSd??5;$('pfBillIt').value=PREFS.billIt??2;$('pfBillLc').value=PREFS.billLc??1;$('pfBillTds').value=PREFS.billTds??2;$('pfBillCoop').value=PREFS.billCoop??1;
 }
+$('btnEditProfileInfo').onclick=()=>{$('profEditWrap').style.display=$('profEditWrap').style.display==='none'?'block':'none';};
+$('btnCancelProfileInfo').onclick=()=>{$('profEditWrap').style.display='none';};
+$('btnSaveProfileInfo').onclick=async()=>{
+ PREFS.firstName=$('pfFirstName').value.trim();
+ PREFS.lastName=$('pfLastName').value.trim();
+ PREFS.phone=$('pfPhone').value.trim();
+ localStorage.setItem('cm_prefs',JSON.stringify(PREFS));
+ if(sbClient&&sbSession?.user?.email){
+  try{await sbClient.auth.updateUser({data:{full_name:(PREFS.firstName+' '+PREFS.lastName).trim(),phone:PREFS.phone}});}catch(_){}
+  try{await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});}catch(_){}
+ }
+ $('profEditWrap').style.display='none'; renderProfile(); toast('Profile details saved!');
+};
 
 // Live Input Delegation
 document.addEventListener('input',e=>{
@@ -2703,8 +3094,9 @@ async function initCloud(){
  renderAll();
 }
 $('btnSaveProfile').onclick=async()=>{
- PREFS={...PREFS,dept:$('pfDept').value,circle:$('pfCircle').value,division:$('pfDivision').value,subdiv:$('pfSubdiv').value,office:$('pfOffice').value,area:$('pfArea').value,rceGst:+$('pfRceGst').value||5.35,psz:$('pfPsz').value,sig1d:$('pfSig1d').value,sig2d:$('pfSig2d').value,sig3d:$('pfSig3d').value,deUnit:$('pfDeUnit').value,deCont:+$('pfDeCont').value||0,deDept:+$('pfDeDept').value||0,deGst:+$('pfDeGst').value||0,billTend:+$('pfBillTend').value||0,billSd:+$('pfBillSd').value||0,billIt:+$('pfBillIt').value||0,billLc:+$('pfBillLc').value||0,billTds:+$('pfBillTds').value||0,billCoop:+$('pfBillCoop').value||0};
- if(!sbSession?.user?.email){toast('Sign in via Portal to save preferences to Cloud');return;}
+ PREFS={...PREFS,orgType:$('pfOrgType')?.value||'Government',designation:$('pfDesignation')?.value||'',dept:$('pfDept').value,circle:$('pfCircle').value,division:$('pfDivision').value,subdiv:$('pfSubdiv').value,office:$('pfOffice').value,area:$('pfArea').value,rceGst:+$('pfRceGst').value||5.35,psz:$('pfPsz').value,sig1d:$('pfSig1d').value,sig2d:$('pfSig2d').value,sig3d:$('pfSig3d').value,deUnit:$('pfDeUnit').value,deCont:+$('pfDeCont').value||0,deDept:+$('pfDeDept').value||0,deGst:+$('pfDeGst').value||0,billTend:+$('pfBillTend').value||0,billSd:+$('pfBillSd').value||0,billIt:+$('pfBillIt').value||0,billLc:+$('pfBillLc').value||0,billTds:+$('pfBillTds').value||0,billCoop:+$('pfBillCoop').value||0};
+ localStorage.setItem('cm_prefs',JSON.stringify(PREFS));
+ if(!sbSession?.user?.email){toast('Saved locally (Sign in via Portal to sync to Cloud)');return;}
  await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
  toast('All preferences saved to Cloud!');
 };
@@ -2765,6 +3157,7 @@ function switchTsTab(tool){
  const b=document.querySelector(`#tsNav [data-tstool="${tool}"]`);
  if(b){$('tsNav').querySelectorAll('button').forEach(x=>{x.classList.toggle('btn-primary',x===b);x.classList.toggle('btn-ghost',x!==b);});}
  document.querySelectorAll('.ts-pane').forEach(p=>p.style.display=p.id==='ts-pane-'+tool?'block':'none');
+ if($('tsQueueWrap')) $('tsQueueWrap').style.display=tool==='pdf'?'none':'block';
 }
 function loadTsMetaToForm(meta){
  if(!meta||!meta.tool)return;
@@ -2931,8 +3324,110 @@ $('btnToolSuite').onclick=()=>openToolsSuite(false);
 $('btnMmTools').onclick=()=>openToolsSuite(true);
 $('tsNav').onclick=e=>{
  const b=e.target.closest('[data-tstool]'); if(!b)return;
- $('tsNav').querySelectorAll('button').forEach(x=>{x.classList.toggle('btn-primary',x===b);x.classList.toggle('btn-ghost',x!==b);});
- document.querySelectorAll('.ts-pane').forEach(p=>p.style.display=p.id==='ts-pane-'+b.dataset.tstool?'block':'none');
+ switchTsTab(b.dataset.tstool);
+};
+// Tool_PDF: Client-side Merge / Split / Extract via pdf-lib
+let pdfMergeItems=[];
+async function ensurePdfLib(){
+ if(window.PDFLib) return window.PDFLib;
+ $('pdfLibStatus').textContent='Loading pdf-lib...';
+ await new Promise((res,rej)=>{
+  const s=document.createElement('script');
+  s.src='https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+  s.onload=res; s.onerror=()=>rej(new Error('Failed to load pdf-lib (check network)'));
+  document.head.appendChild(s);
+ });
+ $('pdfLibStatus').textContent='100% Client-Side (pdf-lib)';
+ return window.PDFLib;
+}
+function downloadBytes(bytes, filename){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+ a.download=filename; a.click();
+}
+$('pdfModeToggle').onclick=e=>{
+ const b=e.target.closest('[data-pdfmode]'); if(!b)return;
+ $('pdfModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ ['merge','split','extract'].forEach(m=>$('pdf-box-'+m).style.display=b.dataset.pdfmode===m?'block':'none');
+};
+function renderPdfMergeList(){
+ $('pdfMergeList').innerHTML=pdfMergeItems.length?pdfMergeItems.map((it,i)=>`<tr>
+  <td class="c">${i+1}</td><td>${esc(it.name)}</td><td class="r mono">${it.pages||'—'}</td><td class="r mono">${(it.bytes.byteLength/1024).toFixed(1)} KB</td>
+  <td style="white-space:nowrap;">
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}>0){const t=pdfMergeItems[${i}];pdfMergeItems[${i}]=pdfMergeItems[${i}-1];pdfMergeItems[${i}-1]=t;renderPdfMergeList();}">↑</button>
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}<pdfMergeItems.length-1){const t=pdfMergeItems[${i}];pdfMergeItems[${i}]=pdfMergeItems[${i}+1];pdfMergeItems[${i}+1]=t;renderPdfMergeList();}">↓</button>
+   <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="pdfMergeItems.splice(${i},1);renderPdfMergeList();">×</button>
+  </td></tr>`).join(''):'<tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr>';
+}
+$('pdfMergeFiles').onchange=async e=>{
+ try{
+  const {PDFDocument}=await ensurePdfLib();
+  for(const f of [...e.target.files]){
+   const buf=new Uint8Array(await f.arrayBuffer());
+   const doc=await PDFDocument.load(buf);
+   pdfMergeItems.push({name:f.name,bytes:buf,pages:doc.getPageCount()});
+  }
+  renderPdfMergeList();
+ }catch(err){toast(err.message||'Invalid PDF file');}
+ e.target.value='';
+};
+$('btnPdfMergeClear').onclick=()=>{pdfMergeItems=[];renderPdfMergeList();};
+$('btnPdfMergeRun').onclick=async()=>{
+ if(pdfMergeItems.length<2){toast('Add at least 2 PDFs to merge');return;}
+ try{
+  const {PDFDocument}=await ensurePdfLib(), out=await PDFDocument.create();
+  for(const it of pdfMergeItems){
+   const src=await PDFDocument.load(it.bytes);
+   const copied=await out.copyPages(src,src.getPageIndices());
+   copied.forEach(p=>out.addPage(p));
+  }
+  downloadBytes(await out.save(),'CivilMate_Merged.pdf');
+  toast(`Merged ${pdfMergeItems.length} PDFs!`);
+ }catch(err){toast(err.message||'Merge failed');}
+};
+$('pdfSplitFile').onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ try{const {PDFDocument}=await ensurePdfLib(), doc=await PDFDocument.load(await f.arrayBuffer());$('pdfSplitInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}
+ catch(_){$('pdfSplitInfo').textContent='Could not read PDF';}
+};
+$('btnPdfSplitRun').onclick=async()=>{
+ const f=$('pdfSplitFile').files[0]; if(!f){toast('Select a PDF file first');return;}
+ try{
+  const {PDFDocument}=await ensurePdfLib(), src=await PDFDocument.load(await f.arrayBuffer()), total=src.getPageCount();
+  const step=$('pdfSplitMode').value==='single'?1:Math.max(1,+$('pdfSplitN').value||2);
+  let part=1;
+  for(let start=0;start<total;start+=step){
+   const out=await PDFDocument.create(), idxs=[];
+   for(let j=start;j<Math.min(total,start+step);j++) idxs.push(j);
+   (await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));
+   downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_part${part++}.pdf`);
+  }
+  toast(`Split into ${part-1} PDF file(s)!`);
+ }catch(err){toast(err.message||'Split failed');}
+};
+$('pdfExtFile').onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ try{const {PDFDocument}=await ensurePdfLib(), doc=await PDFDocument.load(await f.arrayBuffer());$('pdfExtInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}
+ catch(_){$('pdfExtInfo').textContent='Could not read PDF';}
+};
+$('btnPdfExtRun').onclick=async()=>{
+ const f=$('pdfExtFile').files[0], raw=$('pdfExtRange').value.trim();
+ if(!f||!raw){toast('Select a PDF and enter page ranges');return;}
+ try{
+  const {PDFDocument}=await ensurePdfLib(), src=await PDFDocument.load(await f.arrayBuffer()), total=src.getPageCount();
+  const idxs=[];
+  raw.split(',').forEach(part=>{
+   const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+   if(!m)return;
+   const a=Math.max(1,+m[1]), b=Math.min(total,+(m[2]||m[1]));
+   for(let k=a;k<=b;k++) if(!idxs.includes(k-1)) idxs.push(k-1);
+  });
+  if(!idxs.length){toast('No valid pages in range');return;}
+  const out=await PDFDocument.create();
+  (await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));
+  downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_extracted.pdf`);
+  toast(`Extracted ${idxs.length} page(s)!`);
+ }catch(err){toast(err.message||'Extract failed');}
 };
 $('tsUnitToggle').onclick=e=>{const b=e.target.closest('[data-tsunit]');if(b){tsUnit=b.dataset.tsunit;syncTsUnitLabels();}};
 ['bbsDia','bbsLen'].forEach(id=>$(id).oninput=updateBbsPreview);
