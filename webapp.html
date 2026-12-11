@@ -32,12 +32,33 @@
   .brand-title { font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.1; }
   .brand-sub { font-size: 11px; color: var(--subtext); }
 
-  .nav-list { padding: 10px 8px; flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 4px; }
-  .nav-item { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13.5px; font-weight: 500; color: var(--subtext); text-align: left; width: 100%; transition: 0.15s; white-space: nowrap; }
+  .nav-list { padding: 10px 8px; flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 3px; }
+  .nav-group-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #9aa0a6; padding: 8px 12px 2px; opacity: 0; white-space: nowrap; transition: opacity 0.15s ease; }
+  .sidebar:hover .nav-group-lbl { opacity: 1; }
+  .nav-item { display: flex; align-items: center; gap: 14px; padding: 9px 12px; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--subtext); text-align: left; width: 100%; transition: 0.15s; white-space: nowrap; }
   .nav-item:hover { background: var(--surface-2); color: var(--text); }
   .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
   .nav-item .material-icons { font-size: 20px; flex-shrink: 0; }
+  .nav-badge { margin-left: auto; background: var(--primary-soft); color: var(--primary); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; opacity: 0; transition: opacity 0.15s ease; }
+  .sidebar:hover .nav-badge { opacity: 1; }
   .quota-box { margin: 10px; padding: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-size: 12px; overflow: hidden; }
+
+  /* Top-Right Profile Pic & Dropdown */
+  .prof-menu-wrap { position: relative; }
+  .prof-avatar-btn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--primary-border); background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; overflow: hidden; transition: 0.15s; }
+  .prof-avatar-btn:hover { box-shadow: 0 2px 8px rgba(11,87,208,0.22); }
+  .prof-avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+  .prof-dropdown { position: absolute; right: 0; top: 44px; width: 240px; background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,0.14); z-index: 90; display: none; overflow: hidden; }
+  .prof-dropdown.open { display: block; }
+  .prof-dd-hdr { padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .prof-dd-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: none; background: #fff; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--text); cursor: pointer; }
+  .prof-dd-item:hover { background: var(--surface-2); }
+  .prof-dd-item .material-icons { font-size: 17px; color: var(--subtext); }
+
+  /* Full-Screen Auth / Onboarding / Blocked Gate */
+  #authGateOverlay { position: fixed; inset: 0; z-index: 1000; background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 50%, #eef2ff 100%); display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+  #authGateOverlay.open { display: flex; }
+  .auth-gate-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 460px; padding: 26px; box-shadow: 0 20px 50px rgba(15,23,42,0.12); }
 
   /* Main Area */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
@@ -239,18 +260,101 @@
 </head>
 <body>
 <div id="printArea"></div>
+
+<!-- AUTH GATE: LOGIN / REGISTER / ONBOARDING / BLOCKED -->
+<div id="authGateOverlay">
+  <!-- 1. Login / Sign Up -->
+  <div id="authGateLogin" class="auth-gate-card">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img src="logo.jpg" alt="CivilMate" style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);">
+        <div><div style="font-family:'Google Sans',sans-serif;font-weight:700;font-size:17px;">CivilMate India</div><div class="mu" style="font-size:11.5px;">Unified Estimation &amp; Billing Portal</div></div>
+      </div>
+      <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">home</span> Main Page</a>
+    </div>
+    <div class="seg-toggle" id="gateAuthTabs" style="width:100%; margin-bottom:14px;">
+      <button type="button" class="on" data-gauth="login" style="flex:1;">Sign In</button>
+      <button type="button" data-gauth="signup" style="flex:1;">New User Register</button>
+    </div>
+    <button type="button" id="btnGateGoogle" class="btn btn-ghost" style="width:100%; justify-content:center; padding:9px 14px; font-weight:600; margin-bottom:12px;">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width:17px;height:17px;"> Continue with Google
+    </button>
+    <div style="text-align:center; font-size:11px; color:var(--subtext); margin-bottom:12px;">— OR WITH EMAIL —</div>
+    <div style="display:grid; gap:10px;">
+      <label class="fld">Email Address<input type="email" id="gateEmail" placeholder="engineer@pwd.gov.in"></label>
+      <label class="fld">Password<input type="password" id="gatePass" placeholder="••••••••"></label>
+      <button type="button" id="btnGateEmailSubmit" class="btn btn-primary" style="width:100%; justify-content:center; padding:9px;">Sign In to Workspace</button>
+    </div>
+    <div id="gateAuthMsg" class="mu" style="margin-top:8px; font-size:12px; color:var(--danger); display:none;"></div>
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <span class="mu" style="font-size:11.5px;">Want to try offline first?</span>
+      <button type="button" id="btnGateGuest" class="btn btn-soft btn-sm">Continue as Guest (Local)</button>
+    </div>
+  </div>
+
+  <!-- 2. New User Onboarding -->
+  <div id="authGateOnboarding" class="auth-gate-card" style="max-width:560px; display:none;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+      <span class="material-icons" style="font-size:28px;color:var(--primary);">waving_hand</span>
+      <div><h3 style="margin:0; font-size:17px;">Welcome to CivilMate!</h3><div class="mu" style="font-size:12px;">Complete your profile to personalize your estimates &amp; office defaults.</div></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+      <label class="fld">First Name *<input id="obFirstName" placeholder="e.g. Lakshay"></label>
+      <label class="fld">Last Name<input id="obLastName" placeholder="e.g. Sharma"></label>
+      <label class="fld">Phone No. *<input id="obPhone" placeholder="+91 98..."></label>
+      <label class="fld">Organisation Type<select id="obOrgType"><option value="Government">Government</option><option value="PSU">PSU</option><option value="Private">Private</option><option value="Consultant">Consultant</option><option value="Student">Student</option><option value="Other">Other</option></select></label>
+      <label class="fld">Department / Organisation<input id="obDept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
+      <label class="fld">Designation / Job Title<input id="obDesig" placeholder="e.g. Junior Engineer"></label>
+      <label class="fld" style="grid-column:span 2;">Office Location<input id="obOffice" placeholder="e.g. Karnal Division"></label>
+    </div>
+    <label class="ck" style="margin-top:12px; width:100%; background:var(--primary-soft); border-color:var(--primary-border);">
+      <input type="checkbox" id="obReqSheets" checked>
+      <span><strong>Request access to CivilMate Google Sheets™ Add-On</strong> (Join approval waitlist)</span>
+    </label>
+    <div class="bar" style="justify-content:flex-end; margin-top:14px;">
+      <button type="button" id="btnObSave" class="btn btn-primary">Save &amp; Open Dashboard <span class="material-icons" style="font-size:16px;">arrow_forward</span></button>
+    </div>
+  </div>
+
+  <!-- 3. Blocked / Revoked Screen -->
+  <div id="authGateBlocked" class="auth-gate-card" style="text-align:center; border-color:#fecaca; display:none;">
+    <span class="material-icons" style="font-size:44px; color:var(--danger);">block</span>
+    <h3 style="margin:6px 0 4px; color:var(--danger);">Account Suspended</h3>
+    <p class="mu" style="font-size:12.5px;">Your access to CivilMate Web App, Google Sheets™ Add-On, and HEWP Extension has been revoked by an administrator.</p>
+    <div id="gateBlockedReason" style="padding:10px 12px; background:var(--danger-bg); border:1px solid #fecaca; border-radius:8px; font-size:12px; color:#991b1b; text-align:left; margin:12px 0;"></div>
+    <div class="bar" style="justify-content:center;">
+      <button type="button" id="btnGateBlockedSignOut" class="btn btn-primary btn-sm">Sign Out</button>
+      <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;">Main Page</a>
+    </div>
+  </div>
+</div>
+
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand">
       <img src="logo.jpg" alt="CivilMate">
-      <div class="brand-text"><div class="brand-title">CivilMate</div><div class="brand-sub">Haryana PWD Workspace</div></div>
+      <div class="brand-text"><div class="brand-title">CivilMate</div><div class="brand-sub">Unified Estimation Portal</div></div>
     </div>
     <nav class="nav-list">
-      <button class="nav-item active" data-view="projects"><span class="material-icons">folder_special</span><span class="nav-label">Project Folders</span></button>
+      <div class="nav-group-lbl">Core Estimation</div>
+      <button class="nav-item active" data-view="projects"><span class="material-icons">folder_special</span><span class="nav-label">Dashboard &amp; Projects</span></button>
       <button class="nav-item" data-view="rce"><span class="material-icons">domain</span><span class="nav-label">Rough Cost (RCE)</span></button>
       <button class="nav-item" data-view="estimate"><span class="material-icons">calculate</span><span class="nav-label">Detailed Estimate</span></button>
       <button class="nav-item" data-view="bill"><span class="material-icons">receipt_long</span><span class="nav-label">Running / Final Bill</span></button>
+      <div class="nav-group-lbl">Cloud &amp; HEWP</div>
+      <button class="nav-item" data-view="extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
+      <button class="nav-item" data-view="pdf-tools"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
+      <button class="nav-item" data-view="hewp"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge" id="navHewpBadge">0</span></button>
+      <div class="nav-group-lbl">Library &amp; Account</div>
+      <button class="nav-item" data-view="integrations"><span class="material-icons">extension</span><span class="nav-label">Sheets Add-On &amp; Ext.</span></button>
+      <button class="nav-item" data-view="hsr"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
+      <button class="nav-item" data-view="docs"><span class="material-icons">folder_shared</span><span class="nav-label">PWD Documents Hub</span></button>
       <button class="nav-item" data-view="profile"><span class="material-icons">manage_accounts</span><span class="nav-label">Profile &amp; Defaults</span></button>
+      <button class="nav-item" data-view="support"><span class="material-icons">rate_review</span><span class="nav-label">Feedback &amp; Support</span></button>
+      <div id="navAdminGroup" style="display:none;">
+        <div class="nav-group-lbl">Admin</div>
+        <button class="nav-item" data-view="admin"><span class="material-icons">admin_panel_settings</span><span class="nav-label">Admin Console</span></button>
+      </div>
     </nav>
     <div class="quota-box">
       <div style="font-weight:700; color:var(--text);">Active Project</div>
@@ -262,10 +366,25 @@
     <header class="topbar">
       <div class="topbar-title">
         <span class="material-icons" style="color:var(--primary);" id="topIcon">folder_special</span>
-        <span id="topTitle">Project Folders</span>
+        <span id="topTitle">Dashboard &amp; Projects</span>
       </div>
-      <div class="bar">
+      <div class="bar" style="gap:10px;">
         <button type="button" class="pill pill-gray" id="authPill" style="cursor:pointer;">Guest &bull; Sign in to Save</button>
+        <div class="prof-menu-wrap">
+          <button type="button" class="prof-avatar-btn" id="topProfileBtn" title="Account &amp; Settings">CE</button>
+          <div class="prof-dropdown" id="topProfileMenu">
+            <div class="prof-dd-hdr">
+              <div style="font-weight:700; font-size:13px;" id="ddProfName">Guest Engineer</div>
+              <div class="mu" style="font-size:11px; overflow:hidden; text-overflow:ellipsis;" id="ddProfEmail">Local Workspace</div>
+            </div>
+            <button type="button" class="prof-dd-item" onclick="switchView('profile');closeProfMenu();"><span class="material-icons">person</span> Profile &amp; Office Defaults</button>
+            <button type="button" class="prof-dd-item" onclick="switchView('integrations');closeProfMenu();"><span class="material-icons">extension</span> Sheets Add-On &amp; Extensions</button>
+            <button type="button" class="prof-dd-item" id="ddAdminBtn" style="display:none;" onclick="switchView('admin');closeProfMenu();"><span class="material-icons">admin_panel_settings</span> Admin Console</button>
+            <button type="button" class="prof-dd-item" onclick="window.location.href='index.html'"><span class="material-icons">home</span> Main Page</button>
+            <div style="border-top:1px solid var(--border);"></div>
+            <button type="button" class="prof-dd-item" id="ddSignOutBtn" style="color:var(--danger);"><span class="material-icons" style="color:var(--danger);">logout</span> <span id="ddSignOutLbl">Sign In / Out</span></button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -494,8 +613,174 @@
           </div>
         </div>
       </section>
+
+      <!-- VIEW 6: PDF BOQ EXTRACTOR -->
+      <section class="view" id="view-extractor">
+        <div class="card">
+          <h2><span>PDF BoQ &amp; Estimate Extractor (15-Day Cloud Retention)</span><button type="button" class="btn btn-soft btn-sm" id="btnExtRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh Cloud</button></h2>
+          <div class="grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+            <label class="fld">Package Name<input id="extPkgName" placeholder="e.g. PHC Jhanda BoQ Extract"></label>
+            <label class="fld">Upload PDF or Paste BoQ Lines<input type="file" id="extPdfFile" accept="application/pdf"></label>
+          </div>
+          <label class="fld" style="margin-top:10px;">BoQ / HSR Text Preview (or paste lines: Code | Description | Unit | Qty | Rate)<textarea id="extRawText" rows="4" placeholder="4.14.1 | Earth work in excavation | cum | 49.68 | 83&#10;6.1.8 | PCC 1:5:10 | cum | 12.50 | 2165"></textarea></label>
+          <div class="bar" style="justify-content:flex-end; margin-top:10px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btnExtStageCloud"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Stage to Cloud (15 Days)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnExtImportActive"><span class="material-icons" style="font-size:15px;">playlist_add</span> Import into Active Estimate</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2><span>Staged Cloud Packages (staged_imports)</span></h2>
+          <div id="extCloudList" style="overflow-x:auto;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: PDF UTILITIES (SIDEBAR) -->
+      <section class="view" id="view-pdf-tools">
+        <div class="card">
+          <h2>
+            <span>PDF Utilities (Merge, Split &amp; Extract)</span>
+            <div class="seg-toggle" id="sbPdfModeToggle">
+              <button type="button" class="on" data-spdf="merge">Merge PDFs</button>
+              <button type="button" data-spdf="split">Split PDF</button>
+              <button type="button" data-spdf="extract">Extract Pages</button>
+            </div>
+          </h2>
+          <div id="spdf-box-merge">
+            <div class="bar" style="justify-content:space-between; margin-bottom:10px;">
+              <input type="file" id="sbPdfMergeFiles" accept="application/pdf" multiple style="max-width:300px;">
+              <div class="bar">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnSbPdfMergeClear">Clear</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfMergeRun"><span class="material-icons" style="font-size:15px;">merge_type</span> Merge &amp; Download</button>
+              </div>
+            </div>
+            <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+              <table class="std"><thead><tr><th style="width:40px;">#</th><th>File Name</th><th class="r" style="width:80px;">Pages</th><th class="r" style="width:90px;">Size</th><th style="width:90px;">Order</th></tr></thead><tbody id="sbPdfMergeList"><tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr></tbody></table>
+            </div>
+          </div>
+          <div id="spdf-box-split" style="display:none;">
+            <div class="grid" style="grid-template-columns:1fr 180px 180px; align-items:end;">
+              <label class="fld">Select PDF File<input type="file" id="sbPdfSplitFile" accept="application/pdf"></label>
+              <label class="fld">Split Mode<select id="sbPdfSplitMode"><option value="single">Every Page (1 each)</option><option value="chunk">Every N Pages</option></select></label>
+              <label class="fld">Pages per Chunk<input type="number" id="sbPdfSplitN" value="2" min="1"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:12px;">
+              <span class="mu" id="sbPdfSplitInfo">No file loaded</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfSplitRun"><span class="material-icons" style="font-size:15px;">content_cut</span> Split &amp; Download</button>
+            </div>
+          </div>
+          <div id="spdf-box-extract" style="display:none;">
+            <div class="grid" style="grid-template-columns:1fr 1fr; align-items:end;">
+              <label class="fld">Select PDF File<input type="file" id="sbPdfExtFile" accept="application/pdf"></label>
+              <label class="fld">Page Ranges (e.g. 1-3, 5, 8-10)<input id="sbPdfExtRange" placeholder="1-3, 5"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:12px;">
+              <span class="mu" id="sbPdfExtInfo">No file loaded</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfExtRun"><span class="material-icons" style="font-size:15px;">file_download</span> Extract &amp; Download</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 8: HEWP SYNC QUEUE -->
+      <section class="view" id="view-hewp">
+        <div class="card">
+          <h2><span>HEWP Sync Queue (staged_exports)</span><button type="button" class="btn btn-soft btn-sm" id="btnHewpRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh Queue</button></h2>
+          <p class="mu" style="margin-top:0;">Estimates exported from CivilMate Web App or Google Sheets™ Add-On appear here for 1-click upload via the HEWP Chrome Extension.</p>
+          <div id="hewpQueueList" style="overflow-x:auto;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 9: SHEETS ADD-ON & EXTENSIONS -->
+      <section class="view" id="view-integrations">
+        <div class="card">
+          <h2><span>CivilMate Google Sheets™ Add-On Access</span></h2>
+          <div id="addonStatusBox" class="bar" style="justify-content:space-between; padding:12px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);"></div>
+        </div>
+        <div class="card">
+          <h2><span>HEWP Portal Chrome Extension</span></h2>
+          <p class="mu" style="margin:0 0 10px;">Use the CivilMate HEWP Chrome Extension to push your staged estimates directly into Haryana Engineering Works Portal (HEWP) without manual re-typing.</p>
+          <div class="bar">
+            <button type="button" class="btn btn-soft btn-sm" onclick="switchView('hewp')"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Open HEWP Sync Queue</button>
+            <a href="faq.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Setup Guide &amp; FAQ</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 10: HSR 2021 & NS LIBRARY -->
+      <section class="view" id="view-hsr">
+        <div class="card">
+          <h2><span>HSR 2021, Amendments &amp; Non-Schedule (NS) Library</span>
+            <div class="seg-toggle" id="libDbToggle"><button type="button" class="on" data-ldb="hsr">HSR Schedule</button><button type="button" data-ldb="ns">NS Library</button></div>
+          </h2>
+          <div class="bar" style="margin-bottom:10px;">
+            <input id="libQuery" placeholder="Search HSR code or keyword..." style="flex:1; min-width:220px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnLibSearch"><span class="material-icons" style="font-size:15px;">search</span> Search</button>
+          </div>
+          <div id="libResultsWrap" style="overflow-x:auto; max-height:62vh; overflow-y:auto;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 11: PWD DOCUMENTS HUB -->
+      <section class="view" id="view-docs">
+        <div class="card">
+          <h2><span>PWD Documents &amp; Circulars Hub</span><button type="button" class="btn btn-soft btn-sm" id="btnDocsRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button></h2>
+          <div class="bar" style="margin-bottom:10px;">
+            <input id="docsSearch" placeholder="Filter documents by title or category..." style="max-width:320px;">
+          </div>
+          <div id="docsHubList" style="overflow-x:auto;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 12: FEEDBACK & SUPPORT -->
+      <section class="view" id="view-support">
+        <div class="card">
+          <h2><span>Submit Feedback / Feature Request</span></h2>
+          <div class="grid" style="grid-template-columns:220px 1fr; gap:10px;">
+            <label class="fld">Type<select id="fbType"><option value="bug">Bug / Issue</option><option value="feature">Feature Request</option><option value="addon">Add-On / HEWP Support</option><option value="other">General</option></select></label>
+            <label class="fld">Summary / Description<input id="fbDesc" placeholder="Describe your feedback or issue..."></label>
+          </div>
+          <label class="fld" style="margin-top:8px;">Steps / Additional Details<textarea id="fbSteps" rows="2" placeholder="Optional details..."></textarea></label>
+          <div class="bar" style="justify-content:flex-end; margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnFbSubmit"><span class="material-icons" style="font-size:15px;">send</span> Submit Request</button>
+          </div>
+        </div>
+        <div class="card"><h2><span>My Submitted Requests</span></h2><div id="fbUserList" style="overflow-x:auto;"></div></div>
+      </section>
+
+      <!-- VIEW 13: ADMIN CONSOLE (TWO-LEVEL ACCESS CONTROL) -->
+      <section class="view" id="view-admin">
+        <div class="card">
+          <h2>
+            <span>Admin Console — Two-Level Access Control</span>
+            <div class="bar">
+              <button type="button" class="btn btn-soft btn-sm" id="btnAdmBulkApprove"><span class="material-icons" style="font-size:15px;">done_all</span> Bulk Approve Waitlist</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnAdmRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
+            </div>
+          </h2>
+          <div id="admStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px;"></div>
+          <div class="seg-toggle" id="admTabBar" style="margin-bottom:12px;">
+            <button type="button" class="on" data-atab="users">Users &amp; Access</button>
+            <button type="button" data-atab="feedback">Feedback Tracker</button>
+          </div>
+          <div id="adm-pane-users" style="overflow-x:auto;"></div>
+          <div id="adm-pane-feedback" style="display:none; overflow-x:auto;"></div>
+        </div>
+      </section>
     </div>
   </main>
+</div>
+
+<!-- MODAL: ADMIN BLOCK ALL ACCESS -->
+<div class="modal-bg" id="blockUserModal">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-hdr"><h3 style="color:var(--danger);"><span class="material-icons">block</span> Block All Access</h3><button class="btn btn-ghost btn-sm" data-close="blockUserModal">Close</button></div>
+    <div id="blockUserTarget" class="mu" style="margin-bottom:10px;"></div>
+    <label class="fld">Reason for Suspension<textarea id="blockReasonInp" rows="2">Policy violation / unauthorized misuse</textarea></label>
+    <div class="bar" style="justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="blockUserModal">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnConfirmBlockUser">Block All Access</button>
+    </div>
+  </div>
 </div>
 
 <!-- MODAL: NEW / EDIT PROJECT FOLDER -->
@@ -989,14 +1274,175 @@ let modalMouseDownBg=null;
 document.addEventListener('mousedown',e=>{modalMouseDownBg=e.target.classList.contains('modal-bg')?e.target:null;});
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$(c.dataset.close).classList.remove('open');if(e.target.classList.contains('modal-bg')&&modalMouseDownBg===e.target)e.target.classList.remove('open');});
 
+const RCE_NO_GF=new Set(['bs1','bs2','bs3','edu_cy','edu_cp']);
 let PAR_CIVIL=[
- {id:'med_p',g:'1. Medical (RCC)',n:'Primary Health Centres',r:14500,u:'sqm',k:'b',ph:12,er:10,eu:7,ei:'med_phc',noGf:false},
- {id:'edu_sr',g:'2. Educational (RCC)',n:'Schools (Rural)',r:15000,u:'sqm',k:'b',ph:7,er:10,eu:7,ei:'edu_sch',noGf:false},
- {id:'off',g:'5. Offices (RCC)',n:'Offices (RCC framed structure)',r:18000,u:'sqm',k:'b',ph:5,er:10,eu:7,ei:'off_gen',noGf:false},
- {id:'lb',g:'10-12. Other buildings',n:'All load-bearing structures up to 3 storeys',r:13000,u:'sqm',k:'b',ph:0,er:0,eu:0,ei:'oth',noGf:false},
- {id:'bw',g:'13-15. Boundary walls & roads',n:'Boundary wall brick work (per m)',r:8000,u:'rmt',k:'l',ph:0,er:0,eu:0,ei:'',noGf:true}
+ ['med_h','1. Medical buildings (RCC)','Hospitals',20000,'sqm','b',12],
+ ['med_c','1. Medical buildings (RCC)','Community Health Centres',15000,'sqm','b',12],
+ ['med_p','1. Medical buildings (RCC)','Primary Health Centres, Sub-Health Centres (Rural), Family Welfare Centres & ESI Dispensaries',14500,'sqm','b',12,10,7,'med_phc'],
+ ['edu_c','2. Educational buildings (RCC)','Colleges',15000,'sqm','b',7,10,7,'edu_col'],
+ ['edu_su','2. Educational buildings (RCC)','Schools (Urban)',15000,'sqm','b',7,10,7,'edu_sch'],
+ ['edu_sr','2. Educational buildings (RCC)','Schools (Rural)',15000,'sqm','b',7,10,7,'edu_sch'],
+ ['edu_l','2. Educational buildings (RCC)','Library buildings',15000,'sqm','b',7,10,7,'edu_sch'],
+ ['edu_h','2. Educational buildings (RCC)','Hostels',16000,'sqm','b',18],
+ ['edu_cy','2. Educational buildings (RCC)','Cycle stands',11000,'sqm','b',0,0,0],
+ ['edu_cp','2. Educational buildings (RCC)','Connecting passages',10000,'sqm','b',0,0,0],
+ ['te_e','3. Technical education (RCC)','Engineering colleges, Polytechnics',15000,'sqm','b',10,10,7,'tech'],
+ ['te_i','3. Technical education (RCC)','I.T.I.s',14500,'sqm','b',10,10,7,'tech'],
+ ['te_s','3. Technical education (RCC)','Science blocks',16000,'sqm','b',12],
+ ['te_c','3. Technical education (RCC)','Canteens',14500,'sqm','b',12],
+ ['te_m','3. Technical education (RCC)','Mess / Dining blocks',14500,'sqm','b',12],
+ ['res_a','4. Residential (RCC)','Up to 1200 sft area',15000,'sqm','b',15,10,7,'res_all'],
+ ['res_b','4. Residential (RCC)','Above 1200 sft area',17000,'sqm','b',15,10,7,'res_all'],
+ ['off','5. Offices (RCC)','Offices (RCC framed structure)',18000,'sqm','b',5,10,7,'off_gen'],
+ ['bus_a','6. Bus stand (RCC)','All categories (all types of bays)',18000,'sqm','b',12,10,7,'bus'],
+ ['bus_w','6. Bus stand (RCC)','Workshop with standard designs',17000,'sqm','b',12,10,7,'bus'],
+ ['aud','7. Auditorium / Seminar hall / Museum / Multipurpose hall (RCC)','Excl. false ceiling, wall panelling, sound proofing, sound & lighting systems - provide extra',18000,'sqm','b',9,10,7,'hall'],
+ ['rest','8. Rest / Circuit houses (RCC)','Excl. furnishing; furniture / E.I. appliances extra',18000,'sqm','b',20,8,5,'rest_sub'],
+ ['bs1','9. Basement (RCC, height up to 3.35 m)','1st basement',22000,'sqm','b',0,0,0],
+ ['bs2','9. Basement (RCC, height up to 3.35 m)','2nd basement',24000,'sqm','b',0,0,0],
+ ['bs3','9. Basement (RCC, height up to 3.35 m)','3rd basement',30000,'sqm','b',0,0,0],
+ ['oth','10-12. Other buildings','All other buildings not in above categories (RCC)',16000,'sqm','b',12,10,7,'oth'],
+ ['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',0,0,0,'oth'],
+ ['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',0,0,0,'oth'],
+ ['bw','13-15. Boundary walls & roads','Boundary wall 5\'-11.5" high, 9" thick, CM 1:4 - brick work (per m)',8000,'rmt','l',0,0,0],
+ ['bwc','13-15. Boundary walls & roads','Boundary wall - beam and column (per m)',10000,'rmt','l',0,0,0],
+ ['hsw','13-15. Boundary walls & roads','High security boundary wall 8\'6" high, 25 mm MS bars (per m)',13000,'rmt','l',0,0,0],
+ ['rd_f','13-15. Boundary walls & roads','Approach road / internal roads / parking - flexible (black top)',1500,'sqm','a',0,0,0],
+ ['rd_r','13-15. Boundary walls & roads','Approach road / internal roads / parking - rigid (cement concrete)',2650,'sqm','a',0,0,0],
+ ['rd_p','13-15. Boundary walls & roads','Approach road / internal roads / parking - paver block',1700,'sqm','a',0,0,0],
+ ['ls','Other items','Lump sum (L.S.)',0,'L.S.','ls',0,0,0],
+ ['ca','Other items','Area item - own rate (per sqm)',0,'sqm','a',0,0,0],
+ ['cl','Other items','Linear item - own rate (per m)',0,'rmt','l',0,0,0],
+ ['m','Other items','Manual: N x L x B x H x rate',0,'unit','m',0,0,0]
+].map(a=>({id:a[0],g:a[1],n:a[2],r:a[3],u:a[4],k:a[5],ph:a[6]||0,er:a[7]??(a[6]?10:0),eu:a[8]??(a[6]?7:0),ei:a[9]||'',noGf:RCE_NO_GF.has(a[0])}));
+const PAR_EI_RAW=`#med_phc|Medical|Primary Health Centre
+ei|Internal E.I. incl. fan & fittings|700|S
+est|Estate services (plot area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|100|S
+acd|ACD|1.25L|N
+wc|Water cooler, RO and AC etc.|6L|N
+dg|Generator set with AMF (15 kVA)|5L|N
+sp|Solar power plant|1L|N
+#med_chc|Medical|Community Health Centre
+ei|Internal E.I. incl. fan & fittings|700|S
+est|Estate services (plot area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+acd|ACD|7.5L|N
+wc|Water cooler, RO and AC etc.|12L|N
+dg|Generator set with AMF (62.5 kVA)|8.5L|N
+swh|Solar water heating (1000 LPD)|3L|N
+cctv|CCTV|5L|N
+sp|Solar power|2.5L|N
+bed|Bed elevator (each, up to 3 floors)|24L|N
+#med_h50|Medical|50-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|500|S
+dg|Generator set with AMF (100 kVA)|12L|N
+lan|LAN charges|125|S
+acd|ACD / service connection|18L|N
+wc|Water cooler, RO and AC etc.|15L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OT (one OT only, each)|75L|N
+sp|Solar power|12L|N
+swh|Solar water heating (2000 LPD)|4L|N
+cctv|CCTV|15L|N
+#edu_col|Educational|College building
+ei|Internal E.I. incl. fan & fittings|650|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mfa|Manual fire alarm (above 15 m)|3L|N
+sub|Substation|300|S
+dg|Generator set|200|S
+lan|LAN charges|5L|N
+ic|Intercom / EPABX|5L|N
+cctv|CCTV|5L|N
+acd|ACD / service connection|15L|N
+ac|Air conditioning|10L|N
+sp|Solar power plant|10L|N
+#edu_sch|Educational|School building
+ei|Internal E.I. incl. fan & fittings|650|S
+est|Estate E.I. - security / street light (campus area)|70|A
+acd|ACD / service connection|5L|N
+sp|Solar power plant|5L|N
+#tech|Technical education|Engineering college / Polytechnic / ITI
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mot|Motor / power wiring in workshop (workshop area)|700|A
+sub|Substation|350|S
+dg|Generator set|225|S
+acd|ACD / service connection|15L|N
+sp|Solar power plant|10L|N
+#res_all|Residential|All categories of residences
+ei|Internal E.I. incl. fans|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+#off_gen|Offices|General office buildings
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+ic|Intercom / EPABX|125|S
+lan|LAN charges|125|S
+cctv|CCTV indoor & outdoor|5L|N
+ac|Air conditioning, water cooler, RO etc.|7L|N
+acd|ACD|3000|K
+sp|Solar power plant|3L|N
+dg|Generator set|5L|N
+#bus|Transport|All bus stands & workshop buildings
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mast|2 Nos. high mast light|8L|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|10L|N
+sub|Substation|350|S
+#rest_sub|Rest houses|Up to sub-divisional level
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security, street light, decorative poles (campus area)|125|A
+ap|Electrical appliances|15L|N
+ic|Intercom / EPABX|100|S
+cctv|CCTV|5L|N
+dg|Generator set|5L|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|3L|N
+#hall|Auditorium|Multipurpose / Auditorium / Conference Hall
+ei|Internal E.I. incl. fan & fittings|1250|S
+est|Estate E.I. - security / street light (campus area)|125|A
+cctv|CCTV indoor & outdoor|5L|N
+snd|Sound / audio / video system|30L|N
+stg|Stage lighting and motorized curtain|30L|N
+sp|Solar power plant|6.5L|N
+#oth|Other|Other buildings not covered under above categories
+ei|Internal E.I. incl. fan & fittings|750|S
+est|Estate E.I. - security / street light (campus area)|70|A
+acd|ACD / service connection|3000|K
+#*|common
+x_lfa|Lift / bed lift - each additional floor beyond 3 (per lift)|90000|N
+x_pmv|Pressurised mechanical ventilation (basement area only)|800|A
+x_cac|Central AC plant - energy efficient, incl. low side work|80000|T
+x_chl|Extra for stand-by chilling units, high side|38000|T
+x_vrv|VRV / VRF AC system incl. units, piping, wiring, fresh air|55000|H`;
+let PAR_EI_PKGS={}, PAR_EI_CM=[];
+(()=>{let cur=null;PAR_EI_RAW.trim().split('\n').forEach(s=>{s=s.trim();if(!s)return;if(s[0]==='#'){const[id,g,n]=s.slice(1).split('|');if(id==='*')cur=PAR_EI_CM;else{PAR_EI_PKGS[id]={id,g,n,lines:[]};cur=PAR_EI_PKGS[id].lines;}}else{const[c,l,r,b]=s.split('|');if(cur)cur.push({c,l,r:/L$/.test(r)?parseFloat(r)*1e5:+r,b});}});})();
+const RCE_EI_U={S:'Sqm.',A:'Sqm.',N:'Nos.',K:'KW',T:'TR',H:'HP',B:'Bed'};
+const RCE_QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system',0]];
+const PAR_CONDS=[
+ 'Rates apply to normal site conditions up to three storeys.',
+ 'More than 3 storeys: extra foundation @ Rs.800/sqm of ground-floor area per additional storey.',
+ 'Raft foundation: extra Rs.4200/sqm of ground-floor area.',
+ 'Pile foundation: extra Rs.13000/sqm of ground-floor area.',
+ 'Fire fighting: Rs.500/sqm (no wet riser), Rs.1000/sqm (wet riser), Rs.1500/sqm (wet riser + sprinkler).',
+ 'Buildings to be designed and built to latest IS codes for earthquake-resistant structures.',
+ 'Sulphate / chloride prone areas: extra Rs.300/sqm of ground-floor area.',
+ 'Rates assume safe bearing capacity of 10 t/sqm; if less, extra cost added on ground-floor area.',
+ 'Rates are for floor height 3.6 m; add Rs.300/sqm for every additional 0.3 m.',
+ 'Deeper foundations: for every 0.30 m above normal depth of 1.2 m, Rs.125/sqm of ground-floor area only.',
+ 'Heavy load above 700 kg/sqm and up to 1200 kg/sqm: Rs.1800/sqm extra.',
+ 'P.H. internal % and P.H. estate % (10% rural / 7% urban; rest houses 8% / 5%) are added on civil cost.',
+ 'E.I. rates follow Electrical Wing Memo No. 97580-97594 dt. 11.06.2021.'
 ];
-let PAR_EI_PKGS={}, PAR_EI_CM=[], PAR_CONDS=[];
 const SAMPLE_HSR=[
  {item_no:'4.14.1',source:'HSR 2021',description:'Earth work in excavation in foundation trenches (All kinds of soil)',unit:'Cum',rate:83},
  {item_no:'6.1.8',source:'HSR 2021',description:'Providing and laying PCC 1:5:10 below plinth level',unit:'Cum',rate:3650},
@@ -1046,14 +1492,37 @@ const curProj=()=>PROJECTS.find(p=>p.id===ACTIVE_ID)||PROJECTS[0]||null;
 
 // Navigation & Scroll-Shrink KPI
 function switchView(v){
+ if(!document.getElementById('view-'+v)) v='projects';
  ACTIVE_VIEW=v; localStorage.setItem('cm_active_view',v);
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
- const titles={projects:['folder_special','Project Folders'],rce:['domain','Rough Cost Estimate (RCE)'],estimate:['calculate','Detailed Estimate'],bill:['receipt_long','Running / Final Bill'],profile:['manage_accounts','Profile & Defaults']};
- $('topIcon').textContent=titles[v][0]; $('topTitle').textContent=titles[v][1];
+ const titles={
+  projects:['folder_special','Dashboard & Projects'],
+  rce:['domain','Rough Cost Estimate (RCE)'],
+  estimate:['calculate','Detailed Estimate'],
+  bill:['receipt_long','Running / Final Bill'],
+  extractor:['document_scanner','PDF BoQ Extractor'],
+  'pdf-tools':['picture_as_pdf','PDF Utilities (Merge / Split / Extract)'],
+  hewp:['cloud_upload','HEWP Sync Queue'],
+  integrations:['extension','Sheets Add-On & Extensions'],
+  hsr:['menu_book','HSR 2021 & NS Library'],
+  docs:['folder_shared','PWD Documents Hub'],
+  profile:['manage_accounts','Profile & Office Defaults'],
+  support:['rate_review','Feedback & Support'],
+  admin:['admin_panel_settings','Admin Console']
+ };
+ const t=titles[v]||titles.projects;
+ $('topIcon').textContent=t[0]; $('topTitle').textContent=t[1];
  $('projSubBar').style.display=(v==='rce'||v==='estimate'||v==='bill')&&curProj()?'block':'none';
  $('workspaceScroll').scrollTop=0;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.remove('scrolled'));
+ if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
+ else if(v==='hewp'&&typeof loadHewpQueue==='function') loadHewpQueue();
+ else if(v==='integrations'&&typeof renderIntegrations==='function') renderIntegrations();
+ else if(v==='hsr'&&typeof renderLibView==='function') renderLibView();
+ else if(v==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
+ else if(v==='support'&&typeof loadUserFeedback==='function') loadUserFeedback();
+ else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
  renderAll();
 }
 $('workspaceScroll').addEventListener('scroll',()=>{
@@ -1146,20 +1615,31 @@ function calcRce(p){
  if(!p)return{R:[],T:[],sub:0,grand:0,taxInfo:[],vals:{A:0},ex:{gfAdd:0,allAdd:0,gf:[],all:[]}};
  const ex=rceExtras(p.rce.ext), R=[]; let sub=0;
  p.rce.items.forEach((it,i)=>{
-  const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0], rate=it.rate!==''&&it.rate!=null?+it.rate:c.r;
+  const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0], rate=it.rate!==''&&it.rate!=null?+it.rate:c.r, nm=it.d||c.n;
   if(c.k==='b'){
    const q=it.u==='sft'?(+it.q||0)*SQFT:(+it.q||0), r=rate+ex.allAdd, a=q*r;
-   let gfQ=0; if(ex.gfAdd>0){if(it.gf!==''&&it.gf!=null)gfQ=it.u==='sft'?(+it.gf*SQFT):+it.gf;else if(!c.noGf)gfQ=p.rce.ext.storeys>1?q/p.rce.ext.storeys:q;}
+   let gfQ=0; if(ex.gfAdd>0){if(it.gf!==''&&it.gf!=null&&+it.gf>=0)gfQ=it.u==='sft'?(+it.gf*SQFT):+it.gf;else if(!c.noGf)gfQ=p.rce.ext.storeys>1?q/p.rce.ext.storeys:q;}
    const gfA=gfQ*ex.gfAdd, civ=a+gfA; sub+=civ;
-   R.push({sr:i+1,d:it.d||c.n,q,u:'Sqm.',r,a});
+   R.push({sr:i+1,d:nm+(it.u==='sft'?` [${it.q} sft]`:'')+(ex.allAdd?` (incl. all-floor extras ₹${ex.allAdd}/sqm)`:''),q,u:'Sqm.',r,a});
    if(gfA>0)R.push({sr:'',d:'Add GF-only foundation extras',q:gfQ,u:'Sqm.',r:ex.gfAdd,a:gfA});
    const pkg=PAR_EI_PKGS[it.pk];
-   if(pkg&&it.el)[...pkg.lines,...PAR_EI_CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const er=e.r!==''&&e.r!=null?+e.r:l.r,eq=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q);sub+=eq*er;R.push({sr:'',d:'Add E.I.: '+l.l,q:eq,u:l.b,r:er,a:eq*er});});
-   const pi=it.phI!==''?+it.phI:c.ph, pe=it.phE!==''?+it.phE:(p.meta.area==='rural'?c.er:c.eu);
+   if(pkg&&it.el)[...pkg.lines,...PAR_EI_CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const er=e.r!==''&&e.r!=null?+e.r:l.r,eq=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q);sub+=eq*er;R.push({sr:'',d:'Add E.I.: '+l.l,q:eq,u:RCE_EI_U[l.b]||l.b,r:er,a:eq*er});});
+   const pi=it.phI!==''&&it.phI!=null?+it.phI:c.ph, pe=it.phE!==''&&it.phE!=null?+it.phE:(p.meta.area==='rural'?c.er:c.eu);
    if(pi+pe>0){const pha=civ*(pi+pe)/100;sub+=pha;R.push({sr:'',d:`Add P.H. (${pi}% Int + ${pe}% Est)`,q:'',u:'',r:'',a:pha});}
+  } else if(c.k==='a'){
+   const raw=(it.n!=null&&it.l!=null&&it.l!=='')?(+it.n||1)*(+it.l||0)*(+it.b||1):(+it.q||0);
+   const s=it.u==='sft'?raw*SQFT:raw, a=s*rate; sub+=a;
+   R.push({sr:i+1,d:nm+(it.u==='sft'?` [${f2(raw)} sft]`:''),q:s,u:'Sqm.',r:rate,a});
+  } else if(c.k==='l'){
+   const raw=(it.n!=null&&it.l!=null&&it.l!=='')?((+it.n||1)*(+it.l||0)-(+it.ded||0)):(+it.q||0);
+   const m=it.u==='rft'?raw*FT:raw, a=m*rate; sub+=a;
+   R.push({sr:i+1,d:nm+(it.u==='rft'?` [${f2(raw)} rft]`:''),q:m,u:'Rmt',r:rate,a});
+  } else if(c.k==='ls'){
+   const n=+(it.n??it.q??1)||1, a=n*rate; sub+=a;
+   R.push({sr:i+1,d:nm,q:n,u:'L.S.',r:rate,a});
   } else {
-   const q=c.k==='l'?(it.u==='rft'?(+it.q||0)*FT:(+it.q||0)):(it.u==='sft'?(+it.q||0)*SQFT:(+it.q||0));
-   const a=q*rate; sub+=a; R.push({sr:i+1,d:it.d||c.n,q,u:c.u==='rmt'?'Rmt':'Sqm.',r:rate,a});
+   const q=(+it.n||1)*(+it.l||1)*(+it.b||1)*(+it.h||1), a=q*rate; sub+=a;
+   R.push({sr:i+1,d:nm,q,u:it.u||'unit',r:rate,a});
   }
  });
  const T=[]; let run=sub; T.push(['Sub-total (A)',sub]);
@@ -1176,6 +1656,21 @@ function calcRce(p){
  T.push([`Grand Total (${letters.join(' + ')})`,run,'gt']); T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);
  return{R,T,sub,grand:run,taxInfo,vals,ex};
 }
+window.toggleRceEl=(idx,c,field,val)=>{
+ const p=curProj(); if(!p)return;
+ const it=p.rce.items[idx]; it.el=it.el||{}; it.el[c]=it.el[c]||{};
+ it.el[c][field]=val; renderAll();
+};
+window.rceElBulk=(idx,mode)=>{
+ const p=curProj(); if(!p)return;
+ const it=p.rce.items[idx], pkg=PAR_EI_PKGS[it.pk]; if(!pkg)return;
+ it.el=it.el||{};
+ [...pkg.lines,...PAR_EI_CM].forEach(l=>{
+  if(mode==='none') it.el[l.c]={on:false,q:'',r:''};
+  else if(l.b==='S') it.el[l.c]={...(it.el[l.c]||{}),on:true};
+ });
+ renderAll();
+};
 function renderRce(){
  const p=curProj();if(!p)return;
  const r=calcRce(p);
@@ -1184,18 +1679,26 @@ function renderRce(){
  $('rceExSum').textContent=`All-floor: +₹${r.ex.allAdd}/sqm | GF-only: +₹${r.ex.gfAdd}/sqm GF`;
  $('rceItemsList').innerHTML=p.rce.items.map((it,i)=>{
   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
-  const eiOpts=Object.values(PAR_EI_PKGS).map(pk=>`<option value="${pk.id}" ${pk.id===it.pk?'selected':''}>${esc(pk.n)}</option>`).join('');
+  const eiOpts=Object.values(PAR_EI_PKGS).map(pk=>`<option value="${pk.id}" ${pk.id===it.pk?'selected':''}>${esc(pk.g)} — ${esc(pk.n)}</option>`).join('');
+  const pkg=PAR_EI_PKGS[it.pk];
+  const elBlockHtml=c.k==='b'?`<details style="margin-top:8px; border-top:1px dashed var(--border); padding-top:6px;" ${pkg?'open':''}><summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--primary);">Electrical (E.I.) Services ${pkg?`(${esc(pkg.n)})`:''}</summary><div class="grid" style="margin-top:6px; grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${pkg?`<div style="max-height:170px; overflow-y:auto; margin-top:6px; border:1px solid var(--border); border-radius:6px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:88px;">Qty</th><th style="width:52px;">Unit</th><th style="width:94px;">Rate (₹)</th></tr></thead><tbody>${[...pkg.lines,...PAR_EI_CM].map(l=>{const elv=(it.el&&it.el[l.c])||{};return `<tr><td class="c"><input type="checkbox" ${elv.on?'checked':''} onchange="toggleRceEl(${i},'${l.c}','on',this.checked)"></td><td>${esc(l.l)}</td><td>${l.b==='S'?'<span class="mu">plinth</span>':`<input type="number" step="any" value="${esc(elv.q??'')}" placeholder="${l.b==='N'?1:0}" onchange="toggleRceEl(${i},'${l.c}','q',this.value)" style="padding:2px 5px;font-size:11px;">`}</td><td>${RCE_EI_U[l.b]||l.b}</td><td><input type="number" step="any" value="${esc(elv.r??'')}" placeholder="${l.r}" onchange="toggleRceEl(${i},'${l.c}','r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"></td></tr>`;}).join('')}</tbody></table></div>`:''}</details>`:'';
+  const dimFields=c.k==='b'
+   ?`<label class="fld">Area<input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}"></label><label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="auto"></label><label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option></select></label><label class="fld">P.H. Int %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phI" value="${esc(it.phI??'')}" placeholder="${c.ph}"></label><label class="fld">P.H. Est %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phE" value="${esc(it.phE??'')}" placeholder="${p.meta.area==='rural'?c.er:c.eu}"></label>`
+   :(c.k==='ls'
+     ?`<label class="fld">Nos.<input type="number" step="any" data-rcei="${i}" data-rcef="n" value="${esc(it.n??1)}"></label><label class="fld">Lump Sum Rate (₹)<input type="number" step="any" data-rcei="${i}" data-rcef="rate" value="${esc(it.rate??'')}" placeholder="0"></label>`
+     :`<label class="fld">Qty / L<input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}"></label><label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option><option ${it.u==='rft'?'selected':''}>rft</option><option ${it.u==='rmt'?'selected':''}>rmt</option></select></label>`);
   return `<div class="card" style="padding:10px; background:var(--surface-2); margin-bottom:8px;">
-   <div class="grid">
-    <label class="fld" style="grid-column:span 2;">Category<select data-rcei="${i}" data-rcef="cat">${PAR_CIVIL.map(x=>`<option value="${x.id}" ${x.id===it.cat?'selected':''}>${esc(x.n)} (₹${x.r}/${x.u})</option>`).join('')}</select></label>
-    <label class="fld">Area / Qty<input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}"></label>
-    ${c.k==='b'?`<label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="auto"></label>`:''}
-    <label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option><option ${it.u==='rft'?'selected':''}>rft</option><option ${it.u==='rmt'?'selected':''}>rmt</option></select></label>
-    ${c.k==='b'?`<label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>`:''}
+   <div class="grid" style="grid-template-columns:2fr 1.5fr 100px auto; gap:8px; margin-bottom:8px;">
+    <label class="fld">Category<select data-rcei="${i}" data-rcef="cat">${PAR_CIVIL.map(x=>`<option value="${x.id}" ${x.id===it.cat?'selected':''}>${esc(x.n)} (₹${x.r}/${x.u})</option>`).join('')}</select></label>
+    <label class="fld">Custom Description (opt.)<input data-rcei="${i}" data-rcef="d" value="${esc(it.d||'')}" placeholder="${esc(c.n)}"></label>
+    ${c.k!=='ls'?`<label class="fld">Own Rate (₹)<input type="number" step="any" data-rcei="${i}" data-rcef="rate" value="${esc(it.rate??'')}" placeholder="${c.r}"></label>`:'<div></div>'}
     <div style="display:flex; align-items:end;"><button class="btn btn-danger btn-sm" onclick="curProj().rce.items.splice(${i},1);renderAll();">Delete</button></div>
    </div>
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px;">${dimFields}</div>
+   ${elBlockHtml}
   </div>`;
  }).join('')||'<p class="mu">No items yet.</p>';
+ $('rceQuickBar').innerHTML='<span class="mu" style="font-size:11.5px;">Quick Add:</span>'+RCE_QUICK.map((q,qi)=>`<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="curProj().rce.items.push({cat:'ls',d:'${esc(q[0])}',n:1,q:1,u:'ls',rate:${q[1]},phI:'',phE:'',pk:'',el:{}});renderAll();">+ ${esc(q[0])}</button>`).join('');
  $('rceTaxRows').innerHTML=renderChargeCards(p.rce.charges,r.taxInfo,'rce');
  $('rceAbstractOut').innerHTML=`<table class="std"><thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>`+
   r.R.map(x=>`<tr><td>${x.sr}</td><td>${esc(x.d)}</td><td>${x.u}</td><td class="r mono">${x.q===''?'':f2(x.q)}</td><td class="r mono">${x.r===''?'':f2(x.r)}</td><td class="r mono">${f2(x.a)}</td></tr>`).join('')+
@@ -1236,12 +1739,32 @@ function printDocument(title, bodyHtml){
  const oldTitle=document.title; document.title=title; window.print();
  setTimeout(()=>{document.title=oldTitle;},500);
 }
-$('btnRcePrint').onclick=()=>{printDocument('Rough Cost Estimate (RCE)', $('rceAbstractOut').innerHTML);};
+$('btnRcePrint').onclick=()=>{
+ const p=curProj(), r=calcRce(p);
+ const condList=[...r.ex.all.map(x=>x[0]+' (+₹'+x[1]+'/sqm)'),...r.ex.gf.map(x=>x[0]+' (+₹'+x[1]+'/sqm GF)')];
+ const condHtml=condList.length?`<div style="margin:8px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:8.5pt;"><b>Conditions Applied:</b> ${condList.map(esc).join(' • ')}</div>`:'';
+ printDocument('Rough Cost Estimate (RCE)', condHtml + $('rceAbstractOut').innerHTML);
+};
 
+let rceRefTab='civil';
 function renderRatesModal(){
  const q=($('ratesSearch').value||'').toLowerCase();
- $('ratesBody').innerHTML=`<table class="std"><thead><tr><th>Description</th><th class="r">Civil Rate</th><th class="c">P.H. Int</th><th class="c">P.H. Est (R/U)</th></tr></thead><tbody>`+
-  PAR_CIVIL.filter(c=>(c.g+c.n).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.n)}</b><div class="mu">${esc(c.g)}</div></td><td class="r mono">₹${c.r}/${c.u}</td><td class="c">${c.ph}%</td><td class="c">${c.er}% / ${c.eu}%</td></tr>`).join('')+'</tbody></table>';
+ const tabs=`<div class="seg-toggle" id="rceRefTabs" style="margin-bottom:10px;"><button type="button" class="${rceRefTab==='civil'?'on':''}" data-rreft="civil">Civil Plinth Area Rates</button><button type="button" class="${rceRefTab==='ei'?'on':''}" data-rreft="ei">Electrical (E.I.) Rates</button><button type="button" class="${rceRefTab==='cond'?'on':''}" data-rreft="cond">Governing Conditions (${PAR_CONDS.length})</button></div>`;
+ let body='';
+ if(rceRefTab==='civil'){
+  body=`<table class="std"><thead><tr><th>Description</th><th class="r">Civil Rate</th><th class="c">P.H. Int</th><th class="c">P.H. Est (R/U)</th></tr></thead><tbody>`+
+   PAR_CIVIL.filter(c=>(c.g+c.n).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.n)}</b><div class="mu">${esc(c.g)}</div></td><td class="r mono">₹${c.r}/${c.u}</td><td class="c">${c.ph}%</td><td class="c">${c.er}% / ${c.eu}%</td></tr>`).join('')+'</tbody></table>';
+ } else if(rceRefTab==='ei'){
+  const rows=[];
+  Object.values(PAR_EI_PKGS).forEach(pk=>{
+   pk.lines.forEach(l=>{if(!q||(pk.g+pk.n+l.l).toLowerCase().includes(q)) rows.push(`<tr><td><b>${esc(pk.n)}</b><div class="mu">${esc(pk.g)}</div></td><td>${esc(l.l)}</td><td class="r mono">₹${f2(l.r)}</td><td>${RCE_EI_U[l.b]||l.b}</td></tr>`);});
+  });
+  body=`<table class="std"><thead><tr><th>Package</th><th>Service</th><th class="r">Rate</th><th>Basis</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4" class="c mu">No matching E.I. rates.</td></tr>'}</tbody></table>`;
+ } else {
+  body=`<ol style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.55;">${PAR_CONDS.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:6px;">${esc(x)}</li>`).join('')}</ol>`;
+ }
+ $('ratesBody').innerHTML=tabs+body;
+ $('rceRefTabs').onclick=ev=>{const b=ev.target.closest('[data-rreft]');if(!b)return;rceRefTab=b.dataset.rreft;renderRatesModal();};
 }
 $('ratesSearch').oninput=renderRatesModal;
 
@@ -2931,7 +3454,13 @@ $('btnSaveProfileInfo').onclick=async()=>{
 // Live Input Delegation
 document.addEventListener('input',e=>{
  const t=e.target, p=curProj(); if(!p)return;
- if(t.dataset.rcei!==undefined){p.rce.items[+t.dataset.rcei][t.dataset.rcef]=t.type==='number'&&t.value!==''?+t.value:t.value;renderAll();}
+ if(t.dataset.rcei!==undefined){
+  const it=p.rce.items[+t.dataset.rcei], f=t.dataset.rcef;
+  it[f]=t.type==='number'&&t.value!==''?+t.value:t.value;
+  if(f==='cat'){const c=PAR_CIVIL.find(x=>x.id===t.value);if(c){it.pk=c.ei||'';it.u=c.k==='b'?'sft':(c.k==='l'?'rft':(c.k==='ls'?'ls':'sqm'));it.el=it.pk?{ei:{on:true,q:'',r:''}}:{};}}
+  else if(f==='pk'){it.el=t.value?{ei:{on:true,q:'',r:''}}:{};}
+  renderAll();
+ }
  else if(t.dataset.cscope!==undefined){const l=getScopeList(p,t.dataset.cscope),ch=l[+t.dataset.cidx];ch[t.dataset.cf]=t.dataset.cf==='on'?t.checked:(t.value===''?'':+t.value);renderAll();}
  else if(t.dataset.mci!==undefined&&t.dataset.sci!==undefined) p.estimate.components[+t.dataset.mci].subs[+t.dataset.sci].name=t.value;
  else if(t.dataset.mci!==undefined) p.estimate.components[+t.dataset.mci].name=t.value;
@@ -2988,8 +3517,41 @@ $('billTitleInput').oninput=()=>{curProj().bill.title=$('billTitleInput').value;
 $('billTenderPct').oninput=()=>{curProj().bill.tenderPct=+$('billTenderPct').value||0;renderBill();};
 $('billDateInput').oninput=()=>{curProj().bill.date=$('billDateInput').value;};
 
-// Cloud Init
-let sbClient=null, sbSession=null;
+// Cloud & Unified Auth Gate Init
+let sbClient=null, sbSession=null, sbUserProfile=null;
+const ADMIN_EMAILS=['civilmateindia@gmail.com'];
+function setAuthGateView(mode){
+ const ov=$('authGateOverlay'); if(!ov)return;
+ if(!mode){ov.classList.remove('open');return;}
+ ov.classList.add('open');
+ $('authGateLogin').style.display=mode==='login'?'block':'none';
+ $('authGateOnboarding').style.display=mode==='onboarding'?'block':'none';
+ $('authGateBlocked').style.display=mode==='blocked'?'block':'none';
+}
+function syncTopProfileUI(){
+ const u=sbSession?.user, meta=u?.user_metadata||{}, email=(u?.email||'').toLowerCase().trim();
+ const isAdmin=ADMIN_EMAILS.includes(email);
+ const name=(PREFS.firstName||PREFS.lastName)?`${PREFS.firstName||''} ${PREFS.lastName||''}`.trim():(meta.full_name||meta.name||(email?email.split('@')[0]:'Guest Engineer'));
+ const avatar=meta.avatar_url||meta.picture||'';
+ const init=name.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'CE';
+ if($('topProfileBtn')) $('topProfileBtn').innerHTML=avatar?`<img src="${esc(avatar)}" alt="Profile">`:esc(init);
+ if($('ddProfName')) $('ddProfName').textContent=name;
+ if($('ddProfEmail')) $('ddProfEmail').textContent=email||'Local Guest Mode';
+ if($('ddSignOutLbl')) $('ddSignOutLbl').textContent=email?'Sign Out':'Sign In / Register';
+ if($('navAdminGroup')) $('navAdminGroup').style.display=isAdmin?'block':'none';
+ if($('ddAdminBtn')) $('ddAdminBtn').style.display=isAdmin?'flex':'none';
+}
+async function ensureUserProfile(user){
+ if(!sbClient||!user)return null;
+ const email=(user.email||'').toLowerCase().trim();
+ try{
+  const {data:existing}=await sbClient.from('user_profiles').select('*').or(email?`id.eq.${user.id},email.ilike.${email}`:`id.eq.${user.id}`).maybeSingle();
+  if(existing) return existing;
+  const displayName=user.user_metadata?.full_name||user.user_metadata?.name||(email?email.split('@')[0]:'Engineer');
+  const {data:inserted}=await sbClient.from('user_profiles').insert([{id:user.id,email,full_name:displayName,status:ADMIN_EMAILS.includes(email)?'approved':'waitlisted',subscription_tier:'free'}]).select().maybeSingle();
+  return inserted||null;
+ }catch(_){return null;}
+}
 async function refreshAuthSession(){
  if(!sbClient)return;
  try{
@@ -2997,13 +3559,84 @@ async function refreshAuthSession(){
   sbSession=sessRes?.data?.session||null;
   if(sbSession?.user?.email){
    $('authPill').textContent='Signed in: '+sbSession.user.email; $('authPill').className='pill pill-green';
+   sbUserProfile=await ensureUserProfile(sbSession.user);
+   const st=String(sbUserProfile?.status||'').toLowerCase(), acctSt=String(sbUserProfile?.account_status||'').toLowerCase();
+   if(!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()) && (st==='blocked'||acctSt==='blocked')){
+    $('gateBlockedReason').innerHTML=`<strong>Account:</strong> ${esc(sbSession.user.email)}<br><strong>Reason:</strong> ${esc(sbUserProfile?.block_reason||'Suspended by administrator')}`;
+    setAuthGateView('blocked'); syncTopProfileUI(); return;
+   }
+   const isNew=!sbUserProfile?.phone && !sbUserProfile?.department && !PREFS.phone && !PREFS.dept && !localStorage.getItem('cm_onboarded_'+sbSession.user.id);
+   if(isNew && !ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase())){
+    const fn=(sbSession.user.user_metadata?.full_name||'').split(' ');
+    $('obFirstName').value=fn[0]||''; $('obLastName').value=fn.slice(1).join(' ');
+    setAuthGateView('onboarding');
+   } else {
+    setAuthGateView(null);
+   }
    const cp=curProj(); if(cp) cp.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>fetchItemBreakup(it))));
+   if(typeof refreshHewpBadge==='function') refreshHewpBadge();
   } else {
+   sbUserProfile=null;
    $('authPill').textContent='Guest • Sign in to Save'; $('authPill').className='pill pill-gray';
+   if(sessionStorage.getItem('cm_guest_mode')==='1') setAuthGateView(null);
+   else setAuthGateView('login');
   }
+  syncTopProfileUI();
  }catch(_){}
 }
 window.addEventListener('focus',refreshAuthSession);
+let gateAuthMode='login';
+$('gateAuthTabs').onclick=e=>{
+ const b=e.target.closest('[data-gauth]'); if(!b)return;
+ gateAuthMode=b.dataset.gauth;
+ $('gateAuthTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ $('btnGateEmailSubmit').textContent=gateAuthMode==='signup'?'Register & Continue':'Sign In to Workspace';
+ $('gateAuthMsg').style.display='none';
+};
+$('btnGateGoogle').onclick=async()=>{
+ if(!sbClient){toast('Supabase client unavailable');return;}
+ const {error}=await sbClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href.split('#')[0]}});
+ if(error) toast(error.message);
+};
+$('btnGateEmailSubmit').onclick=async()=>{
+ if(!sbClient){toast('Supabase client unavailable');return;}
+ const email=$('gateEmail').value.trim(), password=$('gatePass').value, msg=$('gateAuthMsg');
+ if(!email||!password){msg.textContent='Enter email and password.';msg.style.display='block';return;}
+ msg.style.display='none';
+ if(gateAuthMode==='signup'){
+  const {data,error}=await sbClient.auth.signUp({email,password});
+  if(error){msg.textContent=error.message;msg.style.display='block';return;}
+  if(data?.user && !data?.session){msg.style.color='var(--success)';msg.textContent='Account created! Check your email to verify, or sign in.';msg.style.display='block';return;}
+ } else {
+  const {error}=await sbClient.auth.signInWithPassword({email,password});
+  if(error){msg.textContent=error.message;msg.style.display='block';return;}
+ }
+ await refreshAuthSession();
+ if(sbSession?.user){switchView('projects');toast('Welcome to CivilMate!');}
+};
+$('btnGateGuest').onclick=()=>{sessionStorage.setItem('cm_guest_mode','1');setAuthGateView(null);syncTopProfileUI();toast('Running in Local Guest Mode');};
+$('btnObSave').onclick=async()=>{
+ const fn=$('obFirstName').value.trim(), ln=$('obLastName').value.trim(), ph=$('obPhone').value.trim();
+ if(!fn||!ph){toast('First Name and Phone No. are required');return;}
+ const org=$('obOrgType').value, dept=$('obDept').value.trim(), desig=$('obDesig').value.trim(), off=$('obOffice').value.trim(), req=$('obReqSheets').checked;
+ PREFS={...PREFS,firstName:fn,lastName:ln,phone:ph,orgType:org,dept:dept||PREFS.dept,designation:desig,office:off};
+ localStorage.setItem('cm_prefs',JSON.stringify(PREFS));
+ if(sbClient&&sbSession?.user){
+  localStorage.setItem('cm_onboarded_'+sbSession.user.id,'1');
+  try{await sbClient.from('user_profiles').update({full_name:(fn+' '+ln).trim(),phone:ph,org_type:org,department:dept,designation:desig,office:off,status:req?'waitlisted':'none'}).or(`id.eq.${sbSession.user.id},email.ilike.${sbSession.user.email}`);}catch(_){}
+  try{await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});}catch(_){}
+ }
+ setAuthGateView(null); switchView('projects'); toast('Profile saved! Welcome to CivilMate Dashboard.');
+};
+$('btnGateBlockedSignOut').onclick=async()=>{if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();};
+$('topProfileBtn').onclick=e=>{e.stopPropagation();$('topProfileMenu').classList.toggle('open');};
+window.closeProfMenu=()=>{$('topProfileMenu')?.classList.remove('open');};
+document.addEventListener('click',e=>{if(!e.target.closest('.prof-menu-wrap'))closeProfMenu();});
+$('ddSignOutBtn').onclick=async()=>{
+ closeProfMenu();
+ if(sbSession?.user){if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();toast('Signed out');}
+ else{sessionStorage.removeItem('cm_guest_mode');setAuthGateView('login');}
+};
 $('authPill').onclick=()=>{
  if(sbSession?.user?.email){
   $('loginStatusBox').textContent='Signed in as '+sbSession.user.email;
@@ -3068,7 +3701,15 @@ async function initCloud(){
   if(!sbClient)return;
   const {data:catData}=await sbClient.rpc('get_par_catalog');
   if(catData?.civil_rates?.length){
-   PAR_CIVIL=catData.civil_rates.map(r=>({id:r.id,g:r.group_name,n:r.description,r:+r.rate,u:r.unit,k:r.calc_kind,ph:+r.ph_internal||0,er:+r.ph_estate_rural||0,eu:+r.ph_estate_urban||0,ei:r.default_ei_pkg||'',noGf:!!r.no_gf_extras}));
+   const sp=[
+    {id:'ls',g:'Other items',n:'Lump sum (L.S.)',r:0,u:'L.S.',k:'ls',ph:0,er:0,eu:0,ei:'',noGf:true},
+    {id:'ca',g:'Other items',n:'Area item - own rate (per sqm)',r:0,u:'sqm',k:'a',ph:0,er:0,eu:0,ei:'',noGf:true},
+    {id:'cl',g:'Other items',n:'Linear item - own rate (per m)',r:0,u:'rmt',k:'l',ph:0,er:0,eu:0,ei:'',noGf:true},
+    {id:'m',g:'Other items',n:'Manual: N x L x B x H x rate',r:0,u:'unit',k:'m',ph:0,er:0,eu:0,ei:'',noGf:true}
+   ];
+   const mapped=catData.civil_rates.map(r=>({id:r.id,g:r.group_name,n:r.description,r:+r.rate,u:r.unit,k:r.calc_kind,ph:+r.ph_internal||0,er:+r.ph_estate_rural||0,eu:+r.ph_estate_urban||0,ei:r.default_ei_pkg||'',noGf:!!r.no_gf_extras}));
+   const ids=new Set(mapped.map(x=>x.id));
+   PAR_CIVIL=[...mapped,...sp.filter(x=>!ids.has(x.id))];
    if(catData.ei_packages&&catData.ei_services){
     PAR_EI_PKGS={}; PAR_EI_CM=[];
     catData.ei_packages.forEach(pk=>{if(!pk.is_common)PAR_EI_PKGS[pk.id]={id:pk.id,g:pk.group_name,n:pk.package_name,lines:[]};});
@@ -3577,7 +4218,221 @@ $('eiPrintBtn').onclick=()=>{
  printDocument('Electrical Installation (EI) Annexure', html);
 };
 
-function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();}
+// ============================================================
+// PORTAL MODULES (EXTRACTOR, PDF TOOLS, HEWP, ADD-ON, HSR LIB, DOCS, SUPPORT, ADMIN)
+// ============================================================
+function parseBoqTextLines(raw){
+ return String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
+  const parts=l.split('|').map(x=>x.trim());
+  if(parts.length>=2){
+   return {code:parts[0]||'NS',desc:parts[1]||l,unit:parts[2]||'Unit',qty:+(parts[3]||0)||0,rate:+(parts[4]||0)||0,isNs:/^ns/i.test(parts[0]||'')};
+  }
+  const m=l.match(/^(\d+(?:\.\d+)+)\s+(.+)$/);
+  return m?{code:m[1],desc:m[2],unit:'Unit',qty:0,rate:0,isNs:false}:{code:'NS',desc:l,unit:'Unit',qty:0,rate:0,isNs:true};
+ });
+}
+function importItemsIntoActiveEstimate(items,pkgName){
+ const p=curProj(); if(!p){toast('Create or select a Project first');return;}
+ if(!p.estimate.components.length) p.estimate.components.push({id:'mc_'+Date.now(),name:'1.0 Imported BoQ',subs:[{id:'sc_'+Date.now(),name:pkgName||'Extracted Items',items:[]}]});
+ const sc=p.estimate.components[p.estimate.components.length-1].subs[0];
+ items.forEach(x=>{
+  const rt=+(x.rate||0);
+  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||'NS',source:x.isNs?'Local Market':'HSR 2021',isNs:!!x.isNs,desc:x.desc||'',unit:x.unit||'Unit',rates:{[x.isNs?'NS Rate':'Through Rate']:rt},rateType:x.isNs?'NS Rate':'Through Rate',baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:PREFS.deUnit||'metric',meas:x.qty?[{desc:'Imported Qty',no:1,l:'',b:'',h:'',direct:+x.qty}]:[]});
+ });
+ renderAll(); switchView('estimate'); toast(`Imported ${items.length} item(s) into Detailed Estimate!`);
+}
+$('btnExtImportActive').onclick=()=>{
+ const items=parseBoqTextLines($('extRawText').value);
+ if(!items.length){toast('Paste or extract BoQ lines first');return;}
+ importItemsIntoActiveEstimate(items,$('extPkgName').value.trim()||'BoQ Extract');
+};
+$('btnExtStageCloud').onclick=async()=>{
+ if(!sbClient||!sbSession?.user){toast('Sign in to stage BoQ packages to Cloud');return;}
+ const items=parseBoqTextLines($('extRawText').value);
+ if(!items.length){toast('No BoQ lines to stage');return;}
+ const name=$('extPkgName').value.trim()||'PDF BoQ Extract';
+ try{
+  const {error}=await sbClient.from('staged_imports').insert([{user_id:sbSession.user.id,user_email:sbSession.user.email,file_name:name,items_count:items.length,payload:items}]);
+  if(error) throw error;
+  toast(`Staged "${name}" (${items.length} items) to Cloud!`); loadStagedImports();
+ }catch(e){toast('Stage failed: '+(e.message||'Error'));}
+};
+$('btnExtRefresh').onclick=()=>loadStagedImports();
+window.loadStagedImports=async()=>{
+ const el=$('extCloudList'); if(!el)return;
+ if(!sbClient||!sbSession?.user){el.innerHTML='<p class="mu">Sign in to view your 15-day Cloud staged BoQ packages.</p>';return;}
+ try{
+  const {data,error}=await sbClient.from('staged_imports').select('*').eq('user_email',sbSession.user.email).order('created_at',{ascending:false}).limit(30);
+  if(error) throw error;
+  window._stagedImportsCache=data||[];
+  el.innerHTML=(data&&data.length)?`<table class="std"><thead><tr><th>Package Name</th><th class="r">Items</th><th>Created</th><th>Actions</th></tr></thead><tbody>${data.map((r,idx)=>`<tr><td><b>${esc(r.file_name||r.title||'PDF Package')}</b></td><td class="r mono">${r.items_count||(Array.isArray(r.payload)?r.payload.length:0)}</td><td class="mu">${r.created_at?new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'}</td><td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="const d=window._stagedImportsCache[${idx}];importItemsIntoActiveEstimate(Array.isArray(d.payload)?d.payload:[],d.file_name);">Import to Estimate</button> <button class="btn btn-danger btn-sm" onclick="deleteStagedImport('${esc(r.id)}')">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No staged PDF packages yet.</p>';
+ }catch(_){el.innerHTML='<p class="mu">Could not load staged packages.</p>';}
+};
+window.deleteStagedImport=async id=>{if(!sbClient)return;try{await sbClient.from('staged_imports').delete().eq('id',id);loadStagedImports();toast('Deleted staged package');}catch(_){}};
+
+// Sidebar PDF Utilities (reuses ensurePdfLib + downloadBytes)
+let sbPdfMergeItems=[];
+$('sbPdfModeToggle').onclick=e=>{
+ const b=e.target.closest('[data-spdf]'); if(!b)return;
+ $('sbPdfModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ ['merge','split','extract'].forEach(m=>$('spdf-box-'+m).style.display=b.dataset.spdf===m?'block':'none');
+};
+function renderSbPdfMergeList(){
+ $('sbPdfMergeList').innerHTML=sbPdfMergeItems.length?sbPdfMergeItems.map((it,i)=>`<tr>
+  <td class="c">${i+1}</td><td>${esc(it.name)}</td><td class="r mono">${it.pages||'—'}</td><td class="r mono">${(it.bytes.byteLength/1024).toFixed(1)} KB</td>
+  <td style="white-space:nowrap;">
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}>0){const t=sbPdfMergeItems[${i}];sbPdfMergeItems[${i}]=sbPdfMergeItems[${i}-1];sbPdfMergeItems[${i}-1]=t;renderSbPdfMergeList();}">↑</button>
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}<sbPdfMergeItems.length-1){const t=sbPdfMergeItems[${i}];sbPdfMergeItems[${i}]=sbPdfMergeItems[${i}+1];sbPdfMergeItems[${i}+1]=t;renderSbPdfMergeList();}">↓</button>
+   <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="sbPdfMergeItems.splice(${i},1);renderSbPdfMergeList();">×</button>
+  </td></tr>`).join(''):'<tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr>';
+}
+$('sbPdfMergeFiles').onchange=async e=>{
+ try{const {PDFDocument}=await ensurePdfLib();for(const f of [...e.target.files]){const buf=new Uint8Array(await f.arrayBuffer());const doc=await PDFDocument.load(buf);sbPdfMergeItems.push({name:f.name,bytes:buf,pages:doc.getPageCount()});}renderSbPdfMergeList();}
+ catch(err){toast(err.message||'Invalid PDF');}
+ e.target.value='';
+};
+$('btnSbPdfMergeClear').onclick=()=>{sbPdfMergeItems=[];renderSbPdfMergeList();};
+$('btnSbPdfMergeRun').onclick=async()=>{
+ if(sbPdfMergeItems.length<2){toast('Add at least 2 PDFs to merge');return;}
+ try{const {PDFDocument}=await ensurePdfLib(), out=await PDFDocument.create();for(const it of sbPdfMergeItems){const src=await PDFDocument.load(it.bytes);(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}downloadBytes(await out.save(),'CivilMate_Merged.pdf');toast(`Merged ${sbPdfMergeItems.length} PDFs!`);}
+ catch(err){toast(err.message||'Merge failed');}
+};
+$('sbPdfSplitFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const {PDFDocument}=await ensurePdfLib(),doc=await PDFDocument.load(await f.arrayBuffer());$('sbPdfSplitInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}catch(_){$('sbPdfSplitInfo').textContent='Invalid PDF';}};
+$('btnSbPdfSplitRun').onclick=async()=>{
+ const f=$('sbPdfSplitFile').files[0]; if(!f){toast('Select a PDF first');return;}
+ try{const {PDFDocument}=await ensurePdfLib(),src=await PDFDocument.load(await f.arrayBuffer()),total=src.getPageCount(),step=$('sbPdfSplitMode').value==='single'?1:Math.max(1,+$('sbPdfSplitN').value||2);let part=1;for(let s=0;s<total;s+=step){const out=await PDFDocument.create(),idxs=[];for(let j=s;j<Math.min(total,s+step);j++)idxs.push(j);(await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_part${part++}.pdf`);}toast(`Split into ${part-1} PDF(s)!`);}catch(err){toast(err.message||'Split failed');}
+};
+$('sbPdfExtFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const {PDFDocument}=await ensurePdfLib(),doc=await PDFDocument.load(await f.arrayBuffer());$('sbPdfExtInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}catch(_){$('sbPdfExtInfo').textContent='Invalid PDF';}};
+$('btnSbPdfExtRun').onclick=async()=>{
+ const f=$('sbPdfExtFile').files[0], raw=$('sbPdfExtRange').value.trim(); if(!f||!raw){toast('Select PDF & page range');return;}
+ try{const {PDFDocument}=await ensurePdfLib(),src=await PDFDocument.load(await f.arrayBuffer()),total=src.getPageCount(),idxs=[];raw.split(',').forEach(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return;const a=Math.max(1,+m[1]),b=Math.min(total,+(m[2]||m[1]));for(let k=a;k<=b;k++)if(!idxs.includes(k-1))idxs.push(k-1);});if(!idxs.length){toast('No valid pages');return;}const out=await PDFDocument.create();(await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_extracted.pdf`);toast(`Extracted ${idxs.length} page(s)!`);}catch(err){toast(err.message||'Extract failed');}
+};
+
+// HEWP Sync Queue
+window.refreshHewpBadge=async()=>{
+ if(!sbClient||!sbSession?.user)return;
+ try{const {count}=await sbClient.from('staged_exports').select('*',{count:'exact',head:true}).eq('user_email',sbSession.user.email);if($('navHewpBadge'))$('navHewpBadge').textContent=count||0;}catch(_){}
+};
+window.loadHewpQueue=async()=>{
+ const el=$('hewpQueueList'); if(!el)return;
+ if(!sbClient||!sbSession?.user){el.innerHTML='<p class="mu">Sign in to view your Cloud HEWP Export Queue.</p>';return;}
+ try{
+  const {data,error}=await sbClient.from('staged_exports').select('*').eq('user_email',sbSession.user.email).order('created_at',{ascending:false}).limit(40);
+  if(error) throw error;
+  window._hewpQueueCache=data||[];
+  if($('navHewpBadge')) $('navHewpBadge').textContent=(data||[]).length;
+  el.innerHTML=(data&&data.length)?`<table class="std"><thead><tr><th>Estimate / Work Name</th><th class="r">Items</th><th>Staged (IST)</th><th>Actions</th></tr></thead><tbody>${data.map((r,idx)=>`<tr><td><b>${esc(r.work_name||r.title||'Staged Estimate')}</b></td><td class="r mono">${r.items_count||(Array.isArray(r.payload)?r.payload.length:0)}</td><td class="mu">${r.created_at?new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'}</td><td style="white-space:nowrap;"><button class="btn btn-soft btn-sm" onclick="navigator.clipboard?.writeText(JSON.stringify(window._hewpQueueCache[${idx}].payload||{},null,2));toast('Copied HEWP JSON!');">Copy JSON</button> <button class="btn btn-danger btn-sm" onclick="deleteHewpExport('${esc(r.id)}')">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No HEWP exports staged yet. Use "Export HEWP" inside Detailed Estimate.</p>';
+ }catch(_){el.innerHTML='<p class="mu">Could not load HEWP Sync Queue.</p>';}
+};
+$('btnHewpRefresh').onclick=()=>loadHewpQueue();
+window.deleteHewpExport=async id=>{if(!sbClient)return;try{await sbClient.from('staged_exports').delete().eq('id',id);loadHewpQueue();toast('Removed staged export');}catch(_){}};
+
+// Sheets Add-On & Extensions
+window.renderIntegrations=()=>{
+ const el=$('addonStatusBox'); if(!el)return;
+ const email=sbSession?.user?.email, st=String(sbUserProfile?.status||'none').toLowerCase();
+ const badge=st==='approved'?'pill-green':(st==='waitlisted'?'pill-amber':'pill-gray');
+ const lbl=st==='approved'?'Approved (Active Seat)':(st==='waitlisted'?'Waitlisted (Pending Admin Approval)':(st==='opted_out'?'Opted Out':'Not Requested'));
+ el.innerHTML=`<div><div style="font-weight:700;font-size:13.5px;">Status: <span class="pill ${badge}">${lbl}</span></div><div class="mu" style="margin-top:4px;">${email?`Account: <b>${esc(email)}</b>`:'Sign in to manage Google Sheets™ Add-On access.'}</div></div>
+ <div class="bar">${email?(st==='approved'?`<button class="btn btn-danger btn-sm" onclick="updateAddonStatus('opted_out')">Opt Out</button>`:`<button class="btn btn-primary btn-sm" onclick="updateAddonStatus('waitlisted')">Request / Rejoin Waitlist</button>`):`<button class="btn btn-primary btn-sm" onclick="setAuthGateView('login')">Sign In</button>`}</div>`;
+};
+window.updateAddonStatus=async newSt=>{
+ if(!sbClient||!sbSession?.user)return;
+ try{
+  await sbClient.from('user_profiles').update({status:newSt}).or(`id.eq.${sbSession.user.id},email.ilike.${sbSession.user.email}`);
+  if(sbUserProfile) sbUserProfile.status=newSt;
+  renderIntegrations(); toast(`Updated Add-On status to ${newSt.toUpperCase()}`);
+ }catch(e){toast('Update failed: '+(e.message||'Error'));}
+};
+
+// HSR 2021 & NS Library View
+let libMode='hsr';
+$('libDbToggle').onclick=e=>{const b=e.target.closest('[data-ldb]');if(!b)return;libMode=b.dataset.ldb;$('libDbToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderLibView();};
+$('btnLibSearch').onclick=()=>renderLibView();
+$('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter')renderLibView();});
+window.renderLibView=async()=>{
+ const el=$('libResultsWrap'), q=$('libQuery').value.trim(); if(!el)return;
+ if(libMode==='ns'){
+  const rows=await searchNsDatabase(q);
+  el.innerHTML=rows.length?`<table class="std"><thead><tr><th>Code</th><th>Source</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.item_no)}</b></td><td class="mu">${esc(r.source||'Local')}</td><td>${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No NS items found.</p>';
+  return;
+ }
+ let rows=SAMPLE_HSR;
+ if(sbClient){try{const{data}=await sbClient.rpc('search_hsr_public_v2',{p_query:q||'',p_chapters:null,p_sources:null,p_page:1});if(Array.isArray(data)&&data.length)rows=data;}catch(_){}}
+ if(q&&rows===SAMPLE_HSR) rows=SAMPLE_HSR.filter(x=>(x.item_no+' '+x.description).toLowerCase().includes(q.toLowerCase()));
+ el.innerHTML=`<table class="std"><thead><tr><th>Code</th><th>Source</th><th>Description</th><th>Unit</th><th class="r">Through/Rate</th></tr></thead><tbody>${rows.slice(0,50).map(r=>`<tr><td><b>${esc(r.item_no)}</b></td><td class="mu">${esc(r.source||'HSR 2021')}</td><td style="font-size:12px;">${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(getHsrRate(r))}</b></td></tr>`).join('')}</tbody></table>`;
+};
+
+// PWD Documents Hub
+window.loadDocsHub=async()=>{
+ const el=$('docsHubList'); if(!el)return;
+ if(!sbClient){el.innerHTML='<p class="mu">Supabase client unavailable.</p>';return;}
+ try{
+  const {data,error}=await sbClient.from('civilmate_documents').select('*').order('created_at',{ascending:false}).limit(80);
+  if(error) throw error;
+  const q=($('docsSearch')?.value||'').trim().toLowerCase();
+  const rows=(data||[]).filter(d=>!q||(String(d.title||'')+' '+String(d.category||'')).toLowerCase().includes(q));
+  el.innerHTML=rows.length?`<table class="std"><thead><tr><th>Title</th><th>Category</th><th>Added</th><th>Link</th></tr></thead><tbody>${rows.map(d=>`<tr><td><b>${esc(d.title||d.name)}</b></td><td><span class="pill pill-blue">${esc(d.category||'Circular')}</span></td><td class="mu">${d.created_at?fmtDMY(d.created_at.slice(0,10)):'—'}</td><td><a href="${esc(d.file_url||d.url||'#')}" target="_blank" class="btn btn-soft btn-sm" style="text-decoration:none;">Open</a></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No PWD documents found.</p>';
+ }catch(_){el.innerHTML='<p class="mu">Could not load PWD Documents.</p>';}
+};
+$('btnDocsRefresh').onclick=()=>loadDocsHub();
+$('docsSearch').oninput=()=>loadDocsHub();
+
+// Feedback & Support
+$('btnFbSubmit').onclick=async()=>{
+ if(!sbClient||!sbSession?.user){toast('Sign in to submit feedback');return;}
+ const desc=$('fbDesc').value.trim(); if(!desc){toast('Enter feedback description');return;}
+ try{
+  const {error}=await sbClient.from('beta_feedback').insert([{user_email:sbSession.user.email,feedback_type:$('fbType').value,description:desc,steps_to_reproduce:$('fbSteps').value.trim(),status:'new'}]);
+  if(error) throw error;
+  $('fbDesc').value=''; $('fbSteps').value=''; toast('Feedback submitted!'); loadUserFeedback();
+ }catch(e){toast('Submit failed: '+(e.message||'Error'));}
+};
+window.loadUserFeedback=async()=>{
+ const el=$('fbUserList'); if(!el)return;
+ if(!sbClient||!sbSession?.user){el.innerHTML='<p class="mu">Sign in to view your submitted requests.</p>';return;}
+ try{
+  const {data,error}=await sbClient.from('beta_feedback').select('*').eq('user_email',sbSession.user.email).order('created_at',{ascending:false});
+  if(error) throw error;
+  el.innerHTML=(data&&data.length)?`<table class="std"><thead><tr><th>Type</th><th>Description</th><th>Status</th><th>Date</th></tr></thead><tbody>${data.map(f=>`<tr><td><span class="pill pill-blue">${esc(f.feedback_type||'general')}</span></td><td>${esc(f.description)}</td><td><span class="pill ${f.status==='resolved'?'pill-green':'pill-amber'}">${esc(f.status||'new')}</span></td><td class="mu">${f.created_at?fmtDMY(f.created_at.slice(0,10)):'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="mu">No feedback submitted yet.</p>';
+ }catch(_){el.innerHTML='<p class="mu">Could not load feedback.</p>';}
+};
+
+// Admin Console (Two-Level Access Control)
+$('admTabBar').onclick=e=>{
+ const b=e.target.closest('[data-atab]'); if(!b)return;
+ $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ $('adm-pane-users').style.display=b.dataset.atab==='users'?'block':'none';
+ $('adm-pane-feedback').style.display=b.dataset.atab==='feedback'?'block':'none';
+};
+$('btnAdmRefresh').onclick=()=>loadAdminConsole();
+$('btnAdmBulkApprove').onclick=async()=>{
+ if(!sbClient)return;
+ try{await sbClient.from('user_profiles').update({status:'approved'}).eq('status','waitlisted');toast('Bulk-approved all waitlisted users!');loadAdminConsole();}
+ catch(e){toast('Bulk approve failed');}
+};
+let pendingAdmBlockUser=null;
+window.openAdmBlockModal=(id,email)=>{pendingAdmBlockUser={id,email};$('blockUserTarget').innerHTML=`Blocking <b>${esc(email)}</b> revokes WebApp + Sheets Add-On + HEWP Extension access.`;$('blockUserModal').classList.add('open');};
+$('btnConfirmBlockUser').onclick=async()=>{
+ if(!sbClient||!pendingAdmBlockUser)return;
+ const reason=$('blockReasonInp').value.trim()||'Suspended by administrator';
+ try{await sbClient.from('user_profiles').update({status:'blocked',block_reason:reason}).eq('id',pendingAdmBlockUser.id);$('blockUserModal').classList.remove('open');loadAdminConsole();toast('Blocked user access');}
+ catch(e){toast('Block failed: '+(e.message||'Error'));}
+};
+window.setAdmAddonStatus=async(id,st)=>{if(!sbClient)return;try{await sbClient.from('user_profiles').update({status:st,block_reason:''}).eq('id',id);loadAdminConsole();toast('Updated status to '+st);}catch(_){}};
+window.loadAdminConsole=async()=>{
+ if(!sbClient||!sbSession?.user||!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()))return;
+ try{
+  const [{data:users},{data:fbs}]=await Promise.all([sbClient.from('user_profiles').select('*').order('created_at',{ascending:false}).limit(200),sbClient.from('beta_feedback').select('*').order('created_at',{ascending:false}).limit(100)]);
+  const us=users||[], app=us.filter(u=>u.status==='approved').length, wl=us.filter(u=>u.status==='waitlisted').length, blk=us.filter(u=>u.status==='blocked').length;
+  const card=(l,v,c)=>`<div class="card" style="margin:0;text-align:center;padding:10px;"><div style="font-size:20px;font-weight:700;color:${c};">${v}</div><div class="mu" style="font-size:11px;">${l}</div></div>`;
+  $('admStatsGrid').innerHTML=card('Total Users',us.length,'var(--primary)')+card('Add-On Approved',app,'var(--success)')+card('Waitlisted',wl,'var(--warning)')+card('Blocked',blk,'var(--danger)');
+  $('adm-pane-users').innerHTML=`<table class="std"><thead><tr><th>Engineer</th><th>Dept / Phone</th><th>Level 1: Sheets Add-On</th><th>Level 2: All Access</th></tr></thead><tbody>${us.map(u=>`<tr><td><b>${esc(u.full_name||'—')}</b><div class="mu" style="font-size:11px;">${esc(u.email)}</div></td><td class="mu" style="font-size:11.5px;">${esc(u.department||'—')}<br>${esc(u.phone||'—')}</td><td><span class="pill ${u.status==='approved'?'pill-green':(u.status==='waitlisted'?'pill-amber':'pill-gray')}">${esc(u.status||'none')}</span> ${u.status!=='approved'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','approved')">Approve</button>`:`<button class="btn btn-ghost btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','revoked')">Revoke</button>`}</td><td>${u.status==='blocked'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','none')">Restore</button>`:`<button class="btn btn-danger btn-sm" onclick="openAdmBlockModal('${esc(u.id)}','${esc(u.email)}')">Block All</button>`}</td></tr>`).join('')}</tbody></table>`;
+  $('adm-pane-feedback').innerHTML=(fbs&&fbs.length)?`<table class="std"><thead><tr><th>User</th><th>Type</th><th>Description</th><th>Status</th></tr></thead><tbody>${fbs.map(f=>`<tr><td class="mu">${esc(f.user_email)}</td><td>${esc(f.feedback_type)}</td><td>${esc(f.description)}</td><td>${esc(f.status||'new')}</td></tr>`).join('')}</tbody></table>`:'<p class="mu">No feedback items.</p>';
+ }catch(_){}
+};
+
+function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();}
 switchView(ACTIVE_VIEW);
 initCloud();
 </script>
