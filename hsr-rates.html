@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -352,9 +352,8 @@
             </div>
             <a href="hsr-rates.html" style="color: var(--google-blue); font-weight: 600;">HSR Rates</a>
             <a href="documents.html">Documents</a>
-            <a href="live-tenders.html">Live Tenders</a>
             <a href="faq.html">FAQ</a>
-            <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
+            <a href="webapp.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
                 <span class="material-icons" style="font-size: 16px;">dashboard</span>
                 Open Portal
             </a>
@@ -589,7 +588,7 @@
                 if (session && session.user) {
                     hint.innerHTML = `<span style="color:#137333; font-weight:600;">Signed in (${escapeHtml(session.user.email)})</span> &bull; Breakup unlocked`;
                 } else {
-                    hint.innerHTML = `<a href="portal.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to unlock Labour/Material/Machinery breakup`;
+                    hint.innerHTML = `<a href="webapp.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to unlock Labour/Material/Machinery breakup`;
                 }
             } catch (_) {}
         }
@@ -751,7 +750,7 @@
             if (!currentSession) {
                 body.innerHTML = `
                     <p style="margin-top:0;">Labour, Material, and Machinery component breakups are available to authorized CivilMate Portal members.</p>
-                    <a href="portal.html" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:10px 18px; border-radius:8px; text-decoration:none;">
+                    <a href="webapp.html" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:10px 18px; border-radius:8px; text-decoration:none;">
                         <span class="material-icons" style="font-size:18px;">login</span> Sign In to Unlock Breakup
                     </a>
                 `;

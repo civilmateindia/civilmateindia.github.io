@@ -1,4 +1,4 @@
-/**
+﻿/**
  * CivilMate - Universal Navigation, Shared Chrome & Mobile Header Handler
  * Single source of truth for header, footer, active states, and mobile drawer.
  */
@@ -64,7 +64,7 @@ function renderCivilMateChrome() {
                 <a href="hsr-rates.html"${isActive('hsr-rates.html')}>HSR Rates</a>
                 <a href="documents.html"${isActive('documents.html')}>Documents</a>
                 <a href="faq.html"${isActive('faq.html')}>FAQ</a>
-                <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
+                <a href="webapp.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
                     <span class="material-icons" style="font-size: 16px;">dashboard</span>
                     Open Portal
                 </a>

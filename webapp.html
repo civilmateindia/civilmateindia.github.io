@@ -55,10 +55,18 @@
   .prof-dd-item:hover { background: var(--surface-2); }
   .prof-dd-item .material-icons { font-size: 17px; color: var(--subtext); }
 
-  /* Full-Screen Auth / Onboarding / Blocked Gate */
-  #authGateOverlay { position: fixed; inset: 0; z-index: 1000; background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 50%, #eef2ff 100%); display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+  /* Full-Screen Auth / Onboarding / Blocked Gate (Portal Auth Card Look) */
+  #authGateOverlay { position: fixed; inset: 0; z-index: 1000; background: #f8f9fa; display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
   #authGateOverlay.open { display: flex; }
-  .auth-gate-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 460px; padding: 26px; box-shadow: 0 20px 50px rgba(15,23,42,0.12); }
+  .auth-gate-card { background: #fff; border: 1px solid #dadce0; border-radius: 12px; width: 100%; max-width: 440px; padding: 36px 34px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
+  .auth-mode-tabs { display: flex; background: #f1f3f4; border-radius: 8px; padding: 4px; margin-bottom: 20px; border: 1px solid #dadce0; }
+  .auth-mode-tabs button { flex: 1; padding: 8px 12px; font-size: 13px; font-weight: 500; border: none; background: transparent; border-radius: 6px; cursor: pointer; color: var(--subtext); transition: 0.15s; }
+  .auth-mode-tabs button.on { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-weight: 600; }
+  .btn-google-auth { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 10px 16px; background: #fff; border: 1px solid #dadce0; border-radius: 6px; color: #3c4043; font-family: 'Google Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: 0.15s; }
+  .btn-google-auth:hover { background: #f8f9fa; box-shadow: 0 1px 3px rgba(60,64,67,0.28); }
+  .auth-divider { display: flex; align-items: center; text-align: center; margin: 18px 0; color: var(--subtext); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-bottom: 1px solid #e0e0e0; }
+  .auth-divider span { padding: 0 10px; }
 
   /* Main Area */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
@@ -84,6 +92,8 @@
   select { cursor: pointer; background-color: #fff; }
   input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
   input[type=checkbox] { width: auto; transform: scale(1.1); margin: 0; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   label.ck { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); cursor: pointer; background: var(--surface-2); padding: 7px 11px; border-radius: 7px; border: 1px solid var(--border); }
 
   .btn { border: none; border-radius: 7px; padding: 7px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: 0.15s; font-family: 'Roboto', sans-serif; white-space: nowrap; }
@@ -152,9 +162,8 @@
   tr.est-single-row td { background: #fff; border-bottom: 1px solid #e2e8f0; vertical-align: middle; padding: 6px 7px; }
   tr.est-single-row:hover td { background: #f8fafc; }
   tr.est-single-row.est-drag-over td { border-top: 2px solid var(--primary); background: var(--primary-soft); }
-  .drag-handle { cursor: grab; color: var(--subtext); font-size: 16px !important; vertical-align: middle; display: none; user-select: none; }
-  .est-reorder .drag-handle { display: inline-block; }
-  .est-reorder tr.est-single-row { cursor: grab; }
+  .drag-handle { cursor: grab; color: var(--subtext); font-size: 16px !important; vertical-align: middle; opacity: 0; transition: opacity 0.15s ease; user-select: none; }
+  tr.est-single-row:hover .drag-handle { opacity: 1; }
 
   /* Tables & Misc */
   table.std { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -263,32 +272,34 @@
 
 <!-- AUTH GATE: LOGIN / REGISTER / ONBOARDING / BLOCKED -->
 <div id="authGateOverlay">
-  <!-- 1. Login / Sign Up -->
-  <div id="authGateLogin" class="auth-gate-card">
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <img src="logo.jpg" alt="CivilMate" style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);">
-        <div><div style="font-family:'Google Sans',sans-serif;font-weight:700;font-size:17px;">CivilMate India</div><div class="mu" style="font-size:11.5px;">Unified Estimation &amp; Billing Portal</div></div>
-      </div>
-      <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">home</span> Main Page</a>
+  <!-- 1. Login / Sign Up (Previous Portal Auth Card Look — Login Required) -->
+  <div id="authGateLogin" class="auth-gate-card" style="text-align:center;">
+    <div style="display:flex; justify-content:center; margin-bottom:14px;">
+      <img src="logo.jpg" alt="CivilMate Logo" width="56" height="56" style="border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08); object-fit:contain;">
     </div>
-    <div class="seg-toggle" id="gateAuthTabs" style="width:100%; margin-bottom:14px;">
-      <button type="button" class="on" data-gauth="login" style="flex:1;">Sign In</button>
-      <button type="button" data-gauth="signup" style="flex:1;">New User Register</button>
+    <h2 style="font-family:'Google Sans',sans-serif; font-size:24px; font-weight:500; margin:0 0 6px; color:var(--text);">CivilMate Workspace</h2>
+    <p class="mu" style="font-size:13.5px; margin:0 0 20px;">Sign in to access your estimates, RCE, bills &amp; cloud tools</p>
+
+    <div class="auth-mode-tabs" id="gateAuthTabs">
+      <button type="button" class="on" data-gauth="login">Sign In</button>
+      <button type="button" data-gauth="signup">New User Register</button>
     </div>
-    <button type="button" id="btnGateGoogle" class="btn btn-ghost" style="width:100%; justify-content:center; padding:9px 14px; font-weight:600; margin-bottom:12px;">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width:17px;height:17px;"> Continue with Google
+
+    <button type="button" id="btnGateGoogle" class="btn-google-auth">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+      Continue with Google
     </button>
-    <div style="text-align:center; font-size:11px; color:var(--subtext); margin-bottom:12px;">— OR WITH EMAIL —</div>
-    <div style="display:grid; gap:10px;">
-      <label class="fld">Email Address<input type="email" id="gateEmail" placeholder="engineer@pwd.gov.in"></label>
-      <label class="fld">Password<input type="password" id="gatePass" placeholder="••••••••"></label>
-      <button type="button" id="btnGateEmailSubmit" class="btn btn-primary" style="width:100%; justify-content:center; padding:9px;">Sign In to Workspace</button>
+
+    <div class="auth-divider"><span>or continue with email</span></div>
+
+    <div style="display:grid; gap:12px; text-align:left;">
+      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.4px;">Email Address<input type="email" id="gateEmail" placeholder="name@gmail.com" style="padding:10px 12px;"></label>
+      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.4px;">Password<input type="password" id="gatePass" placeholder="Password (min. 6 characters)" style="padding:10px 12px;"></label>
+      <button type="button" id="btnGateEmailSubmit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px; font-size:14px;">Sign In</button>
     </div>
-    <div id="gateAuthMsg" class="mu" style="margin-top:8px; font-size:12px; color:var(--danger); display:none;"></div>
-    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-      <span class="mu" style="font-size:11.5px;">Want to try offline first?</span>
-      <button type="button" id="btnGateGuest" class="btn btn-soft btn-sm">Continue as Guest (Local)</button>
+    <div id="gateAuthMsg" class="mu" style="margin-top:10px; font-size:12px; color:var(--danger); display:none;"></div>
+    <div style="margin-top:18px; padding-top:14px; border-top:1px solid #eee; display:flex; justify-content:center; gap:14px; font-size:12.5px;">
+      <a href="index.html" style="color:var(--primary); text-decoration:none; font-weight:500;">← Back to Main Page</a>
     </div>
   </div>
 
@@ -337,10 +348,8 @@
     </div>
     <nav class="nav-list">
       <div class="nav-group-lbl">Core Estimation</div>
-      <button class="nav-item active" data-view="projects"><span class="material-icons">folder_special</span><span class="nav-label">Dashboard &amp; Projects</span></button>
-      <button class="nav-item" data-view="rce"><span class="material-icons">domain</span><span class="nav-label">Rough Cost (RCE)</span></button>
-      <button class="nav-item" data-view="estimate"><span class="material-icons">calculate</span><span class="nav-label">Detailed Estimate</span></button>
-      <button class="nav-item" data-view="bill"><span class="material-icons">receipt_long</span><span class="nav-label">Running / Final Bill</span></button>
+      <button class="nav-item active" data-view="projects"><span class="material-icons">dashboard</span><span class="nav-label">Dashboard &amp; Projects</span></button>
+      <button class="nav-item" data-view="project"><span class="material-icons">account_tree</span><span class="nav-label">Project Workspace</span></button>
       <div class="nav-group-lbl">Cloud &amp; HEWP</div>
       <button class="nav-item" data-view="extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
       <button class="nav-item" data-view="pdf-tools"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
@@ -389,8 +398,16 @@
     </header>
 
     <div class="workspace" id="workspaceScroll">
-      <div id="projSubBar" style="display:none; margin-bottom:10px;">
-        <button type="button" class="pill pill-blue" id="activeProjBadge" title="Click to return to Project Folders"></button>
+      <div id="projSubBar" style="display:none; margin-bottom:14px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px 14px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <button type="button" class="btn btn-ghost btn-sm" id="activeProjBackBtn" onclick="switchView('projects')" title="Back to Dashboard &amp; Projects"><span class="material-icons" style="font-size:15px;">arrow_back</span> Dashboard</button>
+          <span class="pill pill-blue" id="activeProjBadge" style="font-size:12px; max-width:420px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+        </div>
+        <div class="seg-toggle" id="projStageTabs" style="background:#f1f3f4; padding:3px; border-radius:9px;">
+          <button type="button" data-stage="rce"><span class="material-icons" style="font-size:14px;vertical-align:middle;margin-right:3px;">domain</span>1. Rough Cost (RCE)</button>
+          <button type="button" data-stage="estimate"><span class="material-icons" style="font-size:14px;vertical-align:middle;margin-right:3px;">calculate</span>2. Detailed Estimate</button>
+          <button type="button" data-stage="bill"><span class="material-icons" style="font-size:14px;vertical-align:middle;margin-right:3px;">receipt_long</span>3. Running / Final Bill</button>
+        </div>
       </div>
       <!-- VIEW 1: PROJECT FOLDERS -->
       <section class="view active" id="view-projects">
@@ -404,7 +421,7 @@
             </label>
           </div>
         </div>
-        <div class="card"><h2><span>My Project Folders (<span id="projCount">0</span>)</span><div class="bar"><span class="pill pill-gray" id="cloudSyncPill" style="font-size:11px;">Local Only</span><button type="button" class="btn btn-soft btn-sm" id="btnCloudSyncProj"><span class="material-icons" style="font-size:15px;">cloud_sync</span> Sync Cloud</button></div></h2><div id="projectList"></div></div>
+        <div class="card"><h2><span>My Project Folders (<span id="projCount">0</span>)</span><button type="button" class="btn btn-soft btn-sm" id="btnCloudSyncProj"><span class="material-icons" style="font-size:15px;">cloud_sync</span> Sync Cloud</button></h2><div id="projectList"></div></div>
       </section>
 
       <!-- VIEW 2: INTEGRATED ROUGH COST ESTIMATE (RCE) -->
@@ -466,12 +483,17 @@
             <button class="btn btn-soft btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
           </div>
         </div>
-        <div class="bar" style="margin-bottom:10px; padding:8px 12px; background:#fff; border:1px solid var(--border); border-radius:10px; justify-content:space-between;">
-          <div class="bar" style="flex:1;">
-            <input id="estSearch" placeholder="Search items by code or description..." style="max-width:280px;">
-            <select id="estCompFilter" style="width:auto; min-width:170px;"><option value="">All Components</option></select>
-            <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 8px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
-            <button type="button" class="btn btn-soft btn-sm" id="btnToggleReorder" title="Toggle Drag &amp; Drop Reorder Mode" style="padding:4px 8px;"><span class="material-icons" style="font-size:16px;">drag_indicator</span> Reorder</button>
+        <div class="bar" style="margin-bottom:10px; padding:6px 12px; background:#fff; border:1px solid var(--border); border-radius:10px; justify-content:space-between;">
+          <div class="bar" style="flex:1; gap:6px;">
+            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnEstSearchToggle" title="Search items by code or description" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">search</span></button>
+              <input id="estSearch" placeholder="Search code or description..." style="width:0; opacity:0; padding:0; border:none; background:transparent; transition:width 0.2s ease, opacity 0.2s ease;">
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnEstFilterToggle" title="Filter by Component" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
+              <select id="estCompFilter" style="display:none; width:auto; min-width:170px; border:none; background:transparent; padding:3px 4px;"><option value="">All Components</option></select>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:5px 8px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
           </div>
           <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
             <strong id="estBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
@@ -499,10 +521,15 @@
         </div>
         <div class="card">
           <h2>
-            <span>Bill Type &amp; Status</span>
-            <div class="seg-toggle" id="billTypeToggle">
-              <button type="button" class="on" data-btype="running">Running Account (R.A.) Bill</button>
-              <button type="button" data-btype="final">Final Bill</button>
+            <span>Bills &amp; Type</span>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <div class="seg-toggle" id="billTabsBar"></div>
+              <button type="button" class="btn btn-soft btn-sm" id="btnAddRaBill"><span class="material-icons" style="font-size:14px;">add</span> New R.A. Bill</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddFinalBill"><span class="material-icons" style="font-size:14px;">verified</span> Final Bill</button>
+              <div class="seg-toggle" id="billTypeToggle" style="display:none;">
+                <button type="button" class="on" data-btype="running">Running Account (R.A.) Bill</button>
+                <button type="button" data-btype="final">Final Bill</button>
+              </div>
             </div>
           </h2>
           <div class="grid">
@@ -562,7 +589,7 @@
 
           <!-- Section 3: Plan & Subscription -->
           <div class="card" style="margin:0;">
-            <h2><span>Plan &amp; Subscription</span><a href="portal.html" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">rocket_launch</span> Upgrade Plan</a></h2>
+            <h2><span>Plan &amp; Subscription</span><button type="button" class="btn btn-primary btn-sm" onclick="switchView('integrations')"><span class="material-icons" style="font-size:14px;">rocket_launch</span> Manage Access</button></h2>
             <div id="profPlanWrap" style="display:grid; gap:6px; font-size:12px;"></div>
           </div>
 
@@ -785,21 +812,39 @@
 
 <!-- MODAL: NEW / EDIT PROJECT FOLDER -->
 <div class="modal-bg" id="projModal">
-  <div class="modal">
-    <div class="modal-hdr"><h3><span class="material-icons">create_new_folder</span> Project Folder Details</h3><button class="btn btn-ghost btn-sm" data-close="projModal">Close</button></div>
-    <div class="grid">
-      <label class="fld" style="grid-column:span 2;">Name of Work<input id="pmWork" placeholder="e.g. Construction of Boundary Wall at..."></label>
-      <label class="fld">Area Type<select id="pmArea"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
-      <label class="fld">Date<input type="date" id="pmDate"></label>
-    </div>
-    <details id="pmOptDetails" style="margin-top:10px; border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--surface-2);">
-      <summary style="cursor:pointer; font-weight:600; font-size:12px; color:var(--primary);">Optional Project Details (Location, Dept, Division...)</summary>
-      <div class="grid" style="margin-top:8px;">
-        <label class="fld">Site / Location<input id="pmLoc"></label><label class="fld">Tehsil / Block<input id="pmTehsil"></label><label class="fld">District<input id="pmDistrict"></label>
-        <label class="fld">Department<input id="pmDept"></label><label class="fld">Circle<input id="pmCircle"></label><label class="fld">Division<input id="pmDivision"></label><label class="fld">Sub-Division<input id="pmSubdiv"></label><label class="fld">Office<input id="pmOffice"></label>
+  <div class="modal" style="max-width:640px; padding:22px;">
+    <div class="modal-hdr" style="margin-bottom:16px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div style="width:36px;height:36px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;"><span class="material-icons">create_new_folder</span></div>
+        <div><h3 style="margin:0; font-size:16px;">Project Folder Details</h3><div class="mu" style="font-size:11.5px;">Syncs automatically across RCE, Detailed Estimate &amp; Bills</div></div>
       </div>
-    </details>
-    <div class="bar" style="justify-content:flex-end; margin-top:14px;"><button class="btn btn-ghost" data-close="projModal">Cancel</button><button class="btn btn-soft" id="pmSaveBtn">Save Project Folder</button><button class="btn btn-primary" id="pmSaveOpenBtn">Save &amp; Open Estimate &rarr;</button></div>
+      <button class="btn btn-ghost btn-sm" data-close="projModal">Close</button>
+    </div>
+    <div style="display:grid; gap:12px;">
+      <label class="fld">Name of Work *<input id="pmWork" placeholder="e.g. Construction of Primary Health Centre at..." style="font-weight:500; padding:9px 12px;"></label>
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:12px;">
+        <label class="fld">Area Type<select id="pmArea"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
+        <label class="fld">Estimate Date<input type="date" id="pmDate"></label>
+      </div>
+      <details id="pmOptDetails" style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface-2);">
+        <summary style="cursor:pointer; font-weight:600; font-size:12.5px; color:var(--primary);">Optional Office &amp; Location Details (Site, District, Division...)</summary>
+        <div class="grid" style="margin-top:10px; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
+          <label class="fld">Site / Location<input id="pmLoc"></label>
+          <label class="fld">Tehsil / Block<input id="pmTehsil"></label>
+          <label class="fld">District<input id="pmDistrict"></label>
+          <label class="fld">Department<input id="pmDept"></label>
+          <label class="fld">Circle<input id="pmCircle"></label>
+          <label class="fld">Division<input id="pmDivision"></label>
+          <label class="fld">Sub-Division<input id="pmSubdiv"></label>
+          <label class="fld">Office<input id="pmOffice"></label>
+        </div>
+      </details>
+    </div>
+    <div class="bar" style="justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+      <button class="btn btn-ghost" data-close="projModal">Cancel</button>
+      <button class="btn btn-soft" id="pmSaveBtn">Save Project Folder</button>
+      <button class="btn btn-primary" id="pmSaveOpenBtn">Save &amp; Open Estimate &rarr;</button>
+    </div>
   </div>
 </div>
 
@@ -823,6 +868,7 @@
       <button type="button" class="btn btn-soft btn-sm" id="mmLinkBtn">Link Qty</button>
       <button type="button" class="btn btn-ghost btn-sm" id="mmCopyBtn">Copy Rows...</button>
     </div>
+    <div id="mmLinkedBox" style="display:none; margin-bottom:10px; border:1px solid var(--primary-border); border-radius:8px; background:#f8faff; padding:8px 10px;"></div>
     <div id="mmCopyPanel" style="display:none; margin-bottom:10px; padding:10px; background:#f8fafc; border:1px solid var(--primary-border); border-radius:8px;">
       <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
         <strong style="font-size:12px; color:var(--primary);">Select Rows to Copy <span class="mu" style="font-weight:400;">(Shift+Click for range)</span></strong>
@@ -1468,39 +1514,34 @@ const defBillState=(withSample=false)=>({
  items:withSample?[{id:'bi_1',code:'4.14.1',isNs:false,desc:'Earth work in excavation in foundation trenches',unit:'Cum',dnitQty:49.68,prevQty:20,rate:83,meas:[{desc:'Part excavation',no:1,l:15,b:0.9,h:1.2}]}]:[]
 });
 
-let PROJECTS=[{
- id:'proj_demo_1',
- meta:{work:'Construction of PHC Building at Village Jhanda',area:'rural',date:new Date().toISOString().slice(0,10),loc:'Village Jhanda',tehsil:'Karnal',district:'Karnal',dept:'Haryana PWD (B&R)',circle:'',division:'Provincial Division No. 1',subdiv:'',office:'Karnal'},
- rce:{
-  ext:{storeys:3,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},
-  items:[{cat:'med_p',d:'PHC Building',q:4000,gf:'',u:'sft',rate:'',phI:'',phE:'',pk:'med_phc',el:{ei:{on:true,q:'',r:''}}}],
-  charges:[{id:'gst',on:true,name:'GST',op:'+',mode:'pct',pct:5.35,autoRunning:true,expr:'A',autoSlab:false},{id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',autoRunning:true,expr:'A + B',autoSlab:true}]
- },
- estimate:{
-  hsrCharges:defDeHsrCharges(),
-  nsCharges:defDeNsCharges(),
-  components:[{id:'mc_1',name:'1.0 Sub-Structure',subs:[{id:'sc_1',name:'1.1 Earthwork & Foundation',items:[
-   {id:'it_1',code:'4.14.1',source:'HSR 2021',isNs:false,desc:'Earth work in excavation in foundation trenches',unit:'Cum',rates:{'Through Rate':83},rateType:'Through Rate',baseRate:83,factor:1,premPct:0,rate:83,unitSys:'metric',meas:[{desc:'Long walls',no:2,l:15,b:0.9,h:1.2},{desc:'Short walls',no:2,l:8,b:0.9,h:1.2}]}
-  ]}]}]
- },
- bill:defBillState(true)
-}];
-try{const savedP=JSON.parse(localStorage.getItem('cm_projects_v1')||'null');if(Array.isArray(savedP)&&savedP.length)PROJECTS=savedP;}catch(_){}
-let ACTIVE_ID=localStorage.getItem('cm_active_proj')||'proj_demo_1';
+let PROJECTS=[];
+try{const savedP=JSON.parse(localStorage.getItem('cm_projects_v1')||'null');if(Array.isArray(savedP))PROJECTS=savedP.filter(x=>x&&x.id!=='proj_demo_1');}catch(_){}
+let ACTIVE_ID=localStorage.getItem('cm_active_proj')||'';
 let ACTIVE_VIEW=localStorage.getItem('cm_active_view')||'projects';
 const curProj=()=>PROJECTS.find(p=>p.id===ACTIVE_ID)||PROJECTS[0]||null;
 
 // Navigation & Scroll-Shrink KPI
+let LAST_PROJ_STAGE=localStorage.getItem('cm_proj_stage')||'rce';
 function switchView(v){
+ if(v==='project'){
+  if(!curProj()){toast('Create or select a Project Folder first');v='projects';}
+  else v=LAST_PROJ_STAGE||'rce';
+ }
+ if((v==='rce'||v==='estimate'||v==='bill')&&!curProj()){
+  toast('Create or select a Project Folder first');v='projects';
+ }
  if(!document.getElementById('view-'+v)) v='projects';
  ACTIVE_VIEW=v; localStorage.setItem('cm_active_view',v);
+ if(v==='rce'||v==='estimate'||v==='bill'){LAST_PROJ_STAGE=v;localStorage.setItem('cm_proj_stage',v);}
+ const isProjStage=(v==='rce'||v==='estimate'||v==='bill');
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
- document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+ document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',isProjStage?b.dataset.view==='project':b.dataset.view===v));
+ if($('projStageTabs')) $('projStageTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.stage===v));
  const titles={
-  projects:['folder_special','Dashboard & Projects'],
-  rce:['domain','Rough Cost Estimate (RCE)'],
-  estimate:['calculate','Detailed Estimate'],
-  bill:['receipt_long','Running / Final Bill'],
+  projects:['dashboard','Dashboard & Projects'],
+  rce:['account_tree','Project Workspace — Rough Cost (RCE)'],
+  estimate:['account_tree','Project Workspace — Detailed Estimate'],
+  bill:['account_tree','Project Workspace — Running / Final Bill'],
   extractor:['document_scanner','PDF BoQ Extractor'],
   'pdf-tools':['picture_as_pdf','PDF Utilities (Merge / Split / Extract)'],
   hewp:['cloud_upload','HEWP Sync Queue'],
@@ -1513,7 +1554,7 @@ function switchView(v){
  };
  const t=titles[v]||titles.projects;
  $('topIcon').textContent=t[0]; $('topTitle').textContent=t[1];
- $('projSubBar').style.display=(v==='rce'||v==='estimate'||v==='bill')&&curProj()?'block':'none';
+ $('projSubBar').style.display=isProjStage&&curProj()?'flex':'none';
  $('workspaceScroll').scrollTop=0;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.remove('scrolled'));
  if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
@@ -1525,6 +1566,7 @@ function switchView(v){
  else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
  renderAll();
 }
+$('projStageTabs').onclick=e=>{const b=e.target.closest('[data-stage]');if(b)switchView(b.dataset.stage);};
 $('workspaceScroll').addEventListener('scroll',()=>{
  const sc=$('workspaceScroll').scrollTop>24;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.toggle('scrolled',sc));
@@ -1539,33 +1581,31 @@ function renderProjects(){
  $('sideProjName').textContent=cp?cp.meta.work:'None selected';
  if(cp){
   localStorage.setItem('cm_active_proj',cp.id);
-  $('activeProjBadge').textContent=`${cp.meta.work.slice(0,48)}${cp.meta.work.length>48?'...':''} • ${fmtDMY(cp.meta.date)}`;
+  $('activeProjBadge').textContent=`${cp.meta.work} • ${fmtDMY(cp.meta.date)}`;
  }
- $('projSubBar').style.display=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill')&&cp?'block':'none';
- $('projectList').innerHTML=PROJECTS.map(p=>{
-  const est=calcEst(p);
-  let totIt=0, measIt=0;
-  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{totIt++;if(Math.abs(itemQty(it,est.qMap))>1e-9)measIt++;})));
+ $('projSubBar').style.display=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill')&&cp?'flex':'none';
+ $('projectList').innerHTML=PROJECTS.length?PROJECTS.map(p=>{
+  const est=calcEst(p), rceAmt=calcRce(p).grand, billAmt=calcBill(p).net;
   const estCompact=est.grand>=1e7?`₹${(est.grand/1e7).toFixed(2)} Cr`:(est.grand>=1e5?`₹${(est.grand/1e5).toFixed(2)} L`:`₹${f2(est.grand)}`);
-  const progPill=totIt?`<span class="pill ${measIt===totIt?'pill-green':'pill-amber'}" style="font-size:10.5px;">${measIt}/${totIt} measured</span>`:`<span class="pill pill-gray" style="font-size:10.5px;">Empty estimate</span>`;
-  const hewpPill=measIt>0?`<span class="pill pill-blue" style="font-size:10.5px;">HEWP Ready</span>`:'';
-  return `<div class="folder-card ${p.id===ACTIVE_ID?'active-folder':''}">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
-   <div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:15px; color:var(--primary); cursor:pointer;" onclick="ACTIVE_ID='${p.id}';renderAll();">${esc(p.meta.work)}</strong>${progPill}${hewpPill}</div>
-   <div class="mu" style="margin-top:2px;">${esc([p.meta.dept,p.meta.district,p.meta.area==='urban'?'Urban':'Rural',fmtDMY(p.meta.date)].filter(Boolean).join(' • '))}</div></div>
-   <div class="bar">
-    <button class="btn btn-ghost btn-sm" onclick="openProjModal('${p.id}')">Edit</button>
-    <button class="btn btn-ghost btn-sm" onclick="backupProject('${p.id}')">Backup</button>
-    <button class="btn btn-danger btn-sm" onclick="if(confirm('Delete folder?')){PROJECTS=PROJECTS.filter(x=>x.id!=='${p.id}');ACTIVE_ID=PROJECTS[0]?.id||'';renderAll();}">Delete</button>
+  return `<div class="folder-card ${p.id===ACTIVE_ID?'active-folder':''}" style="${p.id===ACTIVE_ID?'border-left:4px solid var(--primary);':''}">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+   <div style="min-width:0; flex:1;">
+    <div style="font-size:15.5px; font-weight:700; color:var(--text); cursor:pointer; line-height:1.3;" onclick="ACTIVE_ID='${p.id}';switchView('project');">${esc(p.meta.work)}</div>
+    <div class="mu" style="margin-top:4px; font-size:12px;">${esc([p.meta.dept,p.meta.district,p.meta.area==='urban'?'Urban':'Rural',fmtDMY(p.meta.date)].filter(Boolean).join(' • '))}</div>
+   </div>
+   <div class="bar" style="gap:6px;">
+    <button class="btn btn-ghost btn-sm" onclick="openProjModal('${p.id}')" title="Edit Project Details"><span class="material-icons" style="font-size:14px;">edit</span> Edit</button>
+    <button class="btn btn-ghost btn-sm" onclick="backupProject('${p.id}')" title="Download Backup"><span class="material-icons" style="font-size:14px;">download</span> Backup</button>
+    <button class="btn btn-danger btn-sm" onclick="if(confirm('Delete folder?')){deleteProjectFromCloud('${p.id}');PROJECTS=PROJECTS.filter(x=>x.id!=='${p.id}');ACTIVE_ID=PROJECTS[0]?.id||'';renderAll();}" title="Delete Project"><span class="material-icons" style="font-size:14px;">delete_outline</span></button>
    </div>
   </div>
-  <div class="bar" style="margin-top:10px; padding-top:10px; border-top:1px solid #eef0f3;">
-   <button class="doc-chip has-doc" onclick="ACTIVE_ID='${p.id}';switchView('rce')"><span class="material-icons" style="font-size:15px;">domain</span> Rough Cost (RCE): ₹${f2(calcRce(p).grand)}</button>
-   <button class="doc-chip has-doc" title="Exact: ₹${f2(est.grand)}" onclick="ACTIVE_ID='${p.id}';switchView('estimate')"><span class="material-icons" style="font-size:15px;">calculate</span> Detailed Estimate: ${estCompact}</button>
-   <button class="doc-chip has-doc" onclick="ACTIVE_ID='${p.id}';switchView('bill')"><span class="material-icons" style="font-size:15px;">receipt_long</span> ${p.bill.billType==='final'?'Final Bill':'Running Bill'}: ₹${f2(calcBill(p).net)}</button>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #eef0f3;">
+   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" onclick="ACTIVE_ID='${p.id}';switchView('rce')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">domain</span> Rough Cost (RCE)</span><strong class="mono">₹${f2(rceAmt)}</strong></button>
+   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" title="Exact: ₹${f2(est.grand)}" onclick="ACTIVE_ID='${p.id}';switchView('estimate')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">calculate</span> Detailed Estimate</span><strong class="mono">${estCompact}</strong></button>
+   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" onclick="ACTIVE_ID='${p.id}';switchView('bill')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">receipt_long</span> ${p.bill.billType==='final'?'Final Bill':'Running Bill'}</span><strong class="mono">₹${f2(billAmt)}</strong></button>
   </div>
  </div>`;
- }).join('');
+ }).join(''):`<div style="text-align:center;padding:36px 20px;color:var(--subtext);"><span class="material-icons" style="font-size:40px;color:var(--primary);display:block;margin-bottom:8px;">create_new_folder</span><div style="font-weight:600;color:var(--text);font-size:14px;margin-bottom:4px;">No Project Folders Yet</div><div class="mu" style="margin-bottom:12px;">Create your first project folder to prepare Rough Cost Estimates (RCE), Detailed Estimates, and Running/Final Bills.</div><button type="button" class="btn btn-primary btn-sm" onclick="$('btnNewProjectModal').click()"><span class="material-icons" style="font-size:15px;">add</span> New Project Folder</button></div>`;
 }
 window.backupProject=id=>{const p=PROJECTS.find(x=>x.id===id);if(!p)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=(p.meta.work||'project').replace(/[^a-z0-9_-]/gi,'_')+'.civilmate';a.click();};
 $('importBackupInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);p.id='proj_'+Date.now();PROJECTS.unshift(p);ACTIVE_ID=p.id;renderAll();toast('Project backup restored!');}catch(_){toast('Invalid backup file');}};r.readAsText(f);};
@@ -1682,11 +1722,13 @@ function renderRce(){
   const eiOpts=Object.values(PAR_EI_PKGS).map(pk=>`<option value="${pk.id}" ${pk.id===it.pk?'selected':''}>${esc(pk.g)} — ${esc(pk.n)}</option>`).join('');
   const pkg=PAR_EI_PKGS[it.pk];
   const elBlockHtml=c.k==='b'?`<details style="margin-top:8px; border-top:1px dashed var(--border); padding-top:6px;" ${pkg?'open':''}><summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--primary);">Electrical (E.I.) Services ${pkg?`(${esc(pkg.n)})`:''}</summary><div class="grid" style="margin-top:6px; grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${pkg?`<div style="max-height:170px; overflow-y:auto; margin-top:6px; border:1px solid var(--border); border-radius:6px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:88px;">Qty</th><th style="width:52px;">Unit</th><th style="width:94px;">Rate (₹)</th></tr></thead><tbody>${[...pkg.lines,...PAR_EI_CM].map(l=>{const elv=(it.el&&it.el[l.c])||{};return `<tr><td class="c"><input type="checkbox" ${elv.on?'checked':''} onchange="toggleRceEl(${i},'${l.c}','on',this.checked)"></td><td>${esc(l.l)}</td><td>${l.b==='S'?'<span class="mu">plinth</span>':`<input type="number" step="any" value="${esc(elv.q??'')}" placeholder="${l.b==='N'?1:0}" onchange="toggleRceEl(${i},'${l.c}','q',this.value)" style="padding:2px 5px;font-size:11px;">`}</td><td>${RCE_EI_U[l.b]||l.b}</td><td><input type="number" step="any" value="${esc(elv.r??'')}" placeholder="${l.r}" onchange="toggleRceEl(${i},'${l.c}','r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"></td></tr>`;}).join('')}</tbody></table></div>`:''}</details>`:'';
+  const mLen=(it.meas||[]).length, hasMeas=mLen>0;
+  const rceQtyHtml=(lbl,f)=>`<label class="fld">${lbl}<div style="display:flex;align-items:center;gap:4px;"><button type="button" class="btn-icon ${hasMeas?'meas-on':''}" style="width:28px;height:28px;flex-shrink:0;" onclick="openMeasModal('rce',0,0,${i})" title="Measure ${lbl}"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="any" data-rcei="${i}" data-rcef="${f}" value="${esc(it[f])}" ${hasMeas?'readonly style="background:#eff6ff;color:var(--primary);font-weight:700;"':''}></div></label>`;
   const dimFields=c.k==='b'
-   ?`<label class="fld">Area<input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}"></label><label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="auto"></label><label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option></select></label><label class="fld">P.H. Int %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phI" value="${esc(it.phI??'')}" placeholder="${c.ph}"></label><label class="fld">P.H. Est %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phE" value="${esc(it.phE??'')}" placeholder="${p.meta.area==='rural'?c.er:c.eu}"></label>`
+   ?`${rceQtyHtml('Area','q')}<label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="auto"></label><label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option></select></label><label class="fld">P.H. Int %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phI" value="${esc(it.phI??'')}" placeholder="${c.ph}"></label><label class="fld">P.H. Est %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phE" value="${esc(it.phE??'')}" placeholder="${p.meta.area==='rural'?c.er:c.eu}"></label>`
    :(c.k==='ls'
      ?`<label class="fld">Nos.<input type="number" step="any" data-rcei="${i}" data-rcef="n" value="${esc(it.n??1)}"></label><label class="fld">Lump Sum Rate (₹)<input type="number" step="any" data-rcei="${i}" data-rcef="rate" value="${esc(it.rate??'')}" placeholder="0"></label>`
-     :`<label class="fld">Qty / L<input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}"></label><label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option><option ${it.u==='rft'?'selected':''}>rft</option><option ${it.u==='rmt'?'selected':''}>rmt</option></select></label>`);
+     :`${rceQtyHtml('Qty / L','q')}<label class="fld">Unit<select data-rcei="${i}" data-rcef="u"><option ${it.u==='sft'?'selected':''}>sft</option><option ${it.u==='sqm'?'selected':''}>sqm</option><option ${it.u==='rft'?'selected':''}>rft</option><option ${it.u==='rmt'?'selected':''}>rmt</option></select></label>`);
   return `<div class="card" style="padding:10px; background:var(--surface-2); margin-bottom:8px;">
    <div class="grid" style="grid-template-columns:2fr 1.5fr 100px auto; gap:8px; margin-bottom:8px;">
     <label class="fld">Category<select data-rcei="${i}" data-rcef="cat">${PAR_CIVIL.map(x=>`<option value="${x.id}" ${x.id===it.cat?'selected':''}>${esc(x.n)} (₹${x.r}/${x.u})</option>`).join('')}</select></label>
@@ -1963,19 +2005,14 @@ $('reSaveBtn').onclick=()=>{
  it.rate=calcFinalRate(it);
  $('rateEditModal').classList.remove('open'); renderAll(); toast('Item rate updated!');
 };
-let estClipLines=false, estReorderMode=false;
+let estClipLines=false;
 function syncEstToolbarState(){
  $('estTree').classList.toggle('est-clip',estClipLines);
- $('estTree').classList.toggle('est-reorder',estReorderMode);
  if($('btnToggleDescLines')){
   $('btnToggleDescLines').classList.toggle('btn-primary',estClipLines);
   $('btnToggleDescLines').classList.toggle('btn-soft',!estClipLines);
   $('btnToggleDescLines').innerHTML=`<span class="material-icons" style="font-size:16px;">${estClipLines?'short_text':'wrap_text'}</span>`;
   $('btnToggleDescLines').title=estClipLines?'Single-line descriptions (click for multi-line)':'Multi-line descriptions (click for single-line)';
- }
- if($('btnToggleReorder')){
-  $('btnToggleReorder').classList.toggle('btn-primary',estReorderMode);
-  $('btnToggleReorder').classList.toggle('btn-soft',!estReorderMode);
  }
 }
 function renderEstimate(){
@@ -2036,7 +2073,7 @@ function renderEstimate(){
       const rtCtrl=it.isNs
        ?`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">NS Rate</span>${it.date?`<span class="mu mono" style="font-size:10px;margin-left:4px;">${fmtDMY(it.date)}</span>`:''}`
        :`<select data-est="${mi},${si},${ii}" data-ef="rateType" style="width:128px;font-size:10.5px;">${availRtNames.map(k=>`<option value="${esc(k)}" ${k===rtType?'selected':''}>${esc(k)}</option>`).join('')}</select>`;
-      return `<tr class="est-single-row" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}" ${estReorderMode?'draggable="true"':''}>
+      return `<tr class="est-single-row" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}" draggable="true">
        <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span><input type="checkbox" class="est-item-ck" data-ick="${mi},${si},${ii}"></td>
        <td><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
        <td><input value="${esc(it.code||'NS')}" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</div></td>
@@ -2083,12 +2120,23 @@ function syncEstBulkBar(){
  $('estBulkCount').textContent=`${cks.length} selected`;
 }
 $('estSearch').oninput=renderEstimate;
+$('btnEstSearchToggle').onclick=()=>{
+ const inp=$('estSearch');
+ const open=inp.style.width==='220px';
+ if(open&&!inp.value){inp.style.width='0';inp.style.opacity='0';inp.style.padding='0';}
+ else{inp.style.width='220px';inp.style.opacity='1';inp.style.padding='3px 6px';inp.focus();}
+};
+$('estSearch').onblur=()=>{if(!$('estSearch').value){$('estSearch').style.width='0';$('estSearch').style.opacity='0';$('estSearch').style.padding='0';}};
+$('btnEstFilterToggle').onclick=()=>{
+ const sel=$('estCompFilter'), show=sel.style.display==='none';
+ sel.style.display=show?'inline-block':'none';
+ if(show) sel.focus();
+};
 $('estCompFilter').onchange=renderEstimate;
 $('btnToggleDescLines').onclick=()=>{estClipLines=!estClipLines;syncEstToolbarState();};
-$('btnToggleReorder').onclick=()=>{estReorderMode=!estReorderMode;renderEstimate();toast(estReorderMode?'Drag & Drop Reorder ON — drag rows to reorder':'Reorder Mode OFF');};
 let estDragSrc=null;
 $('estTree').addEventListener('dragstart',e=>{
- const tr=e.target.closest('tr[data-dragloc]'); if(!tr||!estReorderMode)return;
+ const tr=e.target.closest('tr[data-dragloc]'); if(!tr)return;
  estDragSrc=tr.dataset.dragloc.split(',').map(Number);
  e.dataTransfer.effectAllowed='move';
 });
@@ -2600,10 +2648,25 @@ function calcBill(p){
  return{hsr,ns,tend,totAmt,gross,sd,it,lc,tds,coop,taxDed,otherDed,net:gross-taxDed-otherDed};
 }
 let billFilter='all';
+function ensureBills(p){
+ if(!p)return null;
+ if(!Array.isArray(p.bills)||!p.bills.length){
+  p.bills=[p.bill||defBillState(false)];
+  p.activeBillIdx=0;
+ }
+ const idx=Math.max(0,Math.min(p.activeBillIdx||0,p.bills.length-1));
+ p.activeBillIdx=idx;
+ p.bill=p.bills[idx];
+ return p.bill;
+}
 function renderBill(){
  const p=curProj();if(!p)return;
- const b=p.bill, c=calcBill(p);
+ const b=ensureBills(p), c=calcBill(p);
  $('billKpiGross').textContent='₹ '+f2(c.gross); $('billKpiDed').textContent='- ₹ '+f2(c.taxDed+c.otherDed); $('billKpiNet').textContent='₹ '+f2(c.net);
+ if($('billTabsBar')){
+  $('billTabsBar').innerHTML=p.bills.map((bl,bi)=>`<button type="button" class="${bi===p.activeBillIdx?'on':''}" data-bidx="${bi}">${esc(bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`))}</button>`).join('');
+ }
+ if($('btnAddFinalBill')) $('btnAddFinalBill').style.display=p.bills.some(x=>x.billType==='final')?'none':'inline-flex';
  $('billTypeToggle').querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.btype===b.billType));
  $('billTitleInput').value=b.title||''; $('billTenderPct').value=b.tenderPct??0; $('billDateInput').value=b.date||'';
  const bq=($('billSearchInput')?.value||'').trim().toLowerCase();
@@ -2669,6 +2732,21 @@ function renderBill(){
   <tr class="gt"><td>Net Payable Amount (${b.billType==='final'?'FINAL SETTLEMENT':'R.A. BILL'})</td><td class="r mono">₹ ${f2(c.net)}</td></tr>
  </tbody></table>`;
 }
+$('billTabsBar').onclick=e=>{const btn=e.target.closest('[data-bidx]');if(!btn)return;const p=curProj();p.activeBillIdx=+btn.dataset.bidx;p.bill=p.bills[p.activeBillIdx];renderBill();};
+function addProjectBill(isFinal){
+ const p=curProj(); if(!p)return;
+ const prev=ensureBills(p), raCount=p.bills.filter(x=>x.billType!=='final').length;
+ const ord=n=>n===1?'1st':(n===2?'2nd':(n===3?'3rd':n+'th'));
+ const nb=defBillState(false);
+ nb.billType=isFinal?'final':'running';
+ nb.title=isFinal?'Final Bill':`${ord(raCount+1)} R.A. Bill`;
+ nb.tenderPct=prev.tenderPct||0;
+ nb.items=(prev.items||[]).map(it=>({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:it.dnitQty,prevQty:(+it.prevQty||0)+itemQty(it,null),rate:it.rate,meas:[]}));
+ p.bills.push(nb); p.activeBillIdx=p.bills.length-1; p.bill=nb;
+ renderAll(); toast(`Created ${nb.title}!`);
+}
+$('btnAddRaBill').onclick=()=>addProjectBill(false);
+$('btnAddFinalBill').onclick=()=>addProjectBill(true);
 $('billTypeToggle').onclick=e=>{const btn=e.target.closest('[data-btype]');if(!btn)return;const b=curProj().bill;b.billType=btn.dataset.btype;if(b.billType==='final'&&/r\.a\./i.test(b.title))b.title='Final Bill';renderBill();};
  $('btnBillImportEst').onclick=()=>{
  const p=curProj(), items=[];
@@ -2714,11 +2792,14 @@ $('btnBillPrint').onclick=()=>{
 let mmTarget=null, mmRows=[], mmUnitSys='metric';
 window.openMeasModal=(kind,mi,si,ii)=>{
  mmTarget={kind,mi,si,ii}; const p=curProj();
- const it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:p.bill.items[ii];
+ const it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:(kind==='rce'?p.rce.items[ii]:p.bill.items[ii]);
  mmUnitSys=it.unitSys||'metric';
- mmRows=JSON.parse(JSON.stringify(it.meas||[])).filter(r=>r.linkId||r.desc||r.l!==''||r.b!==''||r.h!==''||r.direct!=='');
+ mmRows=JSON.parse(JSON.stringify(it.meas||[])).filter(r=>r.linkId||r.tsMeta||r.eiSync||r.eiLinked||r.desc||r.l!==''||r.b!==''||r.h!==''||r.direct!=='');
  mmRows.push({desc:'',no:1,l:'',b:'',h:'',direct:''});
- $('mmTitle').textContent=`Measurements — ${it.code||'NS'} (${it.unit})`;
+ const lbl=kind==='rce'?(it.d||(PAR_CIVIL.find(x=>x.id===it.cat)?.n)||'RCE Item'):`${it.code||'NS'} (${it.unit})`;
+ $('mmTitle').textContent=`Measurements — ${lbl}`;
+ if($('btnMmTools')) $('btnMmTools').style.display=kind==='rce'?'none':'';
+ if($('btnToggleMmLink')) $('btnToggleMmLink').style.display=kind==='rce'?'none':'';
  let refSr=1; const grpHtml=[];
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>{
   const opts=[];
@@ -2741,13 +2822,15 @@ $('btnToggleMmLink').onclick=()=>{const b=$('mmLinkCopyBar');b.style.display=b.s
 let mmQMap={};
 function getMmTargetItem(){
  const p=curProj(); if(!p||!mmTarget)return null;
- return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:p.bill.items[mmTarget.ii];
+ return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:(mmTarget.kind==='rce'?p.rce.items[mmTarget.ii]:p.bill.items[mmTarget.ii]);
 }
 function autoSaveMeas(){
  const it=getMmTargetItem(); if(!it)return;
  it.linkId=''; it.unitSys=mmUnitSys;
- it.meas=mmRows.filter(m=>m.linkId||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
- if(mmTarget.kind==='est') renderEstimate(); else renderBill();
+ it.meas=mmRows.filter(m=>m.linkId||m.tsMeta||m.eiSync||m.eiLinked||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
+ if(mmTarget.kind==='rce'){it.q=itemQty(it,null);renderRce();}
+ else if(mmTarget.kind==='est') renderEstimate();
+ else renderBill();
 }
 function syncMmUnitUI(){$('mmUnitToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.munit===mmUnitSys));}
 $('mmUnitToggle').onclick=e=>{const b=e.target.closest('[data-munit]');if(!b)return;mmUnitSys=b.dataset.munit;syncMmUnitUI();renderMeasRows();autoSaveMeas();};
@@ -2766,7 +2849,26 @@ function getMmRefOptions(curId, selId){
 function renderMeasRows(){
  const p=curProj(); mmQMap=p?calcEst(p).qMap:{};
  const curIt=getMmTargetItem();
- $('mmBody').innerHTML=mmRows.map((m,i)=>{
+ const linkedRows=[]; const manualRows=[];
+ mmRows.forEach((m,i)=>{if(m.tsMeta||m.eiSync||m.eiLinked)linkedRows.push({m,i});else manualRows.push({m,i});});
+ if($('mmLinkedBox')){
+  if(linkedRows.length){
+   const toolNames={bbs:'Steel BBS',earth:'Earthwork',footing:'RCC Footing',pipe:'Pipe & Trench',struct:'Struct. Steel'};
+   $('mmLinkedBox').style.display='block';
+   $('mmLinkedBox').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><strong style="font-size:11.5px;color:var(--primary);display:inline-flex;align-items:center;gap:5px;"><span class="material-icons" style="font-size:15px;">lock</span> LINKED ENGINEERING TOOL / EI ANNEXURE ROWS (${linkedRows.length})</strong><span class="mu" style="font-size:11px;">Locked against manual edits — edit directly in the linked tool</span></div>
+   <table class="std est-tbl" style="font-size:11.5px;background:#fff;"><thead><tr><th style="width:110px;">Source Tool</th><th>Description</th><th class="r" style="width:65px;">No.</th><th class="r" style="width:80px;">Unit Qty</th><th class="r" style="width:82px;">Total Qty</th><th style="width:115px;">Actions</th></tr></thead><tbody>${linkedRows.map(({m,i})=>{
+    const q=rowMeasQty(m,mmUnitSys,mmQMap);
+    const isEi=!!(m.eiSync||m.eiLinked);
+    const srcLbl=isEi?'EI Annexure':(toolNames[m.tsMeta?.tool]||'Eng. Tool');
+    const editFn=isEi?`$('measModal').classList.remove('open');$('btnToolEi').click();`:`openToolsSuite(true);setTimeout(()=>loadTsMetaToForm(mmRows[${i}].tsMeta),60);`;
+    return `<tr style="background:#f8faff;"><td><span class="pill pill-blue" style="font-size:10px;">${srcLbl}</span></td><td>${esc(m.desc)}</td><td class="r mono">${fmtM3(m.no)}</td><td class="r mono">${fmtM3(m.direct)}</td><td class="r mono"><b>${f3(q)}</b></td><td style="white-space:nowrap;"><button type="button" class="btn btn-soft btn-sm" style="padding:2px 6px;font-size:11px;" onclick="${editFn}">Edit in Tool</button> <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="mmRows.splice(${i},1);renderMeasRows();autoSaveMeas();" title="Unlink">×</button></td></tr>`;
+   }).join('')}</tbody></table>`;
+  } else {
+   $('mmLinkedBox').style.display='none';
+   $('mmLinkedBox').innerHTML='';
+  }
+ }
+ $('mmBody').innerHTML=manualRows.map(({m,i})=>{
   const q=rowMeasQty(m,mmUnitSys,mmQMap);
   const cls=(q<0||isDeductDesc(m.note||m.desc))?'meas-deduct':'';
   if(m.linkId){
@@ -3017,9 +3119,10 @@ $('measModal').addEventListener('keydown',e=>{
  }
 });
 $('mmDoneBtn').onclick=()=>{
- const p=curProj(), it=mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:p.bill.items[mmTarget.ii];
+ const it=getMmTargetItem(); if(!it)return;
  it.linkId=''; it.unitSys=mmUnitSys;
- it.meas=mmRows.filter(m=>m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
+ it.meas=mmRows.filter(m=>m.linkId||m.tsMeta||m.eiSync||m.eiLinked||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
+ if(mmTarget.kind==='rce') it.q=itemQty(it,null);
  $('measModal').classList.remove('open'); renderAll(); toast('Measurements updated!');
 };
 
@@ -3418,9 +3521,6 @@ function renderProfile(){
     <div><span class="mu">Status:</span> <span class="pill ${email?'pill-green':'pill-amber'}" style="font-size:10.5px;">${email?'Active':'Local Only'}</span></div>
     <div><span class="mu">Started:</span> <b>${started}</b></div>
     <div><span class="mu">Trial / Cycle:</span> <b>${email?'Open Beta (Unlimited)':'N/A'}</b></div>
-   </div>
-   <div style="margin-top:4px; padding-top:6px; border-top:1px dashed var(--border);">
-    <span class="mu">Inclusions:</span> <span style="font-size:11.5px;">Cloud HSR &amp; Amendments • MCD/LCD/MFD/LFD Resource Analysis • Cloud Project Sync • HEWP Export • Engineering Suite</span>
    </div>`;
  }
  if($('profUsagePills')){
@@ -3513,7 +3613,7 @@ document.addEventListener('keydown',async e=>{
  }
 });
 ['rceStoreys','rceFire','rceHeight','rceDepth','rceSbc','rceRaft','rcePile','rceSulph','rceHeavy'].forEach(id=>$(id).oninput=()=>{const e=curProj().rce.ext;e.storeys=+$('rceStoreys').value||1;e.fire=$('rceFire').value;e.height=+$('rceHeight').value||3.6;e.depth=+$('rceDepth').value||1.2;e.sbc=+$('rceSbc').value||0;e.raft=$('rceRaft').checked;e.pile=$('rcePile').checked;e.sulph=$('rceSulph').checked;e.heavy=$('rceHeavy').checked;renderRce();});
-$('billTitleInput').oninput=()=>{curProj().bill.title=$('billTitleInput').value;};
+$('billTitleInput').oninput=()=>{const p=curProj();p.bill.title=$('billTitleInput').value;const ab=$('billTabsBar')?.querySelector('button.on');if(ab)ab.textContent=p.bill.title||'Bill';};
 $('billTenderPct').oninput=()=>{curProj().bill.tenderPct=+$('billTenderPct').value||0;renderBill();};
 $('billDateInput').oninput=()=>{curProj().bill.date=$('billDateInput').value;};
 
@@ -3577,22 +3677,22 @@ async function refreshAuthSession(){
    if(typeof refreshHewpBadge==='function') refreshHewpBadge();
   } else {
    sbUserProfile=null;
-   $('authPill').textContent='Guest • Sign in to Save'; $('authPill').className='pill pill-gray';
-   if(sessionStorage.getItem('cm_guest_mode')==='1') setAuthGateView(null);
-   else setAuthGateView('login');
+   $('authPill').textContent='Sign In Required'; $('authPill').className='pill pill-gray';
+   setAuthGateView('login');
   }
   syncTopProfileUI();
- }catch(_){}
+ }catch(_){setAuthGateView('login');}
 }
 window.addEventListener('focus',refreshAuthSession);
 let gateAuthMode='login';
-$('gateAuthTabs').onclick=e=>{
- const b=e.target.closest('[data-gauth]'); if(!b)return;
- gateAuthMode=b.dataset.gauth;
- $('gateAuthTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- $('btnGateEmailSubmit').textContent=gateAuthMode==='signup'?'Register & Continue':'Sign In to Workspace';
+function setGateAuthMode(m){
+ gateAuthMode=m;
+ $('gateAuthTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.gauth===m));
+ $('btnGateEmailSubmit').textContent=m==='signup'?'Register & Continue':'Sign In';
  $('gateAuthMsg').style.display='none';
-};
+}
+$('gateAuthTabs').onclick=e=>{const b=e.target.closest('[data-gauth]');if(b)setGateAuthMode(b.dataset.gauth);};
+if(new URLSearchParams(location.search).get('mode')==='signup'||location.hash==='#signup') setGateAuthMode('signup');
 $('btnGateGoogle').onclick=async()=>{
  if(!sbClient){toast('Supabase client unavailable');return;}
  const {error}=await sbClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href.split('#')[0]}});
@@ -3614,7 +3714,6 @@ $('btnGateEmailSubmit').onclick=async()=>{
  await refreshAuthSession();
  if(sbSession?.user){switchView('projects');toast('Welcome to CivilMate!');}
 };
-$('btnGateGuest').onclick=()=>{sessionStorage.setItem('cm_guest_mode','1');setAuthGateView(null);syncTopProfileUI();toast('Running in Local Guest Mode');};
 $('btnObSave').onclick=async()=>{
  const fn=$('obFirstName').value.trim(), ln=$('obLastName').value.trim(), ph=$('obPhone').value.trim();
  if(!fn||!ph){toast('First Name and Phone No. are required');return;}
@@ -3674,23 +3773,33 @@ function saveProjectsLocal(){
   cloudSyncTimer=setTimeout(()=>syncProjectsToCloud(false),1500);
  }
 }
+async function deleteProjectFromCloud(projId){
+ if(!sbClient||!sbSession?.user?.id)return;
+ try{await sbClient.from('user_projects').delete().eq('user_id',sbSession.user.id).eq('id',projId);}catch(_){}
+}
 async function syncProjectsToCloud(manual=false){
  if(!sbClient||!sbSession?.user?.email){
   if(manual){$('authPill').click();toast('Sign in to sync Project Folders to Cloud');}
   return;
  }
- const pill=$('cloudSyncPill');
- if(pill){pill.textContent='Syncing...';pill.className='pill pill-blue';}
  try{
-  const ts=Date.now();
-  PREFS={...PREFS,cloudProjects:PROJECTS,cloudProjectsTs:ts};
+  const ts=Date.now(), nowIso=new Date(ts).toISOString();
+  let usedTable=false;
+  if(sbSession.user.id && PROJECTS.length){
+   const rows=PROJECTS.map(p=>({id:p.id,user_id:sbSession.user.id,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:p,updated_at:nowIso}));
+   const {error:tblErr}=await sbClient.from('user_projects').upsert(rows,{onConflict:'user_id,id'});
+   if(!tblErr) usedTable=true;
+  } else if(sbSession.user.id && !PROJECTS.length){
+   const {error:tblErr}=await sbClient.from('user_projects').select('id').eq('user_id',sbSession.user.id).limit(1);
+   if(!tblErr) usedTable=true;
+  }
+  let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+  PREFS={...PREFS,rateLibraries:libs,cloudProjects:usedTable?undefined:PROJECTS,cloudProjectsTs:ts};
   const {error}=await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
-  if(error) throw error;
+  if(error && !usedTable) throw error;
   localStorage.setItem('cm_projects_ts',String(ts));
-  if(pill){pill.textContent='Cloud Synced • '+new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});pill.className='pill pill-green';}
-  if(manual) toast('All Project Folders synced to Cloud!');
+  if(manual) toast(usedTable?'All Project Folders synced to Supabase table!':'All Project Folders synced to Cloud!');
  }catch(e){
-  if(pill){pill.textContent='Sync Error';pill.className='pill pill-amber';}
   if(manual) toast('Cloud Sync failed: '+(e.message||'Try again'));
  }
 }
@@ -3718,15 +3827,32 @@ async function initCloud(){
   }
   await refreshAuthSession();
   if(sbSession?.user?.email){
+   let loadedFromTable=false;
+   try{
+    const {data:pRows,error:pErr}=await sbClient.from('user_projects').select('id,data,updated_at').eq('user_id',sbSession.user.id).order('updated_at',{ascending:false});
+    if(!pErr && Array.isArray(pRows)){
+     loadedFromTable=true;
+     if(pRows.length){
+      PROJECTS=pRows.map(r=>r.data).filter(x=>x&&x.id!=='proj_demo_1');
+      localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
+      localStorage.setItem('cm_projects_ts',String(Date.now()));
+     }
+    }
+   }catch(_){}
    const {data:rp}=await sbClient.rpc('get_rce_preferences');
    if(rp&&typeof rp==='object'){
     PREFS={...PREFS,...rp};
-    const localTs=+(localStorage.getItem('cm_projects_ts')||0), cloudTs=+(rp.cloudProjectsTs||0);
-    if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cloudTs>localTs){
-     PROJECTS=rp.cloudProjects;
-     localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
-     localStorage.setItem('cm_projects_ts',String(cloudTs));
-     if($('cloudSyncPill')){$('cloudSyncPill').textContent='Cloud Loaded';$('cloudSyncPill').className='pill pill-green';}
+    if(rp.rateLibraries&&typeof rp.rateLibraries==='object'){
+     let localLibs={}; try{localLibs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+     localStorage.setItem('cm_rate_libraries',JSON.stringify({...rp.rateLibraries,...localLibs}));
+    }
+    if(!loadedFromTable){
+     const localTs=+(localStorage.getItem('cm_projects_ts')||0), cloudTs=+(rp.cloudProjectsTs||0);
+     if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cloudTs>localTs){
+      PROJECTS=rp.cloudProjects.filter(x=>x&&x.id!=='proj_demo_1');
+      localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
+      localStorage.setItem('cm_projects_ts',String(cloudTs));
+     }
     }
     renderProfile();
    }
@@ -4433,6 +4559,7 @@ window.loadAdminConsole=async()=>{
 };
 
 function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();}
+setAuthGateView('login');
 switchView(ACTIVE_VIEW);
 initCloud();
 </script>

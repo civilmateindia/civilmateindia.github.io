@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -194,9 +194,8 @@
             </div>
             <a href="hsr-rates.html">HSR Rates</a>
             <a href="documents.html" style="color: var(--google-blue); font-weight: 600;">Documents</a>
-            <a href="live-tenders.html">Live Tenders</a>
             <a href="faq.html">FAQ</a>
-            <a href="portal.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
+            <a href="webapp.html" class="nav-portal-btn" style="background: var(--google-blue); color: white; padding: 6px 14px; border-radius: 4px; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;">
                 <span class="material-icons" style="font-size: 16px;">dashboard</span>
                 Open Portal
             </a>
@@ -343,7 +342,7 @@
                             document.getElementById('docAdminBox').style.display = 'block';
                         }
                     } else {
-                        badge.innerHTML = `<a href="portal.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to open verified document links`;
+                        badge.innerHTML = `<a href="webapp.html" style="color:var(--google-blue); font-weight:600;">Sign in to Portal</a> to open verified document links`;
                     }
                 } catch (_) {}
             }
@@ -411,7 +410,7 @@
 
         async function openProtectedDocument(docId, btnEl) {
             if (!currentSession) {
-                window.location.href = 'portal.html';
+                window.location.href = 'webapp.html';
                 return;
             }
             const origHtml = btnEl.innerHTML;
