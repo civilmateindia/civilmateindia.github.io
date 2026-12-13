@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CivilMate — Haryana Estimation &amp; Billing Workspace</title>
-<link rel="icon" type="image/jpeg" href="logo.jpg">
+<link rel="icon" type="image/png" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -23,25 +23,80 @@
   .app-shell { display: flex; height: 100vh; width: 100vw; }
 
   /* Collapsible Hover Sidebar */
-  .sidebar { width: 64px; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.2s ease, box-shadow 0.2s ease; overflow: hidden; z-index: 40; }
-  .sidebar:hover { width: 240px; box-shadow: 4px 0 20px rgba(15,23,42,0.08); }
-  .brand { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; min-height: 58px; white-space: nowrap; }
-  .brand img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border); }
+  .sidebar { width: 64px; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.2s cubic-bezier(0.22,1,0.36,1), box-shadow 0.2s ease; overflow: hidden; z-index: 40; }
+  .sidebar:hover { width: 248px; box-shadow: 6px 0 24px rgba(15,23,42,0.09); }
+  .brand { padding: 11px 13px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 11px; min-height: 58px; white-space: nowrap; flex-shrink: 0; }
+  .brand img { width: 36px; height: 36px; border-radius: 9px; object-fit: contain; background: #fff; padding: 2px; flex-shrink: 0; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15,23,42,0.06); }
   .brand-text, .nav-label, .quota-box { opacity: 0; transition: opacity 0.15s ease; white-space: nowrap; }
   .sidebar:hover .brand-text, .sidebar:hover .nav-label, .sidebar:hover .quota-box { opacity: 1; }
-  .brand-title { font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.1; }
+  .brand-title { font-family: 'Google Sans', sans-serif; font-size: 15.5px; font-weight: 700; color: var(--text); line-height: 1.15; letter-spacing: -0.2px; }
   .brand-sub { font-size: 11px; color: var(--subtext); }
 
-  .nav-list { padding: 10px 8px; flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 3px; }
-  .nav-group-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #9aa0a6; padding: 8px 12px 2px; opacity: 0; white-space: nowrap; transition: opacity 0.15s ease; }
+  .nav-list { padding: 8px 8px 12px; flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+  .nav-group-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.55px; color: #94a3b8; padding: 10px 10px 3px; opacity: 0; white-space: nowrap; transition: opacity 0.15s ease; flex-shrink: 0; }
+  .nav-group-lbl:first-child { padding-top: 2px; }
   .sidebar:hover .nav-group-lbl { opacity: 1; }
-  .nav-item { display: flex; align-items: center; gap: 14px; padding: 9px 12px; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--subtext); text-align: left; width: 100%; transition: 0.15s; white-space: nowrap; }
-  .nav-item:hover { background: var(--surface-2); color: var(--text); }
-  .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
-  .nav-item .material-icons { font-size: 20px; flex-shrink: 0; }
-  .nav-badge { margin-left: auto; background: var(--primary-soft); color: var(--primary); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; opacity: 0; transition: opacity 0.15s ease; }
+  .nav-item { display: flex; align-items: center; gap: 13px; padding: 8px 11px; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: #475569; text-align: left; width: 100%; transition: background 0.14s, color 0.14s; white-space: nowrap; flex-shrink: 0; }
+  .nav-item:hover { background: #f1f5f9; color: var(--text); }
+  .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .nav-item .material-icons { font-size: 19px; flex-shrink: 0; }
+  .nav-caret { margin-left: auto; font-size: 17px !important; color: #94a3b8; opacity: 0; transition: transform 0.2s ease, opacity 0.15s ease; }
+  .sidebar:hover .nav-caret { opacity: 1; }
+  .nav-item.expanded .nav-caret { transform: rotate(180deg); color: var(--primary); }
+  .nav-badge { margin-left: auto; background: var(--primary-soft); color: var(--primary); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; opacity: 0; transition: opacity 0.15s ease; flex-shrink: 0; }
   .sidebar:hover .nav-badge { opacity: 1; }
-  .quota-box { margin: 10px; padding: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-size: 12px; overflow: hidden; }
+  .nav-sub-list { display: none; flex-direction: column; gap: 2px; margin: 2px 0 4px 20px; padding: 2px 0 2px 10px; border-left: 1.5px solid #cbd5e1; flex-shrink: 0; }
+  .sidebar:hover .nav-sub-list.open { display: flex; }
+  .nav-sub-item { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border: none; background: transparent; border-radius: 7px; cursor: pointer; font-size: 12.2px; font-weight: 500; color: #64748b; text-align: left; width: 100%; transition: 0.14s; white-space: nowrap; flex-shrink: 0; }
+  .nav-sub-item:hover { background: #f1f5f9; color: var(--text); }
+  .nav-sub-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .nav-sub-item .material-icons { font-size: 15px; flex-shrink: 0; opacity: 0.85; }
+  .quota-box { margin: 8px; padding: 9px 11px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; font-size: 11.5px; overflow: hidden; flex-shrink: 0; }
+
+  /* Calm, High-Hierarchy Dashboard UI/UX */
+  .dash-wrap { max-width: 1220px; margin: 0 auto; }
+  .dash-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 4px 2px 16px; }
+  .dash-greet { font-family: 'Google Sans', sans-serif; font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 3px; letter-spacing: -0.3px; }
+  .dash-sub { font-size: 12.5px; color: #64748b; }
+
+  .dash-top-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+  .dash-resume { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); }
+  .dash-summary-strip { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 6px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; box-shadow: 0 1px 3px rgba(15,23,42,0.03); }
+  .dash-stat { padding: 2px 12px; border-right: 1px solid #f1f5f9; min-width: 0; }
+  .dash-stat:last-child { border-right: none; }
+  .dash-stat-lbl { font-size: 10.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.35px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dash-stat-val { font-family: 'Google Sans', 'Roboto Mono', sans-serif; font-size: 15.5px; font-weight: 700; color: #0f172a; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .dash-projects-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); margin-bottom: 14px; }
+  .proj-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; }
+  .proj-search-box { position: relative; flex: 1; min-width: 200px; max-width: 320px; }
+  .proj-search-box .material-icons { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #94a3b8; pointer-events: none; }
+  .proj-search-box input { padding: 7px 10px 7px 32px !important; border-radius: 8px; background: #f8fafc; border-color: #e2e8f0; font-size: 12.5px; }
+  .proj-search-box input:focus { background: #fff; border-color: var(--primary); }
+
+  .proj-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .proj-tile { background: #fff; border: 1px solid #e2e8f0; border-radius: 11px; padding: 14px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+  .proj-tile:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px rgba(15,23,42,0.05); }
+  .proj-tile.active-folder { border-color: var(--primary-border); background: #fcfdff; }
+  .proj-tile-actions { display: inline-flex; gap: 2px; opacity: 0.55; transition: opacity 0.15s; flex-shrink: 0; }
+  .proj-tile:hover .proj-tile-actions, tr:hover .proj-tile-actions { opacity: 1; }
+  .proj-icon-act { border: none; background: transparent; color: #64748b; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.14s; }
+  .proj-icon-act:hover { background: #f1f5f9; color: var(--primary); }
+  .proj-icon-act.del:hover { background: #fef2f2; color: var(--danger); }
+  .proj-stage-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid #f1f5f9; }
+  .proj-stage-pill { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; border: 1px solid transparent; background: #f8fafc; cursor: pointer; transition: 0.14s; text-align: left; font-family: inherit; }
+  .proj-stage-pill:hover { background: var(--primary-soft); border-color: var(--primary-border); }
+  .proj-stage-pill .ps-lbl { font-size: 10.5px; font-weight: 500; color: #64748b; }
+  .proj-stage-pill:hover .ps-lbl { color: var(--primary); }
+  .proj-stage-pill .ps-val { font-family: 'Roboto Mono', monospace; font-size: 12px; font-weight: 700; color: #0f172a; }
+  .proj-stage-pill .ps-val.is-zero { font-weight: 500; color: #94a3b8; }
+
+  .dash-tools-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
+  .dash-tool-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #334155; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: 0.15s; font-family: inherit; }
+  .dash-tool-pill:hover { border-color: var(--primary-border); color: var(--primary); background: var(--primary-soft); }
+  .dash-tool-pill .material-icons { font-size: 16px; color: var(--primary); }
+  @media (max-width: 920px) { .dash-top-row { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .dash-summary-strip { grid-template-columns: 1fr 1fr; gap: 8px; } .proj-tiles-grid { grid-template-columns: 1fr; } }
 
   /* Top-Right Profile Pic & Dropdown */
   .prof-menu-wrap { position: relative; }
@@ -55,18 +110,74 @@
   .prof-dd-item:hover { background: var(--surface-2); }
   .prof-dd-item .material-icons { font-size: 17px; color: var(--subtext); }
 
-  /* Full-Screen Auth / Onboarding / Blocked Gate (Portal Auth Card Look) */
-  #authGateOverlay { position: fixed; inset: 0; z-index: 1000; background: #f8f9fa; display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+  /* Full-Screen Auth / Onboarding / Blocked Gate */
+  #authGateOverlay { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at 20% 15%, #eef4ff 0%, #f8fafc 48%, #f1f5f9 100%); display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; opacity: 1; transition: opacity 0.35s ease, transform 0.35s ease; }
   #authGateOverlay.open { display: flex; }
-  .auth-gate-card { background: #fff; border: 1px solid #dadce0; border-radius: 12px; width: 100%; max-width: 440px; padding: 36px 34px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); }
-  .auth-mode-tabs { display: flex; background: #f1f3f4; border-radius: 8px; padding: 4px; margin-bottom: 20px; border: 1px solid #dadce0; }
-  .auth-mode-tabs button { flex: 1; padding: 8px 12px; font-size: 13px; font-weight: 500; border: none; background: transparent; border-radius: 6px; cursor: pointer; color: var(--subtext); transition: 0.15s; }
-  .auth-mode-tabs button.on { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-weight: 600; }
-  .btn-google-auth { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 10px 16px; background: #fff; border: 1px solid #dadce0; border-radius: 6px; color: #3c4043; font-family: 'Google Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: 0.15s; }
-  .btn-google-auth:hover { background: #f8f9fa; box-shadow: 0 1px 3px rgba(60,64,67,0.28); }
-  .auth-divider { display: flex; align-items: center; text-align: center; margin: 18px 0; color: var(--subtext); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-bottom: 1px solid #e0e0e0; }
+  #authGateOverlay.exiting { opacity: 0; transform: scale(1.025); pointer-events: none; }
+  .auth-gate-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; width: 100%; max-width: 448px; padding: 34px 32px 28px; box-shadow: 0 12px 36px rgba(15,23,42,0.08), 0 2px 6px rgba(15,23,42,0.04); animation: cmCardIn 0.28s cubic-bezier(0.22,1,0.36,1); }
+  @keyframes cmCardIn { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes cmShake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+  @keyframes cmPopIn { 0% { opacity: 0; transform: scale(0.6); } 70% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes cmSlideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .auth-shake { animation: cmShake 0.36s ease; }
+
+  .auth-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #eef2f7; border-radius: 11px; padding: 4px; margin-bottom: 18px; border: 1px solid #e2e8f0; }
+  .auth-mode-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 12px; font-size: 13px; font-weight: 500; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: #5f6368; transition: all 0.2s cubic-bezier(0.22,1,0.36,1); font-family: 'Google Sans', 'Roboto', sans-serif; }
+  .auth-mode-tabs button .material-icons { font-size: 16px; opacity: 0.78; }
+  .auth-mode-tabs button:hover:not(.on) { color: #1f1f1f; background: rgba(255,255,255,0.55); }
+  .auth-mode-tabs button.on { background: #fff; color: var(--primary); box-shadow: 0 2px 6px rgba(15,23,42,0.09), 0 0 0 1px rgba(11,87,208,0.08); font-weight: 700; }
+  .auth-mode-tabs button.on .material-icons { opacity: 1; }
+
+  .btn-google-auth { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; padding: 10px 16px; background: #fff; border: 1px solid #dadce0; border-radius: 9px; color: #3c4043; font-family: 'Google Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.16s ease; }
+  .btn-google-auth:hover { background: #f8fafc; border-color: #cbd5e1; box-shadow: 0 2px 6px rgba(15,23,42,0.08); transform: translateY(-0.5px); }
+  .auth-divider { display: flex; align-items: center; text-align: center; margin: 16px 0; color: #80868b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-bottom: 1px solid #e5e7eb; }
   .auth-divider span { padding: 0 10px; }
+
+  .auth-pass-wrap { position: relative; display: flex; align-items: center; }
+  .auth-pass-wrap input { padding-right: 38px !important; }
+  .auth-pass-eye { position: absolute; right: 6px; border: none; background: transparent; color: #64748b; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.15s; }
+  .auth-pass-eye:hover { background: #f1f5f9; color: var(--text); }
+
+  .input-error { border-color: #d93025 !important; background: #fff8f8 !important; box-shadow: 0 0 0 3px rgba(217,48,37,0.12) !important; }
+  .auth-alert { display: none; align-items: flex-start; gap: 10px; text-align: left; padding: 11px 13px; border-radius: 10px; margin-top: 12px; font-size: 12.5px; line-height: 1.45; border: 1px solid transparent; animation: cmSlideUp 0.2s ease; }
+  .auth-alert.show { display: flex; }
+  .auth-alert .material-icons { font-size: 19px; flex-shrink: 0; margin-top: 1px; }
+  .auth-alert.is-error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .auth-alert.is-error .material-icons { color: #dc2626; }
+  .auth-alert.is-success { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+  .auth-alert.is-success .material-icons { color: #16a34a; }
+  .auth-alert.is-info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .auth-alert.is-info .material-icons { color: var(--primary); }
+  .auth-alert-title { font-weight: 700; font-size: 12.5px; margin-bottom: 2px; }
+  .auth-alert-body { font-weight: 400; opacity: 0.94; }
+
+  .auth-back-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 99px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; text-decoration: none; font-size: 12.5px; font-weight: 600; transition: all 0.18s ease; }
+  .auth-back-link .material-icons { font-size: 16px; transition: transform 0.18s ease; }
+  .auth-back-link:hover { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary); }
+  .auth-back-link:hover .material-icons { transform: translateX(-3px); }
+
+  /* Onboarding Flow */
+  .ob-card { max-width: 600px !important; padding: 28px 30px !important; }
+  .ob-stepper { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .ob-step-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #64748b; padding: 4px 10px; border-radius: 99px; background: #f1f5f9; border: 1px solid #e2e8f0; transition: 0.2s; }
+  .ob-step-pill.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+  .ob-step-pill.done { background: var(--success-bg); color: var(--success); border-color: #bbf7d0; }
+  .ob-step-line { flex: 1; height: 3px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+  .ob-step-line-fill { height: 100%; width: 50%; background: linear-gradient(90deg, var(--primary), #2563eb); border-radius: 99px; transition: width 0.4s cubic-bezier(0.22,1,0.36,1); }
+  .ob-hero-badge { width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(135deg, #0b57d0, #2563eb); color: #fff; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; box-shadow: 0 10px 24px rgba(11,87,208,0.28); animation: cmPopIn 0.45s cubic-bezier(0.22,1,0.36,1); }
+  .ob-preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 20px; text-align: left; }
+  .ob-preview-tile { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 13px; background: #f8fafc; display: flex; align-items: flex-start; gap: 10px; opacity: 0; animation: cmSlideUp 0.38s cubic-bezier(0.22,1,0.36,1) forwards; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
+  .ob-preview-tile:hover { transform: translateY(-2px); border-color: var(--primary-border); box-shadow: 0 4px 12px rgba(11,87,208,0.08); background: #fff; }
+  .ob-preview-tile:nth-child(1) { animation-delay: 0.08s; }
+  .ob-preview-tile:nth-child(2) { animation-delay: 0.16s; }
+  .ob-preview-tile:nth-child(3) { animation-delay: 0.24s; }
+  .ob-preview-tile:nth-child(4) { animation-delay: 0.32s; }
+  .ob-tile-ic { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ob-tile-ic .material-icons { font-size: 19px; }
+  .ob-btn-launch { width: 100%; justify-content: center; padding: 12px 18px; font-size: 14.5px; border-radius: 10px; background: linear-gradient(135deg, #0b57d0, #1d4ed8); box-shadow: 0 6px 18px rgba(11,87,208,0.28); }
+  .ob-btn-launch:hover { background: linear-gradient(135deg, #0842a0, #1e40af); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(11,87,208,0.34); }
+  @media (max-width: 540px) { .ob-preview-grid { grid-template-columns: 1fr; } .auth-gate-card { padding: 26px 20px; } }
 
   /* Main Area */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
@@ -270,19 +381,27 @@
 <body>
 <div id="printArea"></div>
 
-<!-- AUTH GATE: LOGIN / REGISTER / ONBOARDING / BLOCKED -->
+<!-- AUTH GATE: LOADING / LOGIN / REGISTER / ONBOARDING / BLOCKED -->
 <div id="authGateOverlay">
-  <!-- 1. Login / Sign Up (Previous Portal Auth Card Look — Login Required) -->
-  <div id="authGateLogin" class="auth-gate-card" style="text-align:center;">
+  <!-- 0. Loading Session Spinner (prevents Login flash on reload) -->
+  <div id="authGateLoading" class="auth-gate-card" style="text-align:center; max-width:360px; display:none;">
+    <img src="logo.png" alt="CivilMate" width="48" height="48" style="border-radius:8px; margin-bottom:14px;">
+    <div style="width:36px;height:36px;border:3px solid #e8f0fe;border-top-color:#0b57d0;border-radius:50%;margin:0 auto 14px;animation:cmSpin 0.8s linear infinite;"></div>
+    <div style="font-family:'Google Sans',sans-serif;font-weight:600;font-size:15px;">Loading CivilMate Workspace...</div>
+    <div class="mu" style="font-size:12px;margin-top:4px;">Verifying secure session</div>
+  </div>
+  <style>@keyframes cmSpin{to{transform:rotate(360deg);}}</style>
+  <!-- 1. Login / Sign Up (Login Required) -->
+  <div id="authGateLogin" class="auth-gate-card" style="text-align:center; display:none;">
     <div style="display:flex; justify-content:center; margin-bottom:14px;">
-      <img src="logo.jpg" alt="CivilMate Logo" width="56" height="56" style="border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08); object-fit:contain;">
+      <img src="logo.png" alt="CivilMate Logo" width="58" height="58" style="border-radius:12px; box-shadow:0 4px 12px rgba(11,87,208,0.12); object-fit:contain; border:1px solid #e2e8f0;">
     </div>
-    <h2 style="font-family:'Google Sans',sans-serif; font-size:24px; font-weight:500; margin:0 0 6px; color:var(--text);">CivilMate Workspace</h2>
-    <p class="mu" style="font-size:13.5px; margin:0 0 20px;">Sign in to access your estimates, RCE, bills &amp; cloud tools</p>
+    <h2 style="font-family:'Google Sans',sans-serif; font-size:24px; font-weight:700; letter-spacing:-0.3px; margin:0 0 8px; color:var(--text);">CivilMate India</h2>
+    <p class="mu" style="font-size:13px; line-height:1.5; margin:0 0 20px; max-width:360px; margin-left:auto; margin-right:auto;">Sign in to access &amp; create Rough Cost Estimates based on Plinth Area Rates, Detailed Estimates, Bills &amp; Cloud Tools.</p>
 
-    <div class="auth-mode-tabs" id="gateAuthTabs">
-      <button type="button" class="on" data-gauth="login">Sign In</button>
-      <button type="button" data-gauth="signup">New User Register</button>
+    <div class="auth-mode-tabs" id="gateAuthTabs" role="tablist">
+      <button type="button" class="on" data-gauth="login"><span class="material-icons">login</span>Sign In</button>
+      <button type="button" data-gauth="signup"><span class="material-icons">person_add</span>New User Register</button>
     </div>
 
     <button type="button" id="btnGateGoogle" class="btn-google-auth">
@@ -292,38 +411,120 @@
 
     <div class="auth-divider"><span>or continue with email</span></div>
 
-    <div style="display:grid; gap:12px; text-align:left;">
-      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.4px;">Email Address<input type="email" id="gateEmail" placeholder="name@gmail.com" style="padding:10px 12px;"></label>
-      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.4px;">Password<input type="password" id="gatePass" placeholder="Password (min. 6 characters)" style="padding:10px 12px;"></label>
-      <button type="button" id="btnGateEmailSubmit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px; font-size:14px;">Sign In</button>
+    <form id="gateEmailForm" novalidate style="display:grid; gap:12px; text-align:left;">
+      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.45px; font-weight:600;">Email Address
+        <input type="email" id="gateEmail" autocomplete="email" placeholder="name@gmail.com" style="padding:10px 12px; border-radius:9px;">
+      </label>
+      <label class="fld" style="text-transform:uppercase; font-size:11px; letter-spacing:0.45px; font-weight:600;">Password
+        <div class="auth-pass-wrap">
+          <input type="password" id="gatePass" autocomplete="current-password" placeholder="Password (min. 6 characters)" style="padding:10px 12px; border-radius:9px;">
+          <button type="button" id="btnToggleGatePass" class="auth-pass-eye" title="Show / Hide password" tabindex="-1"><span class="material-icons" style="font-size:18px;">visibility_off</span></button>
+        </div>
+      </label>
+      <button type="submit" id="btnGateEmailSubmit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px 14px; font-size:14px; border-radius:9px; margin-top:2px;">Sign In</button>
+    </form>
+
+    <div id="gateAuthMsg" class="auth-alert" role="alert" aria-live="polite">
+      <span class="material-icons" id="gateAuthMsgIcon">error_outline</span>
+      <div style="flex:1; min-width:0;">
+        <div class="auth-alert-title" id="gateAuthMsgTitle"></div>
+        <div class="auth-alert-body" id="gateAuthMsgBody"></div>
+      </div>
     </div>
-    <div id="gateAuthMsg" class="mu" style="margin-top:10px; font-size:12px; color:var(--danger); display:none;"></div>
-    <div style="margin-top:18px; padding-top:14px; border-top:1px solid #eee; display:flex; justify-content:center; gap:14px; font-size:12.5px;">
-      <a href="index.html" style="color:var(--primary); text-decoration:none; font-weight:500;">← Back to Main Page</a>
+
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid #f1f5f9; display:flex; justify-content:center;">
+      <a href="index.html" class="auth-back-link"><span class="material-icons">arrow_back</span>Back to Main Page</a>
     </div>
   </div>
 
-  <!-- 2. New User Onboarding -->
-  <div id="authGateOnboarding" class="auth-gate-card" style="max-width:560px; display:none;">
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
-      <span class="material-icons" style="font-size:28px;color:var(--primary);">waving_hand</span>
-      <div><h3 style="margin:0; font-size:17px;">Welcome to CivilMate!</h3><div class="mu" style="font-size:12px;">Complete your profile to personalize your estimates &amp; office defaults.</div></div>
+  <!-- 2. New User Onboarding (2-Step Smooth Animated Flow -> Dashboard) -->
+  <div id="authGateOnboarding" class="auth-gate-card ob-card" style="display:none;">
+    <div class="ob-stepper">
+      <span class="ob-step-pill active" id="obPill1"><span class="material-icons" style="font-size:14px;">badge</span>1. Profile</span>
+      <div class="ob-step-line"><div class="ob-step-line-fill" id="obStepFill"></div></div>
+      <span class="ob-step-pill" id="obPill2"><span class="material-icons" style="font-size:14px;">rocket_launch</span>2. Workspace Ready</span>
     </div>
-    <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
-      <label class="fld">First Name *<input id="obFirstName" placeholder="e.g. Lakshay"></label>
-      <label class="fld">Last Name<input id="obLastName" placeholder="e.g. Sharma"></label>
-      <label class="fld">Phone No. *<input id="obPhone" placeholder="+91 98..."></label>
-      <label class="fld">Organisation Type<select id="obOrgType"><option value="Government">Government</option><option value="PSU">PSU</option><option value="Private">Private</option><option value="Consultant">Consultant</option><option value="Student">Student</option><option value="Other">Other</option></select></label>
-      <label class="fld">Department / Organisation<input id="obDept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
-      <label class="fld">Designation / Job Title<input id="obDesig" placeholder="e.g. Junior Engineer"></label>
-      <label class="fld" style="grid-column:span 2;">Office Location<input id="obOffice" placeholder="e.g. Karnal Division"></label>
-    </div>
-    <label class="ck" style="margin-top:12px; width:100%; background:var(--primary-soft); border-color:var(--primary-border);">
-      <input type="checkbox" id="obReqSheets" checked>
-      <span><strong>Request access to CivilMate Google Sheets™ Add-On</strong> (Join approval waitlist)</span>
-    </label>
-    <div class="bar" style="justify-content:flex-end; margin-top:14px;">
-      <button type="button" id="btnObSave" class="btn btn-primary">Save &amp; Open Dashboard <span class="material-icons" style="font-size:16px;">arrow_forward</span></button>
+
+    <!-- Step 1: Quick Profile & Office Defaults -->
+    <form id="obStep1" novalidate>
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+        <img src="logo.png" alt="CivilMate" width="42" height="42" style="border-radius:10px; border:1px solid #e2e8f0; object-fit:contain;">
+        <div>
+          <h3 style="margin:0; font-family:'Google Sans',sans-serif; font-size:18px; color:var(--text);">Welcome to CivilMate India!</h3>
+          <div class="mu" style="font-size:12.5px; margin-top:2px;">Quick 15-second setup to personalize your estimates, bills &amp; office headers.</div>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">First Name *<input id="obFirstName" placeholder="e.g. Lakshay" autocomplete="given-name"></label>
+        <label class="fld">Last Name<input id="obLastName" placeholder="e.g. Sharma" autocomplete="family-name"></label>
+        <label class="fld">Phone No. *<input id="obPhone" placeholder="+91 98..." autocomplete="tel"></label>
+        <label class="fld">Organisation Type<select id="obOrgType"><option value="Government">Government</option><option value="PSU">PSU</option><option value="Private">Private</option><option value="Consultant">Consultant</option><option value="Student">Student</option><option value="Other">Other</option></select></label>
+        <label class="fld">Department / Organisation<input id="obDept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
+        <label class="fld">Designation / Job Title<input id="obDesig" placeholder="e.g. Junior Engineer"></label>
+        <label class="fld" style="grid-column:span 2;">Office / Division Location<input id="obOffice" placeholder="e.g. Karnal Division"></label>
+      </div>
+
+      <label class="ck" style="margin-top:12px; width:100%; background:#f0f7ff; border-color:var(--primary-border); padding:10px 12px; border-radius:9px;">
+        <input type="checkbox" id="obReqSheets" checked>
+        <span style="font-size:12.5px;"><strong>Request CivilMate Google Sheets™ Add-On</strong> <span class="mu">(Priority approval waitlist)</span></span>
+      </label>
+
+      <div id="obStep1Err" class="auth-alert is-error" style="margin-top:10px;">
+        <span class="material-icons">error_outline</span>
+        <div class="auth-alert-body" id="obStep1ErrBody"></div>
+      </div>
+
+      <div class="bar" style="justify-content:flex-end; margin-top:16px;">
+        <button type="submit" id="btnObSave" class="btn btn-primary" style="padding:10px 18px; border-radius:9px; font-size:13.5px;">Continue <span class="material-icons" style="font-size:17px;">arrow_forward</span></button>
+      </div>
+    </form>
+
+    <!-- Step 2: Animated Proud Welcome & Workspace Preview -->
+    <div id="obStep2" style="display:none; text-align:center;">
+      <div class="ob-hero-badge">
+        <span class="material-icons" style="font-size:30px;">verified</span>
+      </div>
+      <div style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:99px; background:var(--success-bg); color:var(--success); font-size:11px; font-weight:700; letter-spacing:0.3px; margin-bottom:8px;">
+        <span class="material-icons" style="font-size:14px;">check_circle</span> WORKSPACE ACTIVATED
+      </div>
+      <h3 id="obWelcomeName" style="margin:0 0 6px; font-family:'Google Sans',sans-serif; font-size:21px; color:var(--text);">Welcome aboard!</h3>
+      <div id="obWelcomeMeta" class="mu" style="font-size:12.5px;">Your Haryana Estimation &amp; Billing Workspace is personalized and ready.</div>
+
+      <div class="ob-preview-grid">
+        <div class="ob-preview-tile">
+          <div class="ob-tile-ic" style="background:#e8f0fe; color:#0b57d0;"><span class="material-icons">domain</span></div>
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:var(--text);">Rough Cost (RCE)</div>
+            <div class="mu" style="font-size:11.5px; margin-top:2px;">Plinth Area Rates, E.I. &amp; P.H. checklists ready to build.</div>
+          </div>
+        </div>
+        <div class="ob-preview-tile">
+          <div class="ob-tile-ic" style="background:#e6f4ea; color:#137333;"><span class="material-icons">calculate</span></div>
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:var(--text);">Detailed Estimates</div>
+            <div class="mu" style="font-size:11.5px; margin-top:2px;">HSR 2021 items, live amendments &amp; smart measurement sheets.</div>
+          </div>
+        </div>
+        <div class="ob-preview-tile">
+          <div class="ob-tile-ic" style="background:#fef7e0; color:#b06000;"><span class="material-icons">receipt_long</span></div>
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:var(--text);">Running &amp; Final Bills</div>
+            <div class="mu" style="font-size:11.5px; margin-top:2px;">Multi-R.A. bill history with automatic Prev Qty carry-forward.</div>
+          </div>
+        </div>
+        <div class="ob-preview-tile">
+          <div class="ob-tile-ic" style="background:#f3e8ff; color:#7e22ce;"><span class="material-icons">cloud_done</span></div>
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:var(--text);">HEWP &amp; Cloud Sync</div>
+            <div class="mu" style="font-size:11.5px; margin-top:2px;">One-click HEWP JSON export &amp; synced project folders.</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btnObEnterWorkspace" class="btn btn-primary ob-btn-launch">
+        Enter My Dashboard <span class="material-icons" style="font-size:18px;">arrow_forward</span>
+      </button>
     </div>
   </div>
 
@@ -343,13 +544,18 @@
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand">
-      <img src="logo.jpg" alt="CivilMate">
-      <div class="brand-text"><div class="brand-title">CivilMate</div><div class="brand-sub">Unified Estimation Portal</div></div>
+      <img src="logo.png" alt="CivilMate India">
+      <div class="brand-text"><div class="brand-title">CivilMate India</div><div class="brand-sub">Estimation Workspace</div></div>
     </div>
     <nav class="nav-list">
       <div class="nav-group-lbl">Core Estimation</div>
       <button class="nav-item active" data-view="projects"><span class="material-icons">dashboard</span><span class="nav-label">Dashboard &amp; Projects</span></button>
-      <button class="nav-item" data-view="project"><span class="material-icons">account_tree</span><span class="nav-label">Project Workspace</span></button>
+      <button class="nav-item expanded" id="navProjWorkspaceBtn" data-view="project"><span class="material-icons">account_tree</span><span class="nav-label">Project Workspace</span><span class="material-icons nav-caret">expand_more</span></button>
+      <div class="nav-sub-list open" id="navProjSubList">
+        <button class="nav-sub-item" data-view="rce"><span class="material-icons">domain</span><span>Rough Cost (PAR)</span></button>
+        <button class="nav-sub-item" data-view="estimate"><span class="material-icons">calculate</span><span>Detailed Estimate</span></button>
+        <button class="nav-sub-item" data-view="bill"><span class="material-icons">receipt_long</span><span>Running / Final Bills</span></button>
+      </div>
       <div class="nav-group-lbl">Cloud &amp; HEWP</div>
       <button class="nav-item" data-view="extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
       <button class="nav-item" data-view="pdf-tools"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
@@ -409,19 +615,71 @@
           <button type="button" data-stage="bill"><span class="material-icons" style="font-size:14px;vertical-align:middle;margin-right:3px;">receipt_long</span>3. Running / Final Bill</button>
         </div>
       </div>
-      <!-- VIEW 1: PROJECT FOLDERS -->
+      <!-- VIEW 1: DASHBOARD & PROJECTS -->
       <section class="view active" id="view-projects">
-        <div class="card">
-          <h2><span>Create Project Folder</span><span class="mu" style="font-weight:400; text-transform:none;">Common project details auto-sync to RCE, Detailed Estimate &amp; Bills</span></h2>
-          <div class="bar">
-            <button class="btn btn-primary" id="btnNewProjectModal"><span class="material-icons" style="font-size:16px;">create_new_folder</span> New Project Folder</button>
-            <label class="btn btn-ghost" style="cursor:pointer;">
-              <span class="material-icons" style="font-size:16px;">upload_file</span> Import Project Backup
-              <input type="file" id="importBackupInput" accept=".civilmate,.json" style="display:none;">
-            </label>
+        <div class="dash-wrap">
+          <!-- 1. Calm Borderless Header -->
+          <div class="dash-header">
+            <div>
+              <h2 class="dash-greet" id="dashGreetTitle">Welcome to CivilMate India</h2>
+              <div class="dash-sub" id="dashGreetSub">Haryana Estimation &amp; Billing Workspace</div>
+            </div>
+            <div class="bar" style="gap:8px;">
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer; padding:8px 12px;">
+                <span class="material-icons" style="font-size:16px;">upload_file</span> Import
+                <input type="file" id="importBackupInput" accept=".civilmate,.json" style="display:none;">
+              </label>
+              <button type="button" class="btn btn-primary" id="btnNewProjectModal" style="padding:8px 15px;"><span class="material-icons" style="font-size:17px;">add</span> New Project</button>
+            </div>
+          </div>
+
+          <!-- 2. Compact 2-Column Focus Strip: Continue Working + Unified Summary -->
+          <div class="dash-top-row" id="dashTopRow">
+            <div id="dashResumeCard" class="dash-resume" style="display:none;"></div>
+            <div class="dash-summary-strip" id="dashKpiGrid">
+              <div class="dash-stat"><div class="dash-stat-lbl">Projects</div><div class="dash-stat-val" id="dashKpiCount">0</div></div>
+              <div class="dash-stat"><div class="dash-stat-lbl">RCE Total</div><div class="dash-stat-val" id="dashKpiRce">₹0</div></div>
+              <div class="dash-stat"><div class="dash-stat-lbl">Estimates</div><div class="dash-stat-val" id="dashKpiEst">₹0</div></div>
+              <div class="dash-stat"><div class="dash-stat-lbl">Billed</div><div class="dash-stat-val" id="dashKpiBill">₹0</div></div>
+            </div>
+          </div>
+
+          <!-- 3. Projects Workspace (Primary Focus) -->
+          <div class="dash-projects-card">
+            <div class="proj-toolbar">
+              <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:240px;">
+                <strong style="font-family:'Google Sans',sans-serif; font-size:15px; color:#0f172a; white-space:nowrap;">Projects <span class="mu" style="font-weight:500;">(<span id="projCount">0</span>)</span></strong>
+                <div class="proj-search-box">
+                  <span class="material-icons">search</span>
+                  <input type="search" id="projSearchInput" placeholder="Search work, dept, district...">
+                </div>
+              </div>
+              <div class="bar" style="gap:8px; flex-wrap:wrap;">
+                <select id="projSortSel" style="width:auto; min-width:132px; border-radius:8px; font-size:12px; padding:6px 9px; border-color:#e2e8f0; background:#f8fafc;">
+                  <option value="recent">Recent First</option>
+                  <option value="name">Name (A–Z)</option>
+                  <option value="value">Highest Value</option>
+                </select>
+                <div class="seg-toggle" id="projViewToggle" title="Switch between Tiles and Table view">
+                  <button type="button" class="on" data-pview="tiles" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">grid_view</span> Tiles</button>
+                  <button type="button" data-pview="table" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">table_rows</span> Table</button>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnCloudSyncProj" title="Sync your projects to Cloud" style="padding:6px 10px;"><span class="material-icons" style="font-size:15px; color:var(--primary);">cloud_sync</span> Sync</button>
+              </div>
+            </div>
+            <div id="projectList"></div>
+          </div>
+
+          <!-- 4. Quiet Secondary Tools Bar -->
+          <div class="dash-tools-bar">
+            <span class="mu" style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">Quick Libraries &amp; Tools</span>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="dash-tool-pill" id="btnDashCreateNs"><span class="material-icons">add_box</span> Create NS Item</button>
+              <button type="button" class="dash-tool-pill" id="btnDashRateLib"><span class="material-icons">library_books</span> Rate Libraries</button>
+              <button type="button" class="dash-tool-pill" id="btnDashMarketplace"><span class="material-icons">storefront</span> Marketplace</button>
+            </div>
           </div>
         </div>
-        <div class="card"><h2><span>My Project Folders (<span id="projCount">0</span>)</span><button type="button" class="btn btn-soft btn-sm" id="btnCloudSyncProj"><span class="material-icons" style="font-size:15px;">cloud_sync</span> Sync Cloud</button></h2><div id="projectList"></div></div>
       </section>
 
       <!-- VIEW 2: INTEGRATED ROUGH COST ESTIMATE (RCE) -->
@@ -774,27 +1032,70 @@
         <div class="card"><h2><span>My Submitted Requests</span></h2><div id="fbUserList" style="overflow-x:auto;"></div></div>
       </section>
 
-      <!-- VIEW 13: ADMIN CONSOLE (TWO-LEVEL ACCESS CONTROL) -->
+      <!-- VIEW 13: ADMIN CONSOLE (TWO-LEVEL ACCESS CONTROL + DOCS + FEEDBACK) -->
       <section class="view" id="view-admin">
+        <div id="admStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:14px;"></div>
         <div class="card">
           <h2>
-            <span>Admin Console — Two-Level Access Control</span>
-            <div class="bar">
-              <button type="button" class="btn btn-soft btn-sm" id="btnAdmBulkApprove"><span class="material-icons" style="font-size:15px;">done_all</span> Bulk Approve Waitlist</button>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">admin_panel_settings</span> Admin Console</span>
+            <div class="bar" style="gap:6px;">
+              <div class="seg-toggle" id="admTabBar">
+                <button type="button" class="on" data-atab="users">Users &amp; Access</button>
+                <button type="button" data-atab="docs">PWD Documents</button>
+                <button type="button" data-atab="feedback">Feedback Tracker</button>
+              </div>
               <button type="button" class="btn btn-soft btn-sm" id="btnAdmRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
             </div>
           </h2>
-          <div id="admStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px;"></div>
-          <div class="seg-toggle" id="admTabBar" style="margin-bottom:12px;">
-            <button type="button" class="on" data-atab="users">Users &amp; Access</button>
-            <button type="button" data-atab="feedback">Feedback Tracker</button>
+          <div id="adm-pane-users">
+            <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+              <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                <input id="admUserSearch" placeholder="Search name, email or dept..." style="width:220px;">
+                <select id="admUserFilter" style="width:auto; min-width:140px;">
+                  <option value="all">All Users</option>
+                  <option value="waitlisted">Waitlisted</option>
+                  <option value="approved">Approved</option>
+                  <option value="opted_out">Opted Out / Revoked</option>
+                  <option value="blocked">Blocked</option>
+                </select>
+              </div>
+              <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnAdmCopyWhitelist"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy Whitelist</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnAdmBulkApproveSel"><span class="material-icons" style="font-size:14px;">check_box</span> Approve Selected</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnAdmBulkApprove"><span class="material-icons" style="font-size:14px;">done_all</span> Approve All Waitlist</button>
+              </div>
+            </div>
+            <div id="admUsersTableWrap" style="overflow-x:auto;"></div>
           </div>
-          <div id="adm-pane-users" style="overflow-x:auto;"></div>
+          <div id="adm-pane-docs" style="display:none;">
+            <div class="bar" style="justify-content:space-between; margin-bottom:10px;">
+              <span class="mu">Manage official Haryana PWD circulars, HSR schedules, and templates in <code>civilmate_documents</code>.</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAdmAddDoc"><span class="material-icons" style="font-size:15px;">add</span> Add Document</button>
+            </div>
+            <div id="admDocsTableWrap" style="overflow-x:auto;"></div>
+          </div>
           <div id="adm-pane-feedback" style="display:none; overflow-x:auto;"></div>
         </div>
       </section>
     </div>
   </main>
+</div>
+
+<!-- MODAL: ADMIN ADD / EDIT PWD DOCUMENT -->
+<div class="modal-bg" id="admDocModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-hdr"><h3><span class="material-icons">description</span> <span id="admDocTitleHdr">Add PWD Document</span></h3><button class="btn btn-ghost btn-sm" data-close="admDocModal">Close</button></div>
+    <div style="display:grid; gap:10px;">
+      <label class="fld">Document Title *<input id="admDocTitle" placeholder="e.g. Haryana PWD HSR 2021 Schedule"></label>
+      <label class="fld">Category<input id="admDocCat" placeholder="e.g. HSR 2021, Circular, PAR, Format"></label>
+      <label class="fld">File / Drive URL *<input id="admDocUrl" placeholder="https://..."></label>
+      <label class="fld">Description (opt.)<textarea id="admDocDesc" rows="2"></textarea></label>
+      <div class="bar" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost btn-sm" data-close="admDocModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnAdmDocSave">Save Document</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- MODAL: ADMIN BLOCK ALL ACCESS -->
@@ -999,6 +1300,83 @@
       </div>
       <div class="bar" style="justify-content:flex-end;">
         <button type="button" class="btn btn-primary btn-sm" id="btnAddNsItem"><span class="material-icons" style="font-size:15px;">save</span> Save &amp; Add NS</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CUSTOM RATE LIBRARY BUILDER -->
+<div class="modal-bg" id="rateLibModal">
+  <div class="modal" style="max-width:860px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">library_books</span> Custom Rate Libraries</h3>
+      <div class="bar" style="gap:6px;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnRlNewLib"><span class="material-icons" style="font-size:15px;">add</span> New Library</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="rateLibModal">Close</button>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:220px 1fr; gap:14px; align-items:start;">
+      <div style="border-right:1px solid var(--border); padding-right:10px;">
+        <div class="mu" style="font-size:11px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">My Libraries</div>
+        <div id="rlLibList" style="display:grid; gap:6px;"></div>
+      </div>
+      <div id="rlEditorWrap">
+        <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+          <input id="rlActiveName" placeholder="Library Name (e.g. Karnal Division Rates 2026)" style="flex:1; font-weight:600;">
+          <div class="bar" style="gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btnRlExportJson" title="Export Library JSON"><span class="material-icons" style="font-size:15px;">download</span> Export</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnRlSaveToNs" title="Import all items into your NS Library"><span class="material-icons" style="font-size:15px;">playlist_add_check</span> Sync to NS</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnRlDeleteLib" title="Delete Library"><span class="material-icons" style="font-size:15px;">delete_outline</span></button>
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns:110px 1fr 76px 96px auto; gap:6px; align-items:end; margin-bottom:10px;">
+          <label class="fld">Code<input id="rlItemCode" placeholder="RL-01"></label>
+          <label class="fld">Item Description<input id="rlItemDesc" placeholder="Description of item..."></label>
+          <label class="fld">Unit<input id="rlItemUnit" value="Cum"></label>
+          <label class="fld">Rate (₹)<input type="number" step="0.01" id="rlItemRate" placeholder="0"></label>
+          <button type="button" class="btn btn-primary btn-sm" id="btnRlAddItem" style="height:33px;"><span class="material-icons" style="font-size:16px;">add</span> Add</button>
+        </div>
+        <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+          <table class="std"><thead><tr><th style="width:90px;">Code</th><th>Description</th><th style="width:64px;">Unit</th><th class="r" style="width:90px;">Rate (₹)</th><th style="width:36px;"></th></tr></thead><tbody id="rlItemsBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: MARKETPLACE (PUBLISH OR IMPORT PACKS) -->
+<div class="modal-bg" id="marketplaceModal">
+  <div class="modal" style="max-width:860px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">storefront</span> CivilMate Rate &amp; NS Marketplace</h3>
+      <div class="bar" style="gap:8px;">
+        <div class="seg-toggle" id="mpTabToggle">
+          <button type="button" class="on" data-mptab="import">Import Packs</button>
+          <button type="button" data-mptab="publish">Publish Pack</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="marketplaceModal">Close</button>
+      </div>
+    </div>
+    <div id="mpPaneImport">
+      <div class="bar" style="justify-content:space-between; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
+        <input id="mpSearch" placeholder="Search marketplace rate packs..." style="flex:1; min-width:220px;">
+        <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+          <span class="material-icons" style="font-size:15px;">upload_file</span> Import .JSON Pack
+          <input type="file" id="mpImportFile" accept=".json,.cmlib" style="display:none;">
+        </label>
+      </div>
+      <div id="mpPackList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:10px; max-height:56vh; overflow-y:auto;"></div>
+    </div>
+    <div id="mpPanePublish" style="display:none;">
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+        <label class="fld">Select Your Rate Library to Publish<select id="mpPubSource"></select></label>
+        <label class="fld">Category / Discipline<select id="mpPubCat"><option>Civil Works</option><option>Building &amp; Finishing</option><option>Public Health (P.H.)</option><option>Electrical (E.I.)</option><option>Roads &amp; Bridges</option></select></label>
+        <label class="fld" style="grid-column:span 2;">Pack Title<input id="mpPubTitle" placeholder="e.g. Haryana PWD Common Market NS Rates 2026"></label>
+        <label class="fld" style="grid-column:span 2;">Short Summary / Notes<textarea id="mpPubDesc" rows="2" placeholder="Describe what items and rates are included..."></textarea></label>
+      </div>
+      <div class="bar" style="justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnMpDownloadPack"><span class="material-icons" style="font-size:15px;">download</span> Download Shareable .JSON</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnMpPublishCloud"><span class="material-icons" style="font-size:15px;">publish</span> Publish to Marketplace</button>
       </div>
     </div>
   </div>
@@ -1496,7 +1874,8 @@ const SAMPLE_HSR=[
  {item_no:'10.2.1',source:'HSR 2021',description:'RCC work 1:1.5:3 (M-20) in beams, slabs, columns',unit:'Cum',rate:7240}
 ];
 
-let PREFS={dept:'Haryana PWD (B&R)',circle:'',division:'',subdiv:'',office:'',area:'rural',rceGst:5.35,psz:'A4',sig1d:'Junior Engineer (Civil)',sig2d:'Sub-Divisional Engineer',sig3d:'Executive Engineer',deUnit:'metric',deCont:1,deDept:1,deGst:18,billTend:0,billSd:5,billIt:2,billLc:1,billTds:2,billCoop:1};
+const DEFAULT_PREFS={dept:'Haryana PWD (B&R)',circle:'',division:'',subdiv:'',office:'',area:'rural',rceGst:5.35,psz:'A4',sig1d:'Junior Engineer (Civil)',sig2d:'Sub-Divisional Engineer',sig3d:'Executive Engineer',deUnit:'metric',deCont:1,deDept:1,deGst:18,billTend:0,billSd:5,billIt:2,billLc:1,billTds:2,billCoop:1};
+let PREFS={...DEFAULT_PREFS};
 try{const savedDef=JSON.parse(localStorage.getItem('cm_de_default_charges')||'null');if(savedDef){PREFS.defHsrCharges=savedDef.hsr;PREFS.defNsCharges=savedDef.ns;}}catch(_){}
 const defDeHsrCharges=()=>PREFS.defHsrCharges?JSON.parse(JSON.stringify(PREFS.defHsrCharges)):[
  {id:'dc1',on:true,name:'Contingency Charges',op:'+',mode:'pct',pct:PREFS.deCont,autoRunning:false,expr:'A1'},
@@ -1514,11 +1893,26 @@ const defBillState=(withSample=false)=>({
  items:withSample?[{id:'bi_1',code:'4.14.1',isNs:false,desc:'Earth work in excavation in foundation trenches',unit:'Cum',dnitQty:49.68,prevQty:20,rate:83,meas:[{desc:'Part excavation',no:1,l:15,b:0.9,h:1.2}]}]:[]
 });
 
+// Strict Per-User State Isolation (never share PROJECTS across accounts on the same browser)
+let LOADED_USER_ID=null;
 let PROJECTS=[];
-try{const savedP=JSON.parse(localStorage.getItem('cm_projects_v1')||'null');if(Array.isArray(savedP))PROJECTS=savedP.filter(x=>x&&x.id!=='proj_demo_1');}catch(_){}
-let ACTIVE_ID=localStorage.getItem('cm_active_proj')||'';
+let ACTIVE_ID='';
 let ACTIVE_VIEW=localStorage.getItem('cm_active_view')||'projects';
+let LAST_OPENED=null;
+let PROJ_VIEW_MODE=localStorage.getItem('cm_proj_view_mode')||'tiles';
+let PROJ_SEARCH_Q='';
+let PROJ_SORT_MODE='recent';
+const uKey=(base,uid)=>`${base}_${uid||'anon'}`;
 const curProj=()=>PROJECTS.find(p=>p.id===ACTIVE_ID)||PROJECTS[0]||null;
+function resetUserWorkspaceState(){
+ LOADED_USER_ID=null;
+ PROJECTS=[];
+ ACTIVE_ID='';
+ LAST_OPENED=null;
+ PREFS={...DEFAULT_PREFS};
+ // Clear any legacy unscoped keys so they can never leak to another account
+ ['cm_projects_v1','cm_projects_ts','cm_prefs','cm_active_proj'].forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
+}
 
 // Navigation & Scroll-Shrink KPI
 let LAST_PROJ_STAGE=localStorage.getItem('cm_proj_stage')||'rce';
@@ -1532,14 +1926,22 @@ function switchView(v){
  }
  if(!document.getElementById('view-'+v)) v='projects';
  ACTIVE_VIEW=v; localStorage.setItem('cm_active_view',v);
- if(v==='rce'||v==='estimate'||v==='bill'){LAST_PROJ_STAGE=v;localStorage.setItem('cm_proj_stage',v);}
+ if(v==='rce'||v==='estimate'||v==='bill'){
+  LAST_PROJ_STAGE=v;localStorage.setItem('cm_proj_stage',v);
+  const cp=curProj();
+  if(cp){
+   LAST_OPENED={id:cp.id,stage:v,ts:Date.now()};
+   if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_last_opened',sbSession.user.id),JSON.stringify(LAST_OPENED));}catch(_){}
+  }
+ }
  const isProjStage=(v==='rce'||v==='estimate'||v==='bill');
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',isProjStage?b.dataset.view==='project':b.dataset.view===v));
+ document.querySelectorAll('.nav-sub-item').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
  if($('projStageTabs')) $('projStageTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.stage===v));
  const titles={
   projects:['dashboard','Dashboard & Projects'],
-  rce:['account_tree','Project Workspace — Rough Cost (RCE)'],
+  rce:['account_tree','Project Workspace — Rough Cost (PAR)'],
   estimate:['account_tree','Project Workspace — Detailed Estimate'],
   bill:['account_tree','Project Workspace — Running / Final Bill'],
   extractor:['document_scanner','PDF BoQ Extractor'],
@@ -1571,42 +1973,327 @@ $('workspaceScroll').addEventListener('scroll',()=>{
  const sc=$('workspaceScroll').scrollTop>24;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.toggle('scrolled',sc));
 });
-document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+document.querySelectorAll('.nav-item, .nav-sub-item').forEach(b=>b.onclick=e=>{
+ if(b.id==='navProjWorkspaceBtn'){
+  const sub=$('navProjSubList');
+  if(e.target.closest('.nav-caret')){
+   const isOpen=sub.classList.toggle('open');
+   b.classList.toggle('expanded',isOpen);
+   return;
+  }
+  if(sub&&!sub.classList.contains('open')){sub.classList.add('open');b.classList.add('expanded');}
+ }
+ switchView(b.dataset.view);
+});
 $('activeProjBadge').onclick=()=>switchView('projects');
 
-// Project Folders
+// Compact Currency Helper for Dashboard
+const fmtCompactRs=n=>{
+ const v=+n||0;
+ if(v>=1e7) return `₹${(v/1e7).toFixed(2)} Cr`;
+ if(v>=1e5) return `₹${(v/1e5).toFixed(2)} L`;
+ return `₹${f2(v)}`;
+};
+function openProjectStage(id,stage){
+ ACTIVE_ID=id;
+ if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_active_proj',sbSession.user.id),id);}catch(_){}
+ switchView(stage||'project');
+}
+window.openProjectStage=openProjectStage;
+
+// Dashboard & Project Folders
 function renderProjects(){
  $('projCount').textContent=PROJECTS.length;
  const cp=curProj();
  $('sideProjName').textContent=cp?cp.meta.work:'None selected';
  if(cp){
-  localStorage.setItem('cm_active_proj',cp.id);
+  if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_active_proj',sbSession.user.id),cp.id);}catch(_){}
   $('activeProjBadge').textContent=`${cp.meta.work} • ${fmtDMY(cp.meta.date)}`;
  }
  $('projSubBar').style.display=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill')&&cp?'flex':'none';
- $('projectList').innerHTML=PROJECTS.length?PROJECTS.map(p=>{
-  const est=calcEst(p), rceAmt=calcRce(p).grand, billAmt=calcBill(p).net;
-  const estCompact=est.grand>=1e7?`₹${(est.grand/1e7).toFixed(2)} Cr`:(est.grand>=1e5?`₹${(est.grand/1e5).toFixed(2)} L`:`₹${f2(est.grand)}`);
-  return `<div class="folder-card ${p.id===ACTIVE_ID?'active-folder':''}" style="${p.id===ACTIVE_ID?'border-left:4px solid var(--primary);':''}">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
-   <div style="min-width:0; flex:1;">
-    <div style="font-size:15.5px; font-weight:700; color:var(--text); cursor:pointer; line-height:1.3;" onclick="ACTIVE_ID='${p.id}';switchView('project');">${esc(p.meta.work)}</div>
-    <div class="mu" style="margin-top:4px; font-size:12px;">${esc([p.meta.dept,p.meta.district,p.meta.area==='urban'?'Urban':'Rural',fmtDMY(p.meta.date)].filter(Boolean).join(' • '))}</div>
+
+ // 1. Greeting Banner
+ const hr=new Date().getHours();
+ const greet=hr<12?'Good morning':(hr<17?'Good afternoon':'Good evening');
+ const uMeta=sbSession?.user?.user_metadata||{};
+ const firstName=PREFS.firstName||(uMeta.full_name||uMeta.name||'').split(' ')[0]||(sbSession?.user?.email||'').split('@')[0]||'Engineer';
+ if($('dashGreetTitle')) $('dashGreetTitle').textContent=`${greet}, ${firstName}!`;
+ const todayStr=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
+ const subParts=[PREFS.designation,PREFS.dept,PREFS.office,todayStr].filter(Boolean);
+ if($('dashGreetSub')) $('dashGreetSub').textContent=subParts.join(' • ');
+
+ // 2. Compute totals for Summary KPIs + per-project metrics
+ let sumRce=0, sumEst=0, sumBill=0;
+ const enriched=PROJECTS.map((p,idx)=>{
+  const rceAmt=calcRce(p).grand||0, estAmt=calcEst(p).grand||0, billAmt=calcBill(p).net||0;
+  sumRce+=rceAmt; sumEst+=estAmt; sumBill+=billAmt;
+  return {p,idx,rceAmt,estAmt,billAmt};
+ });
+ if($('dashKpiCount')) $('dashKpiCount').textContent=PROJECTS.length;
+ if($('dashKpiRce')) $('dashKpiRce').textContent=fmtCompactRs(sumRce);
+ if($('dashKpiEst')) $('dashKpiEst').textContent=fmtCompactRs(sumEst);
+ if($('dashKpiBill')) $('dashKpiBill').textContent=fmtCompactRs(sumBill);
+
+ // 3. Pick Up Where You Left Off Card
+ const resEl=$('dashResumeCard'), topRow=$('dashTopRow');
+ if(resEl){
+  const targetP=(LAST_OPENED&&PROJECTS.find(x=>x.id===LAST_OPENED.id))||cp;
+  if(targetP){
+   const stg=(LAST_OPENED&&LAST_OPENED.id===targetP.id&&LAST_OPENED.stage)||LAST_PROJ_STAGE||'estimate';
+   const stgLbl=stg==='rce'?'Rough Cost (PAR)':(stg==='bill'?'Running / Final Bill':'Detailed Estimate');
+   resEl.style.display='flex';
+   if(topRow) topRow.style.gridTemplateColumns='';
+   resEl.innerHTML=`<div style="min-width:0; flex:1;">
+    <div style="display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:var(--primary); margin-bottom:3px;"><span class="material-icons" style="font-size:13px;">history</span> Continue working</div>
+    <div style="font-size:14px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${esc(targetP.meta.work)}">${esc(targetP.meta.work)}</div>
+    <div class="mu" style="font-size:11.5px; margin-top:2px;">Last stage: ${stgLbl}</div>
    </div>
-   <div class="bar" style="gap:6px;">
-    <button class="btn btn-ghost btn-sm" onclick="openProjModal('${p.id}')" title="Edit Project Details"><span class="material-icons" style="font-size:14px;">edit</span> Edit</button>
-    <button class="btn btn-ghost btn-sm" onclick="backupProject('${p.id}')" title="Download Backup"><span class="material-icons" style="font-size:14px;">download</span> Backup</button>
-    <button class="btn btn-danger btn-sm" onclick="if(confirm('Delete folder?')){deleteProjectFromCloud('${p.id}');PROJECTS=PROJECTS.filter(x=>x.id!=='${p.id}');ACTIVE_ID=PROJECTS[0]?.id||'';renderAll();}" title="Delete Project"><span class="material-icons" style="font-size:14px;">delete_outline</span></button>
+   <button type="button" class="btn btn-soft btn-sm" style="flex-shrink:0;" onclick="openProjectStage('${targetP.id}','${stg}')">Resume <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>`;
+  } else {
+   resEl.style.display='none';
+   if(topRow) topRow.style.gridTemplateColumns='1fr';
+  }
+ }
+
+ // 4. Filter & Sort Projects
+ const q=(PROJ_SEARCH_Q||'').trim().toLowerCase();
+ let list=enriched.filter(({p})=>{
+  if(!q) return true;
+  const hay=[p.meta.work,p.meta.dept,p.meta.district,p.meta.loc,p.meta.tehsil,p.meta.area,fmtDMY(p.meta.date)].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+ });
+ if(PROJ_SORT_MODE==='name') list.sort((a,b)=>(a.p.meta.work||'').localeCompare(b.p.meta.work||''));
+ else if(PROJ_SORT_MODE==='value') list.sort((a,b)=>(b.estAmt+b.rceAmt)-(a.estAmt+a.rceAmt));
+
+ // Sync view toggle button active states
+ if($('projViewToggle')) $('projViewToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pview===PROJ_VIEW_MODE));
+
+ if(!PROJECTS.length){
+  $('projectList').innerHTML=`<div style="text-align:center;padding:38px 20px;color:var(--subtext);"><span class="material-icons" style="font-size:44px;color:var(--primary);display:block;margin-bottom:8px;">create_new_folder</span><div style="font-weight:700;color:var(--text);font-size:15px;margin-bottom:4px;">No Project Folders Yet</div><div class="mu" style="margin-bottom:14px;">Create your first project folder to prepare Rough Cost Estimates (PAR), Detailed Estimates, and Running/Final Bills.</div><button type="button" class="btn btn-primary btn-sm" onclick="$('btnNewProjectModal').click()"><span class="material-icons" style="font-size:15px;">add</span> New Project Folder</button></div>`;
+  return;
+ }
+ if(!list.length){
+  $('projectList').innerHTML=`<div style="text-align:center;padding:28px 16px;color:var(--subtext);"><span class="material-icons" style="font-size:32px;color:#94a3b8;display:block;margin-bottom:6px;">search_off</span><div style="font-weight:600;color:var(--text);">No matching projects found</div><div class="mu" style="margin-top:3px;">Try a different search keyword or clear the search filter.</div></div>`;
+  return;
+ }
+
+ if(PROJ_VIEW_MODE==='table'){
+  $('projectList').innerHTML=`<div style="overflow-x:auto;"><table class="std">
+   <thead><tr><th>Name of Work</th><th style="width:120px;">Area / Date</th><th class="r" style="width:120px;">RCE (PAR)</th><th class="r" style="width:130px;">Estimate</th><th class="r" style="width:120px;">Bill</th><th class="r" style="width:105px;"></th></tr></thead>
+   <tbody>${list.map(({p,rceAmt,estAmt,billAmt})=>`<tr style="${p.id===ACTIVE_ID?'background:#f8fbff;':''}">
+    <td>
+     <div style="font-weight:600; color:#0f172a; cursor:pointer; line-height:1.35;" onclick="openProjectStage('${p.id}','project')">${esc(p.meta.work)}</div>
+     <div class="mu" style="font-size:11.5px; margin-top:2px;">${esc([p.meta.dept,p.meta.district,p.meta.loc].filter(Boolean).join(' • '))}</div>
+    </td>
+    <td class="mu" style="font-size:11.5px;">${p.meta.area==='urban'?'Urban':'Rural'} • ${fmtDMY(p.meta.date)}</td>
+    <td class="r"><button type="button" class="btn btn-ghost btn-sm mono" style="padding:3px 7px; border-color:transparent; background:transparent; color:${rceAmt?'#0f172a':'#94a3b8'}; font-weight:${rceAmt?'700':'500'};" onclick="openProjectStage('${p.id}','rce')" title="Open RCE">${fmtCompactRs(rceAmt)}</button></td>
+    <td class="r"><button type="button" class="btn btn-ghost btn-sm mono" style="padding:3px 7px; border-color:transparent; background:transparent; color:${estAmt?'var(--primary)':'#94a3b8'}; font-weight:${estAmt?'700':'500'};" onclick="openProjectStage('${p.id}','estimate')" title="Exact: ₹${f2(estAmt)}">${fmtCompactRs(estAmt)}</button></td>
+    <td class="r"><button type="button" class="btn btn-ghost btn-sm mono" style="padding:3px 7px; border-color:transparent; background:transparent; color:${billAmt?'#137333':'#94a3b8'}; font-weight:${billAmt?'700':'500'};" onclick="openProjectStage('${p.id}','bill')" title="Open Bill">${fmtCompactRs(billAmt)}</button></td>
+    <td class="r" style="white-space:nowrap;">
+     <div class="proj-tile-actions">
+      <button type="button" class="proj-icon-act" onclick="openProjModal('${p.id}')" title="Edit Details"><span class="material-icons" style="font-size:16px;">edit</span></button>
+      <button type="button" class="proj-icon-act" onclick="backupProject('${p.id}')" title="Download Backup"><span class="material-icons" style="font-size:16px;">download</span></button>
+      <button type="button" class="proj-icon-act del" onclick="if(confirm('Delete folder?')){deleteProjectFromCloud('${p.id}');PROJECTS=PROJECTS.filter(x=>x.id!=='${p.id}');ACTIVE_ID=PROJECTS[0]?.id||'';renderAll();}" title="Delete Project"><span class="material-icons" style="font-size:16px;">delete_outline</span></button>
+     </div>
+    </td>
+   </tr>`).join('')}</tbody>
+  </table></div>`;
+ } else {
+  $('projectList').innerHTML=`<div class="proj-tiles-grid">${list.map(({p,rceAmt,estAmt,billAmt})=>`<div class="proj-tile ${p.id===ACTIVE_ID?'active-folder':''}">
+   <div>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+     <div style="font-size:14px; font-weight:600; color:#0f172a; cursor:pointer; line-height:1.35; flex:1;" onclick="openProjectStage('${p.id}','project')">${esc(p.meta.work)}</div>
+     <div class="proj-tile-actions">
+      <button type="button" class="proj-icon-act" onclick="openProjModal('${p.id}')" title="Edit Project Details"><span class="material-icons" style="font-size:16px;">edit</span></button>
+      <button type="button" class="proj-icon-act" onclick="backupProject('${p.id}')" title="Download Backup"><span class="material-icons" style="font-size:16px;">download</span></button>
+      <button type="button" class="proj-icon-act del" onclick="if(confirm('Delete folder?')){deleteProjectFromCloud('${p.id}');PROJECTS=PROJECTS.filter(x=>x.id!=='${p.id}');ACTIVE_ID=PROJECTS[0]?.id||'';renderAll();}" title="Delete Project"><span class="material-icons" style="font-size:16px;">delete_outline</span></button>
+     </div>
+    </div>
+    <div class="mu" style="margin-top:4px; font-size:11.5px;">${esc([p.meta.dept,p.meta.district,p.meta.area==='urban'?'Urban':'Rural',fmtDMY(p.meta.date)].filter(Boolean).join(' • '))}</div>
    </div>
-  </div>
-  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #eef0f3;">
-   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" onclick="ACTIVE_ID='${p.id}';switchView('rce')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">domain</span> Rough Cost (RCE)</span><strong class="mono">₹${f2(rceAmt)}</strong></button>
-   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" title="Exact: ₹${f2(est.grand)}" onclick="ACTIVE_ID='${p.id}';switchView('estimate')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">calculate</span> Detailed Estimate</span><strong class="mono">${estCompact}</strong></button>
-   <button class="doc-chip has-doc" style="justify-content:space-between; padding:8px 12px;" onclick="ACTIVE_ID='${p.id}';switchView('bill')"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">receipt_long</span> ${p.bill.billType==='final'?'Final Bill':'Running Bill'}</span><strong class="mono">₹${f2(billAmt)}</strong></button>
-  </div>
- </div>`;
- }).join(''):`<div style="text-align:center;padding:36px 20px;color:var(--subtext);"><span class="material-icons" style="font-size:40px;color:var(--primary);display:block;margin-bottom:8px;">create_new_folder</span><div style="font-weight:600;color:var(--text);font-size:14px;margin-bottom:4px;">No Project Folders Yet</div><div class="mu" style="margin-bottom:12px;">Create your first project folder to prepare Rough Cost Estimates (RCE), Detailed Estimates, and Running/Final Bills.</div><button type="button" class="btn btn-primary btn-sm" onclick="$('btnNewProjectModal').click()"><span class="material-icons" style="font-size:15px;">add</span> New Project Folder</button></div>`;
+   <div class="proj-stage-strip">
+    <button type="button" class="proj-stage-pill" onclick="openProjectStage('${p.id}','rce')"><span class="ps-lbl">RCE (PAR)</span><span class="ps-val ${rceAmt?'':'is-zero'}">${fmtCompactRs(rceAmt)}</span></button>
+    <button type="button" class="proj-stage-pill" title="Exact: ₹${f2(estAmt)}" onclick="openProjectStage('${p.id}','estimate')"><span class="ps-lbl">Estimate</span><span class="ps-val ${estAmt?'':'is-zero'}">${fmtCompactRs(estAmt)}</span></button>
+    <button type="button" class="proj-stage-pill" onclick="openProjectStage('${p.id}','bill')"><span class="ps-lbl">${p.bill.billType==='final'?'Final Bill':'R.A. Bill'}</span><span class="ps-val ${billAmt?'':'is-zero'}">${fmtCompactRs(billAmt)}</span></button>
+   </div>
+  </div>`).join('')}</div>`;
+ }
 }
+$('projSearchInput')?.addEventListener('input',e=>{PROJ_SEARCH_Q=e.target.value;renderProjects();});
+$('projSortSel')?.addEventListener('change',e=>{PROJ_SORT_MODE=e.target.value;renderProjects();});
+$('projViewToggle')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pview]'); if(!b)return;
+ PROJ_VIEW_MODE=b.dataset.pview;
+ localStorage.setItem('cm_proj_view_mode',PROJ_VIEW_MODE);
+ renderProjects();
+});
+
+// Dashboard Quick Actions: Create NS Item, Rate Library, Marketplace
+$('btnDashCreateNs')?.addEventListener('click',()=>openNsCreateModal(null,null));
+
+// Custom Rate Library Builder
+let activeRateLibKey='';
+function getRateLibraries(){
+ const k=sbSession?.user?.id?uKey('cm_rate_libraries',sbSession.user.id):'cm_rate_libraries';
+ try{return JSON.parse(localStorage.getItem(k)||'{}');}catch(_){return {};}
+}
+function saveRateLibraries(libs){
+ const k=sbSession?.user?.id?uKey('cm_rate_libraries',sbSession.user.id):'cm_rate_libraries';
+ try{localStorage.setItem(k,JSON.stringify(libs));}catch(_){}
+ PREFS={...PREFS,rateLibraries:libs};
+ if(sbClient&&sbSession?.user) sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
+}
+function renderRateLibModal(){
+ const libs=getRateLibraries(), keys=Object.keys(libs);
+ if(!keys.length){
+  libs['My Market Rates']=[];
+  saveRateLibraries(libs);
+  keys.push('My Market Rates');
+ }
+ if(!activeRateLibKey||!libs[activeRateLibKey]) activeRateLibKey=keys[0];
+ $('rlLibList').innerHTML=keys.map(k=>`<button type="button" class="btn ${k===activeRateLibKey?'btn-primary':'btn-ghost'} btn-sm" style="justify-content:space-between; width:100%;" onclick="activeRateLibKey='${esc(k).replace(/'/g,"\\'")}';renderRateLibModal();"><span style="overflow:hidden;text-overflow:ellipsis;">${esc(k)}</span><span class="pill ${k===activeRateLibKey?'pill-blue':'pill-gray'}" style="padding:1px 6px;font-size:10px;">${(libs[k]||[]).length}</span></button>`).join('');
+ $('rlActiveName').value=activeRateLibKey;
+ const items=libs[activeRateLibKey]||[];
+ $('rlItemsBody').innerHTML=items.length?items.map((it,idx)=>`<tr><td><b>${esc(it.code)}</b></td><td>${esc(it.desc)}</td><td>${esc(it.unit)}</td><td class="r mono">₹${f2(it.rate)}</td><td><button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delRateLibItem(${idx})">×</button></td></tr>`).join(''):'<tr><td colspan="5" class="c mu">No items in this rate library yet. Add your first item above.</td></tr>';
+}
+window.delRateLibItem=idx=>{const libs=getRateLibraries();if(libs[activeRateLibKey]){libs[activeRateLibKey].splice(idx,1);saveRateLibraries(libs);renderRateLibModal();}};
+$('btnDashRateLib')?.addEventListener('click',()=>{renderRateLibModal();$('rateLibModal').classList.add('open');});
+$('btnRlNewLib')?.addEventListener('click',()=>{
+ const n=prompt('Enter new Rate Library name:','Division Market Rates 2026');
+ if(!n||!n.trim())return;
+ const libs=getRateLibraries();
+ if(!libs[n.trim()]) libs[n.trim()]=[];
+ activeRateLibKey=n.trim();
+ saveRateLibraries(libs); renderRateLibModal(); toast(`Created library "${activeRateLibKey}"`);
+});
+$('rlActiveName')?.addEventListener('change',()=>{
+ const nn=$('rlActiveName').value.trim(); if(!nn||nn===activeRateLibKey)return;
+ const libs=getRateLibraries();
+ libs[nn]=libs[activeRateLibKey]||[]; delete libs[activeRateLibKey];
+ activeRateLibKey=nn; saveRateLibraries(libs); renderRateLibModal();
+});
+$('btnRlAddItem')?.addEventListener('click',()=>{
+ const desc=$('rlItemDesc').value.trim(); if(!desc){toast('Enter item description');return;}
+ const libs=getRateLibraries(), list=libs[activeRateLibKey]||[];
+ const code=$('rlItemCode').value.trim()||`RL-${String(list.length+1).padStart(2,'0')}`;
+ list.push({code,desc,unit:$('rlItemUnit').value.trim()||'Unit',rate:+$('rlItemRate').value||0});
+ libs[activeRateLibKey]=list; saveRateLibraries(libs);
+ $('rlItemCode').value=''; $('rlItemDesc').value=''; $('rlItemRate').value='';
+ renderRateLibModal(); toast(`Added ${code} to ${activeRateLibKey}`);
+});
+$('btnRlExportJson')?.addEventListener('click',()=>{
+ const libs=getRateLibraries(), items=libs[activeRateLibKey]||[];
+ const pack={title:activeRateLibKey,category:'Custom Rate Library',exportedAt:new Date().toISOString(),items};
+ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));
+ a.download=activeRateLibKey.replace(/[^a-z0-9_-]/gi,'_')+'.cmlib.json'; a.click();
+});
+$('btnRlSaveToNs')?.addEventListener('click',()=>{
+ const libs=getRateLibraries(), items=libs[activeRateLibKey]||[];
+ if(!items.length){toast('Add items to this library first');return;}
+ items.forEach(it=>saveLocalNsLib({item_no:it.code,category:activeRateLibKey,description:it.desc,unit:it.unit,rate:it.rate,date:new Date().toISOString().slice(0,10),source:activeRateLibKey,isNs:true}));
+ toast(`Synced ${items.length} item(s) to your NS Library!`);
+});
+$('btnRlDeleteLib')?.addEventListener('click',()=>{
+ if(!confirm(`Delete rate library "${activeRateLibKey}"?`))return;
+ const libs=getRateLibraries(); delete libs[activeRateLibKey]; activeRateLibKey='';
+ saveRateLibraries(libs); renderRateLibModal();
+});
+
+// CivilMate Marketplace (Import & Publish Packs)
+const BUILTIN_MP_PACKS=[
+ {id:'mp_civil_common',title:'Haryana Common Civil Market NS Pack',category:'Civil Works',author:'CivilMate Team',desc:'Frequently used local market NS rates for PCC, interlocking tiles, precast coping, and finishing works.',items:[
+  {code:'NS-M01',desc:'Supplying and fixing precast cement concrete coping (M-20) on boundary wall top',unit:'Rmt',rate:420},
+  {code:'NS-M02',desc:'Providing and fixing UPVC rainwater down take pipe 110 mm dia with clamps',unit:'Rmt',rate:310},
+  {code:'NS-M03',desc:'Providing and applying exterior weather-coat acrylic emulsion paint (2 coats over primer)',unit:'Sqm',rate:165}
+ ]},
+ {id:'mp_ph_septic',title:'Public Health & Septic Tank NS Pack',category:'Public Health (P.H.)',author:'CivilMate Team',desc:'Ready-to-use non-schedule items for CI manhole covers, vent pipes, and soak pit accessories.',items:[
+  {code:'NS-PH01',desc:'Supplying and fixing Heavy Duty SFRC manhole cover with frame (560 mm dia)',unit:'Each',rate:2450},
+  {code:'NS-PH02',desc:'Providing and fixing 75 mm dia PVC vent shaft with cowl above roof level',unit:'Rmt',rate:285}
+ ]},
+ {id:'mp_ei_fittings',title:'LED & Electrical Fixtures NS Pack',category:'Electrical (E.I.)',author:'CivilMate Team',desc:'Market rates for LED street lights, ceiling fans, and modular distribution accessories.',items:[
+  {code:'NS-EI01',desc:'Supplying and fixing 36W LED 2x2 recessed panel light (ISI marked)',unit:'Each',rate:1650},
+  {code:'NS-EI02',desc:'Supplying and fixing 1200 mm sweep BLDC energy-efficient ceiling fan',unit:'Each',rate:3250}
+ ]}
+];
+let mpCloudPacks=[];
+function renderMarketplaceModal(){
+ const q=($('mpSearch')?.value||'').trim().toLowerCase();
+ const all=[...mpCloudPacks,...BUILTIN_MP_PACKS].filter(pk=>!q||(pk.title+' '+pk.category+' '+pk.desc).toLowerCase().includes(q));
+ $('mpPackList').innerHTML=all.length?all.map((pk,i)=>`<div class="proj-tile" style="padding:13px 14px;">
+  <div>
+   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+    <strong style="font-size:13.5px; color:var(--text);">${esc(pk.title)}</strong>
+    <span class="pill pill-blue" style="font-size:10px; white-space:nowrap;">${esc(pk.category||'General')}</span>
+   </div>
+   <div class="mu" style="font-size:11.5px; margin-top:4px; line-height:1.4;">${esc(pk.desc||'')}</div>
+  </div>
+  <div class="bar" style="justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1px solid #f1f5f9;">
+   <span class="mu" style="font-size:11px;">${(pk.items||[]).length} items • by ${esc(pk.author||'Community')}</span>
+   <button type="button" class="btn btn-primary btn-sm" onclick="importMarketplacePack(${i})"><span class="material-icons" style="font-size:14px;">download</span> Import Pack</button>
+  </div>
+ </div>`).join(''):'<div class="mu">No marketplace packs match your search.</div>';
+ window._mpVisiblePacks=all;
+ const libs=getRateLibraries(), keys=Object.keys(libs);
+ $('mpPubSource').innerHTML=keys.length?keys.map(k=>`<option value="${esc(k)}">${esc(k)} (${(libs[k]||[]).length} items)</option>`).join(''):'<option value="">No custom libraries yet</option>';
+}
+window.importMarketplacePack=idx=>{
+ const pk=(window._mpVisiblePacks||[])[idx]; if(!pk)return;
+ const libs=getRateLibraries();
+ libs[pk.title]=pk.items||[];
+ saveRateLibraries(libs);
+ (pk.items||[]).forEach(it=>saveLocalNsLib({item_no:it.code||getNextNsCode(),category:pk.category||pk.title,description:it.desc,unit:it.unit||'Unit',rate:+it.rate||0,date:new Date().toISOString().slice(0,10),source:pk.title,isNs:true}));
+ toast(`Imported "${pk.title}" (${(pk.items||[]).length} items) into Rate Libraries & NS!`);
+};
+$('btnDashMarketplace')?.addEventListener('click',async()=>{
+ if(sbClient){try{const{data}=await sbClient.from('rate_library_marketplace').select('*').order('created_at',{ascending:false}).limit(30);if(Array.isArray(data))mpCloudPacks=data.map(r=>({id:r.id,title:r.title,category:r.category,author:r.author_name||r.user_email||'Engineer',desc:r.description,items:Array.isArray(r.items)?r.items:[]}));}catch(_){}}
+ renderMarketplaceModal();
+ $('marketplaceModal').classList.add('open');
+});
+$('mpSearch')?.addEventListener('input',renderMarketplaceModal);
+$('mpTabToggle')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-mptab]'); if(!b)return;
+ $('mpTabToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ $('mpPaneImport').style.display=b.dataset.mptab==='import'?'block':'none';
+ $('mpPanePublish').style.display=b.dataset.mptab==='publish'?'block':'none';
+});
+$('mpImportFile')?.addEventListener('change',e=>{
+ const f=e.target.files[0]; if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{
+  try{
+   const pk=JSON.parse(r.result);
+   const items=Array.isArray(pk.items)?pk.items:(Array.isArray(pk)?pk:[]);
+   if(!items.length){toast('No items found in JSON file');return;}
+   const title=pk.title||f.name.replace(/\.json$/i,'');
+   const libs=getRateLibraries(); libs[title]=items; saveRateLibraries(libs);
+   items.forEach(it=>saveLocalNsLib({item_no:it.code||it.item_no||getNextNsCode(),category:title,description:it.desc||it.description||'',unit:it.unit||'Unit',rate:+(it.rate||0),date:new Date().toISOString().slice(0,10),source:title,isNs:true}));
+   toast(`Imported "${title}" (${items.length} items)!`);
+  }catch(_){toast('Invalid Marketplace JSON pack');}
+ };
+ r.readAsText(f); e.target.value='';
+});
+$('btnMpDownloadPack')?.addEventListener('click',()=>{
+ const src=$('mpPubSource').value, libs=getRateLibraries(), items=libs[src]||[];
+ if(!items.length){toast('Select a Rate Library with at least 1 item first');return;}
+ const pack={title:$('mpPubTitle').value.trim()||src,category:$('mpPubCat').value,author:PREFS.firstName||'CivilMate Engineer',desc:$('mpPubDesc').value.trim(),items};
+ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));
+ a.download=(pack.title||'pack').replace(/[^a-z0-9_-]/gi,'_')+'.cmlib.json'; a.click();
+ toast('Downloaded shareable Marketplace pack!');
+});
+$('btnMpPublishCloud')?.addEventListener('click',async()=>{
+ const src=$('mpPubSource').value, libs=getRateLibraries(), items=libs[src]||[];
+ if(!items.length){toast('Create a Rate Library with items before publishing');return;}
+ const title=$('mpPubTitle').value.trim()||src, cat=$('mpPubCat').value, desc=$('mpPubDesc').value.trim();
+ if(sbClient&&sbSession?.user){
+  try{
+   const {error}=await sbClient.from('rate_library_marketplace').insert([{user_id:sbSession.user.id,user_email:sbSession.user.email,author_name:(PREFS.firstName+' '+(PREFS.lastName||'')).trim()||sbSession.user.email,title,category:cat,description:desc,items}]);
+   if(!error){toast(`Published "${title}" to CivilMate Marketplace!`);mpCloudPacks.unshift({title,category:cat,author:PREFS.firstName||'You',desc,items});renderMarketplaceModal();return;}
+  }catch(_){}
+ }
+ // Fallback if marketplace table isn't created yet: download shareable pack + toast
+ $('btnMpDownloadPack').click();
+ toast('Pack exported as .cmlib.json (ready to share/import)!');
+});
 window.backupProject=id=>{const p=PROJECTS.find(x=>x.id===id);if(!p)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=(p.meta.work||'project').replace(/[^a-z0-9_-]/gi,'_')+'.civilmate';a.click();};
 $('importBackupInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);p.id='proj_'+Date.now();PROJECTS.unshift(p);ACTIVE_ID=p.id;renderAll();toast('Project backup restored!');}catch(_){toast('Invalid backup file');}};r.readAsText(f);};
 
@@ -1882,7 +2569,7 @@ function getItemBaseRate(it){
 }
 function calcFinalRate(it){return Math.round(getItemBaseRate(it)*(+(it.factor??1))*(1+(+(it.premPct??0))/100));}
 
-const isDeductDesc=d=>/\b(deduct|less|opening|door|window|void)\b/i.test(d||'');
+const isDeductDesc=d=>/\b(deduct|deduction)\b/i.test(d||'');
 function evalMeasNum(v){
  if(v===''||v==null) return '';
  if(typeof v==='number') return isFinite(v)?Math.round(v*1000)/1000:'';
@@ -2005,7 +2692,7 @@ $('reSaveBtn').onclick=()=>{
  it.rate=calcFinalRate(it);
  $('rateEditModal').classList.remove('open'); renderAll(); toast('Item rate updated!');
 };
-let estClipLines=false;
+let estClipLines=true, pendingNewItemFocus=null;
 function syncEstToolbarState(){
  $('estTree').classList.toggle('est-clip',estClipLines);
  if($('btnToggleDescLines')){
@@ -2016,6 +2703,8 @@ function syncEstToolbarState(){
  }
 }
 function renderEstimate(){
+ const prevActiveNewKey=document.activeElement?.dataset?.newitem;
+ const prevActiveNewVal=prevActiveNewKey!==undefined?document.activeElement.value:null;
  const p=curProj();if(!p)return;
  const e=calcEst(p);
  $('estKpiHsr').textContent='₹ '+f2(e.hsr); $('estKpiNs').textContent='₹ '+f2(e.ns); $('estKpiGrand').textContent=`₹ ${f2(e.grand)} (${f2(e.grand/1e5)} L)`;
@@ -2107,6 +2796,13 @@ function renderEstimate(){
  $('deNsChargeRows').innerHTML=renderChargeCards(p.estimate.nsCharges,e.nsTaxInfo,'de_ns');
  $('estAbstractOut').innerHTML=`<table class="std"><tbody>${e.T.map(t=>`<tr class="${t[2]||''}"><td>${esc(t[0])}</td><td class="r mono">₹ ${f2(t[1])}</td></tr>`).join('')}</tbody></table>`;
  document.querySelectorAll('select[data-ef="rateType"]').forEach(upgradeSearchableSelect);
+ if(pendingNewItemFocus){
+  const el=document.querySelector(`[data-newitem="${pendingNewItemFocus.mi},${pendingNewItemFocus.si}"]`);
+  if(el){el.focus();el.scrollIntoView({block:'nearest'});}
+ } else if(prevActiveNewKey!==undefined){
+  const el=document.querySelector(`[data-newitem="${prevActiveNewKey}"]`);
+  if(el){el.value=prevActiveNewVal||'';el.focus();}
+ }
 }
 window.moveComp=(mi,d)=>{const a=curProj().estimate.components,ni=mi+d;if(ni<0||ni>=a.length)return;[a[mi],a[ni]]=[a[ni],a[mi]];renderAll();};
 window.moveSub=(mi,si,d)=>{const a=curProj().estimate.components[mi].subs,ni=si+d;if(ni<0||ni>=a.length)return;[a[si],a[ni]]=[a[ni],a[si]];renderAll();};
@@ -2584,16 +3280,14 @@ $('btnExportHewp').onclick=async()=>{
    const child_rows=(it.meas||[]).map(m=>{
     const mDesc=m.linkId?(`${m.desc||'Linked Qty'}${m.note?' — '+m.note:''}`):(m.desc||'.');
     const isImp=(it.unitSys||'metric')==='imperial'&&!m.linkId;
-    const rawNo=m.linkId?((m.linkPct??100)/100):(evalMeasNum(m.no)||1);
+    let rawNo=m.linkId?((m.linkPct??100)/100):(evalMeasNum(m.no)||1);
     const cv=v=>(v!==''&&v!==0&&!isNaN(v))?(isImp?v*FT:v):'';
     const rawL=m.linkId?((e.qMap[m.linkId]!=null)?e.qMap[m.linkId]:(evalMeasNum(m.l)||1)):cv(evalMeasNum(m.l));
     const rawB=cv(evalMeasNum(m.b)), rawH=cv(evalMeasNum(m.h));
-    const rawD=evalMeasNum(m.direct)||'';
-    let dims=[rawL,rawB,rawH].filter(x=>x!==''&&x!==0&&!isNaN(x));
-    if(rawD!==''&&!dims.length) dims=[rawD];
-    else if(rawD!==''&&dims.length<3) dims.push(rawD);
-    const q=r3(rowMeasQty(m,it.unitSys||'metric',e.qMap));
-    return {desc:mDesc||'.',no:r3(rawNo)||1,l:r3(dims[0]??1),b:r3(dims[1]??1),d:r3(dims[2]??1),qty:q};
+    const rawD=evalMeasNum(m.direct);
+    const lVal=rawL!==''?r3(rawL):1, bVal=rawB!==''?r3(rawB):1, dVal=rawH!==''?r3(rawH):1, qtyVal=(rawD!==''&&!isNaN(rawD))?r3(rawD):1;
+    if(isDeductDesc(mDesc) && (rawNo*lVal*bVal*dVal*qtyVal)>0) rawNo=-Math.abs(rawNo);
+    return {desc:mDesc||'.',no:r3(rawNo)||1,l:lVal,b:bVal,d:dVal,qty:qtyVal};
    });
    if(child_rows.length){items.push({type:it.isNs?'NS':'HSR',hsr_no:it.code||'NS',desc:it.desc,rate_type:getItemRateType(it),child_rows});itemCount++;}
   });
@@ -3436,9 +4130,14 @@ $('btnAddNsItem').onclick=async()=>{
  const nsObj={item_no:code,category:cat,description:desc,unit,rate,date,source,isNs:true,analysis};
  saveLocalNsLib(nsObj);
  if(sbClient&&sbSession?.user){try{await sbClient.from('ns_items').upsert({item_no:code,category:cat,description:desc,unit,rate,source,rate_date:date,analysis},{onConflict:'item_no'});}catch(_){}}
- if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,meas:[],analysis});
- else p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push({id:'it_'+Date.now(),code,source,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis});
- $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open'); $('hsrModal').classList.remove('open'); renderAll(); toast(`Saved & added ${code}!`);
+ if(hsrCtx && hsrCtx.mi!=null && p){
+  if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,meas:[],analysis});
+  else if(p.estimate.components[hsrCtx.mi]?.subs?.[hsrCtx.si]) p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push({id:'it_'+Date.now(),code,source,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis});
+  toast(`Saved & added ${code}!`);
+ } else {
+  toast(`Saved ${code} to your NS Library!`);
+ }
+ $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open'); $('hsrModal').classList.remove('open'); renderAll();
 };
 
 // Formula Modal (Shared for RCE & DE Charges)
@@ -3600,8 +4299,10 @@ document.addEventListener('keydown',async e=>{
   const item=await quickLookupItem(t.value);
   if(item==='OPEN_NS_PICKER'){openNsCreateModal(mi,si);return;}
   if(!item){toast('Item not found. Try + Add HSR / NS');return;}
-  p.estimate.components[mi].subs[si].items.push(item); renderAll(); toast(`Added ${item.code}`);
-  setTimeout(()=>{const nxt=document.querySelector(`[data-newitem="${mi},${si}"]`);if(nxt)nxt.focus();},20);
+  p.estimate.components[mi].subs[si].items.push(item);
+  pendingNewItemFocus={mi,si};
+  renderAll(); toast(`Added ${item.code}`);
+  setTimeout(()=>{const nxt=document.querySelector(`[data-newitem="${mi},${si}"]`);if(nxt){nxt.focus();nxt.scrollIntoView({block:'nearest'});}pendingNewItemFocus=null;},80);
  } else if(t.dataset.itemcode!==undefined){
   e.preventDefault(); const [mi,si,ii]=t.dataset.itemcode.split(',').map(Number);
   const item=await quickLookupItem(t.value);
@@ -3622,11 +4323,52 @@ let sbClient=null, sbSession=null, sbUserProfile=null;
 const ADMIN_EMAILS=['civilmateindia@gmail.com'];
 function setAuthGateView(mode){
  const ov=$('authGateOverlay'); if(!ov)return;
- if(!mode){ov.classList.remove('open');return;}
+ if(!mode){
+  if(!ov.classList.contains('open')) return;
+  ov.classList.add('exiting');
+  setTimeout(()=>{ov.classList.remove('open','exiting');},320);
+  return;
+ }
+ ov.classList.remove('exiting');
  ov.classList.add('open');
+ if($('authGateLoading')) $('authGateLoading').style.display=mode==='loading'?'block':'none';
  $('authGateLogin').style.display=mode==='login'?'block':'none';
  $('authGateOnboarding').style.display=mode==='onboarding'?'block':'none';
  $('authGateBlocked').style.display=mode==='blocked'?'block':'none';
+ if(mode==='onboarding') setObStep(1);
+}
+function showGateAlert(type,title,body,markInputs=false){
+ const box=$('gateAuthMsg'); if(!box)return;
+ box.className='auth-alert show is-'+type;
+ $('gateAuthMsgIcon').textContent=type==='success'?'mark_email_read':(type==='info'?'info':'error_outline');
+ $('gateAuthMsgTitle').textContent=title||'';
+ $('gateAuthMsgTitle').style.display=title?'block':'none';
+ $('gateAuthMsgBody').innerHTML=body||'';
+ if(markInputs){
+  $('gateEmail')?.classList.add('input-error');
+  $('gatePass')?.classList.add('input-error');
+  const card=$('authGateLogin');
+  if(card){card.classList.remove('auth-shake'); void card.offsetWidth; card.classList.add('auth-shake');}
+ }
+}
+function clearGateAlert(){
+ const box=$('gateAuthMsg');
+ if(box) box.className='auth-alert';
+ $('gateEmail')?.classList.remove('input-error');
+ $('gatePass')?.classList.remove('input-error');
+}
+function setObStep(step){
+ const s1=$('obStep1'), s2=$('obStep2'), p1=$('obPill1'), p2=$('obPill2'), fill=$('obStepFill');
+ if(!s1||!s2)return;
+ if(step===1){
+  s1.style.display='block'; s2.style.display='none';
+  p1.className='ob-step-pill active'; p2.className='ob-step-pill';
+  if(fill) fill.style.width='50%';
+ } else {
+  s1.style.display='none'; s2.style.display='block';
+  p1.className='ob-step-pill done'; p2.className='ob-step-pill active';
+  if(fill) fill.style.width='100%';
+ }
 }
 function syncTopProfileUI(){
  const u=sbSession?.user, meta=u?.user_metadata||{}, email=(u?.email||'').toLowerCase().trim();
@@ -3655,18 +4397,33 @@ async function ensureUserProfile(user){
 async function refreshAuthSession(){
  if(!sbClient)return;
  try{
-  const sessRes=await Promise.race([sbClient.auth.getSession(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]);
+  const sessRes=await Promise.race([sbClient.auth.getSession(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
   sbSession=sessRes?.data?.session||null;
   if(sbSession?.user?.email){
-   $('authPill').textContent='Signed in: '+sbSession.user.email; $('authPill').className='pill pill-green';
+   const u=sbSession.user;
+   const isVerified=!!(u.email_confirmed_at||u.confirmed_at||u.app_metadata?.provider==='google');
+   if(!isVerified){
+    await sbClient.auth.signOut(); sbSession=null; sbUserProfile=null;
+    $('authPill').textContent='Verify Email Required'; $('authPill').className='pill pill-amber';
+    setAuthGateView('login');
+    showGateAlert('error','Email Verification Required','Please click the verification link sent to your inbox before signing in.',false);
+    syncTopProfileUI(); return;
+   }
+   $('authPill').textContent='Signed in: '+u.email; $('authPill').className='pill pill-green';
    sbUserProfile=await ensureUserProfile(sbSession.user);
    const st=String(sbUserProfile?.status||'').toLowerCase(), acctSt=String(sbUserProfile?.account_status||'').toLowerCase();
    if(!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()) && (st==='blocked'||acctSt==='blocked')){
     $('gateBlockedReason').innerHTML=`<strong>Account:</strong> ${esc(sbSession.user.email)}<br><strong>Reason:</strong> ${esc(sbUserProfile?.block_reason||'Suspended by administrator')}`;
     setAuthGateView('blocked'); syncTopProfileUI(); return;
    }
+   if(LOADED_USER_ID!==u.id){
+    await loadUserCloudData(u);
+   }
+   const onObStep2=$('authGateOverlay')?.classList.contains('open') && $('authGateOnboarding')?.style.display==='block' && $('obStep2')?.style.display==='block';
    const isNew=!sbUserProfile?.phone && !sbUserProfile?.department && !PREFS.phone && !PREFS.dept && !localStorage.getItem('cm_onboarded_'+sbSession.user.id);
-   if(isNew && !ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase())){
+   if(onObStep2){
+    // Keep Step 2 welcome showcase open until user clicks Enter My Dashboard
+   } else if(isNew && !ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase())){
     const fn=(sbSession.user.user_metadata?.full_name||'').split(' ');
     $('obFirstName').value=fn[0]||''; $('obLastName').value=fn.slice(1).join(' ');
     setAuthGateView('onboarding');
@@ -3676,64 +4433,135 @@ async function refreshAuthSession(){
    const cp=curProj(); if(cp) cp.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>fetchItemBreakup(it))));
    if(typeof refreshHewpBadge==='function') refreshHewpBadge();
   } else {
+   if(LOADED_USER_ID!==null){resetUserWorkspaceState();renderAll();}
    sbUserProfile=null;
    $('authPill').textContent='Sign In Required'; $('authPill').className='pill pill-gray';
    setAuthGateView('login');
   }
   syncTopProfileUI();
- }catch(_){setAuthGateView('login');}
+ }catch(_){if(!sbSession?.user)setAuthGateView('login');}
 }
-window.addEventListener('focus',refreshAuthSession);
+let authFocusTimer=null;
+window.addEventListener('focus',()=>{clearTimeout(authFocusTimer);authFocusTimer=setTimeout(refreshAuthSession,300);});
 let gateAuthMode='login';
 function setGateAuthMode(m){
  gateAuthMode=m;
  $('gateAuthTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.gauth===m));
  $('btnGateEmailSubmit').textContent=m==='signup'?'Register & Continue':'Sign In';
- $('gateAuthMsg').style.display='none';
+ if($('gatePass')) $('gatePass').autocomplete=m==='signup'?'new-password':'current-password';
+ clearGateAlert();
 }
 $('gateAuthTabs').onclick=e=>{const b=e.target.closest('[data-gauth]');if(b)setGateAuthMode(b.dataset.gauth);};
 if(new URLSearchParams(location.search).get('mode')==='signup'||location.hash==='#signup') setGateAuthMode('signup');
+['gateEmail','gatePass'].forEach(id=>$(id)?.addEventListener('input',clearGateAlert));
+$('btnToggleGatePass').onclick=()=>{
+ const inp=$('gatePass'), ic=$('btnToggleGatePass').querySelector('.material-icons');
+ if(!inp)return;
+ const show=inp.type==='password';
+ inp.type=show?'text':'password';
+ if(ic) ic.textContent=show?'visibility':'visibility_off';
+ inp.focus();
+};
 $('btnGateGoogle').onclick=async()=>{
  if(!sbClient){toast('Supabase client unavailable');return;}
  const {error}=await sbClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href.split('#')[0]}});
- if(error) toast(error.message);
+ if(error) showGateAlert('error','Google Sign-In Failed',esc(error.message),false);
 };
-$('btnGateEmailSubmit').onclick=async()=>{
+async function handleGateEmailSubmit(e){
+ if(e) e.preventDefault();
  if(!sbClient){toast('Supabase client unavailable');return;}
- const email=$('gateEmail').value.trim(), password=$('gatePass').value, msg=$('gateAuthMsg');
- if(!email||!password){msg.textContent='Enter email and password.';msg.style.display='block';return;}
- msg.style.display='none';
- if(gateAuthMode==='signup'){
-  const {data,error}=await sbClient.auth.signUp({email,password});
-  if(error){msg.textContent=error.message;msg.style.display='block';return;}
-  if(data?.user && !data?.session){msg.style.color='var(--success)';msg.textContent='Account created! Check your email to verify, or sign in.';msg.style.display='block';return;}
- } else {
-  const {error}=await sbClient.auth.signInWithPassword({email,password});
-  if(error){msg.textContent=error.message;msg.style.display='block';return;}
+ const email=$('gateEmail').value.trim(), password=$('gatePass').value, btn=$('btnGateEmailSubmit');
+ clearGateAlert();
+ if(!email||!password){
+  showGateAlert('error','Missing Credentials','Please enter both your email address and password to continue.',true);
+  if(!email) $('gateEmail').focus(); else $('gatePass').focus();
+  return;
  }
- await refreshAuthSession();
- if(sbSession?.user){switchView('projects');toast('Welcome to CivilMate!');}
-};
-$('btnObSave').onclick=async()=>{
+ if(gateAuthMode==='signup' && password.length<6){
+  showGateAlert('error','Password Too Short','Please choose a password with at least 6 characters.',true);
+  $('gatePass').focus();
+  return;
+ }
+ const origLbl=btn.textContent;
+ btn.disabled=true;
+ btn.innerHTML=`<span style="width:14px;height:14px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;display:inline-block;animation:cmSpin 0.7s linear infinite;"></span> ${gateAuthMode==='signup'?'Creating account...':'Signing in...'}`;
+ try{
+  if(gateAuthMode==='signup'){
+   const {data,error}=await sbClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.href.split('#')[0]}});
+   if(error){showGateAlert('error','Registration Failed',esc(error.message),true);return;}
+   if(!data?.user?.email_confirmed_at && !data?.user?.confirmed_at){
+    if(data?.session) await sbClient.auth.signOut();
+    showGateAlert('success','Verify Your Email Address',`We sent a confirmation link to <strong>${esc(email)}</strong>. Open your inbox, click the link, and return here to complete your quick setup.`,false);
+    return;
+   }
+  } else {
+   const {data,error}=await sbClient.auth.signInWithPassword({email,password});
+   if(error){
+    const friendly=/invalid login credentials/i.test(error.message)?'Incorrect email or password. Please double-check your details and try again.':esc(error.message);
+    showGateAlert('error','Incorrect Login Credentials',friendly,true);
+    return;
+   }
+   if(data?.user && !data.user.email_confirmed_at && !data.user.confirmed_at){
+    await sbClient.auth.signOut();
+    showGateAlert('error','Email Not Verified','Please click the verification link sent to your inbox before signing in.',false);
+    return;
+   }
+  }
+  await refreshAuthSession();
+  if(sbSession?.user && !$('authGateOverlay').classList.contains('open')){switchView('projects');toast('Welcome back to CivilMate India!');}
+ }finally{
+  btn.disabled=false;
+  btn.textContent=origLbl;
+ }
+}
+$('gateEmailForm').onsubmit=handleGateEmailSubmit;
+
+['obFirstName','obPhone'].forEach(id=>$(id)?.addEventListener('input',()=>{
+ $(id).classList.remove('input-error');
+ const er=$('obStep1Err'); if(er) er.className='auth-alert is-error';
+}));
+$('obStep1').onsubmit=async(e)=>{
+ e.preventDefault();
  const fn=$('obFirstName').value.trim(), ln=$('obLastName').value.trim(), ph=$('obPhone').value.trim();
- if(!fn||!ph){toast('First Name and Phone No. are required');return;}
+ const errBox=$('obStep1Err'), errBody=$('obStep1ErrBody');
+ if(!fn||!ph){
+  if(!fn) $('obFirstName').classList.add('input-error');
+  if(!ph) $('obPhone').classList.add('input-error');
+  if(errBox&&errBody){errBody.textContent='Please enter your First Name and Phone Number to personalize your workspace.';errBox.className='auth-alert show is-error';}
+  if(!fn) $('obFirstName').focus(); else $('obPhone').focus();
+  return;
+ }
+ const btn=$('btnObSave');
+ btn.disabled=true;
+ btn.innerHTML='<span style="width:14px;height:14px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;display:inline-block;animation:cmSpin 0.7s linear infinite;"></span> Setting up...';
  const org=$('obOrgType').value, dept=$('obDept').value.trim(), desig=$('obDesig').value.trim(), off=$('obOffice').value.trim(), req=$('obReqSheets').checked;
  PREFS={...PREFS,firstName:fn,lastName:ln,phone:ph,orgType:org,dept:dept||PREFS.dept,designation:desig,office:off};
- localStorage.setItem('cm_prefs',JSON.stringify(PREFS));
+ if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_prefs',sbSession.user.id),JSON.stringify(PREFS));}catch(_){}
  if(sbClient&&sbSession?.user){
   localStorage.setItem('cm_onboarded_'+sbSession.user.id,'1');
   try{await sbClient.from('user_profiles').update({full_name:(fn+' '+ln).trim(),phone:ph,org_type:org,department:dept,designation:desig,office:off,status:req?'waitlisted':'none'}).or(`id.eq.${sbSession.user.id},email.ilike.${sbSession.user.email}`);}catch(_){}
   try{await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});}catch(_){}
  }
- setAuthGateView(null); switchView('projects'); toast('Profile saved! Welcome to CivilMate Dashboard.');
+ syncTopProfileUI();
+ $('obWelcomeName').textContent=`Welcome aboard, ${fn}!`;
+ const metaParts=[desig,dept||org,off].filter(Boolean);
+ $('obWelcomeMeta').textContent=metaParts.length?`${metaParts.join(' • ')} — Your workspace is ready.`:'Your Haryana Estimation & Billing Workspace is personalized and ready.';
+ btn.disabled=false;
+ btn.innerHTML='Continue <span class="material-icons" style="font-size:17px;">arrow_forward</span>';
+ setObStep(2);
 };
-$('btnGateBlockedSignOut').onclick=async()=>{if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();};
+$('btnObEnterWorkspace').onclick=()=>{
+ setAuthGateView(null);
+ switchView('projects');
+ toast('Welcome to your CivilMate India Dashboard!');
+};
+$('btnGateBlockedSignOut').onclick=async()=>{resetUserWorkspaceState();if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();renderAll();};
 $('topProfileBtn').onclick=e=>{e.stopPropagation();$('topProfileMenu').classList.toggle('open');};
 window.closeProfMenu=()=>{$('topProfileMenu')?.classList.remove('open');};
 document.addEventListener('click',e=>{if(!e.target.closest('.prof-menu-wrap'))closeProfMenu();});
 $('ddSignOutBtn').onclick=async()=>{
  closeProfMenu();
- if(sbSession?.user){if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();toast('Signed out');}
+ if(sbSession?.user){resetUserWorkspaceState();if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();renderAll();toast('Signed out');}
  else{sessionStorage.removeItem('cm_guest_mode');setAuthGateView('login');}
 };
 $('authPill').onclick=()=>{
@@ -3753,21 +4581,26 @@ $('btnLoginSubmit').onclick=async()=>{
  const {error}=await sbClient.auth.signInWithPassword({email,password});
  if(error){toast(error.message);return;}
  await refreshAuthSession();
- try{const{data:rp}=await sbClient.rpc('get_rce_preferences');if(rp&&typeof rp==='object'){PREFS={...PREFS,...rp};const lTs=+(localStorage.getItem('cm_projects_ts')||0),cTs=+(rp.cloudProjectsTs||0);if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cTs>lTs){PROJECTS=rp.cloudProjects;localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(cTs));}renderAll();}}catch(_){}
  $('loginModal').classList.remove('open');
  toast('Signed in successfully!');
 };
 $('btnSignOut').onclick=async()=>{
  if(!sbClient)return;
+ resetUserWorkspaceState();
  await sbClient.auth.signOut();
  await refreshAuthSession();
- try{const{data:rp}=await sbClient.rpc('get_rce_preferences');if(rp&&typeof rp==='object'){PREFS={...PREFS,...rp};const lTs=+(localStorage.getItem('cm_projects_ts')||0),cTs=+(rp.cloudProjectsTs||0);if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cTs>lTs){PROJECTS=rp.cloudProjects;localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(cTs));}renderAll();}}catch(_){}
+ renderAll();
  $('loginModal').classList.remove('open');
  toast('Signed out');
 };
 let cloudSyncTimer=null;
 function saveProjectsLocal(){
- try{localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));localStorage.setItem('cm_projects_ts',String(Date.now()));}catch(_){}
+ const uid=sbSession?.user?.id;
+ if(!uid) return;
+ try{
+  localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
+  localStorage.setItem(uKey('cm_projects_ts',uid),String(Date.now()));
+ }catch(_){}
  if(sbClient&&sbSession?.user?.email){
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer=setTimeout(()=>syncProjectsToCloud(false),1500);
@@ -3783,31 +4616,82 @@ async function syncProjectsToCloud(manual=false){
   return;
  }
  try{
-  const ts=Date.now(), nowIso=new Date(ts).toISOString();
+  const uid=sbSession.user.id, ts=Date.now(), nowIso=new Date(ts).toISOString();
   let usedTable=false;
-  if(sbSession.user.id && PROJECTS.length){
-   const rows=PROJECTS.map(p=>({id:p.id,user_id:sbSession.user.id,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:p,updated_at:nowIso}));
+  if(uid && PROJECTS.length){
+   const rows=PROJECTS.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:p,updated_at:nowIso}));
    const {error:tblErr}=await sbClient.from('user_projects').upsert(rows,{onConflict:'user_id,id'});
    if(!tblErr) usedTable=true;
-  } else if(sbSession.user.id && !PROJECTS.length){
-   const {error:tblErr}=await sbClient.from('user_projects').select('id').eq('user_id',sbSession.user.id).limit(1);
+  } else if(uid && !PROJECTS.length){
+   const {error:tblErr}=await sbClient.from('user_projects').select('id').eq('user_id',uid).limit(1);
    if(!tblErr) usedTable=true;
   }
-  let libs={}; try{libs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
+  let libs={}; try{libs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
   PREFS={...PREFS,rateLibraries:libs,cloudProjects:usedTable?undefined:PROJECTS,cloudProjectsTs:ts};
   const {error}=await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
   if(error && !usedTable) throw error;
-  localStorage.setItem('cm_projects_ts',String(ts));
+  localStorage.setItem(uKey('cm_projects_ts',uid),String(ts));
   if(manual) toast(usedTable?'All Project Folders synced to Supabase table!':'All Project Folders synced to Cloud!');
  }catch(e){
   if(manual) toast('Cloud Sync failed: '+(e.message||'Try again'));
  }
 }
 $('btnCloudSyncProj').onclick=()=>syncProjectsToCloud(true);
+async function loadUserCloudData(user){
+ if(!sbClient||!user?.id) return;
+ const uid=user.id;
+ // Strictly reset in-memory state before loading this user's own data
+ PROJECTS=[]; ACTIVE_ID=''; LAST_OPENED=null; PREFS={...DEFAULT_PREFS};
+ // Clear any legacy unscoped keys so Account A can never bleed into Account B
+ ['cm_projects_v1','cm_projects_ts','cm_prefs','cm_active_proj'].forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
+ // Load this user's scoped local cache first
+ try{
+  const sp=JSON.parse(localStorage.getItem(uKey('cm_projects_v1',uid))||'null');
+  if(Array.isArray(sp)) PROJECTS=sp.filter(x=>x&&x.id!=='proj_demo_1');
+  const spr=JSON.parse(localStorage.getItem(uKey('cm_prefs',uid))||'null');
+  if(spr&&typeof spr==='object') PREFS={...DEFAULT_PREFS,...spr};
+  ACTIVE_ID=localStorage.getItem(uKey('cm_active_proj',uid))||'';
+  LAST_OPENED=JSON.parse(localStorage.getItem(uKey('cm_last_opened',uid))||'null');
+ }catch(_){}
+ let loadedFromTable=false;
+ try{
+  const {data:pRows,error:pErr}=await sbClient.from('user_projects').select('id,data,updated_at').eq('user_id',uid).order('updated_at',{ascending:false});
+  if(!pErr && Array.isArray(pRows)){
+   loadedFromTable=true;
+   PROJECTS=pRows.map(r=>r.data).filter(x=>x&&x.id!=='proj_demo_1');
+   localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
+   localStorage.setItem(uKey('cm_projects_ts',uid),String(Date.now()));
+  }
+ }catch(_){}
+ try{
+  const {data:rp}=await sbClient.rpc('get_rce_preferences');
+  if(rp&&typeof rp==='object'){
+   PREFS={...DEFAULT_PREFS,...PREFS,...rp};
+   localStorage.setItem(uKey('cm_prefs',uid),JSON.stringify(PREFS));
+   if(rp.rateLibraries&&typeof rp.rateLibraries==='object'){
+    let localLibs={}; try{localLibs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
+    localStorage.setItem(uKey('cm_rate_libraries',uid),JSON.stringify({...rp.rateLibraries,...localLibs}));
+   }
+   if(!loadedFromTable){
+    const localTs=+(localStorage.getItem(uKey('cm_projects_ts',uid))||0), cloudTs=+(rp.cloudProjectsTs||0);
+    if(Array.isArray(rp.cloudProjects) && (cloudTs>=localTs || !PROJECTS.length)){
+     PROJECTS=rp.cloudProjects.filter(x=>x&&x.id!=='proj_demo_1');
+     localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
+     localStorage.setItem(uKey('cm_projects_ts',uid),String(cloudTs||Date.now()));
+    }
+   }
+   renderProfile();
+  }
+ }catch(_){}
+ if(!PROJECTS.find(x=>x.id===ACTIVE_ID)) ACTIVE_ID=PROJECTS[0]?.id||'';
+ LOADED_USER_ID=uid;
+ renderAll();
+}
 async function initCloud(){
  try{
   sbClient=typeof getCivilMateClient==='function'?getCivilMateClient():null;
-  if(!sbClient)return;
+  if(!sbClient){setAuthGateView('login');return;}
+  await refreshAuthSession();
   const {data:catData}=await sbClient.rpc('get_par_catalog');
   if(catData?.civil_rates?.length){
    const sp=[
@@ -3825,45 +4709,13 @@ async function initCloud(){
     catData.ei_services.forEach(s=>{const row={c:s.service_code,l:s.label,r:+s.rate,b:s.basis};if(s.package_id==='common')PAR_EI_CM.push(row);else if(PAR_EI_PKGS[s.package_id])PAR_EI_PKGS[s.package_id].lines.push(row);});
    }
   }
-  await refreshAuthSession();
-  if(sbSession?.user?.email){
-   let loadedFromTable=false;
-   try{
-    const {data:pRows,error:pErr}=await sbClient.from('user_projects').select('id,data,updated_at').eq('user_id',sbSession.user.id).order('updated_at',{ascending:false});
-    if(!pErr && Array.isArray(pRows)){
-     loadedFromTable=true;
-     if(pRows.length){
-      PROJECTS=pRows.map(r=>r.data).filter(x=>x&&x.id!=='proj_demo_1');
-      localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
-      localStorage.setItem('cm_projects_ts',String(Date.now()));
-     }
-    }
-   }catch(_){}
-   const {data:rp}=await sbClient.rpc('get_rce_preferences');
-   if(rp&&typeof rp==='object'){
-    PREFS={...PREFS,...rp};
-    if(rp.rateLibraries&&typeof rp.rateLibraries==='object'){
-     let localLibs={}; try{localLibs=JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}');}catch(_){}
-     localStorage.setItem('cm_rate_libraries',JSON.stringify({...rp.rateLibraries,...localLibs}));
-    }
-    if(!loadedFromTable){
-     const localTs=+(localStorage.getItem('cm_projects_ts')||0), cloudTs=+(rp.cloudProjectsTs||0);
-     if(Array.isArray(rp.cloudProjects)&&rp.cloudProjects.length&&cloudTs>localTs){
-      PROJECTS=rp.cloudProjects.filter(x=>x&&x.id!=='proj_demo_1');
-      localStorage.setItem('cm_projects_v1',JSON.stringify(PROJECTS));
-      localStorage.setItem('cm_projects_ts',String(cloudTs));
-     }
-    }
-    renderProfile();
-   }
-  }
  }catch(_){}
  renderAll();
 }
 $('btnSaveProfile').onclick=async()=>{
  PREFS={...PREFS,orgType:$('pfOrgType')?.value||'Government',designation:$('pfDesignation')?.value||'',dept:$('pfDept').value,circle:$('pfCircle').value,division:$('pfDivision').value,subdiv:$('pfSubdiv').value,office:$('pfOffice').value,area:$('pfArea').value,rceGst:+$('pfRceGst').value||5.35,psz:$('pfPsz').value,sig1d:$('pfSig1d').value,sig2d:$('pfSig2d').value,sig3d:$('pfSig3d').value,deUnit:$('pfDeUnit').value,deCont:+$('pfDeCont').value||0,deDept:+$('pfDeDept').value||0,deGst:+$('pfDeGst').value||0,billTend:+$('pfBillTend').value||0,billSd:+$('pfBillSd').value||0,billIt:+$('pfBillIt').value||0,billLc:+$('pfBillLc').value||0,billTds:+$('pfBillTds').value||0,billCoop:+$('pfBillCoop').value||0};
- localStorage.setItem('cm_prefs',JSON.stringify(PREFS));
- if(!sbSession?.user?.email){toast('Saved locally (Sign in via Portal to sync to Cloud)');return;}
+ if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_prefs',sbSession.user.id),JSON.stringify(PREFS));}catch(_){}
+ if(!sbSession?.user?.email){toast('Saved locally (Sign in to sync to Cloud)');return;}
  await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
  toast('All preferences saved to Cloud!');
 };
@@ -4524,42 +5376,125 @@ window.loadUserFeedback=async()=>{
  }catch(_){el.innerHTML='<p class="mu">Could not load feedback.</p>';}
 };
 
-// Admin Console (Two-Level Access Control)
+// Admin Console (Two-Level Access Control + Documents + Feedback)
+let admUsersCache=[], admDocsCache=[], admFbsCache=[], admEditDocId=null;
 $('admTabBar').onclick=e=>{
  const b=e.target.closest('[data-atab]'); if(!b)return;
  $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- $('adm-pane-users').style.display=b.dataset.atab==='users'?'block':'none';
- $('adm-pane-feedback').style.display=b.dataset.atab==='feedback'?'block':'none';
+ ['users','docs','feedback'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
 };
 $('btnAdmRefresh').onclick=()=>loadAdminConsole();
+$('admUserSearch').oninput=()=>renderAdmUsersTable();
+$('admUserFilter').onchange=()=>renderAdmUsersTable();
+$('btnAdmCopyWhitelist').onclick=()=>{
+ const emails=admUsersCache.filter(u=>u.status==='approved').map(u=>u.email).filter(Boolean);
+ if(!emails.length){toast('No approved users to copy');return;}
+ navigator.clipboard?.writeText(emails.join(', '));
+ toast(`Copied ${emails.length} approved email(s)!`);
+};
+$('btnAdmBulkApproveSel').onclick=async()=>{
+ if(!sbClient)return;
+ const ids=[...document.querySelectorAll('.adm-u-ck:checked')].map(c=>c.value);
+ if(!ids.length){toast('Select at least one user');return;}
+ try{const{error}=await sbClient.from('user_profiles').update({status:'approved'}).in('id',ids);if(error)throw error;toast(`Approved ${ids.length} selected user(s)!`);loadAdminConsole();}
+ catch(e){toast('Approve failed: '+(e.message||'Check RLS'));}
+};
 $('btnAdmBulkApprove').onclick=async()=>{
  if(!sbClient)return;
- try{await sbClient.from('user_profiles').update({status:'approved'}).eq('status','waitlisted');toast('Bulk-approved all waitlisted users!');loadAdminConsole();}
- catch(e){toast('Bulk approve failed');}
+ try{const{error}=await sbClient.from('user_profiles').update({status:'approved'}).eq('status','waitlisted');if(error)throw error;toast('Approved all waitlisted users!');loadAdminConsole();}
+ catch(e){toast('Bulk approve failed: '+(e.message||'Check RLS'));}
 };
 let pendingAdmBlockUser=null;
 window.openAdmBlockModal=(id,email)=>{pendingAdmBlockUser={id,email};$('blockUserTarget').innerHTML=`Blocking <b>${esc(email)}</b> revokes WebApp + Sheets Add-On + HEWP Extension access.`;$('blockUserModal').classList.add('open');};
 $('btnConfirmBlockUser').onclick=async()=>{
  if(!sbClient||!pendingAdmBlockUser)return;
  const reason=$('blockReasonInp').value.trim()||'Suspended by administrator';
- try{await sbClient.from('user_profiles').update({status:'blocked',block_reason:reason}).eq('id',pendingAdmBlockUser.id);$('blockUserModal').classList.remove('open');loadAdminConsole();toast('Blocked user access');}
- catch(e){toast('Block failed: '+(e.message||'Error'));}
+ try{
+  let {error}=await sbClient.from('user_profiles').update({status:'blocked',block_reason:reason}).eq('id',pendingAdmBlockUser.id);
+  if(error && (error.code==='42703'||error.code==='PGRST204')) ({error}=await sbClient.from('user_profiles').update({status:'blocked'}).eq('id',pendingAdmBlockUser.id));
+  if(error) throw error;
+  $('blockUserModal').classList.remove('open');loadAdminConsole();toast('Blocked user access');
+ }catch(e){toast('Block failed: '+(e.message||'Error'));}
 };
-window.setAdmAddonStatus=async(id,st)=>{if(!sbClient)return;try{await sbClient.from('user_profiles').update({status:st,block_reason:''}).eq('id',id);loadAdminConsole();toast('Updated status to '+st);}catch(_){}};
+window.setAdmAddonStatus=async(id,st)=>{
+ if(!sbClient)return;
+ try{
+  let {error}=await sbClient.from('user_profiles').update({status:st,block_reason:''}).eq('id',id);
+  if(error && (error.code==='42703'||error.code==='PGRST204')) ({error}=await sbClient.from('user_profiles').update({status:st}).eq('id',id));
+  if(error) throw error;
+  loadAdminConsole(); toast('Updated status to '+st.toUpperCase());
+ }catch(e){toast('Update failed: '+(e.message||'Check RLS'));}
+};
+window.updateAdmFeedbackStatus=async(id,st)=>{
+ if(!sbClient)return;
+ try{const{error}=await sbClient.from('beta_feedback').update({status:st}).eq('id',id);if(error)throw error;toast('Feedback updated to '+st);}
+ catch(e){toast('Feedback update failed: '+(e.message||'Error'));}
+};
+$('btnAdmAddDoc').onclick=()=>{
+ admEditDocId=null; $('admDocTitleHdr').textContent='Add PWD Document';
+ $('admDocTitle').value=''; $('admDocCat').value='Circular'; $('admDocUrl').value=''; $('admDocDesc').value='';
+ $('admDocModal').classList.add('open');
+};
+window.openAdmEditDoc=id=>{
+ const d=admDocsCache.find(x=>String(x.id)===String(id)); if(!d)return;
+ admEditDocId=d.id; $('admDocTitleHdr').textContent='Edit PWD Document';
+ $('admDocTitle').value=d.title||d.name||''; $('admDocCat').value=d.category||''; $('admDocUrl').value=d.file_url||d.url||''; $('admDocDesc').value=d.description||'';
+ $('admDocModal').classList.add('open');
+};
+$('btnAdmDocSave').onclick=async()=>{
+ if(!sbClient)return;
+ const title=$('admDocTitle').value.trim(), category=$('admDocCat').value.trim()||'Circular', file_url=$('admDocUrl').value.trim(), description=$('admDocDesc').value.trim();
+ if(!title||!file_url){toast('Title and URL are required');return;}
+ try{
+  const payload={title,category,file_url,description};
+  const {error}=admEditDocId?await sbClient.from('civilmate_documents').update(payload).eq('id',admEditDocId):await sbClient.from('civilmate_documents').insert([payload]);
+  if(error) throw error;
+  $('admDocModal').classList.remove('open'); toast('Document saved!'); loadAdminConsole();
+ }catch(e){toast('Save failed: '+(e.message||'Check RLS'));}
+};
+window.deleteAdmDoc=async id=>{
+ if(!sbClient||!confirm('Delete this document?'))return;
+ try{const{error}=await sbClient.from('civilmate_documents').delete().eq('id',id);if(error)throw error;toast('Document deleted');loadAdminConsole();}
+ catch(e){toast('Delete failed: '+(e.message||'Error'));}
+};
+function renderAdmUsersTable(){
+ const q=($('admUserSearch')?.value||'').trim().toLowerCase(), flt=$('admUserFilter')?.value||'all';
+ const rows=admUsersCache.filter(u=>{
+  const st=String(u.status||'none').toLowerCase();
+  if(flt==='waitlisted'&&st!=='waitlisted')return false;
+  if(flt==='approved'&&st!=='approved')return false;
+  if(flt==='opted_out'&&st!=='opted_out'&&st!=='revoked')return false;
+  if(flt==='blocked'&&st!=='blocked')return false;
+  if(q && !(String(u.full_name||'')+' '+String(u.email||'')+' '+String(u.department||'')).toLowerCase().includes(q))return false;
+  return true;
+ });
+ $('admUsersTableWrap').innerHTML=rows.length?`<table class="std"><thead><tr><th class="c" style="width:30px;"><input type="checkbox" onchange="document.querySelectorAll('.adm-u-ck').forEach(c=>c.checked=this.checked)"></th><th>Engineer</th><th>Dept / Phone</th><th>Level 1: Sheets Add-On</th><th>Level 2: All Access</th></tr></thead><tbody>${rows.map(u=>{
+  const st=String(u.status||'none').toLowerCase(), isBlk=st==='blocked';
+  const pill=st==='approved'?'pill-green':(st==='waitlisted'?'pill-amber':(isBlk?'pill-gray':'pill-gray'));
+  return `<tr style="${isBlk?'background:#fef2f2;':''}"><td class="c"><input type="checkbox" class="adm-u-ck" value="${esc(u.id)}" ${isBlk?'disabled':''}></td><td><b>${esc(u.full_name||'—')}</b><div class="mu" style="font-size:11px;">${esc(u.email)}</div></td><td class="mu" style="font-size:11.5px;">${esc(u.department||'—')}<br>${esc(u.phone||'—')}</td><td style="white-space:nowrap;"><span class="pill ${pill}">${esc(st)}</span> ${!isBlk?(st!=='approved'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','approved')">Approve</button>`:`<button class="btn btn-ghost btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','revoked')">Revoke</button>`):''}</td><td>${isBlk?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','none')">Restore</button>`:`<button class="btn btn-danger btn-sm" onclick="openAdmBlockModal('${esc(u.id)}','${esc(u.email)}')">Block All</button>`}</td></tr>`;
+ }).join('')}</tbody></table>`:'<p class="mu">No matching users.</p>';
+}
 window.loadAdminConsole=async()=>{
  if(!sbClient||!sbSession?.user||!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()))return;
  try{
-  const [{data:users},{data:fbs}]=await Promise.all([sbClient.from('user_profiles').select('*').order('created_at',{ascending:false}).limit(200),sbClient.from('beta_feedback').select('*').order('created_at',{ascending:false}).limit(100)]);
-  const us=users||[], app=us.filter(u=>u.status==='approved').length, wl=us.filter(u=>u.status==='waitlisted').length, blk=us.filter(u=>u.status==='blocked').length;
-  const card=(l,v,c)=>`<div class="card" style="margin:0;text-align:center;padding:10px;"><div style="font-size:20px;font-weight:700;color:${c};">${v}</div><div class="mu" style="font-size:11px;">${l}</div></div>`;
-  $('admStatsGrid').innerHTML=card('Total Users',us.length,'var(--primary)')+card('Add-On Approved',app,'var(--success)')+card('Waitlisted',wl,'var(--warning)')+card('Blocked',blk,'var(--danger)');
-  $('adm-pane-users').innerHTML=`<table class="std"><thead><tr><th>Engineer</th><th>Dept / Phone</th><th>Level 1: Sheets Add-On</th><th>Level 2: All Access</th></tr></thead><tbody>${us.map(u=>`<tr><td><b>${esc(u.full_name||'—')}</b><div class="mu" style="font-size:11px;">${esc(u.email)}</div></td><td class="mu" style="font-size:11.5px;">${esc(u.department||'—')}<br>${esc(u.phone||'—')}</td><td><span class="pill ${u.status==='approved'?'pill-green':(u.status==='waitlisted'?'pill-amber':'pill-gray')}">${esc(u.status||'none')}</span> ${u.status!=='approved'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','approved')">Approve</button>`:`<button class="btn btn-ghost btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','revoked')">Revoke</button>`}</td><td>${u.status==='blocked'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','none')">Restore</button>`:`<button class="btn btn-danger btn-sm" onclick="openAdmBlockModal('${esc(u.id)}','${esc(u.email)}')">Block All</button>`}</td></tr>`).join('')}</tbody></table>`;
-  $('adm-pane-feedback').innerHTML=(fbs&&fbs.length)?`<table class="std"><thead><tr><th>User</th><th>Type</th><th>Description</th><th>Status</th></tr></thead><tbody>${fbs.map(f=>`<tr><td class="mu">${esc(f.user_email)}</td><td>${esc(f.feedback_type)}</td><td>${esc(f.description)}</td><td>${esc(f.status||'new')}</td></tr>`).join('')}</tbody></table>`:'<p class="mu">No feedback items.</p>';
- }catch(_){}
+  const [{data:users,error:uErr},{data:docs},{data:fbs}]=await Promise.all([
+   sbClient.from('user_profiles').select('*').order('created_at',{ascending:false}).limit(300),
+   sbClient.from('civilmate_documents').select('*').order('created_at',{ascending:false}).limit(100),
+   sbClient.from('beta_feedback').select('*').order('created_at',{ascending:false}).limit(100)
+  ]);
+  if(uErr) toast('Users load error: '+uErr.message);
+  admUsersCache=users||[]; admDocsCache=docs||[]; admFbsCache=fbs||[];
+  const app=admUsersCache.filter(u=>u.status==='approved').length, wl=admUsersCache.filter(u=>u.status==='waitlisted').length, blk=admUsersCache.filter(u=>u.status==='blocked').length;
+  const card=(l,v,c,ic)=>`<div class="card" style="margin:0;padding:12px 14px;border-left:4px solid ${c};display:flex;align-items:center;justify-content:space-between;"><div><div class="mu" style="font-size:11px;font-weight:600;text-transform:uppercase;">${l}</div><div style="font-size:22px;font-weight:700;color:${c};margin-top:2px;">${v}</div></div><span class="material-icons" style="font-size:26px;color:${c};opacity:0.25;">${ic}</span></div>`;
+  $('admStatsGrid').innerHTML=card('Total Users',admUsersCache.length,'var(--primary)','group')+card('Add-On Approved',app,'var(--success)','verified_user')+card('Waitlisted',wl,'var(--warning)','hourglass_top')+card('Blocked',blk,'var(--danger)','block');
+  renderAdmUsersTable();
+  $('admDocsTableWrap').innerHTML=admDocsCache.length?`<table class="std"><thead><tr><th>Title</th><th>Category</th><th>Actions</th></tr></thead><tbody>${admDocsCache.map(d=>`<tr><td><b>${esc(d.title||d.name)}</b></td><td><span class="pill pill-blue">${esc(d.category||'Circular')}</span></td><td style="white-space:nowrap;"><a href="${esc(d.file_url||d.url||'#')}" target="_blank" class="btn btn-ghost btn-sm" style="text-decoration:none;">Open</a> <button class="btn btn-soft btn-sm" onclick="openAdmEditDoc('${esc(d.id)}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteAdmDoc('${esc(d.id)}')">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No documents yet.</p>';
+  $('adm-pane-feedback').innerHTML=admFbsCache.length?`<table class="std"><thead><tr><th>User</th><th>Type</th><th>Description</th><th style="width:140px;">Status</th></tr></thead><tbody>${admFbsCache.map(f=>`<tr><td class="mu">${esc(f.user_email)}</td><td><span class="pill pill-blue">${esc(f.feedback_type||'general')}</span></td><td>${esc(f.description)}</td><td><select onchange="updateAdmFeedbackStatus('${esc(f.id)}',this.value)" style="padding:3px 6px;font-size:11.5px;">${['new','in_progress','resolved','closed'].map(s=>`<option value="${s}" ${(f.status||'new')===s?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`:'<p class="mu">No feedback items.</p>';
+ }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
 
 function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();}
-setAuthGateView('login');
+setAuthGateView('loading');
 switchView(ACTIVE_VIEW);
 initCloud();
 </script>
