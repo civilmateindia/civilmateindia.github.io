@@ -1,0 +1,967 @@
+// ============================================================
+// ADD-ON TOOLS: CIVILMATE ENGINEERING SUITE + EI ANNEXURE
+// ============================================================
+let tsUnit='metric', tsFromMeas=false, tsQueue=[], tsHasExisting=false, ftStepCount=2;
+const DEFAULT_IS_SP_6=[
+ {Category:'ISMB (Beams)',Designation:'ISMB 100',Weight:11.5},{Category:'ISMB (Beams)',Designation:'ISMB 150',Weight:15.0},
+ {Category:'ISMB (Beams)',Designation:'ISMB 200',Weight:25.4},{Category:'ISMB (Beams)',Designation:'ISMB 250',Weight:37.3},
+ {Category:'ISMB (Beams)',Designation:'ISMB 300',Weight:46.1},{Category:'ISMB (Beams)',Designation:'ISMB 400',Weight:61.6},
+ {Category:'ISMC (Channels)',Designation:'ISMC 75',Weight:7.14},{Category:'ISMC (Channels)',Designation:'ISMC 100',Weight:9.56},
+ {Category:'ISMC (Channels)',Designation:'ISMC 150',Weight:16.8},{Category:'ISMC (Channels)',Designation:'ISMC 200',Weight:22.3},
+ {Category:'ISA (Angles)',Designation:'ISA 50x50x6',Weight:4.5},{Category:'ISA (Angles)',Designation:'ISA 65x65x6',Weight:5.8},
+ {Category:'ISA (Angles)',Designation:'ISA 75x75x8',Weight:8.9},{Category:'ISA (Angles)',Designation:'ISA 100x100x10',Weight:14.9}
+];
+let STRUCT_DB=[...DEFAULT_IS_SP_6], structLoaded=false;
+async function initStructDB(){
+ if(structLoaded)return;
+ if(sbClient){
+  try{
+   const {data,error}=await sbClient.from('IS_SP_6').select('*').limit(400);
+   if(!error&&Array.isArray(data)&&data.length){
+    const mapped=data.map(r=>({Category:r.Category||r.category||'IS_SP_6',Designation:r.Designation||r.designation||r.name,Weight:+(r.Weight||r.unit_weight||r.weight||0)})).filter(x=>x.Designation&&x.Weight>0);
+    if(mapped.length) STRUCT_DB=mapped;
+   }
+  }catch(_){}
+ }
+ structLoaded=true;
+ const cats=[...new Set(STRUCT_DB.map(x=>x.Category))];
+ $('stCat').innerHTML=cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+ syncSearchableSelect($('stCat'));
+ populateStructProfiles();
+}
+function populateStructProfiles(){
+ const c=$('stCat').value, rows=STRUCT_DB.filter(x=>x.Category===c);
+ $('stProfile').innerHTML=rows.map(x=>`<option value="${x.Weight}">${esc(x.Designation)} (${x.Weight} kg/m)</option>`).join('');
+ syncSearchableSelect($('stProfile'));
+ updateStructPreview();
+}
+function getTsActiveTargetItem(coordOverride){
+ if(tsFromMeas) return typeof getMmTargetItem==='function'?getMmTargetItem():null;
+ const coord=coordOverride||$('tsTargetItem')?.value||'';
+ if(!coord) return null;
+ const [mi,si,ii]=coord.split(',').map(Number);
+ return curProj()?.estimate?.components?.[mi]?.subs?.[si]?.items?.[ii]||null;
+}
+function getTsCoordLabel(coord){
+ const it=getTsActiveTargetItem(coord);
+ if(!it) return 'Active Item';
+ return `${it.isNs?'NS':(it.code||'Item')} (${it.unit||'—'})`;
+}
+function updateStructPreview(){
+ const isImp=tsUnit==='imperial', tgt=getTsActiveTargetItem(), uLbl=tgt?steelUnitLabel(tgt.unit):'kg';
+ if($('stStdBox').style.display!=='none'){
+  const w=+$('stProfile').value||0, l=(+$('stStdLen').value||0)*(isImp?FT:1), nos=Math.max(1,+$('stStdNos').value||1);
+  const kg=w*l*nos;
+  $('stPreview').textContent=l>0?`${w.toFixed(3)} kg/m → ${kg.toFixed(3)} kg | ${(kg*0.01).toFixed(3)} Qtl | ${(kg*0.001).toFixed(4)} MT (Target: ${uLbl})`:`Unit Wt: ${w.toFixed(3)} kg/m (Target: ${uLbl})`;
+ } else {
+  const L=(+$('stCusL').value||0)*(isImp?FT:1), W=(+$('stCusW').value||0)*(isImp?FT:1), T=(+$('stCusT').value||0)/1000, den=+$('stCusDen').value||7850, nos=Math.max(1,+$('stCusNos').value||1);
+  const kg=L*W*T*den*nos;
+  $('stPreview').textContent=`${kg.toFixed(3)} kg | ${(kg*0.01).toFixed(3)} Qtl | ${(kg*0.001).toFixed(4)} MT (Target: ${uLbl})`;
+ }
+}
+function normalizeQuickBbsEntries(rows){
+ const out=[];
+ (rows||[]).forEach(e=>{
+  if(!e||e.tsMeta?.tool!=='bbs')return;
+  const pm=e.tsMeta.params||{}, isImp=e.tsMeta.unit==='imperial';
+  const dia=+pm.dia||12, cut=+pm.cut||0, cutLenM=isImp?cut*FT:cut/1000;
+  if(dia<=0||cutLenM<=0)return;
+  const mem=Math.max(1,+pm.memNo||1), bars=Math.max(1,Math.abs(+e.no||1));
+  const bpm=+(bars/mem).toFixed(2).replace(/\.?0+$/,'');
+  const totLenM=bars*cutLenM, uw=(dia*dia)/162.2, wtKg=totLenM*uw;
+  out.push({mark:'',member:String(pm.name||'Member').trim()||'Member',role:pm.role||'Bars',dia,mem,bpm,cutLenM,bars,totLenM,uw,wtKg});
+ });
+ return out;
+}
+function buildMemberDiaMatrixHtml(entries){
+ if(!entries.length)return '';
+ const dias=[...new Set(entries.map(x=>x.dia))].sort((a,b)=>a-b);
+ const memMap=new Map();
+ entries.forEach(x=>{
+  if(!memMap.has(x.member)){const byDia={};dias.forEach(d=>byDia[d]=0);memMap.set(x.member,{byDia,tot:0});}
+  const m=memMap.get(x.member);
+  m.byDia[x.dia]=(m.byDia[x.dia]||0)+x.wtKg;
+  m.tot+=x.wtKg;
+ });
+ const colTots={}; dias.forEach(d=>colTots[d]=0); let grand=0;
+ let idx=1;
+ const bodyRows=[];
+ memMap.forEach((m,name)=>{
+  dias.forEach(d=>colTots[d]+=m.byDia[d]||0);
+  grand+=m.tot;
+  bodyRows.push(`<tr><td class="c">${idx++}</td><td><b>${esc(name)}</b></td>${dias.map(d=>`<td class="r mono">${m.byDia[d]?f2(m.byDia[d]):'—'}</td>`).join('')}<td class="r mono"><b>${f2(m.tot)}</b></td><td class="r mono">${(m.tot/1000).toFixed(3)}</td></tr>`);
+ });
+ return `<table class="std">
+  <thead><tr><th style="width:36px;">S.No</th><th>Member / Location</th>${dias.map(d=>`<th class="r">${d}mm Ø (kg)</th>`).join('')}<th class="r">Total (kg)</th><th class="r">Total (MT)</th></tr></thead>
+  <tbody>${bodyRows.join('')}
+   <tr class="tot"><td colspan="2">GRAND TOTAL</td>${dias.map(d=>`<td class="r mono">${f2(colTots[d])}</td>`).join('')}<td class="r mono">${f2(grand)}</td><td class="r mono">${(grand/1000).toFixed(3)}</td></tr>
+  </tbody>
+ </table>`;
+}
+function buildDiaSummaryTableHtml(entries, wastagePct=0){
+ if(!entries.length)return '';
+ const diaMap=new Map(); let netLen=0, netKg=0;
+ entries.forEach(x=>{
+  if(!diaMap.has(x.dia)) diaMap.set(x.dia,{dia:x.dia,uw:x.uw||((x.dia*x.dia)/162.2),len:0,wt:0});
+  const d=diaMap.get(x.dia); d.len+=x.totLenM; d.wt+=x.wtKg;
+  netLen+=x.totLenM; netKg+=x.wtKg;
+ });
+ const dias=[...diaMap.keys()].sort((a,b)=>a-b);
+ const rows=dias.map(k=>{
+  const d=diaMap.get(k), share=netKg>0?((d.wt/netKg)*100).toFixed(1):'0.0';
+  return `<tr><td class="c mono">${d.dia} mm</td><td class="r mono">${d.len.toFixed(2)}</td><td class="r mono">${d.uw.toFixed(3)}</td><td class="r mono"><b>${f2(d.wt)}</b></td><td class="r mono">${(d.wt/1000).toFixed(3)}</td><td class="r mono">${share}%</td></tr>`;
+ }).join('');
+ const grossKg=netKg*(1+(+wastagePct||0)/100);
+ return `<table class="std" style="max-width:660px;">
+  <thead><tr><th class="c">Bar Dia</th><th class="r">Total Length (m)</th><th class="r">Unit Wt (kg/m)</th><th class="r">Net Weight (kg)</th><th class="r">Net Weight (MT)</th><th class="r">% Share</th></tr></thead>
+  <tbody>${rows}
+   <tr class="tot"><td colspan="3">Net Steel Weight (${netLen.toFixed(2)} m)</td><td class="r mono">${f2(netKg)} kg</td><td class="r mono">${(netKg/1000).toFixed(3)} MT</td><td class="r">100%</td></tr>
+   ${wastagePct>0?`<tr style="background:#eff6ff;font-weight:700;"><td colspan="3">Gross Steel (incl. ${(+wastagePct).toFixed(1)}% rolling &amp; wastage)</td><td class="r mono">${f2(grossKg)} kg</td><td class="r mono">${(grossKg/1000).toFixed(3)} MT</td><td class="r">—</td></tr>`:''}
+  </tbody>
+ </table>`;
+}
+function buildFullBbsReportHtml(entries, wastagePct=0){
+ if(!entries.length)return '';
+ const barRows=entries.map((r,idx)=>`<tr>
+  <td class="c">${idx+1}</td><td>${esc(r.mark||'—')}</td><td>${esc(r.member)}</td><td>${esc(r.role||'—')}</td>
+  <td class="c mono">${r.dia} mm</td><td class="r mono">${r.mem}</td><td class="r mono">${r.bpm}</td>
+  <td class="r mono">${(+r.cutLenM||0).toFixed(2)}</td><td class="r mono">${r.bars}</td>
+  <td class="r mono">${(+r.totLenM||0).toFixed(2)}</td><td class="r mono">${(+r.uw||0).toFixed(3)}</td>
+  <td class="r mono"><b>${f2(r.wtKg)}</b></td>
+ </tr>`).join('');
+ return `<table class="std" style="margin-bottom:14px;">
+  <thead><tr><th style="width:36px;">S.No</th><th style="width:54px;">Mark</th><th>Member / Location</th><th style="width:96px;">Role / Shape</th><th class="c" style="width:54px;">Dia</th><th class="r" style="width:46px;">Mem</th><th class="r" style="width:46px;">No/M</th><th class="r" style="width:62px;">Cut (m)</th><th class="r" style="width:56px;">Bars</th><th class="r" style="width:68px;">Len (m)</th><th class="r" style="width:60px;">kg/m</th><th class="r" style="width:78px;">Wt (kg)</th></tr></thead>
+  <tbody>${barRows}</tbody>
+ </table>
+ <h4 style="margin:12px 0 6px;font-size:12.5px;color:var(--text);">Member-wise × Diameter-wise Steel Summary</h4>
+ <div style="margin-bottom:14px;">${buildMemberDiaMatrixHtml(entries)}</div>
+ <h4 style="margin:12px 0 6px;font-size:12.5px;color:var(--text);">Diameter-wise Steel Consumption Abstract</h4>
+ ${buildDiaSummaryTableHtml(entries,wastagePct)}`;
+}
+function pushTsQueue(desc,no,qty,tsMeta=null,targetCoord=''){tsQueue.push({desc,no:+no||1,qty:+(+qty).toFixed(4),tsMeta,targetCoord:targetCoord||''});renderTsQueue();}
+function renderTsQueue(){
+ $('tsQueueCount').textContent=tsQueue.length;
+ $('tsInsertAllBtn').disabled=!tsQueue.length&&!tsHasExisting;
+ $('tsInsertAllBtn').innerHTML=`<span class="material-icons" style="font-size:15px;">publish</span> ${tsHasExisting?'Update Batch':'Insert Batch'}`;
+ $('tsQueueBody').innerHTML=tsQueue.map((e,i)=>{
+  const coord=tsFromMeas?'':(e.targetCoord||$('tsTargetItem')?.value||'');
+  const tgtBadge=tsFromMeas?'<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;">Active Item</span>':`<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;" title="${esc(getTsCoordLabel(coord))}">${esc(getTsCoordLabel(coord))}</span>`;
+  return `<tr><td class="c">${i+1}</td><td>${tgtBadge}</td><td>${esc(e.desc)}</td><td class="r mono">${f3(e.no)}</td><td class="r mono">${(+e.qty||0).toFixed(4).replace(/\.?0+$/,'')}</td><td class="r mono"><b>${f3(e.no*e.qty)}</b></td><td style="white-space:nowrap;">${e.tsMeta?`<button type="button" class="btn btn-soft btn-sm" style="padding:1px 5px;margin-right:3px;" title="Load into Calculator to Edit" onclick="editTsQueueRow(${i})"><span class="material-icons" style="font-size:13px;">edit</span></button>`:''}<button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="tsQueue.splice(${i},1);renderTsQueue();">×</button></td></tr>`;
+ }).join('')||'<tr><td colspan="7" class="c mu">No entries queued yet.</td></tr>';
+ const bbsEntries=normalizeQuickBbsEntries(tsQueue);
+ if($('tsPrintBbsBtn')) $('tsPrintBbsBtn').style.display=bbsEntries.length?'inline-flex':'none';
+ if($('tsBbsSummaryBox')){
+  if(bbsEntries.length){
+   $('tsBbsSummaryBox').style.display='block';
+   $('tsBbsSummaryBox').innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:5px;">MEMBER × DIAMETER STEEL SUMMARY (kg)</div>${buildMemberDiaMatrixHtml(bbsEntries)}`;
+  } else {
+   $('tsBbsSummaryBox').style.display='none';
+   $('tsBbsSummaryBox').innerHTML='';
+  }
+ }
+}
+$('tsPrintBbsBtn')?.addEventListener('click',()=>{
+ const bbsEntries=normalizeQuickBbsEntries(tsQueue);
+ if(!bbsEntries.length){toast('Queue at least 1 Steel BBS entry first');return;}
+ printDocument('Bar Bending Schedule (Member & Diameter-wise)', buildFullBbsReportHtml(bbsEntries, 0), 'landscape');
+});
+function switchTsTab(tool){
+ const b=document.querySelector(`#tsNav [data-tstool="${tool}"]`);
+ if(b){$('tsNav').querySelectorAll('button').forEach(x=>{x.classList.toggle('btn-primary',x===b);x.classList.toggle('btn-ghost',x!==b);});}
+ document.querySelectorAll('.ts-pane').forEach(p=>p.style.display=p.id==='ts-pane-'+tool?'block':'none');
+ if($('tsQueueWrap')) $('tsQueueWrap').style.display='block';
+ if(tool==='earth') updateEarthPreview();
+ else if(tool==='footing') updateFootingPreview();
+ else if(tool==='bbs') updateBbsPreview();
+ else if(tool==='struct') updateStructPreview();
+}
+function loadTsMetaToForm(meta){
+ if(!meta||!meta.tool)return;
+ if(meta.unit){tsUnit=meta.unit;syncTsUnitLabels();}
+ switchTsTab(meta.tool);
+ const p=meta.params||{};
+ if(meta.tool==='bbs'){
+  $('bbsName').value=p.name||'';$('bbsMemNo').value=p.memNo??1;$('bbsRole').value=p.role||'Main Bars';$('bbsDia').value=p.dia??12;
+  $('bbsLen').value=p.cut??'';$('bbsSpan').value=p.span??'';$('bbsSpace').value=p.space??'';$('bbsCount').value=p.man||'';
+  updateBbsPreview();
+ } else if(meta.tool==='earth'){
+  $('ewName').value=p.name||'';$('ewMode').value=p.mode??1;$('ewNos').value=p.nos??1;$('ewShape').value=p.shape||'rect';
+  $('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';
+  $('ewWs').checked=!!p.ws;$('ewDepthAllow').checked=!!p.depthAllow;
+  $('ewRL').value=p.rL??'';$('ewRW').value=p.rW??'';$('ewRD').value=p.rD??'';
+  $('ewTLt').value=p.tLt??'';$('ewTWt').value=p.tWt??'';$('ewTLb').value=p.tLb??'';$('ewTWb').value=p.tWb??'';$('ewTD').value=p.tD??'';
+  updateEarthPreview();
+ } else if(meta.tool==='footing'){
+  $('ftName').value=p.name||'';$('ftMat').value=p.mat||'RCC';$('ftPlan').value=p.plan||'rect';$('ftElev').value=p.elev||'flat';
+  $('ftNos').value=p.nos??1; if(p.stepCount)ftStepCount=p.stepCount;
+  renderFootingUI();
+  Object.entries(p.dims||{}).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
+  updateFootingPreview();
+ } else if(meta.tool==='pipe'){
+  $('pipeName').value=p.name||'';$('pipeType').value=p.type||'RCC_NP3';
+  const ds=PIPE_DATA[$('pipeType').value]||[];$('pipeDia').innerHTML=ds.map(d=>`<option value="${d.id}">${d.id} mm</option>`).join('');
+  if(p.dia)$('pipeDia').value=p.dia;
+  renderPipeSpecs();
+  $('pipeLen').value=p.len??'';$('pipeDepth').value=p.depth??'';$('pipeNos').value=p.nos??1;
+ } else if(meta.tool==='struct'){
+  const m=p.mode||'std';
+  $('stModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.stmode===m));
+  $('stStdBox').style.display=m==='std'?'grid':'none';$('stCusBox').style.display=m==='cus'?'grid':'none';
+  if(m==='std'){
+   $('stStdName').value=p.name||'';if(p.cat)$('stCat').value=p.cat;syncSearchableSelect($('stCat'));populateStructProfiles();
+   if(p.profileVal){$('stProfile').value=p.profileVal;syncSearchableSelect($('stProfile'));}
+   $('stStdLen').value=p.len??'';$('stStdNos').value=p.nos??1;
+  } else {
+   $('stCusName').value=p.name||'';$('stCusType').value=p.cusType||'Plate';$('stCusDen').value=p.cusDen??7850;
+   $('stCusL').value=p.cusL??'';$('stCusW').value=p.cusW??'';$('stCusT').value=p.cusT??'';$('stCusNos').value=p.nos??1;
+  }
+  updateStructPreview();
+ }
+}
+window.editTsQueueRow=i=>{
+ const row=tsQueue[i]; if(!row||!row.tsMeta)return;
+ loadTsMetaToForm(row.tsMeta);
+ tsQueue.splice(i,1); renderTsQueue();
+ toast('Loaded row into calculator — edit and re-queue!');
+};
+function loadItemIntoToolsSuite(measList){
+ const existing=(measList||[]).filter(m=>m.tsMeta);
+ tsHasExisting=existing.length>0;
+ tsQueue=existing.map(m=>({desc:m.desc,no:m.no,qty:m.direct,tsMeta:JSON.parse(JSON.stringify(m.tsMeta)),targetCoord:''}));
+ renderTsQueue();
+ if(existing.length){loadTsMetaToForm(existing[0].tsMeta);toast(`Reloaded ${existing.length} Eng. Suite row(s) for editing`);}
+}
+function syncTsUnitLabels(){
+ const isImp=tsUnit==='imperial';
+ $('tsUnitToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tsunit===tsUnit));
+ $('lblBbsLen').textContent=isImp?'Cut Len (ft)':'Cut Len (mm)'; $('lblBbsSpan').textContent=isImp?'Span (ft)':'Span (mm)'; $('lblBbsSpace').textContent=isImp?'C/C (in)':'C/C (mm)';
+ $('lblEwRL').textContent=isImp?'Base Length (ft)':'Base Length (m)'; $('lblEwRW').textContent=isImp?'Base Width (ft)':'Base Width (m)'; $('lblEwRD').textContent=isImp?'Depth (ft)':'Depth (m)';
+ $('lblPipeLen').textContent=isImp?'Length (ft)':'Length (m)'; $('lblPipeDepth').textContent=isImp?'Depth (ft)':'Depth (m)';
+ updateBbsPreview(); renderFootingUI(); updateStructPreview(); updateEarthPreview();
+}
+function updateBbsPreview(){
+ const isImp=tsUnit==='imperial', dia=+$('bbsDia').value||12, wtM=(dia*dia)/162.2, cut=+$('bbsLen').value||0, cutM=isImp?cut*FT:cut/1000;
+ const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
+ const kg=wtM*cutM;
+ $('bbsPreview').textContent=cut>0?`${dia}mm Ø (${wtM.toFixed(3)} kg/m) → ${kg.toFixed(3)} kg/bar${fac!==1?` = ${(kg*fac).toFixed(4)} ${uLbl}`:''}`:`${dia}mm Ø = ${wtM.toFixed(3)} kg/m${tgt?` • Target: ${uLbl}`:''}`;
+}
+function updateEarthPreview(){
+ if(!$('ewSvgBox')||!$('ewLivePreview'))return;
+ const isImp=tsUnit==='imperial', sh=$('ewShape').value, mode=+$('ewMode').value||1, nos=Math.max(1,+$('ewNos').value||1), toM=v=>isImp?v*FT:v;
+ let vol=0;
+ if(sh==='rect'){
+  const L=toM(+$('ewRL').value||0), W=toM(+$('ewRW').value||0), D=toM(+$('ewRD').value||0);
+  const hasWs=$('ewWs').checked, hasDa=$('ewDepthAllow').checked;
+  let eL=L, eW=W;
+  if(L>0&&W>0&&D>0){
+   if(hasWs){eL+=1.2;eW+=1.2;}
+   if(hasDa&&D>1){const ex=(D-1)*0.1;eL+=ex;eW+=ex;}
+   vol=eL*eW*D*nos*mode;
+  }
+  const slope=hasDa?18:0;
+  $('ewSvgBox').innerHTML=`<svg viewBox="0 0 340 120" style="max-height:118px;width:100%;">
+   <polygon points="${50-slope},22 ${290+slope},22 290,98 50,98" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,3"/>
+   <rect x="92" y="72" width="156" height="26" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/>
+   <text x="170" y="14" font-size="10" fill="#64748b" text-anchor="middle" font-weight="700">${hasWs?'IS 1200 WORKING SPACE (+0.6m / SIDE)':'NEAT TRENCH SECTION'}</text>
+   <text x="170" y="89" font-size="10.5" fill="#0b57d0" text-anchor="middle" font-weight="700">${L>0&&W>0?`Base ${(L).toFixed(2)}×${(W).toFixed(2)}m → Eff ${(eL).toFixed(2)}×${(eW).toFixed(2)}m`:'Foundation / Bedding'}</text>
+   <text x="22" y="64" font-size="10" fill="#475569" text-anchor="middle" font-weight="600">D=${D>0?D.toFixed(2)+'m':'—'}</text>
+  </svg>`;
+ } else {
+  const Lt=toM(+$('ewTLt').value||0), Wt=toM(+$('ewTWt').value||0), Lb=toM(+$('ewTLb').value||0), Wb=toM(+$('ewTWb').value||0), D=toM(+$('ewTD').value||0);
+  if(Lt>0&&Wt>0&&D>0) vol=(D/6)*(Lt*Wt+Lb*Wb+4*((Lt+Lb)/2)*((Wt+Wb)/2))*nos*mode;
+  $('ewSvgBox').innerHTML=`<svg viewBox="0 0 340 120" style="max-height:118px;width:100%;">
+   <polygon points="40,24 300,24 250,96 90,96" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/>
+   <text x="170" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="700">PRISMOIDAL TRAPEZOIDAL SECTION</text>
+   <text x="170" y="42" font-size="10.5" fill="#0b57d0" text-anchor="middle" font-weight="600">Top: ${Lt>0?Lt.toFixed(2):'—'} × ${Wt>0?Wt.toFixed(2):'—'} m</text>
+   <text x="170" y="86" font-size="10.5" fill="#0b57d0" text-anchor="middle" font-weight="600">Bot: ${Lb>0?Lb.toFixed(2):'—'} × ${Wb>0?Wb.toFixed(2):'—'} m</text>
+   <text x="315" y="64" font-size="10" fill="#475569" text-anchor="middle" font-weight="600">D=${D>0?D.toFixed(2)+'m':'—'}</text>
+  </svg>`;
+ }
+ $('ewLivePreview').textContent=`Vol: ${vol.toFixed(3)} m³${nos>1?` (${nos} nos)`:''}`;
+}
+const FT_SVGS={
+ rect_flat:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><rect x="30" y="30" width="100" height="100" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="80" y="85" font-size="12" fill="#0b57d0" text-anchor="middle">L × W</text><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="190" y="90" width="140" height="40" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="115" font-size="12" fill="#0b57d0" text-anchor="middle">Depth</text></svg>`,
+ circ_flat:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><circle cx="80" cy="80" r="50" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="80" y="85" font-size="14" fill="#0b57d0" text-anchor="middle">Ø</text><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="210" y="70" width="100" height="60" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="105" font-size="12" fill="#0b57d0" text-anchor="middle">Depth</text></svg>`,
+ trap_flat:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><polygon points="40,30 120,30 140,130 20,130" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="200" y="90" width="120" height="40" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ rect_stepped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><rect x="20" y="20" width="120" height="120" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><rect x="40" y="40" width="80" height="80" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="180" y="100" width="160" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><rect x="210" y="70" width="100" height="30" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ circ_stepped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><circle cx="80" cy="80" r="60" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><circle cx="80" cy="80" r="35" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="200" y="100" width="120" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><rect x="225" y="60" width="70" height="40" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ trap_stepped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><polygon points="30,20 130,20 150,140 10,140" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><polygon points="50,40 110,40 120,110 40,110" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="190" y="100" width="140" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><rect x="220" y="65" width="80" height="35" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ rect_sloped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><rect x="20" y="20" width="120" height="120" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><rect x="50" y="50" width="60" height="60" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><line x1="20" y1="20" x2="50" y2="50" stroke="#0b57d0" stroke-width="1.5"/><line x1="140" y1="20" x2="110" y2="50" stroke="#0b57d0" stroke-width="1.5"/><line x1="20" y1="140" x2="50" y2="110" stroke="#0b57d0" stroke-width="1.5"/><line x1="140" y1="140" x2="110" y2="110" stroke="#0b57d0" stroke-width="1.5"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="180" y="100" width="160" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><path d="M 180 100 L 220 50 L 300 50 L 340 100 Z" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ circ_sloped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><circle cx="80" cy="80" r="60" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><circle cx="80" cy="80" r="30" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="190" y="100" width="140" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><path d="M 190 100 L 230 40 L 290 40 L 330 100 Z" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`,
+ trap_sloped:`<svg viewBox="0 0 350 140" style="max-height:112px;width:100%;"><text x="80" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">PLAN</text><polygon points="20,20 140,20 150,140 10,140" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><polygon points="60,50 100,50 110,100 50,100" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><line x1="20" y1="20" x2="60" y2="50" stroke="#0b57d0" stroke-width="1.5"/><line x1="140" y1="20" x2="100" y2="50" stroke="#0b57d0" stroke-width="1.5"/><line x1="10" y1="140" x2="50" y2="100" stroke="#0b57d0" stroke-width="1.5"/><line x1="150" y1="140" x2="110" y2="100" stroke="#0b57d0" stroke-width="1.5"/><text x="260" y="15" font-size="10" fill="#64748b" text-anchor="middle" font-weight="bold">ELEVATION</text><rect x="180" y="100" width="160" height="30" fill="#ffffff" stroke="#0b57d0" stroke-width="2"/><path d="M 180 100 L 230 45 L 290 45 L 340 100 Z" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/></svg>`
+};
+function updateFootingPreview(){
+ if(!$('ftLivePreview'))return;
+ const plan=$('ftPlan').value, elev=$('ftElev').value, nos=Math.max(1,+$('ftNos')?.value||1), toM=v=>tsUnit==='imperial'?v*FT:v, fv=id=>+(document.getElementById(id)?.value||0);
+ let vol=0, shutt=0;
+ if(elev==='flat'){
+  const a=fv(plan==='circ'?'ft-dia':(plan==='trap'?'ft-w1':'ft-l')), b=fv(plan==='trap'?'ft-w2':'ft-w'), c=fv('ft-l'), d=fv('ft-d');
+  if(d>0){vol=ftArea(plan,toM(a),toM(b),toM(c))*toM(d); shutt=ftPerim(plan,toM(a),toM(b),toM(c))*toM(d);}
+ } else if(elev==='sloped'){
+  const ba=fv(plan==='circ'?'ft-b-dia':(plan==='trap'?'ft-b-w1':'ft-b-l')), bb=fv(plan==='trap'?'ft-b-w2':'ft-b-w'), bc=fv('ft-b-l'), bd=fv('ft-b-d');
+  const ta=fv(plan==='circ'?'ft-t-dia':(plan==='trap'?'ft-t-w1':'ft-t-l')), tb=fv(plan==='trap'?'ft-t-w2':'ft-t-w'), tc=fv('ft-t-l'), td=fv('ft-t-d');
+  const Ab=ftArea(plan,toM(ba),toM(bb),toM(bc)), At=ftArea(plan,toM(ta),toM(tb),toM(tc));
+  vol=Ab*toM(bd)+(toM(td)/3)*(Ab+At+Math.sqrt(Math.max(0,Ab*At)));
+  shutt=ftPerim(plan,toM(ba),toM(bb),toM(bc))*toM(bd)+ftSlopedArea(plan,toM(ba),toM(bb),toM(bc),toM(ta),toM(tb),toM(tc),toM(td));
+ } else {
+  for(let i=1;i<=ftStepCount;i++){
+   const a=fv(plan==='circ'?`ft-s${i}-dia`:(plan==='trap'?`ft-s${i}-w1`:`ft-s${i}-l`)), b=fv(plan==='trap'?`ft-s${i}-w2`:`ft-s${i}-w`), c=fv(`ft-s${i}-l`), d=fv(`ft-s${i}-d`);
+   if(d>0){vol+=ftArea(plan,toM(a),toM(b),toM(c))*toM(d); shutt+=ftPerim(plan,toM(a),toM(b),toM(c))*toM(d);}
+  }
+ }
+ $('ftLivePreview').textContent=`Vol: ${(vol*nos).toFixed(3)} m³ | Shutt: ${(shutt*nos).toFixed(3)} m²`;
+}
+function renderFootingUI(){
+ const plan=$('ftPlan').value, elev=$('ftElev').value, u=tsUnit==='imperial'?'ft':'m';
+ const oldState={}; $('ftDimsWrap').querySelectorAll('input').forEach(el=>{if(el.id)oldState[el.id]=el.value;});
+ if($('ftSvgBox')) $('ftSvgBox').innerHTML=FT_SVGS[`${plan}_${elev}`]||'';
+ const fld=(id,lbl)=>`<label class="fld">${lbl} (${u})<input type="number" step="any" id="${id}" placeholder="0.00"></label>`;
+ let html='';
+ if(elev==='flat'){
+  html=`<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">${plan==='rect'?fld('ft-l','Length')+fld('ft-w','Width')+fld('ft-d','Depth'):plan==='circ'?fld('ft-dia','Diameter Ø')+fld('ft-d','Depth'):fld('ft-w1','Top W1')+fld('ft-w2','Bot W2')+fld('ft-l','Length')+fld('ft-d','Depth')}</div>`;
+ } else if(elev==='sloped'){
+  html=`<div class="mu" style="font-weight:700;margin-bottom:4px;">Base Pad</div><div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">${plan==='rect'?fld('ft-b-l','Base L')+fld('ft-b-w','Base W')+fld('ft-b-d','Base D'):plan==='circ'?fld('ft-b-dia','Base Ø')+fld('ft-b-d','Base D'):fld('ft-b-w1','W1')+fld('ft-b-w2','W2')+fld('ft-b-l','L')+fld('ft-b-d','D')}</div>
+  <div class="mu" style="font-weight:700;margin-bottom:4px;">Sloped Top (Frustum)</div><div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">${plan==='rect'?fld('ft-t-l','Top L')+fld('ft-t-w','Top W')+fld('ft-t-d','Slope D'):plan==='circ'?fld('ft-t-dia','Top Ø')+fld('ft-t-d','Slope D'):fld('ft-t-w1','Top W1')+fld('ft-t-w2','Top W2')+fld('ft-t-l','Top L')+fld('ft-t-d','Slope D')}</div>`;
+ } else {
+  for(let i=1;i<=ftStepCount;i++) html+=`<div class="mu" style="font-weight:700;margin:4px 0;">Step ${i}</div><div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">${plan==='rect'?fld(`ft-s${i}-l`,'L')+fld(`ft-s${i}-w`,'W')+fld(`ft-s${i}-d`,'D'):plan==='circ'?fld(`ft-s${i}-dia`,'Ø')+fld(`ft-s${i}-d`,'D'):fld(`ft-s${i}-w1`,'W1')+fld(`ft-s${i}-w2`,'W2')+fld(`ft-s${i}-l`,'L')+fld(`ft-s${i}-d`,'D')}</div>`;
+  html+=`<div class="bar" style="margin-top:6px;"><button type="button" class="btn btn-ghost btn-sm" onclick="if(ftStepCount<10){ftStepCount++;renderFootingUI();}">+ Step</button>${ftStepCount>1?`<button type="button" class="btn btn-ghost btn-sm" onclick="ftStepCount--;renderFootingUI();">- Step</button>`:''}</div>`;
+ }
+ $('ftDimsWrap').innerHTML=html;
+ $('ftDimsWrap').querySelectorAll('input').forEach(el=>{if(oldState[el.id]!==undefined)el.value=oldState[el.id]; el.oninput=updateFootingPreview;});
+ updateFootingPreview();
+}
+function ftArea(p,a,b,c){return p==='rect'?a*b:(p==='circ'?Math.PI*Math.pow(a/2,2):((a+b)/2)*c);}
+function ftPerim(p,a,b,c){return p==='rect'?2*(a+b):(p==='circ'?Math.PI*a:(a+b+2*Math.sqrt(c*c+Math.pow(Math.abs(a-b)/2,2))));}
+function ftSlopedArea(p,ba,bb,bc,ta,tb,tc,d){
+ if(p==='rect') return (ba+ta)*Math.sqrt(d*d+Math.pow((bb-tb)/2,2))+(bb+tb)*Math.sqrt(d*d+Math.pow((ba-ta)/2,2));
+ if(p==='circ') return Math.PI*((ba+ta)/2)*Math.sqrt(d*d+Math.pow((ba-ta)/2,2));
+ return ((ftPerim('trap',ba,bb,bc)+ftPerim('trap',ta,tb,tc))/2)*Math.sqrt(d*d+Math.pow((bc-tc)/2,2));
+}
+function addFootingEntry(mode){
+ const nm=$('ftName').value||'Footing', mat=$('ftMat').value, plan=$('ftPlan').value, elev=$('ftElev').value, nos=Math.max(1,+$('ftNos').value||1), toM=v=>tsUnit==='imperial'?v*FT:v, fv=id=>+(document.getElementById(id)?.value||0);
+ const suf=mode==='vol'?'[Vol in m³]':'[Shuttering in m²]', title=`${nm} (${plan} ${mode==='vol'?mat:'Formwork'})`;
+ const dims={}; $('ftDimsWrap').querySelectorAll('input').forEach(el=>{if(el.id&&el.value!=='')dims[el.id]=el.value;});
+ const meta={tool:'footing',unit:tsUnit,params:{name:nm,mat,plan,elev,nos,stepCount:ftStepCount,dims}};
+ const tgt=tsFromMeas?'':(mode==='vol'?($('ftVolTarget')?.value||$('tsTargetItem')?.value||''):($('ftShuttTarget')?.value||$('tsTargetItem')?.value||''));
+ if(elev==='flat'){
+  const a=fv(plan==='circ'?'ft-dia':(plan==='trap'?'ft-w1':'ft-l')), b=fv(plan==='trap'?'ft-w2':'ft-w'), c=fv('ft-l'), d=fv('ft-d');
+  if(d<=0){toast('Enter footing dimensions');return;}
+  const res=mode==='vol'?ftArea(plan,toM(a),toM(b),toM(c))*toM(d):ftPerim(plan,toM(a),toM(b),toM(c))*toM(d);
+  if(res>0) pushTsQueue(`${title} - Flat ${suf}`,nos,res,meta,tgt);
+ } else if(elev==='sloped'){
+  const ba=fv(plan==='circ'?'ft-b-dia':(plan==='trap'?'ft-b-w1':'ft-b-l')), bb=fv(plan==='trap'?'ft-b-w2':'ft-b-w'), bc=fv('ft-b-l'), bd=fv('ft-b-d');
+  const ta=fv(plan==='circ'?'ft-t-dia':(plan==='trap'?'ft-t-w1':'ft-t-l')), tb=fv(plan==='trap'?'ft-t-w2':'ft-t-w'), tc=fv('ft-t-l'), td=fv('ft-t-d');
+  const Ab=ftArea(plan,toM(ba),toM(bb),toM(bc)), At=ftArea(plan,toM(ta),toM(tb),toM(tc));
+  if(mode==='vol'){
+   if(Ab*toM(bd)>0) pushTsQueue(`${title} - Base Pad ${suf}`,nos,Ab*toM(bd),meta,tgt);
+   const vf=(toM(td)/3)*(Ab+At+Math.sqrt(Math.max(0,Ab*At))); if(vf>0) pushTsQueue(`${title} - Sloped Frustum ${suf}`,nos,vf,meta,tgt);
+  } else {
+   const s1=ftPerim(plan,toM(ba),toM(bb),toM(bc))*toM(bd), s2=ftSlopedArea(plan,toM(ba),toM(bb),toM(bc),toM(ta),toM(tb),toM(tc),toM(td));
+   if(s1>0) pushTsQueue(`${title} - Base Shuttering ${suf}`,nos,s1,meta,tgt);
+   if(s2>0) pushTsQueue(`${title} - Sloped Shuttering ${suf}`,nos,s2,meta,tgt);
+  }
+ } else {
+  for(let i=1;i<=ftStepCount;i++){
+   const a=fv(plan==='circ'?`ft-s${i}-dia`:(plan==='trap'?`ft-s${i}-w1`:`ft-s${i}-l`)), b=fv(plan==='trap'?`ft-s${i}-w2`:`ft-s${i}-w`), c=fv(`ft-s${i}-l`), d=fv(`ft-s${i}-d`);
+   const res=mode==='vol'?ftArea(plan,toM(a),toM(b),toM(c))*toM(d):ftPerim(plan,toM(a),toM(b),toM(c))*toM(d);
+   if(res>0) pushTsQueue(`${title} - Step ${i} ${suf}`,nos,res,meta,tgt);
+  }
+ }
+}
+const PIPE_DATA={
+ RCC_NP3:[{id:200,od:260,b:460,h:100,h1:65,c:750},{id:250,od:310,b:510,h:100,h1:78,c:800},{id:300,od:400,b:600,h:100,h1:100,c:900},{id:450,od:580,b:780,h:113,h1:145,c:1080},{id:600,od:750,b:950,h:150,h1:188,c:1350},{id:900,od:1100,b:1375,h:225,h1:275,c:1700},{id:1200,od:1450,b:1813,h:300,h1:363,c:2050}],
+ DWC_G091:[{id:200,od:238,b:438,h:100,h1:60,c:750},{id:250,od:296,b:496,h:100,h1:74,c:800},{id:300,od:358,b:558,h:100,h1:90,c:860}]
+};
+function initPipeTool(){
+ $('pipeSvgBox').innerHTML='<svg viewBox="0 0 400 200" style="width:100%;height:100%;"><path d="M 60 20 L 60 180 L 340 180 L 340 20" fill="none" stroke="#747775" stroke-width="2" stroke-dasharray="6,4"/><rect x="100" y="110" width="200" height="70" fill="#e8f0fe" stroke="#0b57d0" stroke-width="2"/><circle cx="200" cy="110" r="50" fill="#fff" stroke="#1f1f1f" stroke-width="3"/><circle cx="200" cy="110" r="40" fill="#fdfcff" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="4,2"/><text x="200" y="25" font-size="12" fill="#0b57d0" text-anchor="middle" font-weight="bold">C (Trench Width)</text><text x="200" y="185" font-size="11" fill="#0b57d0" text-anchor="middle" font-weight="bold">B (Concrete Bed)</text><text x="200" y="114" font-size="12" fill="#1f1f1f" text-anchor="middle" font-weight="bold">ID (D)</text></svg>';
+ const ds=PIPE_DATA[$('pipeType').value]||[];
+ $('pipeDia').innerHTML=ds.map(d=>`<option value="${d.id}">${d.id} mm</option>`).join('');
+ renderPipeSpecs();
+}
+function renderPipeSpecs(){
+ const spec=(PIPE_DATA[$('pipeType').value]||[]).find(d=>d.id===+$('pipeDia').value); if(!spec)return;
+ $('pipeSpecs').innerHTML=`<b>Ø${spec.id}mm</b> | OD: ${spec.od}mm<br>Trench C: ${spec.c}mm | Bed B: ${spec.b}mm | H: ${spec.h}mm | H1: ${spec.h1}mm`;
+}
+function calcPipeSubArea(OD,H1){const R=OD/2;if(H1>=OD)return Math.PI*R*R;if(H1<=0)return 0;const d=Math.abs(R-H1),th=2*Math.acos(d/R),seg=0.5*R*R*(th-Math.sin(th));return H1>R?(Math.PI*R*R-seg):seg;}
+window.addPipeEntry=action=>{
+ const isImp=tsUnit==='imperial', nm=$('pipeName').value||'Pipe Line', tId=$('pipeType').value, dia=+$('pipeDia').value, spec=(PIPE_DATA[tId]||[]).find(d=>d.id===dia);
+ const L=(+$('pipeLen').value||0)*(isImp?FT:1), D=(+$('pipeDepth').value||0)*(isImp?FT:1), nos=Math.max(1,+$('pipeNos').value||1);
+ if(!spec||L<=0){toast('Enter Laying Length');return;}
+ if((action==='excavation'||action==='all')&&D<=0){toast('Enter Avg Trench Depth for Excavation');return;}
+ const base=`${nm} (${tId}, Ø${dia}mm)`;
+ const meta={tool:'pipe',unit:tsUnit,params:{name:nm,type:tId,dia,len:+$('pipeLen').value||0,depth:+$('pipeDepth').value||0,nos}};
+ const tExc=tsFromMeas?'':($('pipeExcTarget')?.value||$('tsTargetItem')?.value||'');
+ const tPcc=tsFromMeas?'':($('pipePccTarget')?.value||$('tsTargetItem')?.value||'');
+ const tLay=tsFromMeas?'':($('pipeLayTarget')?.value||$('tsTargetItem')?.value||'');
+ if(action==='excavation'||action==='all') pushTsQueue(`${base} - Trench Excavation (L:${L.toFixed(2)}m, W:${(spec.c/1000).toFixed(3)}m, D:${D.toFixed(3)}m)`,nos,L*(spec.c/1000)*D,meta,tExc);
+ if(action==='pcc'||action==='all'){const gross=(spec.b/1000)*((spec.h+spec.h1)/1000), ded=calcPipeSubArea(spec.od,spec.h1)/1e6; pushTsQueue(`${base} - PCC Bedding net of pipe segment`,nos,L*(gross-ded),meta,tPcc);}
+ if(action==='pipe'||action==='all') pushTsQueue(`${base} - Supplying & Laying [m]`,nos,L,meta,tLay);
+};
+function pickBestTargetCoord(list, regex, fallback){
+ const found=list.find(o=>regex.test(o.txt));
+ return found?found.val:(fallback||'');
+}
+function openToolsSuite(fromMeas){
+ tsFromMeas=!!fromMeas;
+ const p=curProj(); if(!p)return;
+ $('tsTargetWrap').style.display=tsFromMeas?'none':'flex';
+ if($('ftTargetsRow')) $('ftTargetsRow').style.display=tsFromMeas?'none':'grid';
+ if($('pipeTargetsRow')) $('pipeTargetsRow').style.display=tsFromMeas?'none':'grid';
+ if(!tsFromMeas){
+  let sr=1; const opts=[], list=[];
+  p.estimate.components.forEach((mc,mi)=>mc.subs.forEach((sc,si)=>sc.items.forEach((it,ii)=>{
+   const val=`${mi},${si},${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${it.desc.slice(0,38)} (${it.unit||''})`;
+   opts.push(`<option value="${val}">${esc(txt)}</option>`);
+   list.push({val,txt});
+  })));
+  const optsHtml=opts.join('')||'<option value="">Add an item first</option>';
+  $('tsTargetItem').innerHTML=optsHtml;
+  const defVal=$('tsTargetItem').value||'';
+  if($('ftVolTarget')){$('ftVolTarget').innerHTML=optsHtml; $('ftVolTarget').value=pickBestTargetCoord(list,/rcc|pcc|concrete|brick/i,defVal);}
+  if($('ftShuttTarget')){$('ftShuttTarget').innerHTML=optsHtml; $('ftShuttTarget').value=pickBestTargetCoord(list,/shutt|formwork|centering/i,defVal);}
+  if($('pipeExcTarget')){$('pipeExcTarget').innerHTML=optsHtml; $('pipeExcTarget').value=pickBestTargetCoord(list,/excav|earth/i,defVal);}
+  if($('pipePccTarget')){$('pipePccTarget').innerHTML=optsHtml; $('pipePccTarget').value=pickBestTargetCoord(list,/pcc|bed|concrete/i,defVal);}
+  if($('pipeLayTarget')){$('pipeLayTarget').innerHTML=optsHtml; $('pipeLayTarget').value=pickBestTargetCoord(list,/pipe|laying|drain/i,defVal);}
+ }
+ initStructDB(); initPipeTool(); syncTsUnitLabels();
+ if(tsFromMeas){ loadItemIntoToolsSuite(mmRows); }
+ else { const v=$('tsTargetItem').value; if(v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);} else {tsHasExisting=false;tsQueue=[];renderTsQueue();} }
+ $('toolsSuiteModal').classList.add('open');
+}
+$('tsTargetItem').onchange=()=>{
+ const p=curProj(), v=$('tsTargetItem').value;
+ if(p&&v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);}
+ updateBbsPreview(); updateStructPreview();
+};
+$('btnToolSuite').onclick=()=>openToolsSuite(false);
+$('btnMmTools').onclick=()=>openToolsSuite(true);
+$('tsNav').onclick=e=>{
+ const b=e.target.closest('[data-tstool]'); if(!b)return;
+ switchTsTab(b.dataset.tstool);
+};
+// Client-side pdf-lib helper (shared by Sidebar PDF Utilities)
+async function ensurePdfLib(){
+ if(window.PDFLib) return window.PDFLib;
+ if($('pdfLibStatus')) $('pdfLibStatus').textContent='Loading pdf-lib...';
+ await new Promise((res,rej)=>{
+  const s=document.createElement('script');
+  s.src='https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+  s.onload=res; s.onerror=()=>rej(new Error('Failed to load pdf-lib (check network)'));
+  document.head.appendChild(s);
+ });
+ if($('pdfLibStatus')) $('pdfLibStatus').textContent='100% Client-Side (pdf-lib)';
+ return window.PDFLib;
+}
+function downloadBytes(bytes, filename){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+ a.download=filename; a.click();
+}
+$('tsUnitToggle').onclick=e=>{const b=e.target.closest('[data-tsunit]');if(b){tsUnit=b.dataset.tsunit;syncTsUnitLabels();}};
+['bbsDia','bbsLen'].forEach(id=>$(id).oninput=updateBbsPreview);
+$('btnAddBbs').onclick=()=>{
+ const isImp=tsUnit==='imperial', nm=$('bbsName').value||'Member', memNo=Math.max(1,+$('bbsMemNo').value||1), role=$('bbsRole').value, dia=+$('bbsDia').value||12;
+ const cut=+$('bbsLen').value||0, span=+$('bbsSpan').value||0, space=+$('bbsSpace').value||0, man=+$('bbsCount').value||0;
+ if(dia<=0||cut<=0){toast('Dia and Cut Length required');return;}
+ const cutM=isImp?cut*FT:cut/1000, spanMM=isImp?span*304.8:span, spaceMM=isImp?space*25.4:space;
+ let cnt=man, spStr='';
+ if(cnt<=0){if(spanMM>0&&spaceMM>0){cnt=Math.ceil(Number((spanMM/spaceMM).toFixed(4)))+1;spStr=isImp?` @${space}" c/c`:` @${space}mm c/c`;}else cnt=1;}
+ const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
+ const wtBar=((dia*dia)/162.2)*cutM*fac;
+ pushTsQueue(`${nm}: ${role} - ${dia}mm Ø${spStr} (L=${cut}${isImp?'ft':'mm'}${fac!==1?` → ${uLbl}`:''})`,memNo*cnt,wtBar,{tool:'bbs',unit:tsUnit,params:{name:nm,memNo,role,dia,cut,span,space,man}},tsFromMeas?'':($('tsTargetItem')?.value||''));
+ $('bbsLen').value=''; updateBbsPreview();
+};
+$('ts-pane-bbs').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddBbs').click();}});
+$('ewShape').onchange=()=>{$('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';updateEarthPreview();};
+['ewMode','ewNos','ewWs','ewDepthAllow','ewRL','ewRW','ewRD','ewTLt','ewTWt','ewTLb','ewTWb','ewTD'].forEach(id=>{const el=$(id);if(el){el.oninput=updateEarthPreview;el.onchange=updateEarthPreview;}});
+$('ts-pane-earth').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddEarth').click();}});
+$('btnAddEarth').onclick=()=>{
+ const isImp=tsUnit==='imperial', nm=$('ewName').value||'Earthwork', mode=+$('ewMode').value||1, nos=Math.max(1,+$('ewNos').value||1), sh=$('ewShape').value, toM=v=>isImp?v*FT:v;
+ let vol=0, desc='';
+ const meta={tool:'earth',unit:tsUnit,params:{name:nm,mode,nos,shape:sh,ws:$('ewWs').checked,depthAllow:$('ewDepthAllow').checked,rL:$('ewRL').value,rW:$('ewRW').value,rD:$('ewRD').value,tLt:$('ewTLt').value,tWt:$('ewTWt').value,tLb:$('ewTLb').value,tWb:$('ewTWb').value,tD:$('ewTD').value}};
+ if(sh==='rect'){
+  const L=toM(+$('ewRL').value||0), W=toM(+$('ewRW').value||0), D=toM(+$('ewRD').value||0);
+  if(L<=0||W<=0||D<=0){toast('Valid Length, Width & Depth required');return;}
+  let eL=L, eW=W; const notes=[];
+  if($('ewWs').checked){eL+=1.2;eW+=1.2;notes.push('+0.6m WS');}
+  if($('ewDepthAllow').checked&&D>1){const ex=(D-1)*0.1;eL+=ex;eW+=ex;notes.push('+Slope');}
+  vol=eL*eW*D; desc=`${nm} - ${mode===1?'Excavation':'Backfill'} ${notes.length?`[${notes.join(',')}] `:''}(Eff:${eL.toFixed(2)}×${eW.toFixed(2)}×${D.toFixed(2)}m)`;
+ } else {
+  const Lt=toM(+$('ewTLt').value||0), Wt=toM(+$('ewTWt').value||0), Lb=toM(+$('ewTLb').value||0), Wb=toM(+$('ewTWb').value||0), D=toM(+$('ewTD').value||0);
+  if(Lt<=0||Wt<=0||D<=0){toast('Valid Top dims & Depth required');return;}
+  vol=(D/6)*(Lt*Wt+Lb*Wb+4*((Lt+Lb)/2)*((Wt+Wb)/2));
+  desc=`${nm} - Trapezoidal ${mode===1?'Excavation':'Backfill'} [Prismoidal Vol]`;
+ }
+ pushTsQueue(desc,nos*mode,vol,meta,tsFromMeas?'':($('tsTargetItem')?.value||''));
+};
+['ftPlan','ftElev'].forEach(id=>$(id).onchange=renderFootingUI);
+if($('ftNos')) $('ftNos').oninput=updateFootingPreview;
+$('btnFtVol').onclick=()=>addFootingEntry('vol');
+$('btnFtShutt').onclick=()=>addFootingEntry('shutt');
+$('pipeType').onchange=()=>{const ds=PIPE_DATA[$('pipeType').value]||[];$('pipeDia').innerHTML=ds.map(d=>`<option value="${d.id}">${d.id} mm</option>`).join('');renderPipeSpecs();};
+$('pipeDia').onchange=renderPipeSpecs;
+$('stModeToggle').onclick=e=>{const b=e.target.closest('[data-stmode]');if(!b)return;$('stModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('stStdBox').style.display=b.dataset.stmode==='std'?'grid':'none';$('stCusBox').style.display=b.dataset.stmode==='cus'?'grid':'none';updateStructPreview();};
+$('stCat').onchange=populateStructProfiles; $('stProfile').onchange=updateStructPreview;
+['stStdLen','stStdNos','stCusL','stCusW','stCusT','stCusDen','stCusNos'].forEach(id=>{if($(id))$(id).oninput=updateStructPreview;});
+$('stStdBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddStructStd').click();}});
+$('stCusBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddStructCus').click();}});
+$('btnAddStructStd').onclick=()=>{
+ const nm=$('stStdName').value||'Steel', des=$('stProfile').options[$('stProfile').selectedIndex]?.textContent||'', w=+$('stProfile').value||0, l=(+$('stStdLen').value||0)*(tsUnit==='imperial'?FT:1), nos=Math.max(1,+$('stStdNos').value||1);
+ if(w<=0||l<=0){toast('Select section & length');return;}
+ const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
+ pushTsQueue(`${nm} - ${des} (L=${l.toFixed(2)}m${fac!==1?` → ${uLbl}`:''})`,nos,w*l*fac,{tool:'struct',unit:tsUnit,params:{mode:'std',name:nm,cat:$('stCat').value,profileVal:$('stProfile').value,len:$('stStdLen').value,nos}},tsFromMeas?'':($('tsTargetItem')?.value||''));
+};
+$('btnAddStructCus').onclick=()=>{
+ const isImp=tsUnit==='imperial', nm=$('stCusName').value||'Plate', tp=$('stCusType').value, L=(+$('stCusL').value||0)*(isImp?FT:1), W=(+$('stCusW').value||0)*(isImp?FT:1), T=(+$('stCusT').value||0)/1000, den=+$('stCusDen').value||7850, nos=Math.max(1,+$('stCusNos').value||1);
+ if(L<=0||W<=0||T<=0){toast('Valid Plate L, W & Thickness required');return;}
+ const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
+ pushTsQueue(`${nm} - ${tp} (${L.toFixed(2)}×${W.toFixed(2)}m, ${+$('stCusT').value}mm${fac!==1?` → ${uLbl}`:''})`,nos,L*W*T*den*fac,{tool:'struct',unit:tsUnit,params:{mode:'cus',name:nm,cusType:tp,cusDen:den,cusL:$('stCusL').value,cusW:$('stCusW').value,cusT:$('stCusT').value,nos}},tsFromMeas?'':($('tsTargetItem')?.value||''));
+};
+$('tsClearBtn').onclick=()=>{tsQueue=[];renderTsQueue();};
+$('tsInsertAllBtn').onclick=()=>{
+ if(!tsQueue.length&&!tsHasExisting)return;
+ const mkRow=e=>({desc:e.desc,no:e.no,l:'',b:'',h:'',direct:e.qty,tsMeta:e.tsMeta||null});
+ if(tsFromMeas){
+  const newRows=tsQueue.map(mkRow);
+  const manual=mmRows.slice(0,-1).filter(m=>!m.tsMeta);
+  mmRows=[...manual,...newRows,{desc:'',no:1,l:'',b:'',h:'',direct:''}];
+  tsQueue=[]; tsHasExisting=false; $('toolsSuiteModal').classList.remove('open');
+  renderMeasRows(); autoSaveMeas(); toast(`Updated ${newRows.length} Eng. Suite row(s)!`);
+  return;
+ }
+ const p=curProj(), primCoord=$('tsTargetItem')?.value||'';
+ if(!p||!primCoord){toast('No target item selected');return;}
+ const grouped={};
+ tsQueue.forEach(e=>{
+  const c=e.targetCoord||primCoord;
+  if(!grouped[c]) grouped[c]=[];
+  grouped[c].push(mkRow(e));
+ });
+ if(tsHasExisting&&!grouped[primCoord]) grouped[primCoord]=[];
+ let touched=0, totalAdded=0;
+ Object.entries(grouped).forEach(([coord,rows])=>{
+  const [mi,si,ii]=coord.split(',').map(Number), it=p.estimate.components[mi]?.subs[si]?.items[ii];
+  if(!it)return;
+  if(coord===primCoord&&tsHasExisting) it.meas=(it.meas||[]).filter(m=>!m.tsMeta).concat(rows);
+  else it.meas=(it.meas||[]).concat(rows);
+  touched++; totalAdded+=rows.length;
+ });
+ tsQueue=[]; tsHasExisting=false; $('toolsSuiteModal').classList.remove('open');
+ saveProjectsLocal(); renderAll();
+ toast(`Inserted ${totalAdded} Eng. Suite row(s) across ${touched} item(s)!`);
+};
+
+// Steel Unit Normalization + Full BBS Studio Iframe Bridge
+function steelUnitFactor(u){
+ const s=(u||'').toLowerCase().trim();
+ if(s==='mt'||s.includes('tonne')||s==='t'||s==='m.t.'||s==='m.t') return 0.001;
+ if(s.includes('qtl')||s.includes('quintal')) return 0.01;
+ return 1;
+}
+function steelUnitLabel(u){
+ const f=steelUnitFactor(u);
+ return f===0.001?'MT':(f===0.01?'Qtl':'kg');
+}
+if($('btnToolBbs')) $('btnToolBbs').onclick=()=>switchView('bbs');
+if($('btnOpenFullBbsFromModal')) $('btnOpenFullBbsFromModal').onclick=()=>{$('toolsSuiteModal').classList.remove('open');switchView('bbs');};
+function pushProjectToBbsFrame(){
+ const fr=$('bbsStudioFrame'), p=curProj();
+ if(!fr||!fr.contentWindow||!p)return;
+ const items=[]; let sr=1;
+ (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>{
+  items.push({id:it.id,sr:sr++,code:it.isNs?'NS':(it.code||''),desc:(it.desc||'').slice(0,75),unit:it.unit||''});
+ })));
+ fr.contentWindow.postMessage({
+  type:'CM_BBS_INIT',
+  projectMeta:p.meta||{},
+  prefs:PREFS||{},
+  estimateItems:items,
+  bbsData:p.estimate.bbsStudio||{}
+ },'*');
+}
+window.addEventListener('message',e=>{
+ const msg=e.data; if(!msg||typeof msg!=='object'||!String(msg.type||'').startsWith('CM_BBS_'))return;
+ const fr=$('bbsStudioFrame');
+ if(fr&&e.source!==fr.contentWindow)return;
+ const p=curProj();
+ if(msg.type==='CM_BBS_READY'){
+  pushProjectToBbsFrame();
+ } else if(msg.type==='CM_BBS_BACK'){
+  switchView('estimate');
+ } else if(msg.type==='CM_BBS_SAVE'&&p){
+  p.estimate.bbsStudio=msg.data||{};
+  saveProjectsLocal();
+ } else if(msg.type==='CM_BBS_SYNC'&&p){
+  const data=msg.data||{};
+  p.estimate.bbsStudio=data;
+  let targetIt=null;
+  (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>{
+   it.meas=(it.meas||[]).filter(m=>!m.bbsLinked);
+   if(it.id===data.targetItemId) targetIt=it;
+  })));
+  if(!targetIt){saveProjectsLocal();toast('Target Estimate item not found');return;}
+  const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
+  const wPct=+data.wastagePct||0, wMult=data.includeWastage?(1+(wPct/100)):1;
+  const rows=[];
+  if(data.syncMode==='rows'){
+   (data.rows||[]).forEach(r=>{
+    const wt=+((+r.totWt||0)*wMult*fac).toFixed(4);
+    if(wt<=0)return;
+    rows.push({bbsLinked:true,desc:`[BBS] ${r.mark?r.mark+': ':''}${r.loc||'Bar'} — ${r.dia}mm Ø (${r.totBars} bars × ${(+r.cutLen||0).toFixed(2)}m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  } else if(data.syncMode==='total'){
+   const rawKg=data.includeWastage?(+data.grossWt||(+data.totWt||0)*wMult):(+data.totWt||0);
+   const wt=+((rawKg*fac).toFixed(4));
+   if(wt>0) rows.push({bbsLinked:true,desc:`[BBS] Total Reinforcement Steel (${(data.rows||[]).length} marks${data.includeWastage?', incl. '+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+  } else {
+   (data.diaSummary||[]).forEach(d=>{
+    const wt=+((+d.wt||0)*wMult*fac).toFixed(4);
+    if(wt<=0)return;
+    rows.push({bbsLinked:true,desc:`[BBS] ${d.dia}mm Ø TMT Bars (${(+d.len||0).toFixed(2)} m @ ${(+d.uw||0).toFixed(3)} kg/m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  }
+  targetIt.meas=(targetIt.meas||[]).concat(rows);
+  saveProjectsLocal(); renderAll();
+  toast(`Synced ${rows.length} BBS row(s) (${uLbl}) to ${targetIt.isNs?'NS':targetIt.code||'item'}!`);
+ }
+});
+function collectProjectBbsEntries(p){
+ const entries=[];
+ const studioRows=p?.estimate?.bbsStudio?.rows||[];
+ studioRows.forEach(r=>{
+  const dia=+r.dia||12, uw=+r.uw||((dia*dia)/162.2), totLenM=+r.totLen||((+r.totBars||0)*(+r.cutLen||0));
+  entries.push({mark:r.mark||'',member:String(r.loc||r.mark||'BBS Studio').trim(),role:r.shape||'',dia,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLen||0,bars:+r.totBars||0,totLenM,uw,wtKg:+r.totWt||(totLenM*uw)});
+ });
+ const qRows=[];
+ (p?.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>(it.meas||[]).forEach(m=>{if(m.tsMeta?.tool==='bbs')qRows.push(m);}))));
+ return entries.concat(normalizeQuickBbsEntries(qRows));
+}
+function hasBbsAnnexureData(p){
+ return collectProjectBbsEntries(p).length>0;
+}
+function buildBbsAnnexureHtml(p){
+ const entries=collectProjectBbsEntries(p);
+ if(!entries.length) return '';
+ return buildFullBbsReportHtml(entries, +p?.estimate?.bbsStudio?.wastagePct||0);
+}
+
+// Electrical Installation (EI) Annexure Matrix (Sticky 50+ Fixtures, Fixture Manager, Searchable Comboboxes & Print Options)
+let eiQlColIdx=-1, eiColSearchQ='', eiColFilterMode='all', eiPrintOrientMode='landscape';
+function ensureEiState(p){
+ if(!p.estimate.eiAnnexure){
+  p.estimate.eiAnnexure={cols:[],matrix:[]};
+ }
+ return p.estimate.eiAnnexure;
+}
+function hasEiAnnexureData(p){
+ const ei=p?.estimate?.eiAnnexure; if(!ei||!ei.cols?.length||!ei.matrix?.length) return false;
+ return ei.matrix.some(loc=>(loc.rows||[]).some(rw=>ei.cols.some(c=>(+(rw.vals?.[c.id]||0))!==0)));
+}
+function buildEiAnnexureHtml(p, opts={}){
+ const ei=ensureEiState(p);
+ const omitZero=opts.omitZero!==false;
+ const secAbstract=opts.secAbstract!==false;
+ const secMatrix=opts.secMatrix!==false;
+ const secLoc=!!opts.secLoc;
+ const secItem=!!opts.secItem;
+ const itemMap={}; let srMap=1;
+ (p.estimate.components||[]).forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{itemMap[it.id]={...it,_sr:srMap++};})));
+ const colTotals={}; ei.cols.forEach(c=>colTotals[c.id]=0);
+ ei.matrix.forEach(loc=>(loc.rows||[]).forEach(rw=>ei.cols.forEach(c=>{colTotals[c.id]+=+(rw.vals[c.id]||0);})));
+ const activeCols=omitZero?ei.cols.filter(c=>colTotals[c.id]!==0):ei.cols;
+ const colsToUse=activeCols.length?activeCols:ei.cols;
+ const parts=[];
+
+ // 1. Abstract of Fixtures
+ if(secAbstract){
+  const absRows=colsToUse.map((c,i)=>{
+   const lnk=c.linkItemId?itemMap[c.linkItemId]:null;
+   return `<tr><td class="c">${i+1}</td><td><b>${esc(c.name)}</b></td><td>${lnk?esc(`#${lnk._sr} ${lnk.isNs?'NS':lnk.code}`):'—'}</td><td class="r mono"><b>${colTotals[c.id]}</b></td></tr>`;
+  }).join('');
+  const gTot=colsToUse.reduce((s,c)=>s+colTotals[c.id],0);
+  parts.push(`<h4 style="margin:8px 0 6px;color:#0b57d0;">Abstract of Fixtures</h4><table class="std"><thead><tr><th style="width:44px;">S.No</th><th>Fixture Name</th><th style="width:130px;">Linked Item</th><th class="r" style="width:100px;">Total Qty</th></tr></thead><tbody>${absRows}</tbody><tfoot><tr class="gt"><td colspan="3">Grand Total Fixtures</td><td class="r mono">${gTot}</td></tr></tfoot></table>`);
+ }
+
+ // 2. Location x Fixture Matrix Schedule
+ if(secMatrix){
+  const rows=[]; let rNo=1;
+  ei.matrix.forEach((loc,li)=>{
+   const locTot=loc.rows.reduce((s,rw)=>s+colsToUse.reduce((rs,c)=>rs+(+(rw.vals[c.id]||0)),0),0);
+   if(omitZero && locTot===0) return;
+   rows.push(`<tr class="tot"><td class="c">L${li+1}</td><td colspan="${colsToUse.length+2}"><b>${esc(loc.name)}</b></td></tr>`);
+   loc.rows.forEach(rw=>{
+    let rt=0;
+    const cs=colsToUse.map(c=>{const v=+(rw.vals[c.id]||0);rt+=v;return `<td class="r mono">${v||0}</td>`;}).join('');
+    if(omitZero && rt===0) return;
+    rows.push(`<tr><td class="c">${rNo++}</td><td>${esc(rw.desc)}</td>${cs}<td class="r mono"><b>${rt}</b></td></tr>`);
+   });
+  });
+  const grand=colsToUse.reduce((s,c)=>s+colTotals[c.id],0);
+  const hdrs=colsToUse.map(c=>{
+   const lnk=c.linkItemId?itemMap[c.linkItemId]:null;
+   const sub=lnk?`<div style="font-size:8.5px;font-weight:500;color:#0b57d0;">${esc(lnk.isNs?'NS':lnk.code)}</div>`:'';
+   return `<th class="r">${esc(c.name)}${sub}</th>`;
+  }).join('');
+  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Location-Wise Fixture Matrix</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th>Location / Room</th>${hdrs}<th class="r" style="width:66px;">Total</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="'+(colsToUse.length+3)+'" class="c">No non-zero entries</td></tr>'}</tbody><tfoot><tr class="gt"><td colspan="2">Grand Total</td>${colsToUse.map(c=>`<td class="r mono">${colTotals[c.id]}</td>`).join('')}<td class="r mono">${grand}</td></tr></tfoot></table>`);
+ }
+
+ // 3. Location-Wise Abstract
+ if(secLoc){
+  const lRows=ei.matrix.map((loc,li)=>{
+   const lt=loc.rows.reduce((s,rw)=>s+colsToUse.reduce((rs,c)=>rs+(+(rw.vals[c.id]||0)),0),0);
+   if(omitZero && lt===0) return '';
+   const breakdown=colsToUse.map(c=>{
+    const ct=loc.rows.reduce((s,rw)=>s+(+(rw.vals[c.id]||0)),0);
+    return ct?`${c.name}: ${ct}`:'';
+   }).filter(Boolean).join(', ');
+   return `<tr><td class="c">${li+1}</td><td><b>${esc(loc.name)}</b></td><td>${esc(breakdown||'—')}</td><td class="r mono"><b>${lt}</b></td></tr>`;
+  }).filter(Boolean).join('');
+  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Location-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:180px;">Location / Floor</th><th>Fixtures Breakdown</th><th class="r" style="width:90px;">Total Nos.</th></tr></thead><tbody>${lRows||'<tr><td colspan="4" class="c">No data</td></tr>'}</tbody></table>`);
+ }
+
+ // 4. Item-Wise Abstract
+ if(secItem){
+  const byItem={};
+  colsToUse.forEach(c=>{
+   const k=c.linkItemId||'__unlinked__';
+   if(!byItem[k]) byItem[k]={lnk:c.linkItemId?itemMap[c.linkItemId]:null,cols:[],tot:0};
+   byItem[k].cols.push(`${c.name} (${colTotals[c.id]})`);
+   byItem[k].tot+=colTotals[c.id];
+  });
+  const iRows=Object.values(byItem).map((g,idx)=>`<tr><td class="c">${idx+1}</td><td><b>${g.lnk?esc(`#${g.lnk._sr} ${g.lnk.isNs?'NS':g.lnk.code}`):'Unlinked Fixtures'}</b></td><td>${esc(g.cols.join(', '))}</td><td class="r mono"><b>${g.tot}</b></td></tr>`).join('');
+  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Item-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:140px;">Estimate Item</th><th>Included Fixtures</th><th class="r" style="width:90px;">Total Qty</th></tr></thead><tbody>${iRows}</tbody></table>`);
+ }
+ return parts.join('');
+}
+
+// Searchable Combobox (with New Entry Allowed) for EI Quick-Link Main/Sub Components
+function bindEiSearchCombo(inpId, menuId, getOptionsFn){
+ const inp=$(inpId), menu=$(menuId); if(!inp||!menu)return;
+ const render=()=>{
+  const q=(inp.value||'').trim(), ql=q.toLowerCase();
+  const opts=[...new Set(getOptionsFn().filter(Boolean))];
+  const hits=opts.filter(o=>!ql||o.toLowerCase().includes(ql));
+  const exact=opts.some(o=>o.toLowerCase()===ql);
+  const html=hits.map(o=>`<div class="ei-cb-opt" data-cbval="${esc(o)}">${esc(o)}</div>`);
+  if(q && !exact) html.push(`<div class="ei-cb-opt ei-cb-new" data-cbval="${esc(q)}">+ Create new "${esc(q)}"</div>`);
+  menu.innerHTML=html.join('')||'<div class="mu" style="padding:6px 8px;">Type a new name...</div>';
+  menu.classList.add('open');
+  menu.querySelectorAll('.ei-cb-opt').forEach(el=>el.onmousedown=ev=>{
+   ev.preventDefault(); inp.value=el.dataset.cbval; menu.classList.remove('open');
+   if(inpId==='eiQlMainComp'){const sInp=$('eiQlSubComp');if(sInp)sInp.focus();}
+  });
+ };
+ inp.onfocus=render; inp.oninput=render;
+ inp.onblur=()=>setTimeout(()=>menu.classList.remove('open'),140);
+}
+bindEiSearchCombo('eiQlMainComp','eiQlMainMenu',()=>(curProj()?.estimate?.components||[]).map(mc=>mc.name));
+bindEiSearchCombo('eiQlSubComp','eiQlSubMenu',()=>{
+ const comps=curProj()?.estimate?.components||[];
+ const curMc=($('eiQlMainComp')?.value||'').trim().toLowerCase();
+ const matchMc=comps.find(mc=>mc.name.toLowerCase()===curMc);
+ if(matchMc) return matchMc.subs.map(sc=>sc.name);
+ const all=[]; comps.forEach(mc=>mc.subs.forEach(sc=>all.push(sc.name)));
+ return all;
+});
+
+function openEiQuickLink(ci){
+ const p=curProj(), ei=ensureEiState(p);
+ eiQlColIdx=ci;
+ const col=ei.cols[ci]; if(!col)return;
+ $('eiQlColName').textContent=`"${col.name}"`;
+ $('eiQlCode').value='';
+ $('eiQlNsDesc').value=`Supplying and fixing ${col.name}`;
+ $('eiQlNsUnit').value='Each'; $('eiQlNsRate').value='0';
+ $('eiQlNsExtra').style.display='none';
+ const comps=p.estimate.components||[];
+ const eiMc=comps.find(mc=>/elect|e\.i\./i.test(mc.name));
+ $('eiQlMainComp').value=eiMc?eiMc.name:(comps[0]?.name||'Electrical Installation Works');
+ $('eiQlSubComp').value=eiMc?.subs?.[0]?.name||'Internal Wiring & Fixtures';
+ $('eiQuickLinkPanel').style.display='block';
+ setTimeout(()=>$('eiQlCode').focus(),30);
+}
+$('eiQlCode')?.addEventListener('input',e=>{
+ const v=(e.target.value||'').trim().toUpperCase();
+ $('eiQlNsExtra').style.display=(v==='NS'||v.startsWith('NS-'))?'grid':'none';
+});
+$('btnEiQlCreate')?.addEventListener('click',async()=>{
+ const p=curProj(), ei=ensureEiState(p);
+ const col=ei.cols[eiQlColIdx]; if(!col)return;
+ const rawCode=$('eiQlCode').value.trim();
+ const mcName=$('eiQlMainComp').value.trim()||'Electrical Installation Works';
+ const scName=$('eiQlSubComp').value.trim()||'Internal Wiring & Fixtures';
+ if(!rawCode){toast('Enter an HSR Code (e.g. 31.1.1) or "NS"');$('eiQlCode').focus();return;}
+ let newItem=null;
+ if(/^NS\b/i.test(rawCode)){
+  const desc=$('eiQlNsDesc').value.trim()||col.name, unit=$('eiQlNsUnit').value.trim()||'Each', rate=+$('eiQlNsRate').value||0;
+  const nsCode=rawCode.toUpperCase()==='NS'?getNextNsCode():rawCode.toUpperCase();
+  newItem={id:'it_'+Date.now()+'_'+Math.random(),code:nsCode,source:'NS Rate',isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date:new Date().toISOString().slice(0,10),unitSys:PREFS.deUnit||'metric',meas:[]};
+  saveLocalNsLib({item_no:nsCode,category:'Electrical',description:desc,unit,rate,date:newItem.date,source:'EI Annexure',isNs:true});
+ } else {
+  const hit=await quickLookupItem(rawCode);
+  if(!hit||hit==='OPEN_NS_PICKER'){toast(`HSR item "${rawCode}" not found — type "NS" to create a Non-Schedule item`);return;}
+  newItem=hit;
+ }
+ let mc=p.estimate.components.find(x=>x.name.toLowerCase()===mcName.toLowerCase());
+ if(!mc){mc={id:'mc_'+Date.now(),name:mcName,subs:[]};p.estimate.components.push(mc);}
+ let sc=mc.subs.find(x=>x.name.toLowerCase()===scName.toLowerCase());
+ if(!sc){sc={id:'sc_'+Date.now(),name:scName,items:[]};mc.subs.push(sc);}
+ sc.items.push(newItem);
+ col.linkItemId=newItem.id;
+ $('eiQuickLinkPanel').style.display='none';
+ renderAll(); renderEiMatrix();
+ toast(`Created ${newItem.code} in "${mc.name} › ${sc.name}" and linked to "${col.name}"!`);
+});
+
+function renderEiFixManager(){
+ const p=curProj(); if(!p)return;
+ const ei=ensureEiState(p);
+ const itemOpts=[]; let sr=1;
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{itemOpts.push({id:it.id,label:`#${sr++} ${it.isNs?'NS':it.code}`});})));
+ $('eiFixManagerList').innerHTML=ei.cols.map((c,ci)=>`<div style="display:grid;gap:5px;background:#fff;border:1px solid ${c.linkItemId?'var(--primary-border)':'#e2e8f0'};border-radius:8px;padding:6px 8px;">
+  <div style="display:flex;align-items:center;gap:4px;">
+   <span class="mu mono" style="font-size:10.5px;min-width:20px;">${ci+1}.</span>
+   <input value="${esc(c.name)}" onchange="curProj().estimate.eiAnnexure.cols[${ci}].name=this.value;renderEiMatrix();" style="flex:1;padding:2px 5px;font-size:11.5px;font-weight:600;border-color:transparent;background:transparent;">
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${ci}>0){const a=curProj().estimate.eiAnnexure.cols;[a[${ci}],a[${ci}-1]]=[a[${ci}-1],a[${ci}]];renderEiMatrix();renderEiFixManager();}" title="Move left">←</button>
+   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="const a=curProj().estimate.eiAnnexure.cols;if(${ci}<a.length-1){[a[${ci}],a[${ci}+1]]=[a[${ci}+1],a[${ci}]];renderEiMatrix();renderEiFixManager();}" title="Move right">→</button>
+   <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="curProj().estimate.eiAnnexure.cols.splice(${ci},1);renderEiMatrix();renderEiFixManager();">×</button>
+  </div>
+  <select data-native="1" onchange="if(this.value==='__NEW__'){this.value=curProj().estimate.eiAnnexure.cols[${ci}].linkItemId||'';openEiQuickLink(${ci});}else{curProj().estimate.eiAnnexure.cols[${ci}].linkItemId=this.value;renderEiMatrix();renderEiFixManager();}" style="font-size:11px;padding:3px 6px;border-radius:6px;background:${c.linkItemId?'#eff6ff':'#f8fafc'};border-color:${c.linkItemId?'var(--primary-border)':'#e2e8f0'};">
+   <option value="">-- Link Estimate Item --</option>
+   <option value="__NEW__">+ Create &amp; Link New...</option>
+   ${itemOpts.map(o=>`<option value="${o.id}" ${o.id===c.linkItemId?'selected':''}>${esc(o.label)}</option>`).join('')}
+  </select>
+ </div>`).join('');
+}
+$('eiManageFixturesBtn')?.addEventListener('click',()=>{
+ const pan=$('eiFixManagerPanel');
+ const show=pan.style.display==='none';
+ pan.style.display=show?'block':'none';
+ if(show) renderEiFixManager();
+});
+$('btnEiBulkFixAdd')?.addEventListener('click',()=>{
+ const raw=($('eiBulkFixInp')?.value||'').trim(); if(!raw)return;
+ const ei=ensureEiState(curProj());
+ raw.split(',').map(s=>s.trim()).filter(Boolean).forEach(nm=>ei.cols.push({id:'ec_'+Date.now()+'_'+Math.random(),name:nm,linkItemId:''}));
+ $('eiBulkFixInp').value=''; renderEiMatrix(); renderEiFixManager();
+});
+$('eiColSearch')?.addEventListener('input',e=>{eiColSearchQ=e.target.value;renderEiMatrix();});
+$('eiColFilterToggle')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-eif]'); if(!b)return;
+ eiColFilterMode=b.dataset.eif;
+ $('eiColFilterToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ renderEiMatrix();
+});
+
+function renderEiMatrix(focusSel=''){
+ const p=curProj(); if(!p)return;
+ const ei=ensureEiState(p);
+ if($('eiFixCount')) $('eiFixCount').textContent=ei.cols.length;
+ const itemOpts=[]; let sr=1;
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
+  itemOpts.push({id:it.id,label:`#${sr++} ${it.isNs?'NS':it.code}`});
+ })));
+ const colTotals={}; ei.cols.forEach(c=>colTotals[c.id]=0);
+ ei.matrix.forEach(loc=>loc.rows.forEach(rw=>ei.cols.forEach(c=>{colTotals[c.id]+=+(rw.vals[c.id]||0);})));
+ const q=(eiColSearchQ||'').trim().toLowerCase();
+ const visCols=ei.cols.map((c,ci)=>({c,ci})).filter(({c})=>{
+  if(q && !c.name.toLowerCase().includes(q)) return false;
+  if(eiColFilterMode==='linked' && !c.linkItemId) return false;
+  if(eiColFilterMode==='nonzero' && !colTotals[c.id]) return false;
+  return true;
+ });
+ const hdrCols=visCols.map(({c,ci})=>`<th style="min-width:132px;"><div style="display:flex;align-items:center;gap:4px;"><input data-eicol="${ci}" value="${esc(c.name)}" placeholder="Fixture name" style="font-weight:700;font-size:11.5px;padding:3px 6px;"><button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="const ei=curProj().estimate.eiAnnexure;ei.cols.splice(${ci},1);renderEiMatrix();" title="Remove column">×</button></div></th>`).join('');
+ const linkCols=visCols.map(({c,ci})=>`<th><select data-eicollink="${ci}" data-native="1" style="font-size:11px;padding:3px 5px;border-radius:6px;background:${c.linkItemId?'#eff6ff':'#fff'};border-color:${c.linkItemId?'var(--primary-border)':'#cbd5e1'};"><option value="">-- Link Item --</option><option value="__NEW__">+ Create &amp; Link New...</option>${itemOpts.map(o=>`<option value="${o.id}" ${o.id===c.linkItemId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></th>`).join('');
+ const bodyRows=[]; let rNo=1;
+ ei.matrix.forEach((loc,li)=>{
+  bodyRows.push(`<tr class="tot"><td class="c ei-st1">L${li+1}</td><td class="ei-st2"><input data-eiloc="${li}" value="${esc(loc.name)}" placeholder="Floor / Location name" style="font-weight:700;padding:3px 6px;background:#fff;"></td><td colspan="${visCols.length+1}" style="background:#f1f5f9;text-align:right;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;" onclick="curProj().estimate.eiAnnexure.matrix.splice(${li},1);renderEiMatrix();" title="Delete Location">× Delete Location</button></td></tr>`);
+  loc.rows.forEach((rw,ri)=>{
+   let rowTot=0;
+   ei.cols.forEach(c=>{rowTot+=+(rw.vals[c.id]||0);});
+   const cells=visCols.map(({c},vci)=>{const v=+(rw.vals[c.id]||0);return `<td><input type="number" step="1" data-eival="${li},${ri},${c.id}" data-eipos="${li},${ri},${vci}" value="${v||''}" placeholder="0" style="text-align:right;font-family:'Roboto Mono',monospace;padding:4px 6px;"></td>`;}).join('');
+   bodyRows.push(`<tr><td class="c mu ei-st1">${rNo++}</td><td class="ei-st2"><input data-eirowdesc="${li},${ri}" value="${esc(rw.desc)}" placeholder="Room / Sub-location" style="padding:4px 6px;"></td>${cells}<td class="r mono" style="white-space:nowrap;"><b>${rowTot}</b> <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;margin-left:4px;" onclick="curProj().estimate.eiAnnexure.matrix[${li}].rows.splice(${ri},1);renderEiMatrix();" title="Remove row">×</button></td></tr>`);
+  });
+  bodyRows.push(`<tr style="background:#fcfdff;"><td class="c mu ei-st1">+</td><td class="ei-st2"><input data-eiaddroom="${li}" placeholder="+ Add room in ${esc(loc.name)} (Enter)..." style="padding:4px 7px;font-size:11.5px;border-style:dashed;background:transparent;"></td><td colspan="${visCols.length+1}"></td></tr>`);
+ });
+ bodyRows.push(`<tr style="background:#f8fafc;"><td class="c mu ei-st1">L+</td><td class="ei-st2"><input data-eiaddloc="1" placeholder="+ New Floor / Location (Enter)..." style="padding:5px 7px;font-size:11.5px;font-weight:600;border-style:dashed;background:#fff;"></td><td colspan="${visCols.length+1}"></td></tr>`);
+ const grandTot=Object.values(colTotals).reduce((a,b)=>a+b,0);
+ $('eiMatrixWrap').innerHTML=`<table class="std est-tbl ei-tbl"><thead><tr><th rowspan="2" class="ei-st1">S.No</th><th rowspan="2" class="ei-st2">Location / Room</th>${hdrCols}<th rowspan="2" class="r" style="width:76px;">Row Tot</th></tr><tr>${linkCols}</tr></thead><tbody>${bodyRows.join('')}</tbody><tfoot><tr class="gt"><td class="ei-st1"></td><td class="ei-st2">Grand Total (${ei.cols.length} fixtures)</td>${visCols.map(({c})=>`<td class="r mono">${colTotals[c.id]}</td>`).join('')}<td class="r mono">${grandTot}</td></tr></tfoot></table>`;
+ if(focusSel){const el=$('eiMatrixWrap').querySelector(focusSel);if(el){el.focus();if(el.select)el.select();}}
+}
+$('btnToolEi').onclick=()=>{$('eiQuickLinkPanel').style.display='none';$('eiFixManagerPanel').style.display='none';renderEiMatrix();$('eiModal').classList.add('open');};
+$('eiAddLoc').onclick=()=>{const ei=ensureEiState(curProj());const li=ei.matrix.length;ei.matrix.push({id:'el_'+Date.now(),name:`Floor / Zone ${li+1}`,rows:[{id:'er_'+Date.now(),desc:'Room 1',vals:{}}]});renderEiMatrix(`[data-eiloc="${li}"]`);};
+$('eiAddCol').onclick=()=>{const ei=ensureEiState(curProj());const ci=ei.cols.length;ei.cols.push({id:'ec_'+Date.now(),name:`Fixture ${ci+1}`,linkItemId:''});eiColSearchQ='';if($('eiColSearch'))$('eiColSearch').value='';eiColFilterMode='all';renderEiMatrix(`[data-eicol="${ci}"]`);};
+$('eiMatrixWrap').oninput=e=>{
+ const t=e.target, ei=ensureEiState(curProj());
+ if(t.dataset.eicol!==undefined) ei.cols[+t.dataset.eicol].name=t.value;
+ else if(t.dataset.eiloc!==undefined) ei.matrix[+t.dataset.eiloc].name=t.value;
+ else if(t.dataset.eirowdesc!==undefined){const[li,ri]=t.dataset.eirowdesc.split(',').map(Number);ei.matrix[li].rows[ri].desc=t.value;}
+ else if(t.dataset.eival!==undefined){const[li,ri,cid]=t.dataset.eival.split(',');ei.matrix[+li].rows[+ri].vals[cid]=t.value===''?'':+t.value;}
+};
+$('eiMatrixWrap').onchange=e=>{
+ const t=e.target, ei=ensureEiState(curProj());
+ if(t.dataset.eicollink!==undefined){
+  const ci=+t.dataset.eicollink;
+  if(t.value==='__NEW__'){t.value=ei.cols[ci].linkItemId||'';openEiQuickLink(ci);return;}
+  ei.cols[ci].linkItemId=t.value;
+  renderEiMatrix();
+ } else if(t.dataset.eival!==undefined) renderEiMatrix();
+};
+$('eiMatrixWrap').addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ const t=e.target, ei=ensureEiState(curProj());
+ if(t.dataset.eiaddroom!==undefined){
+  e.preventDefault(); const li=+t.dataset.eiaddroom, nm=t.value.trim(); if(!nm)return;
+  const ri=ei.matrix[li].rows.length;
+  ei.matrix[li].rows.push({id:'er_'+Date.now(),desc:nm,vals:{}});
+  renderEiMatrix(`[data-eipos="${li},${ri},0"]`);
+ } else if(t.dataset.eiaddloc!==undefined){
+  e.preventDefault(); const nm=t.value.trim(); if(!nm)return;
+  const li=ei.matrix.length;
+  ei.matrix.push({id:'el_'+Date.now(),name:nm,rows:[{id:'er_'+Date.now(),desc:'Room 1',vals:{}}]});
+  renderEiMatrix(`[data-eirowdesc="${li},0"]`);
+ } else if(t.dataset.eipos!==undefined){
+  e.preventDefault();
+  const [li,ri,ci]=t.dataset.eipos.split(',').map(Number);
+  const nextSameLoc=$('eiMatrixWrap').querySelector(`[data-eipos="${li},${ri+1},${ci}"]`);
+  if(nextSameLoc){nextSameLoc.focus();nextSameLoc.select();}
+  else{const addInp=$('eiMatrixWrap').querySelector(`[data-eiaddroom="${li}"]`);if(addInp)addInp.focus();}
+ }
+});
+$('eiSyncBtn').onclick=()=>{
+ const p=curProj(), ei=ensureEiState(p); let synced=0;
+ ei.cols.forEach(c=>{
+  if(!c.linkItemId)return;
+  let target=null;
+  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{if(it.id===c.linkItemId)target=it;})));
+  if(!target)return;
+  const rows=[];
+  ei.matrix.forEach(loc=>loc.rows.forEach(rw=>{
+   const v=+(rw.vals[c.id]||0);
+   if(v!==0) rows.push({desc:`${loc.name} — ${rw.desc} (${c.name})`,no:v,l:'',b:'',h:'',direct:1,eiSync:true});
+  }));
+  target.meas=(target.meas||[]).filter(m=>!m.eiSync).concat(rows);
+  synced++;
+ });
+ if(!synced){toast('Link at least one fixture column to an Estimate item first');return;}
+ $('eiModal').classList.remove('open'); renderAll(); toast(`Synced ${synced} EI fixture column(s) to Detailed Estimate!`);
+};
+$('eiPrintBtn').onclick=()=>{$('eiPrintModal').classList.add('open');};
+$('eiPrintOrient')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-orient]'); if(!b)return;
+ eiPrintOrientMode=b.dataset.orient;
+ $('eiPrintOrient').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+});
+$('btnEiPrintRun')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const opts={
+  omitZero:$('eiPrtOmitZero').checked,
+  secAbstract:$('eiPrtSecAbstract').checked,
+  secMatrix:$('eiPrtSecMatrix').checked,
+  secLoc:$('eiPrtSecLoc').checked,
+  secItem:$('eiPrtSecItem').checked
+ };
+ if(!opts.secAbstract&&!opts.secMatrix&&!opts.secLoc&&!opts.secItem){toast('Select at least one section to print');return;}
+ $('eiPrintModal').classList.remove('open');
+ printDocument('Electrical Installation (EI) Annexure', buildEiAnnexureHtml(p, opts), eiPrintOrientMode);
+});
