@@ -252,7 +252,7 @@
       <div class="nav-sub-list open" id="navProjSubList">
         <button class="nav-sub-item" data-view="rce" title="Rough Cost Estimate (PAR)" aria-label="Rough Cost Estimate (PAR)"><span class="material-icons">domain</span><span>Rough Cost (PAR)</span></button>
         <button class="nav-sub-item" data-view="estimate" title="Detailed Estimate (HSR / NS)" aria-label="Detailed Estimate"><span class="material-icons">calculate</span><span>Detailed Estimate</span></button>
-        <button class="nav-sub-item" data-view="bbs" title="Steel BBS Studio (IS 2502 Bar Bending Schedule)" aria-label="Steel BBS Studio"><span class="material-icons">grid_on</span><span>Steel BBS Studio</span></button>
+        <button class="nav-sub-item" data-view="bbs" title="Steel &amp; BBS Workspace (Lumpsum, Basic BBS &amp; Advanced CAD)" aria-label="Steel &amp; BBS"><span class="material-icons">grid_on</span><span>Steel &amp; BBS</span></button>
         <button class="nav-sub-item" data-view="bill" title="Running &amp; Final Bills" aria-label="Running / Final Bills"><span class="material-icons">receipt_long</span><span>Running / Final Bills</span></button>
         <button class="nav-sub-item" data-view="reports" title="Reports &amp; Analytics" aria-label="Reports &amp; Analytics"><span class="material-icons">assessment</span><span>Reports &amp; Analytics</span></button>
       </div>
@@ -462,7 +462,7 @@
             <button class="btn btn-ghost btn-sm" id="btnRptRes" title="Resources Analysis &amp; Abstract"><span class="material-icons" style="font-size:15px;">inventory_2</span> Resources</button>
             <button class="btn btn-ghost btn-sm" id="btnToolSuite" title="CivilMate Engineering Suite (BBS, Earthwork, Footings, Pipe, Structural Steel)"><span class="material-icons" style="font-size:15px;">construction</span> Eng. Tools</button>
             <button class="btn btn-ghost btn-sm" id="btnToolEi" title="Electrical Installation (EI) Annexure Matrix"><span class="material-icons" style="font-size:15px;">electrical_services</span> EI Annexure</button>
-            <button class="btn btn-ghost btn-sm" id="btnToolBbs" title="Open Steel BBS Studio"><span class="material-icons" style="font-size:15px;">grid_on</span> BBS Studio</button>
+            <button class="btn btn-ghost btn-sm" id="btnToolBbs" title="Open Unified Steel &amp; BBS Workspace (Lumpsum, Basic &amp; Advanced CAD)"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
             <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
             <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
             <button class="btn btn-primary btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
@@ -559,8 +559,160 @@
         <div class="card"><h2><span>Bill Calculations (Add-On Standard Bill)</span></h2><div id="billCalcRows"></div></div>
       </section>
 
-      <section class="view" id="view-bbs" style="margin:-16px -20px -64px; height:calc(100vh - 58px); min-height:620px; overflow:hidden;">
-        <iframe id="bbsStudioFrame" src="bbs-studio.html" title="CivilMate Steel BBS Studio" style="width:100%; height:100%; border:none; display:block; background:#f8fafc;"></iframe>
+      <section class="view" id="view-bbs">
+        <div class="kpi-bar" style="gap:10px;">
+          <div class="seg-toggle" id="bbsModeTabs">
+            <button type="button" data-bbsmode="lumpsum">1. Lumpsum (kg/Cum)</button>
+            <button type="button" class="on" data-bbsmode="basic">2. Basic BBS &amp; Stirrups</button>
+            <button type="button" data-bbsmode="advanced">3. Advanced BBS (CAD)</button>
+          </div>
+          <div class="bar" style="gap:6px; flex-wrap:wrap;">
+            <label class="fld" style="flex-direction:row;align-items:center;gap:5px;margin:0;"><span class="mu" style="font-size:11.5px;">For:</span><select id="bbsWsScope" data-native="1" style="width:155px;padding:4px 7px;font-size:12px;font-weight:600;"></select></label>
+            <label class="fld" style="flex-direction:row;align-items:center;gap:5px;margin:0;"><span class="mu" style="font-size:11.5px;">Target:</span><select id="bbsWsTarget" data-native="1" style="width:205px;padding:4px 7px;font-size:12px;"></select></label>
+            <span class="pill pill-gray" id="bbsWsUnit">Unit: auto</span>
+            <select id="bbsWsSyncMode" data-native="1" style="width:auto;padding:4px 7px;font-size:12px;">
+              <option value="dia">Dia-Wise</option>
+              <option value="member">Member-Wise</option>
+              <option value="rows">Row-Wise</option>
+            </select>
+            <label class="ck" style="padding:4px 8px;font-size:11.5px;margin:0;"><input type="checkbox" id="bbsWsWastage"> +3% Waste</label>
+            <button type="button" class="btn btn-soft btn-sm" id="btnBbsWsPrint"><span class="material-icons" style="font-size:15px;">print</span> Print BBS</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnBbsWsSync"><span class="material-icons" style="font-size:15px;">sync</span> Sync to Estimate</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnBbsWsBack"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="bbsWsBackLbl">Estimate</span></button>
+          </div>
+        </div>
+
+        <!-- MODE 1: LUMPSUM (kg / Cum) -->
+        <div id="bbs-pane-lumpsum" style="display:none;">
+          <div class="card">
+            <h2>
+              <span>Lumpsum Reinforcement Estimator (kg per Cum of Concrete)</span>
+              <span class="pill pill-blue" id="bbsLsGrandPill">Total: 0.00 kg (0.000 MT)</span>
+            </h2>
+            <div class="bar" id="bbsLsPresets" style="gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+              <span class="mu" style="font-size:11.5px;font-weight:600;">PWD Presets (kg/m³):</span>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="Footings / Foundation" data-lsrate="80">Footing (80)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="Roof / Floor Slab" data-lsrate="85">Slab (85)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="Lintel &amp; Chajja" data-lsrate="90">Lintel (90)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="Plinth Beam" data-lsrate="100">Plinth Beam (100)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="Staircase Waist Slab" data-lsrate="100">Staircase (100)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="RCC Beams" data-lsrate="110">Beam (110)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-lsname="RCC Columns" data-lsrate="160">Column (160)</button>
+            </div>
+            <div class="grid" style="grid-template-columns:1.2fr 1.4fr 120px 120px auto; gap:8px; align-items:end; margin-bottom:12px;">
+              <label class="fld">Member / Structural Element<input id="bbsLsMember" placeholder="e.g. RCC Beams"></label>
+              <label class="fld">Link Concrete Item (Auto Qty)<select id="bbsLsConcItem" data-native="1"></select></label>
+              <label class="fld">Concrete Qty (Cum)<input type="number" step="any" id="bbsLsQty" placeholder="0.000"></label>
+              <label class="fld">Rate (kg/Cum)<input type="number" step="any" id="bbsLsRate" value="110"></label>
+              <button type="button" class="btn btn-primary btn-sm" id="btnBbsLsAdd"><span class="material-icons" style="font-size:15px;">add</span> Add</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="std">
+                <thead><tr><th style="width:38px;">S.No</th><th>Member / Element</th><th>Linked Concrete Source</th><th class="r" style="width:95px;">Qty (Cum)</th><th class="r" style="width:95px;">Rate (kg/m³)</th><th class="r" style="width:100px;">Steel (kg)</th><th class="r" style="width:95px;">Steel (MT)</th><th style="width:36px;"></th></tr></thead>
+                <tbody id="bbsLsBody"></tbody>
+                <tfoot id="bbsLsFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 2: BASIC BBS & STIRRUPS / TIES / HELICAL -->
+        <div id="bbs-pane-basic">
+          <div class="card">
+            <h2>
+              <div class="bar" style="gap:10px; flex-wrap:wrap;">
+                <div class="seg-toggle" id="bbsBasicKindTabs">
+                  <button type="button" class="on" data-bkind="bar">Straight / Main Bars</button>
+                  <button type="button" data-bkind="stirrup">Stirrups / Ties / Helical</button>
+                </div>
+                <div class="seg-toggle" id="bbsBasicUnitToggle">
+                  <button type="button" class="on" data-bunit="metric">Metric (mm)</button>
+                  <button type="button" data-bunit="imperial">Imperial (ft/in)</button>
+                </div>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" id="btnBbsPromoteAdv" title="Copy Basic rows into Advanced CAD BBS Studio"><span class="material-icons" style="font-size:15px;">open_in_new</span> Promote to Advanced CAD →</button>
+            </h2>
+
+            <!-- Sub-form A: Straight / Main / Extra Bars -->
+            <div id="bbsBasicBarForm">
+              <div class="grid" style="grid-template-columns:1.3fr 86px 130px 92px 106px 96px 96px 96px; gap:8px; align-items:end;">
+                <label class="fld">Member / Location<input id="bbName" placeholder="e.g. Beam B1"></label>
+                <label class="fld">Members<input type="number" id="bbMem" value="1" min="1"></label>
+                <label class="fld">Role<select id="bbRole" data-native="1"><option>Main Bars</option><option>Extra Top/Bot</option><option>Distribution</option><option>Top Bars</option><option>Bottom Bars</option></select></label>
+                <label class="fld">Dia (mm)<select id="bbDia" data-native="1"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option><option value="12" selected>12 mm</option><option value="16">16 mm</option><option value="20">20 mm</option><option value="25">25 mm</option><option value="32">32 mm</option></select></label>
+                <label class="fld"><span id="lblBbLen">Cut Len (mm)</span><input type="number" step="any" id="bbLen" placeholder="4500"></label>
+                <label class="fld">Bars/Mem<input type="number" id="bbBpm" placeholder="Auto/No."></label>
+                <label class="fld"><span id="lblBbSpan">Span (mm)</span><input type="number" step="any" id="bbSpan" placeholder="For c/c"></label>
+                <label class="fld"><span id="lblBbSpace">C/C (mm)</span><input type="number" step="any" id="bbSpace" placeholder="150"></label>
+              </div>
+              <div class="bar" style="justify-content:space-between; margin-top:8px;">
+                <span class="pill pill-blue" id="bbPreview">12mm Ø = 0.888 kg/m</span>
+                <button type="button" class="btn btn-primary btn-sm" id="btnBbAddBar"><span class="material-icons" style="font-size:15px;">add</span> Add Bar Row</button>
+              </div>
+            </div>
+
+            <!-- Sub-form B: Stirrups / Lateral Ties / Helical -->
+            <div id="bbsBasicStirForm" style="display:none;">
+              <div class="grid" style="grid-template-columns:155px 1.2fr 80px 88px 92px 92px 84px 104px 96px 96px; gap:8px; align-items:end;">
+                <label class="fld">Type<select id="bsType" data-native="1"><option value="2leg">2-Legged Stirrup</option><option value="4leg">4-Legged / Tie</option><option value="circ">Circular Ring</option><option value="helical">Helical / Spiral</option></select></label>
+                <label class="fld">Member<input id="bsName" placeholder="e.g. Beam B1 / Col C1"></label>
+                <label class="fld">Members<input type="number" id="bsMem" value="1" min="1"></label>
+                <label class="fld">Dia<select id="bsDia" data-native="1"><option value="6">6 mm</option><option value="8" selected>8 mm</option><option value="10">10 mm</option><option value="12">12 mm</option></select></label>
+                <label class="fld"><span id="lblBsB">Width b (mm)</span><input type="number" step="any" id="bsB" value="230"></label>
+                <label class="fld"><span id="lblBsD">Depth d (mm)</span><input type="number" step="any" id="bsD" value="450"></label>
+                <label class="fld">Cover (mm)<input type="number" step="any" id="bsCov" value="25"></label>
+                <label class="fld">Hook Angle<select id="bsHook" data-native="1"><option value="10">135° (10d)</option><option value="8">90° (8d)</option></select></label>
+                <label class="fld"><span id="lblBsSpan">Span/Ht (mm)</span><input type="number" step="any" id="bsSpan" placeholder="4500"></label>
+                <label class="fld"><span id="lblBsSpace">Pitch/cc (mm)</span><input type="number" step="any" id="bsSpace" value="150"></label>
+              </div>
+              <div class="bar" style="justify-content:space-between; margin-top:8px;">
+                <span class="pill pill-blue" id="bsPreview">Enter Span / Pitch to preview cut length &amp; weight</span>
+                <button type="button" class="btn btn-primary btn-sm" id="btnBbAddStir"><span class="material-icons" style="font-size:15px;">add</span> Add Stirrup / Helical</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>Basic BBS Bar Schedule</span>
+              <div class="bar" style="gap:8px;">
+                <span class="pill pill-blue" id="bbsBasicGrandPill">0.00 kg (0.000 MT)</span>
+                <button type="button" class="btn btn-danger btn-sm" id="btnBbsBasicClear" style="display:none;">Clear</button>
+              </div>
+            </h2>
+            <div style="overflow-x:auto;">
+              <table class="std">
+                <thead><tr><th style="width:36px;">S.No</th><th>Member / Location</th><th>Role / Type</th><th class="c" style="width:66px;">Dia</th><th class="r" style="width:58px;">Mem</th><th class="r" style="width:64px;">No/M</th><th class="r" style="width:74px;">Cut (m)</th><th class="r" style="width:64px;">Bars</th><th class="r" style="width:78px;">Len (m)</th><th class="r" style="width:82px;">Wt (kg)</th><th style="width:36px;"></th></tr></thead>
+                <tbody id="bbsBasicTableBody"></tbody>
+              </table>
+            </div>
+            <div class="grid" style="grid-template-columns:1.15fr 1fr; gap:14px; margin-top:14px; align-items:start;">
+              <div>
+                <h4 style="margin:0 0 6px; font-size:12px; color:var(--primary); text-transform:uppercase;">Member-wise × Diameter-wise Matrix (kg)</h4>
+                <div id="bbsBasicMatrixWrap" style="overflow-x:auto;"></div>
+              </div>
+              <div>
+                <h4 style="margin:0 0 6px; font-size:12px; color:var(--primary); text-transform:uppercase;">Diameter-wise Consumption Abstract</h4>
+                <div id="bbsBasicDiaWrap" style="overflow-x:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 3: BLENDED ADVANCED BBS STUDIO (IS 2502 SHAPES & CAD) -->
+        <div id="bbs-pane-advanced" style="display:none;">
+          <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+            <div class="seg-toggle" id="bbsAdvSubTabs">
+              <button type="button" class="on" data-advpage="bbs"><span class="material-icons" style="font-size:14px;">table_chart</span> Schedule Table</button>
+              <button type="button" data-advpage="shape"><span class="material-icons" style="font-size:14px;">architecture</span> Bar Shapes (CAD)</button>
+              <button type="button" data-advpage="stirrup"><span class="material-icons" style="font-size:14px;">crop_square</span> Stirrups &amp; Links</button>
+              <button type="button" data-advpage="quick"><span class="material-icons" style="font-size:14px;">bolt</span> Quick Calc</button>
+              <button type="button" data-advpage="ref"><span class="material-icons" style="font-size:14px;">menu_book</span> IS Reference</button>
+            </div>
+            <span class="mu" style="font-size:11.5px;">IS 2502 • IS 456 • IS 13920 • SP 34 CAD Engine</span>
+          </div>
+          <iframe id="bbsStudioFrame" src="bbs-studio.html" title="CivilMate Steel BBS Studio" style="width:100%; height:calc(100vh - 210px); min-height:540px; border:1px solid var(--border); border-radius:12px; display:block; background:#fff;"></iframe>
+        </div>
       </section>
 
       <!-- VIEW 4.5: FULL-CANVAS REPORTS & ANALYTICS -->
@@ -813,6 +965,7 @@
             <input id="libQuery" placeholder="Search code, description, unit or keyword..." style="flex:1; min-width:220px;">
             <button type="button" class="btn btn-primary btn-sm" id="btnLibSearch"><span class="material-icons" style="font-size:15px;">search</span> Search</button>
           </div>
+          <div id="libNsFilters" class="bar" style="display:none; margin-bottom:10px; gap:8px; flex-wrap:wrap; align-items:center; padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;"></div>
           <div class="lib-split-grid">
             <div id="libResultsWrap" style="overflow-x:auto; max-height:64vh; overflow-y:auto;"></div>
             <aside class="lib-rail" id="libSideRail"><div class="lib-rail-hdr">Filter Summary</div><div class="mu" style="font-size:11.5px;padding:4px;">Run a search to view counts.</div></aside>
@@ -1100,6 +1253,7 @@
       <input id="hsrQuery" placeholder='Search code or keyword (use "term1" "term2" for multiple)...' style="flex:1;">
       <button class="btn btn-primary btn-sm" id="btnHsrSearch">Search</button>
     </div>
+    <div id="hsrNsFilters" class="bar" style="display:none; margin-bottom:8px; gap:6px; flex-wrap:wrap; align-items:center;"></div>
     <div id="hsrResults" style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
   </div>
 </div>
@@ -1121,7 +1275,21 @@
       <div style="display:flex;align-items:center;gap:8px;"><span class="material-icons" style="font-size:18px;color:#b45309;">lock</span><span id="nsLockMsg">Locked — this item is referenced in an active estimate.</span></div>
       <button type="button" class="btn btn-ghost btn-sm" id="btnNsUnlock" style="border-color:#f59e0b;color:#92400e;">Unlock Editing</button>
     </div>
+    <datalist id="hrDistrictList">
+      <option value="Ambala"><option value="Bhiwani"><option value="Charkhi Dadri"><option value="Faridabad"><option value="Fatehabad"><option value="Gurugram"><option value="Hisar"><option value="Jhajjar"><option value="Jind"><option value="Kaithal"><option value="Karnal"><option value="Kurukshetra"><option value="Mahendragarh"><option value="Nuh"><option value="Palwal"><option value="Panchkula"><option value="Panipat"><option value="Rewari"><option value="Rohtak"><option value="Sirsa"><option value="Sonipat"><option value="Yamunanagar">
+    </datalist>
     <div style="display:grid; gap:10px;">
+      <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px; padding:7px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;">
+        <div class="bar" style="gap:8px; flex-wrap:wrap;">
+          <span style="font-size:11.5px; font-weight:700; color:var(--text);">Visibility:</span>
+          <div class="seg-toggle" id="nsScopeToggle">
+            <button type="button" class="on" data-nsscope="shared">Shared NS_DB</button>
+            <button type="button" data-nsscope="personal">Personal Only (Private)</button>
+          </div>
+          <input type="hidden" id="nsScope" value="shared">
+        </div>
+        <span id="nsScopeHint" class="mu" style="font-size:11.5px;">Shared with office / community NS_DB (with your District, Block &amp; Brand metadata).</span>
+      </div>
       <div class="grid" style="grid-template-columns:160px 1fr 1fr;">
         <label class="fld">NS Code (Auto-Assigned)<input id="nsCode" readonly style="background:var(--surface-2); font-weight:700; color:var(--primary);"></label>
         <label class="fld">Category<input id="nsCat" placeholder="e.g. Cement, Steel, Civil"></label>
@@ -1132,6 +1300,12 @@
         <label class="fld">Unit<input id="nsUnit" value="Sqm" placeholder="Unit"></label>
         <label class="fld">Rate (₹)<input type="number" step="0.01" id="nsRate" value="0"></label>
         <label class="fld">Rate Date<input type="date" id="nsDate"></label>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+        <label class="fld">Department<input id="nsDept" placeholder="e.g. Haryana PWD (B&R)"></label>
+        <label class="fld">District<input id="nsDistrict" list="hrDistrictList" placeholder="e.g. Karnal"></label>
+        <label class="fld">Block / Tehsil<input id="nsBlock" placeholder="e.g. Gharaunda / Site"></label>
+        <label class="fld">Brand / Make / Spec<input id="nsBrand" placeholder="e.g. Ultratech, Havells, ISI"></label>
       </div>
       <div id="nsBuilderBox" style="display:none; border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--surface-2);">
         <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
@@ -1281,7 +1455,7 @@
         <button class="btn btn-ghost btn-sm" data-close="toolsSuiteModal">Close</button>
       </div>
     </div>
-    <div style="display:grid; grid-template-columns:165px 1fr; gap:12px; align-items:start;">
+    <div style="display:grid; grid-template-columns:156px minmax(0,1fr); gap:12px; align-items:start;">
       <div style="display:grid; gap:6px; border-right:1px solid var(--border); padding-right:10px;" id="tsNav">
         <button type="button" class="btn btn-primary btn-sm" data-tstool="bbs" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">grid_on</span> Steel BBS</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="earth" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">landscape</span> Earthwork</button>
@@ -1292,28 +1466,44 @@
       <div style="min-width:0;">
         <div id="ts-pane-bbs" class="ts-pane">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;flex-wrap:wrap;">
-            <div style="font-size:12px;color:#1e3a8a;"><strong>Need IS 2502 Shape Sketches, Multi-Segment Leg Tables &amp; CAD Bar Summaries?</strong><div class="mu" style="font-size:11px;color:#475569;">Quick BBS below handles quick straight/stirrup entries and auto-converts kg to the target item's unit (kg / Qtl / MT).</div></div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnOpenFullBbsFromModal"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open Full BBS Studio →</button>
+            <div class="seg-toggle" id="tsBbsModeToggle" style="background:#dbeafe;">
+              <button type="button" class="on" data-tsbbs="bar">Quick Bar</button>
+              <button type="button" data-tsbbs="lumpsum">Lumpsum (kg/Cum)</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnOpenFullBbsFromModal"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open Steel &amp; BBS Workspace →</button>
           </div>
-          <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:8px;">
-            <label class="fld" style="grid-column:span 2;">Member Context<input id="bbsName" placeholder="e.g. Beam B1"></label>
-            <label class="fld">No. of Members<input type="number" id="bbsMemNo" value="1" min="1"></label>
-            <label class="fld">Role<select id="bbsRole"><option>Main Bars</option><option>Stirrups</option><option>Distribution</option><option>Extra Top/Bottom</option></select></label>
-            <label class="fld">Dia (mm)<select id="bbsDia"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option><option value="12" selected>12 mm</option><option value="16">16 mm</option><option value="20">20 mm</option><option value="25">25 mm</option><option value="32">32 mm</option></select></label>
-            <label class="fld"><span id="lblBbsLen">Cut Len (mm)</span><input type="number" step="any" id="bbsLen" placeholder="e.g. 4500"></label>
-            <label class="fld"><span id="lblBbsSpan">Span (mm)</span><input type="number" step="any" id="bbsSpan" placeholder="For spacing"></label>
-            <label class="fld"><span id="lblBbsSpace">C/C (mm)</span><input type="number" step="any" id="bbsSpace" placeholder="For spacing"></label>
-            <label class="fld">Count Override<input type="number" id="bbsCount" placeholder="Optional"></label>
+          <div id="tsBbsQuickBox">
+            <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+              <label class="fld" style="grid-column:span 2;">Member Context<input id="bbsName" placeholder="e.g. Beam B1"></label>
+              <label class="fld">No. of Members<input type="number" id="bbsMemNo" value="1" min="1"></label>
+              <label class="fld">Role<select id="bbsRole"><option>Main Bars</option><option>Stirrups</option><option>Distribution</option><option>Extra Top/Bottom</option></select></label>
+              <label class="fld">Dia (mm)<select id="bbsDia"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option><option value="12" selected>12 mm</option><option value="16">16 mm</option><option value="20">20 mm</option><option value="25">25 mm</option><option value="32">32 mm</option></select></label>
+              <label class="fld"><span id="lblBbsLen">Cut Len (mm)</span><input type="number" step="any" id="bbsLen" placeholder="e.g. 4500"></label>
+              <label class="fld"><span id="lblBbsSpan">Span (mm)</span><input type="number" step="any" id="bbsSpan" placeholder="For spacing"></label>
+              <label class="fld"><span id="lblBbsSpace">C/C (mm)</span><input type="number" step="any" id="bbsSpace" placeholder="For spacing"></label>
+              <label class="fld">Count Override<input type="number" id="bbsCount" placeholder="Optional"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:10px;">
+              <span class="pill pill-blue" id="bbsPreview">12mm Ø = 0.888 kg/m</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddBbs"><span class="material-icons" style="font-size:15px;">add</span> Queue Steel Entry</button>
+            </div>
           </div>
-          <div class="bar" style="justify-content:space-between; margin-top:10px;">
-            <span class="pill pill-blue" id="bbsPreview">12mm Ø = 0.888 kg/m</span>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAddBbs"><span class="material-icons" style="font-size:15px;">add</span> Queue Steel Entry</button>
+          <div id="tsBbsLumpBox" style="display:none;">
+            <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+              <label class="fld" style="grid-column:span 2;">Structural Member<input id="tsLsName" placeholder="e.g. RCC Beams"></label>
+              <label class="fld">Concrete Qty (Cum)<input type="number" step="any" id="tsLsQty" placeholder="0.000"></label>
+              <label class="fld">Rate (kg/Cum)<input type="number" step="any" id="tsLsRate" value="110"></label>
+            </div>
+            <div class="bar" style="justify-content:space-between; margin-top:10px;">
+              <span class="pill pill-blue" id="tsLsPreview">0.00 kg = 0.000 MT</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddTsLumpsum"><span class="material-icons" style="font-size:15px;">add</span> Queue Lumpsum Steel</button>
+            </div>
           </div>
         </div>
         <div id="ts-pane-earth" class="ts-pane" style="display:none;">
-          <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:10px; align-items:start;">
-            <div>
-              <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:8px;">
+          <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:10px; align-items:start;">
+            <div style="min-width:0;">
+              <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
                 <label class="fld" style="grid-column:span 2;">Trench / Structure<input id="ewName" placeholder="e.g. Foundation Pit F1"></label>
                 <label class="fld">Operation<select id="ewMode"><option value="1">Excavation (+)</option><option value="-1">Backfill / Deduct (-)</option></select></label>
                 <label class="fld">Nos.<input type="number" id="ewNos" value="1" min="1"></label>
@@ -1324,14 +1514,14 @@
                   <label class="ck" style="padding:4px 8px;font-size:11.5px;"><input type="checkbox" id="ewWs" checked> IS 1200 Working Space (+0.6m/side)</label>
                   <label class="ck" style="padding:4px 8px;font-size:11.5px;"><input type="checkbox" id="ewDepthAllow"> Depth Allowance (&gt;1m)</label>
                 </div>
-                <div class="grid" style="grid-template-columns:repeat(3,1fr); gap:8px;">
+                <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;">
                   <label class="fld"><span id="lblEwRL">Base Length</span><input type="number" step="any" id="ewRL" placeholder="0.00"></label>
                   <label class="fld"><span id="lblEwRW">Base Width</span><input type="number" step="any" id="ewRW" placeholder="0.00"></label>
                   <label class="fld"><span id="lblEwRD">Depth</span><input type="number" step="any" id="ewRD" placeholder="0.00"></label>
                 </div>
               </div>
               <div id="ewTrapBox" style="display:none; margin-top:8px;">
-                <div class="grid" style="grid-template-columns:repeat(5,1fr); gap:6px;">
+                <div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px;">
                   <label class="fld">Top L<input type="number" step="any" id="ewTLt" placeholder="0.00"></label>
                   <label class="fld">Top W<input type="number" step="any" id="ewTWt" placeholder="0.00"></label>
                   <label class="fld">Bot L<input type="number" step="any" id="ewTLb" placeholder="0.00"></label>
@@ -1348,7 +1538,7 @@
           <div class="bar" style="justify-content:flex-end; margin-top:10px;"><button type="button" class="btn btn-primary btn-sm" id="btnAddEarth"><span class="material-icons" style="font-size:15px;">add</span> Queue Earthwork</button></div>
         </div>
         <div id="ts-pane-footing" class="ts-pane" style="display:none;">
-          <div class="grid" style="grid-template-columns:repeat(5,1fr); gap:8px;">
+          <div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;">
             <label class="fld" style="grid-column:span 2;">Footing Name<input id="ftName" placeholder="e.g. Footing F1"></label>
             <label class="fld">Material<select id="ftMat"><option value="RCC">RCC</option><option value="PCC">PCC</option><option value="Excavation">Excavation</option><option value="Brickwork">Brickwork</option></select></label>
             <label class="fld">Plan Shape<select id="ftPlan"><option value="rect">Rectangular</option><option value="circ">Circular</option><option value="trap">Trapezoidal</option></select></label>
@@ -1356,7 +1546,7 @@
           </div>
           <div id="ftSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:4px 8px;height:122px;margin-top:8px;display:flex;align-items:center;justify-content:center;"></div>
           <div id="ftDimsWrap" style="margin-top:8px;"></div>
-          <div id="ftTargetsRow" class="grid" style="grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <div id="ftTargetsRow" class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
             <label class="fld" style="font-size:11px;">Concrete / Masonry Target Item (m³)<select id="ftVolTarget" style="font-size:11.5px;padding:4px 6px;"></select></label>
             <label class="fld" style="font-size:11px;">Shuttering Target Item (m²)<select id="ftShuttTarget" style="font-size:11.5px;padding:4px 6px;"></select></label>
           </div>
@@ -1372,23 +1562,23 @@
           </div>
         </div>
         <div id="ts-pane-pipe" class="ts-pane" style="display:none;">
-          <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:8px;">
+          <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
             <label class="fld" style="grid-column:span 2;">Line / Chainage<input id="pipeName" placeholder="e.g. Storm Water Drain CH 0-30"></label>
             <label class="fld">Pipe Type<select id="pipeType"><option value="RCC_NP3">RCC NP3</option><option value="DWC_G091">DWC Pipe (&gt;0.91m)</option></select></label>
             <label class="fld">Internal Dia<select id="pipeDia"></select></label>
           </div>
-          <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:10px; margin-top:8px; align-items:center;">
-            <div id="pipeSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;height:130px;"></div>
-            <div style="display:grid; gap:6px;">
+          <div style="display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:10px; margin-top:8px; align-items:center;">
+            <div id="pipeSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;height:130px;min-width:0;"></div>
+            <div style="display:grid; gap:6px; min-width:0;">
               <div id="pipeSpecs" class="mu mono" style="font-size:11px;background:var(--surface-2);padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
-              <div class="grid" style="grid-template-columns:1fr 1fr 70px; gap:6px;">
+              <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 70px; gap:6px;">
                 <label class="fld"><span id="lblPipeLen">Length (m)</span><input type="number" step="any" id="pipeLen" placeholder="30"></label>
                 <label class="fld"><span id="lblPipeDepth">Depth (m)</span><input type="number" step="any" id="pipeDepth" placeholder="1.5"></label>
                 <label class="fld">Nos.<input type="number" id="pipeNos" value="1" min="1"></label>
               </div>
             </div>
           </div>
-          <div id="pipeTargetsRow" class="grid" style="grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <div id="pipeTargetsRow" class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
             <label class="fld" style="font-size:11px;">Excavation Item (m³)<select id="pipeExcTarget" style="font-size:11px;padding:4px 6px;"></select></label>
             <label class="fld" style="font-size:11px;">PCC Bedding Item (m³)<select id="pipePccTarget" style="font-size:11px;padding:4px 6px;"></select></label>
             <label class="fld" style="font-size:11px;">Pipe Laying Item (Rmt)<select id="pipeLayTarget" style="font-size:11px;padding:4px 6px;"></select></label>
@@ -1407,7 +1597,7 @@
             <div class="seg-toggle" id="stModeToggle"><button type="button" class="on" data-stmode="std">Standard IS_SP_6</button><button type="button" data-stmode="cus">Custom Plate / Flat</button></div>
             <span class="pill pill-blue" id="stPreview">Select section &amp; length</span>
           </div>
-          <div id="stStdBox" class="grid" style="grid-template-columns:repeat(4,1fr); gap:8px;">
+          <div id="stStdBox" class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
             <label class="fld" style="grid-column:span 2;">Location / Details<input id="stStdName" placeholder="e.g. Roof Truss Girders"></label>
             <label class="fld">Category<select id="stCat"></select></label>
             <label class="fld">Designation<select id="stProfile"></select></label>
@@ -1415,7 +1605,7 @@
             <label class="fld">Nos.<input type="number" id="stStdNos" value="1" min="1"></label>
             <div style="grid-column:span 2; display:flex; align-items:end; justify-content:flex-end;"><button type="button" class="btn btn-primary btn-sm" id="btnAddStructStd"><span class="material-icons" style="font-size:15px;">add</span> Queue IS Section</button></div>
           </div>
-          <div id="stCusBox" class="grid" style="display:none; grid-template-columns:repeat(4,1fr); gap:8px;">
+          <div id="stCusBox" class="grid" style="display:none; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
             <label class="fld" style="grid-column:span 2;">Location / Details<input id="stCusName" placeholder="e.g. Base Plate"></label>
             <label class="fld">Type<select id="stCusType"><option>Plate</option><option>MS Flat</option><option>Sheet</option><option>Strip</option></select></label>
             <label class="fld">Density (kg/m³)<input type="number" id="stCusDen" value="7850"></label>
@@ -1427,10 +1617,10 @@
           </div>
         </div>
         <div id="tsQueueWrap" style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
-          <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
+          <div class="bar" style="justify-content:space-between; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
             <strong style="font-size:12px; color:var(--primary);">STAGED MEASUREMENTS BATCH (<span id="tsQueueCount">0</span>)</strong>
-            <div class="bar">
-              <label class="fld" id="tsTargetWrap" style="flex-direction:row;align-items:center;gap:6px;margin:0;"><span class="mu">Target Item:</span><select id="tsTargetItem" style="width:230px;padding:3px 6px;"></select></label>
+            <div class="bar" style="flex-wrap:wrap; min-width:0; max-width:100%;">
+              <label class="fld" id="tsTargetWrap" style="flex-direction:row;align-items:center;gap:6px;margin:0;max-width:250px;min-width:0;"><span class="mu" style="white-space:nowrap;">Target Item:</span><select id="tsTargetItem" style="width:100%;max-width:190px;padding:3px 6px;"></select></label>
               <button type="button" class="btn btn-soft btn-sm" id="tsPrintBbsBtn" style="display:none;" title="Print Member-wise &amp; Diameter-wise BBS Tables"><span class="material-icons" style="font-size:15px;">print</span> Print BBS Table</button>
               <button type="button" class="btn btn-ghost btn-sm" id="tsClearBtn">Clear</button>
               <button type="button" class="btn btn-primary btn-sm" id="tsInsertAllBtn"><span class="material-icons" style="font-size:15px;">publish</span> Insert Batch</button>

@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Advanced Bar Bending Schedule & Steel Reinforcement Calculator — IS 2502 / IS 456 / IS 13920</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 
 <!-- Client-side PDF Generation Engine: jsPDF + AutoTable (PWD / Govt Schedule Spec) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -99,7 +101,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+    font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
@@ -158,6 +160,24 @@
     box-shadow: 0 2px 8px var(--accent-glow); font-weight: 700;
   }
   body.cm-embedded .cm-hide-embedded { display: none !important; }
+  body.cm-embedded > header, body.cm-embedded #cmSyncBar { display: none !important; }
+  body.cm-embedded { font-family: 'Roboto', sans-serif; background: #f8fafc; }
+  body.cm-embedded main { max-width: 100%; padding: 8px 4px 28px; }
+  body.cm-embedded .card { box-shadow: 0 1px 2px rgba(15,23,42,0.03); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  body.cm-embedded .card-title { font-size: 12.5px; letter-spacing: 0.4px; }
+  .material-icons { vertical-align: middle; line-height: 1; }
+  .card-title .material-icons { font-size: 17px; color: var(--primary); }
+  .section-title .material-icons { font-size: 19px; color: var(--primary); }
+  .cm-help-details { border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); padding: 8px 12px; margin-bottom: 12px; }
+  .cm-help-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--primary); display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; user-select: none; }
+  .cm-help-details summary::-webkit-details-marker { display: none; }
+  .cm-help-body { margin-top: 10px; font-size: 12px; color: var(--text2); line-height: 1.45; }
+  .cm-scope-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; background: #e8f0fe; color: #0b57d0; font-size: 11px; font-weight: 700; border: 1px solid #c2d7ff; }
+  #bbs-table th { padding: 7px 6px; font-size: 10.5px; border-bottom: 1px solid var(--border); }
+  #bbs-table td { padding: 5px 5px; font-size: 12px; }
+  #bbs-table input, #bbs-table select { padding: 4px 6px; font-size: 12px; border-width: 1px; border-radius: 6px; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   .cm-sync-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     background: #eff6ff !important; border: 1px solid #bfdbfe !important; padding: 12px 16px !important; margin-bottom: 16px !important;
@@ -201,18 +221,18 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 20px;
+    padding: 15px 16px;
     box-shadow: var(--shadow);
-    margin-bottom: 20px;
+    margin-bottom: 14px;
     transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
   }
   .card-title {
-    font-size: 0.98rem; font-weight: 800; color: var(--accent);
-    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
-    padding-bottom: 10px; border-bottom: 1px solid var(--border);
-    text-transform: uppercase; letter-spacing: 0.5px;
+    font-size: 12.5px; font-weight: 700; color: var(--text2);
+    margin-bottom: 12px; display: flex; align-items: center; gap: 7px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border-light);
+    text-transform: uppercase; letter-spacing: 0.4px;
   }
-  .card-title span { font-size: 1.25rem; }
+  .card-title span:not(.material-icons) { font-size: 1rem; }
 
   /* ===== GRID LAYOUTS ===== */
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -254,38 +274,36 @@
 
   /* ===== BUTTONS ===== */
   .btn {
-    padding: 9px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 800;
-    cursor: pointer; border: 1px solid transparent; transition: all 0.2s;
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    letter-spacing: 0.3px;
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1px solid transparent; transition: all 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-family: inherit; white-space: nowrap;
   }
-  .btn-sm { padding: 6px 12px; font-size: 0.78rem; border-radius: 6px; }
-  .btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); font-weight: 700; }
-  .btn-primary:hover { background: var(--accent-dark); color: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px var(--accent-glow); }
+  .btn .material-icons { font-size: 15px; }
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+  .btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); font-weight: 600; }
+  .btn-primary:hover { background: var(--accent-dark); color: #fff; }
   .btn-secondary { background: #ffffff; color: #334155; border-color: var(--border); }
-  .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); }
-  .btn-success { background: var(--success); color: #fff; }
-  .btn-success:hover { filter: brightness(1.08); transform: translateY(-1px); }
-  .btn-danger { background: var(--danger); color: #fff; }
-  .btn-danger:hover { filter: brightness(1.1); transform: translateY(-1px); }
-  .btn-outline { background: #ffffff; border: 1.5px solid var(--primary); color: var(--primary); font-weight: 700; }
-  .btn-outline:hover { background: var(--primary); color: #ffffff; }
-  .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .btn-success { background: #e6f4ea; color: #137333; border-color: #bbf7d0; }
+  .btn-success:hover { background: #dcfce7; }
+  .btn-danger { background: #fce8e6; color: #c5221f; border-color: #fecaca; }
+  .btn-danger:hover { background: #fee2e2; }
+  .btn-outline { background: #e8f0fe; border: 1px solid #c2d7ff; color: var(--primary); font-weight: 600; }
+  .btn-outline:hover { background: #d2e3fc; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
   /* ===== RESULT BOXES ===== */
   .result-box {
     background: var(--bg3);
-    border: 1.5px solid var(--border);
-    border-radius: 8px; padding: 12px 14px; text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; text-align: center;
     position: relative; overflow: hidden; transition: all 0.2s;
   }
-  .result-box::before {
-    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-    background: var(--accent);
-  }
-  .result-label { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 4px; }
-  .result-value { font-size: 1.45rem; font-weight: 900; color: var(--text); line-height: 1.2; font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
-  .result-unit { font-size: 0.7rem; color: var(--accent); font-weight: 700; margin-top: 2px; }
+  .result-box::before { display: none; }
+  .result-label { font-size: 10.5px; color: var(--text3); text-transform: uppercase; font-weight: 700; letter-spacing: 0.4px; margin-bottom: 3px; }
+  .result-value { font-family: 'Roboto Mono', monospace; font-size: 1.18rem; font-weight: 700; color: var(--text); line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .result-unit { font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 2px; }
 
   /* METRIC PILL BADGES */
   .metric-pill {
@@ -320,39 +338,39 @@
     display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center;
   }
   .filter-pill {
-    padding: 5px 12px; border-radius: 20px; font-size: 0.76rem; font-weight: 800;
-    cursor: pointer; border: 1px solid var(--border); background: var(--bg2);
-    color: var(--text2); transition: all 0.2s;
+    padding: 4px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; border: 1px solid #dadce0; background: #fff;
+    color: var(--text3); transition: all 0.15s;
   }
-  .filter-pill:hover { border-color: var(--accent); color: var(--text); }
-  .filter-pill.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .filter-pill:hover { border-color: var(--primary); color: var(--primary); }
+  .filter-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
   .shape-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-    gap: 10px; margin-bottom: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 8px; margin-bottom: 14px;
   }
   .shape-card {
-    background: var(--bg2); border: 1.5px solid var(--border);
-    border-radius: 8px; padding: 12px 8px; text-align: center;
-    cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; min-height: 85px; position: relative;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 7px; text-align: center;
+    cursor: pointer; transition: all 0.16s; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; min-height: 82px; position: relative; gap: 3px;
   }
-  .shape-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .shape-card:hover { border-color: #94a3b8; background: #f8fafc; }
   .shape-card.selected {
-    border-color: var(--accent); background: var(--card-hover);
-    box-shadow: 0 0 0 2px var(--accent); font-weight: 800;
+    border-color: var(--primary); background: #eff6ff;
+    box-shadow: 0 0 0 1.5px var(--primary); font-weight: 700;
   }
   .shape-card.selected::after {
-    content: '✓'; position: absolute; top: 4px; right: 6px;
-    font-size: 0.72rem; font-weight: 900; color: var(--accent);
+    content: '✓'; position: absolute; top: 5px; right: 7px;
+    font-size: 11px; font-weight: 700; color: var(--primary);
   }
-  .shape-icon { font-size: 1.55rem; margin-bottom: 6px; }
-  .shape-name { font-size: 0.76rem; font-weight: 700; color: var(--text); line-height: 1.25; }
+  .shape-icon { display: flex; align-items: center; justify-content: center; height: 34px; margin-bottom: 2px; }
+  .shape-name { font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.25; }
   .shape-badge {
-    position: absolute; top: -6px; left: 6px; font-size: 0.6rem;
-    padding: 1px 6px; border-radius: 8px; font-weight: 900;
-    background: var(--accent); color: #000; text-transform: uppercase;
+    display: inline-block; font-size: 9.5px;
+    padding: 1px 6px; border-radius: 99px; font-weight: 600;
+    background: #e8f0fe; color: #0b57d0; margin-top: 1px;
   }
 
   /* ===== CANVAS WRAPPER ===== */
@@ -419,13 +437,11 @@
   .sep { height: 1px; background: var(--border); margin: 16px 0; }
   .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
   .section-title {
-    font-size: 1.22rem; font-weight: 800; color: var(--text);
-    display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+    font-family: 'Google Sans', 'Roboto', sans-serif;
+    font-size: 15px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 7px; margin-bottom: 10px;
   }
-  .section-title::after {
-    content: ''; flex: 1; height: 2px;
-    background: linear-gradient(90deg, var(--border), transparent);
-  }
+  .section-title::after { display: none; }
 
   /* BREAKDOWN COMPONENT TABLE SPECIFIC */
   .breakdown-table th { background: var(--bg3); color: var(--text); border-bottom: 2px solid var(--border); font-size: 0.72rem; }
@@ -475,19 +491,19 @@
     overflow: hidden;
   }
   .modal-header {
-    padding: 14px 20px;
-    background: var(--header-bg);
-    color: #ffffff;
+    padding: 13px 18px;
+    background: #ffffff;
+    color: var(--text);
     display: flex; align-items: center; justify-content: space-between;
-    border-bottom: 2px solid var(--accent);
+    border-bottom: 1px solid var(--border);
   }
   .modal-close-btn {
-    background: transparent; border: none; color: #ffffff;
-    font-size: 1.35rem; font-weight: 800; cursor: pointer;
+    background: transparent; border: none; color: #475569;
+    font-size: 1.25rem; font-weight: 700; cursor: pointer;
     padding: 4px 8px; border-radius: 6px; line-height: 1;
-    transition: background 0.2s;
+    transition: background 0.15s;
   }
-  .modal-close-btn:hover { background: rgba(255,255,255,0.2); }
+  .modal-close-btn:hover { background: #f1f5f9; }
   .modal-body {
     padding: 20px;
     overflow-y: auto;
@@ -660,11 +676,11 @@
     </div>
     <div class="header-controls">
       <nav class="nav-tabs">
-        <button class="nav-tab active" onclick="showPage('bbs', this)">📋 BBS Table</button>
-        <button class="nav-tab" onclick="showPage('shape', this)">📐 Bar Shapes</button>
-        <button class="nav-tab" onclick="showPage('stirrup', this)">🔲 Stirrups & Links</button>
-        <button class="nav-tab" onclick="showPage('quick', this)">⚡ Quick Calc</button>
-        <button class="nav-tab" onclick="showPage('ref', this)">📖 Reference</button>
+        <button class="nav-tab active" onclick="showPage('bbs', this)"><span class="material-icons" style="font-size:16px;">table_chart</span> BBS Table</button>
+        <button class="nav-tab" onclick="showPage('shape', this)"><span class="material-icons" style="font-size:16px;">architecture</span> Bar Shapes</button>
+        <button class="nav-tab" onclick="showPage('stirrup', this)"><span class="material-icons" style="font-size:16px;">crop_square</span> Stirrups &amp; Links</button>
+        <button class="nav-tab" onclick="showPage('quick', this)"><span class="material-icons" style="font-size:16px;">bolt</span> Quick Calc</button>
+        <button class="nav-tab" onclick="showPage('ref', this)"><span class="material-icons" style="font-size:16px;">menu_book</span> Reference</button>
       </nav>
       <button id="theme-toggle-btn" class="theme-toggle-btn cm-hide-embedded" onclick="toggleTheme()" title="Toggle Light / Dark Mode">
         <span id="theme-icon" class="theme-toggle-icon">🌙</span>
@@ -699,22 +715,27 @@
     </div>
   </div>
 
-  <div class="flex-between mb-2">
-    <div class="section-title">📋 Bar Bending Schedule (BBS Table)</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-secondary btn-sm" onclick="addRow()">➕ Add Row</button>
-      <button class="btn btn-primary btn-sm" onclick="calculateAll()">🔄 Recalculate</button>
-      <button class="btn btn-outline btn-sm cm-hide-embedded" onclick="seedSampleRows()">🌱 Sample Data</button>
-      <button class="btn btn-primary btn-sm" onclick="openPdfModal()">📑 Download Official PDF</button>
-      <button class="btn btn-success btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
-      <button class="btn btn-secondary btn-sm" onclick="triggerOfficialPrint()">🖨 Print / Save as PDF</button>
-      <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑 Clear All</button>
+  <div class="flex-between mb-2" style="margin-bottom:10px;">
+    <div class="section-title" style="margin-bottom:0;"><span class="material-icons">table_chart</span> Bar Bending Schedule (BBS Table) <span id="cmScopeBadge" class="cm-scope-pill" style="display:none;"></span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn btn-secondary btn-sm" onclick="addRow()"><span class="material-icons">add</span> Add Row</button>
+      <button class="btn btn-primary btn-sm" onclick="calculateAll()"><span class="material-icons">refresh</span> Recalculate</button>
+      <button class="btn btn-outline btn-sm cm-hide-embedded" onclick="seedSampleRows()"><span class="material-icons">auto_awesome</span> Sample Data</button>
+      <button class="btn btn-primary btn-sm" onclick="openPdfModal()"><span class="material-icons">picture_as_pdf</span> Official PDF</button>
+      <button class="btn btn-success btn-sm" onclick="exportCSV()"><span class="material-icons">download</span> CSV</button>
+      <button class="btn btn-secondary btn-sm" onclick="triggerOfficialPrint()"><span class="material-icons">print</span> Print</button>
+      <button class="btn btn-danger btn-sm" onclick="clearAll()"><span class="material-icons">delete_outline</span> Clear</button>
     </div>
   </div>
 
-  <!-- Project Information Card -->
-  <div class="card">
-    <div class="card-title"><span>🏗</span> Project Information & Official PWD Sanctions</div>
+  <!-- Project Information Card (Compact Collapsible Sanctions when Embedded) -->
+  <details class="card" id="cmSanctionsDetails" open style="padding:11px 16px;">
+    <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--primary);display:flex;align-items:center;justify-content:space-between;list-style:none;">
+      <span>Concrete &amp; Steel Specs: <span id="cmSancLabel" style="color:var(--text);">M30 • Fe 500D • Cover 25mm</span></span>
+      <span style="font-size:0.75rem;color:var(--text3);">Edit PWD Sanctions &amp; Drawing Ref ▾</span>
+    </summary>
+    <div style="margin-top:12px;">
+    <div class="card-title cm-hide-embedded"><span class="material-icons">domain</span> Project Information &amp; Official PWD Sanctions</div>
     <div class="grid-4">
       <div class="form-group">
         <label>Project Name</label>
@@ -802,11 +823,12 @@
         <input type="date" id="proj-date" onchange="cmNotifySave()" />
       </div>
     </div>
-  </div>
+    </div>
+  </details>
 
   <!-- Schedule Table Card -->
   <div class="card">
-    <div class="card-title"><span>📊</span> Reinforcement Schedule Table</div>
+    <div class="card-title"><span class="material-icons">grid_on</span> Reinforcement Schedule Table</div>
     <div class="table-wrap">
       <table id="bbs-table">
         <thead>
@@ -868,7 +890,7 @@
   <div class="card" id="dia-summary-card">
     <div class="flex-between mb-2">
       <div class="card-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
-        <span>📊</span> Steel Consumption Summary by Bar Diameter (IS 1786 / CPWD Norms)
+        <span class="material-icons">analytics</span> Steel Consumption Summary by Bar Diameter (IS 1786 / CPWD Norms)
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:0.75rem;font-weight:700;color:var(--text3);text-transform:uppercase;">Rolling Margin / Wastage:</span>
@@ -896,6 +918,10 @@
         <tfoot id="dia-summary-foot"></tfoot>
       </table>
     </div>
+    <div class="table-wrap" style="margin-top:16px;">
+      <div style="font-size:0.8rem;font-weight:700;color:var(--primary);text-transform:uppercase;margin-bottom:6px;">Member-wise × Diameter-wise Steel Summary (kg)</div>
+      <div id="mem-dia-wrap"></div>
+    </div>
   </div>
   </div>
 </div>
@@ -905,12 +931,32 @@
      PAGE 2 — BAR SHAPES (12 IS 2502 SHAPES WITH LIVE CANVAS)
 ================================================================ -->
 <div id="page-shape" class="page">
-  <div class="section-title">📐 Bar Shape Calculator (12 IS 2502 Standard Shapes)</div>
-
-  <div class="info-box">
-    <span class="icon">ℹ️</span>
-    <span>Select an IS 2502 bar shape below. Enter your clear spans and dimensions. The cutting length is calculated using standard bend deductions (45°=1d, 90°=2d, 135°=3d, 180°=4d) and standard hook allowances (+9d). High-DPI CAD canvas displays dimensions and shape contours.</span>
+  <div class="flex-between" style="margin-bottom:8px;">
+    <div class="section-title" style="margin-bottom:0;"><span class="material-icons">architecture</span> Bar Shape Calculator (12 IS 2502 Standard Shapes)</div>
   </div>
+
+  <details class="cm-help-details">
+    <summary>
+      <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">info</span> IS 2502 Bend Deductions &amp; Hook Allowances — View Reference</span>
+      <span style="font-size:11px;color:var(--text3);">Click to expand ▾</span>
+    </summary>
+    <div class="cm-help-body">
+      <p style="margin-bottom:8px;">Cutting lengths use IS 2502 bend deductions (45° = 1d, 90° = 2d, 135° = 3d, 180° = 4d) and standard hook allowances (+9d).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Bend Angle</th><th>Deduction</th><th>Formula</th><th>Example (d=16mm)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>45° Bend</td><td>1 × dia</td><td>- 1d</td><td>- 16 mm</td></tr>
+            <tr><td>90° Bend (Right Angle)</td><td>2 × dia</td><td>- 2d</td><td>- 32 mm</td></tr>
+            <tr><td>135° Bend (Seismic)</td><td>3 × dia</td><td>- 3d</td><td>- 48 mm</td></tr>
+            <tr><td>180° Hook Bend</td><td>4 × dia</td><td>- 4d</td><td>- 64 mm</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
 
   <!-- Shape Selector Grid (12 Shapes) -->
   <div class="shape-grid" id="shape-grid"></div>
@@ -918,7 +964,7 @@
   <div class="grid-2">
     <!-- Left — Inputs & Results -->
     <div class="card">
-      <div class="card-title"><span>📏</span> Shape Parameters & Calculations</div>
+      <div class="card-title"><span class="material-icons">straighten</span> Shape Parameters &amp; Calculations</div>
       
       <div class="form-group">
         <label>Bar Diameter (mm)</label>
@@ -935,7 +981,7 @@
       <label>Formula Applied:</label>
       <div class="formula-box" id="shape-formula">—</div>
 
-      <div class="grid-3" style="margin-top:14px;">
+      <div class="grid-3" style="margin-top:12px;">
         <div class="result-box">
           <div class="result-label">Cutting Length</div>
           <div class="result-value" id="shape-result-len">—</div>
@@ -953,47 +999,22 @@
         </div>
       </div>
 
-      <div class="btn-row">
+      <div class="btn-row" style="align-items:flex-end;">
         <div class="form-group" style="flex:1;margin-bottom:0;">
           <label>Number of Bars</label>
           <input type="number" id="shape-nos" value="1" min="1" oninput="calcShape()" />
         </div>
-        <div style="display:flex;align-items:flex-end;">
-          <button class="btn btn-primary" onclick="addShapeToBBS()">➕ Add to BBS Table</button>
-        </div>
+        <button class="btn btn-primary" onclick="addShapeToBBS()"><span class="material-icons">add</span> Add to BBS Table</button>
       </div>
     </div>
 
-    <!-- Right — Canvas Diagram & Bend Reference -->
-    <div>
-      <div class="card">
-        <div class="card-title"><span>🖼</span> Interactive CAD Rebar Diagram</div>
-        <div class="canvas-wrap">
-          <canvas id="shape-canvas" width="520" height="260"></canvas>
-        </div>
-        <div class="info-box" style="margin-top:14px;margin-bottom:0;">
-          <span class="icon">📐</span>
-          <span id="shape-desc">Shape description and detailing requirements.</span>
-        </div>
+    <!-- Right — Canvas Diagram -->
+    <div class="card">
+      <div class="card-title"><span class="material-icons">polyline</span> Interactive CAD Rebar Diagram</div>
+      <div class="canvas-wrap">
+        <canvas id="shape-canvas" width="520" height="260"></canvas>
       </div>
-
-      <!-- Bend Deductions Reference Table -->
-      <div class="card">
-        <div class="card-title"><span>📌</span> IS 2502 Bend Deduction Standards</div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Bend Angle</th><th>Deduction</th><th>Formula</th><th>Example (d=16mm)</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>45° Bend</td><td>1 × dia</td><td>- 1d</td><td>- 16 mm</td></tr>
-              <tr><td>90° Bend (Right Angle)</td><td>2 × dia</td><td>- 2d</td><td>- 32 mm</td></tr>
-              <tr><td>135° Bend (Seismic)</td><td>3 × dia</td><td>- 3d</td><td>- 48 mm</td></tr>
-              <tr><td>180° Hook Bend</td><td>4 × dia</td><td>- 4d</td><td>- 64 mm</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <p id="shape-desc" style="margin-top:10px;font-size:12px;color:var(--text3);line-height:1.45;">Shape description and detailing requirements.</p>
     </div>
   </div>
 </div>
@@ -1003,19 +1024,16 @@
      PAGE 3 — STIRRUPS & MULTI-LEGGED LINKS (16 TYPES + 4 HOOK TYPES)
 ================================================================ -->
 <div id="page-stirrup" class="page">
-  <div class="section-title">🔲 Stirrups, Multi-Leg Links & Ties (IS 2502 & IS 13920)</div>
-
-  <div class="info-box">
-    <span class="icon">🛡️</span>
-    <span>Lateral ties and multi-legged shear stirrups resist shear forces, confine core concrete, and prevent buckling of longitudinal bars. In earthquake zones III, IV & V, IS 13920 mandates <strong>135° seismic hooks</strong> with minimum 10d (≥ 75mm) extensions. Multi-legged stirrup sets provide multiple vertical shear legs across wide beams and columns.</span>
+  <div class="flex-between" style="margin-bottom:8px;">
+    <div class="section-title" style="margin-bottom:0;"><span class="material-icons">crop_square</span> Stirrups, Multi-Leg Links &amp; Ties (IS 2502 &amp; IS 13920)</div>
   </div>
 
   <!-- Stirrup Category Filter Bar -->
   <div class="selector-filter-bar">
-    <span style="font-size:0.78rem;font-weight:800;color:var(--text3);text-transform:uppercase;">Filter:</span>
+    <span style="font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;">Filter:</span>
     <button class="filter-pill active" onclick="filterStirrups('all', this)">All Types (16)</button>
     <button class="filter-pill" onclick="filterStirrups('multi', this)">Multi-Legged (2, 3, 4, 5, 6, 8 Leg)</button>
-    <button class="filter-pill" onclick="filterStirrups('special', this)">Special Geometries & Single Links (10)</button>
+    <button class="filter-pill" onclick="filterStirrups('special', this)">Special Geometries &amp; Single Links (10)</button>
   </div>
 
   <!-- Stirrup Selector Grid (16 Types) -->
@@ -1024,7 +1042,7 @@
   <div class="grid-2">
     <!-- Left — Stirrup Inputs & Calculation Breakdown -->
     <div class="card">
-      <div class="card-title"><span>⚙️</span> Section Dimensions & Hook Detailing</div>
+      <div class="card-title"><span class="material-icons">tune</span> Section Dimensions &amp; Hook Detailing</div>
 
       <div id="stirrup-inputs"></div>
 
@@ -1049,7 +1067,7 @@
       <div class="grid-3" style="margin-top:8px;">
         <div class="result-box">
           <div class="result-label">Core Dimensions</div>
-          <div class="result-value" id="stir-result-inner" style="font-size:1.15rem;">—</div>
+          <div class="result-value" id="stir-result-inner" style="font-size:1rem;">—</div>
           <div class="result-unit">mm (a × b)</div>
         </div>
         <div class="result-box">
@@ -1088,9 +1106,9 @@
       </div>
 
       <!-- Detailed Component & Leg Breakdown Table -->
-      <div style="margin-top:18px;">
-        <div class="card-title" style="font-size:0.86rem;margin-bottom:8px;">
-          <span>📋</span> Component Breakdown & Vertical Leg Schedule
+      <div style="margin-top:16px;">
+        <div class="card-title" style="font-size:11.5px;margin-bottom:8px;">
+          <span class="material-icons">view_list</span> Component Breakdown &amp; Vertical Leg Schedule
         </div>
         <div class="table-wrap">
           <table class="breakdown-table">
@@ -1111,96 +1129,64 @@
         </div>
       </div>
 
-      <div class="btn-row" style="margin-top:16px;">
+      <div class="btn-row" style="margin-top:14px;">
         <button class="btn btn-primary" onclick="addStirrupBreakdownToBBS()" title="Add individual components as detailed schedule items">
-          ➕ Add Breakdown Rows to BBS
+          <span class="material-icons">playlist_add</span> Add Breakdown Rows to BBS
         </button>
         <button class="btn btn-outline" onclick="addStirrupConsolidatedToBBS()" title="Add entire stirrup assembly as a single consolidated row">
-          ➕ Add Consolidated Set
+          <span class="material-icons">add</span> Add Consolidated Set
         </button>
       </div>
     </div>
 
     <!-- Right — CAD Section & Leg Detailing Diagram -->
-    <div>
-      <div class="card">
-        <div class="card-title"><span>🖼</span> CAD Cross-Section & Stirrup Leg Detailing</div>
-        <div class="canvas-wrap">
-          <canvas id="stirrup-canvas" width="560" height="300"></canvas>
-        </div>
-        <div class="info-box" style="margin-top:14px;margin-bottom:0;">
-          <span class="icon">💡</span>
-          <span id="stirrup-desc">Stirrup detailing tips, cover requirements, and IS code notes.</span>
-        </div>
+    <div class="card">
+      <div class="card-title"><span class="material-icons">polyline</span> CAD Cross-Section &amp; Stirrup Leg Detailing</div>
+      <div class="canvas-wrap">
+        <canvas id="stirrup-canvas" width="560" height="300"></canvas>
       </div>
+      <p id="stirrup-desc" style="margin-top:10px;font-size:12px;color:var(--text3);line-height:1.45;">Stirrup detailing tips, cover requirements, and IS code notes.</p>
     </div>
   </div>
 
-  <!-- Hook Types Section (4 Visual Cards with Canvas Mini-Diagrams) -->
-  <div class="card" style="margin-top:10px;">
-    <div class="card-title"><span>🪝</span> Reinforcement Hook Types & Specifications (IS 2502 & IS 13920)</div>
-    <p class="text-sm" style="color:var(--text2);margin-bottom:16px;">
-      Standard hook allowances compensate for bend elongation and provide anchorage bond beyond the curved bend.
-    </p>
-
-    <div class="grid-hook-4">
-      <!-- Hook 1: 180 Semicircular -->
-      <div class="hook-card">
-        <div class="hook-title">180° Semicircular Hook</div>
-        <div class="hook-badge">Adds +9d per hook</div>
-        <div class="hook-canvas-wrap">
-          <canvas id="canvas-hook-180" width="220" height="110"></canvas>
+  <!-- On-Demand Hook Types & IS 13920 Seismic Reference -->
+  <details class="card cm-help-details" id="stirrupHookRefDetails" ontoggle="if(this.open) setTimeout(initHookMiniCanvases,20)">
+    <summary>
+      <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:17px;">help_outline</span> Hook Types &amp; IS 13920 Seismic Detailing Reference — Click to expand</span>
+      <span style="font-size:11px;color:var(--text3);">4 Hook Diagrams + Guidelines ▾</span>
+    </summary>
+    <div class="cm-help-body">
+      <p style="margin-bottom:12px;">
+        Lateral ties and multi-legged shear stirrups resist shear forces, confine core concrete, and prevent buckling of longitudinal bars. In earthquake zones III, IV &amp; V, <strong>IS 13920</strong> mandates <strong>135° seismic hooks</strong> with minimum 10d (≥ 75mm) extensions.
+      </p>
+      <div class="grid-hook-4">
+        <div class="hook-card">
+          <div class="hook-title">180° Semicircular Hook</div>
+          <div class="hook-badge">Adds +9d per hook</div>
+          <div class="hook-canvas-wrap"><canvas id="canvas-hook-180" width="220" height="110"></canvas></div>
+          <div class="hook-desc"><strong>Code:</strong> IS 2502<br><strong>Allowance:</strong> +9d per hook (r = 2d, tail = 4d).<br><strong>Application:</strong> Plain Mild Steel (Fe 250) bars.</div>
         </div>
-        <div class="hook-desc">
-          <strong>Code:</strong> IS 2502<br>
-          <strong>Allowance:</strong> +9d per hook (net +10d total on straight bar with 4d deduction).<br>
-          <strong>Application:</strong> Plain Mild Steel (Fe 250) bars. Minimum internal bend radius r = 2d; straight tail extension = 4d.
+        <div class="hook-card">
+          <div class="hook-title">90° Standard Hook</div>
+          <div class="hook-badge">Adds +9d per hook</div>
+          <div class="hook-canvas-wrap"><canvas id="canvas-hook-90" width="220" height="110"></canvas></div>
+          <div class="hook-desc"><strong>Code:</strong> IS 2502 / IS 456<br><strong>Allowance:</strong> +9d per hook (12d extension).<br><strong>Application:</strong> HYSD/TMT bars.</div>
         </div>
-      </div>
-
-      <!-- Hook 2: 90 Standard -->
-      <div class="hook-card">
-        <div class="hook-title">90° Standard Hook</div>
-        <div class="hook-badge">Adds +9d per hook</div>
-        <div class="hook-canvas-wrap">
-          <canvas id="canvas-hook-90" width="220" height="110"></canvas>
+        <div class="hook-card">
+          <div class="hook-title">135° Seismic Hook</div>
+          <div class="hook-badge">Adds 10d + 75mm</div>
+          <div class="hook-canvas-wrap"><canvas id="canvas-hook-135" width="220" height="110"></canvas></div>
+          <div class="hook-desc"><strong>Code:</strong> IS 13920 : 2016<br><strong>Allowance:</strong> 10d + 75mm per hook.<br><strong>Application:</strong> Seismic zones III, IV &amp; V.</div>
         </div>
-        <div class="hook-desc">
-          <strong>Code:</strong> IS 2502 / IS 456<br>
-          <strong>Allowance:</strong> +9d per hook (90° bend + 12d extension).<br>
-          <strong>Application:</strong> High yield deformed (HYSD/TMT) bars. 90° bend followed by a minimum straight extension of 12d.
-        </div>
-      </div>
-
-      <!-- Hook 3: 135 Seismic -->
-      <div class="hook-card">
-        <div class="hook-title">135° Seismic Hook</div>
-        <div class="hook-badge">Adds 10d + 75mm</div>
-        <div class="hook-canvas-wrap">
-          <canvas id="canvas-hook-135" width="220" height="110"></canvas>
-        </div>
-        <div class="hook-desc">
-          <strong>Code:</strong> IS 13920 : 2016<br>
-          <strong>Allowance:</strong> 10d + 75mm extension per hook.<br>
-          <strong>Application:</strong> MANDATORY in seismic zones III, IV & V. Embeds into concrete core, preventing cover spalling release under cyclic loading.
-        </div>
-      </div>
-
-      <!-- Hook 4: 45 Oblique -->
-      <div class="hook-card">
-        <div class="hook-title">45° Oblique Hook</div>
-        <div class="hook-badge">Adds +5d per hook</div>
-        <div class="hook-canvas-wrap">
-          <canvas id="canvas-hook-45" width="220" height="110"></canvas>
-        </div>
-        <div class="hook-desc">
-          <strong>Code:</strong> IS 2502<br>
-          <strong>Allowance:</strong> +5d per hook.<br>
-          <strong>Application:</strong> Special links, transverse spacers, and diagonal shear reinforcement. 45° bend with 4d straight extension.
+        <div class="hook-card">
+          <div class="hook-title">45° Oblique Hook</div>
+          <div class="hook-badge">Adds +5d per hook</div>
+          <div class="hook-canvas-wrap"><canvas id="canvas-hook-45" width="220" height="110"></canvas></div>
+          <div class="hook-desc"><strong>Code:</strong> IS 2502<br><strong>Allowance:</strong> +5d per hook.<br><strong>Application:</strong> Special links &amp; transverse spacers.</div>
         </div>
       </div>
     </div>
-  </div>
+  </details>
 </div>
 
 
@@ -1208,19 +1194,32 @@
      PAGE 4 — QUICK CALCULATORS
 ================================================================ -->
 <div id="page-quick" class="page">
-  <div class="section-title">⚡ Quick Calculators</div>
+  <div class="flex-between" style="margin-bottom:8px;">
+    <div class="section-title" style="margin-bottom:0;"><span class="material-icons">bolt</span> Quick Calculators</div>
+    <div class="selector-filter-bar" id="quickFilterBar" style="margin-bottom:0;">
+      <button type="button" class="filter-pill active" onclick="filterQuickTools('all', this)">All (6)</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('uw', this)">Unit Weight</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('ld', this)">Dev. Length</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('stirrup', this)">Stirrup</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('slab', this)">Slab</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('lap', this)">Lap Splice</button>
+      <button type="button" class="filter-pill" onclick="filterQuickTools('crank', this)">Crank Bar</button>
+    </div>
+  </div>
 
-  <div class="grid-2">
+  <div class="grid-2" id="quickCardsGrid">
     <!-- Unit Weight Calculator -->
-    <div class="card">
-      <div class="card-title"><span>⚖️</span> Unit Weight Calculator (W = d² / 162)</div>
-      <div class="info-box">
-        <span class="icon">💡</span>
-        <span>Theoretical steel density: 7850 kg/m³. Weight per metre = (π × d² / 4) × 7850 × 10⁻⁶ = d² / 162.2 kg/m ≈ <strong>d² / 162</strong>.</span>
-      </div>
-      <div class="form-group">
-        <label>Bar Diameter d (mm)</label>
-        <input type="number" id="uw-dia" value="16" min="1" max="100" oninput="calcUW()" />
+    <div class="card" data-qcat="uw" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickUwToBBS();}">
+      <div class="card-title"><span class="material-icons">scale</span> Unit Weight Calculator (W = d² / 162)</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Member / Location</label>
+          <input type="text" id="uw-member" value="Main Reinforcement" placeholder="e.g. Beam B1" />
+        </div>
+        <div class="form-group">
+          <label>Bar Diameter d (mm)</label>
+          <input type="number" id="uw-dia" value="16" min="1" max="100" oninput="calcUW()" />
+        </div>
       </div>
       <div class="grid-2">
         <div class="form-group">
@@ -1234,39 +1233,30 @@
       </div>
       <div class="formula-box">W = d² / 162 = <span id="uw-formula-show">—</span> kg/m</div>
       <div class="grid-3" style="margin-top:10px;">
-        <div class="result-box">
-          <div class="result-label">Unit Weight</div>
-          <div class="result-value" id="uw-result">—</div>
-          <div class="result-unit">kg/m</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Bar Weight</div>
-          <div class="result-value" id="uw-bar-wt">—</div>
-          <div class="result-unit">kg / bar</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Total Weight</div>
-          <div class="result-value" id="uw-total">—</div>
-          <div class="result-unit">kg</div>
-        </div>
+        <div class="result-box"><div class="result-label">Unit Weight</div><div class="result-value" id="uw-result">—</div><div class="result-unit">kg/m</div></div>
+        <div class="result-box"><div class="result-label">Bar Weight</div><div class="result-value" id="uw-bar-wt">—</div><div class="result-unit">kg / bar</div></div>
+        <div class="result-box"><div class="result-label">Total Weight</div><div class="result-value" id="uw-total">—</div><div class="result-unit">kg</div></div>
       </div>
-      <div class="sep"></div>
-      <div class="card-title" style="font-size:0.82rem;"><span>📋</span> Standard Diameters Unit Weight Table</div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Dia (mm)</th><th>Formula d²/162</th><th>Area (mm²)</th><th>Wt / 12m Bar (kg)</th></tr></thead>
-          <tbody id="uw-std-table"></tbody>
-        </table>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addQuickUwToBBS()"><span class="material-icons">add</span> Add to BBS</button>
       </div>
+      <details class="cm-help-details" style="margin-top:12px;margin-bottom:0;">
+        <summary>
+          <span style="display:inline-flex;align-items:center;gap:5px;"><span class="material-icons" style="font-size:15px;">help_outline</span> Standard Diameters Unit Weight Table &amp; Formula</span>
+          <span style="font-size:11px;color:var(--text3);">Expand ▾</span>
+        </summary>
+        <div class="cm-help-body">
+          <p style="margin-bottom:8px;">Theoretical steel density: 7850 kg/m³. Weight per metre = (π × d² / 4) × 7850 × 10⁻⁶ = d² / 162.2 kg/m ≈ <strong>d² / 162</strong>.</p>
+          <div class="table-wrap">
+            <table><thead><tr><th>Dia (mm)</th><th>Formula d²/162</th><th>Area (mm²)</th><th>Wt / 12m Bar (kg)</th></tr></thead><tbody id="uw-std-table"></tbody></table>
+          </div>
+        </div>
+      </details>
     </div>
 
     <!-- Development Length Calculator -->
-    <div class="card">
-      <div class="card-title"><span>📏</span> Development Length (Ld — IS 456 Cl. 26.2.1)</div>
-      <div class="info-box">
-        <span class="icon">📐</span>
-        <span>Ld = (φ × σs) / (4 × τbd). For deformed bars, design bond stress τbd is increased by 60%. In compression, bond stress is increased by 25%.</span>
-      </div>
+    <div class="card" data-qcat="ld">
+      <div class="card-title"><span class="material-icons">straighten</span> Development Length (Ld — IS 456 Cl. 26.2.1)</div>
       <div class="grid-2">
         <div class="form-group">
           <label>Bar Diameter φ (mm)</label>
@@ -1306,160 +1296,99 @@
           </select>
         </div>
       </div>
-      <div class="sep"></div>
-      <div class="grid-2">
-        <div class="result-box">
-          <div class="result-label">Development Length (Ld)</div>
-          <div class="result-value" id="ld-result">—</div>
-          <div class="result-unit">mm</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">In Terms of Bar Diameter</div>
-          <div class="result-value" id="ld-phi">—</div>
-          <div class="result-unit">× φ</div>
-        </div>
+      <div class="grid-2" style="margin-top:6px;">
+        <div class="result-box"><div class="result-label">Development Length (Ld)</div><div class="result-value" id="ld-result">—</div><div class="result-unit">mm</div></div>
+        <div class="result-box"><div class="result-label">In Terms of Bar Diameter</div><div class="result-value" id="ld-phi">—</div><div class="result-unit">× φ</div></div>
       </div>
-      <div class="formula-box" id="ld-formula" style="margin-top:14px;">—</div>
+      <div class="formula-box" id="ld-formula" style="margin-top:12px;">—</div>
+      <details class="cm-help-details" style="margin-top:8px;margin-bottom:0;">
+        <summary>
+          <span style="display:inline-flex;align-items:center;gap:5px;"><span class="material-icons" style="font-size:15px;">help_outline</span> IS 456 Cl. 26.2.1 Bond Stress Rules</span>
+          <span style="font-size:11px;color:var(--text3);">Expand ▾</span>
+        </summary>
+        <div class="cm-help-body">Ld = (φ × σs) / (4 × τbd). For deformed bars, design bond stress τbd is increased by 60%. In compression, bond stress is increased by a further 25%.</div>
+      </details>
     </div>
-  </div>
 
-  <div class="grid-2" style="margin-top:10px;">
     <!-- Stirrup Quick Calc (Simplified) -->
-    <div class="card">
-      <div class="card-title"><span>🔲</span> Stirrup Quick Calc (Simplified)</div>
-      <div class="form-group">
-        <label>Stirrup Type</label>
-        <select id="q-stir-type" onchange="calcQuickStirrups()">
-          <option value="rect">Rectangular (2(A+B) + 24d)</option>
-          <option value="square">Square (4A + 24d)</option>
-          <option value="circular">Circular (π×Di + 24d)</option>
-        </select>
-      </div>
+    <div class="card" data-qcat="stirrup" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickStirrupToBBS();}">
+      <div class="card-title"><span class="material-icons">crop_square</span> Stirrup Quick Calc (Simplified)</div>
       <div class="grid-2">
         <div class="form-group">
-          <label>Overall Width B (mm)</label>
-          <input type="number" id="q-stir-B" value="300" oninput="calcQuickStirrups()" />
+          <label>Member / Location</label>
+          <input type="text" id="q-stir-member" value="Beam / Column Stirrups" placeholder="e.g. Beam B1" />
         </div>
         <div class="form-group">
-          <label id="q-stir-D-label">Overall Depth D (mm)</label>
-          <input type="number" id="q-stir-D" value="500" oninput="calcQuickStirrups()" />
-        </div>
-      </div>
-      <div class="grid-3">
-        <div class="form-group">
-          <label>Clear Cover (mm)</label>
-          <input type="number" id="q-stir-cov" value="25" oninput="calcQuickStirrups()" />
-        </div>
-        <div class="form-group">
-          <label>Dia (mm)</label>
-          <select id="q-stir-dia" onchange="calcQuickStirrups()">
-            <option>6</option><option selected>8</option><option>10</option><option>12</option>
+          <label>Stirrup Type</label>
+          <select id="q-stir-type" onchange="calcQuickStirrups()">
+            <option value="rect">Rectangular (2(A+B) + 24d)</option>
+            <option value="square">Square (4A + 24d)</option>
+            <option value="circular">Circular (π×Di + 24d)</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Nos</label>
-          <input type="number" id="q-stir-nos" value="20" min="1" oninput="calcQuickStirrups()" />
-        </div>
       </div>
-      <div class="grid-3" style="margin-top:10px;">
-        <div class="result-box">
-          <div class="result-label">Inner Dims</div>
-          <div class="result-value" id="q-stir-inner" style="font-size:1.1rem;">—</div>
-          <div class="result-unit">mm</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Cut Length</div>
-          <div class="result-value" id="q-stir-cut">—</div>
-          <div class="result-unit">m</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Total Weight</div>
-          <div class="result-value" id="q-stir-wt">—</div>
-          <div class="result-unit">kg</div>
-        </div>
+      <div class="grid-2">
+        <div class="form-group"><label>Overall Width B (mm)</label><input type="number" id="q-stir-B" value="300" oninput="calcQuickStirrups()" /></div>
+        <div class="form-group"><label id="q-stir-D-label">Overall Depth D (mm)</label><input type="number" id="q-stir-D" value="500" oninput="calcQuickStirrups()" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label>Clear Cover (mm)</label><input type="number" id="q-stir-cov" value="25" oninput="calcQuickStirrups()" /></div>
+        <div class="form-group"><label>Dia (mm)</label><select id="q-stir-dia" onchange="calcQuickStirrups()"><option>6</option><option selected>8</option><option>10</option><option>12</option></select></div>
+        <div class="form-group"><label>Nos</label><input type="number" id="q-stir-nos" value="20" min="1" oninput="calcQuickStirrups()" /></div>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <div class="result-box"><div class="result-label">Inner Dims</div><div class="result-value" id="q-stir-inner" style="font-size:1rem;">—</div><div class="result-unit">mm</div></div>
+        <div class="result-box"><div class="result-label">Cut Length</div><div class="result-value" id="q-stir-cut">—</div><div class="result-unit">m</div></div>
+        <div class="result-box"><div class="result-label">Total Weight</div><div class="result-value" id="q-stir-wt">—</div><div class="result-unit">kg</div></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addQuickStirrupToBBS()"><span class="material-icons">add</span> Add to BBS</button>
       </div>
     </div>
 
     <!-- Slab Reinforcement Estimator -->
-    <div class="card">
-      <div class="card-title"><span>🏗</span> Slab Reinforcement Estimator</div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Slab Length Lx (m)</label>
-          <input type="number" id="slab-lx" value="4.5" step="0.1" oninput="calcSlab()" />
-        </div>
-        <div class="form-group">
-          <label>Slab Width Ly (m)</label>
-          <input type="number" id="slab-ly" value="3.5" step="0.1" oninput="calcSlab()" />
-        </div>
+    <div class="card" data-qcat="slab" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickSlabToBBS();}">
+      <div class="card-title"><span class="material-icons">view_quilt</span> Slab Reinforcement Estimator</div>
+      <div class="grid-3">
+        <div class="form-group"><label>Slab / Room Name</label><input type="text" id="slab-member" value="Roof Slab S1" placeholder="e.g. Room 1 Slab" /></div>
+        <div class="form-group"><label>Slab Length Lx (m)</label><input type="number" id="slab-lx" value="4.5" step="0.1" oninput="calcSlab()" /></div>
+        <div class="form-group"><label>Slab Width Ly (m)</label><input type="number" id="slab-ly" value="3.5" step="0.1" oninput="calcSlab()" /></div>
       </div>
       <div class="grid-2">
         <div class="form-group">
           <label>Main Bar (Short Span)</label>
           <div style="display:flex;gap:6px;">
-            <select id="slab-main-dia" onchange="calcSlab()" style="width:70px;">
-              <option>8</option><option selected>10</option><option>12</option>
-            </select>
-            <select id="slab-main-spc" onchange="calcSlab()" style="flex:1;">
-              <option value="100">@ 100mm c/c</option>
-              <option value="125">@ 125mm c/c</option>
-              <option value="150" selected>@ 150mm c/c</option>
-              <option value="175">@ 175mm c/c</option>
-              <option value="200">@ 200mm c/c</option>
-            </select>
+            <select id="slab-main-dia" onchange="calcSlab()" style="width:70px;"><option>8</option><option selected>10</option><option>12</option></select>
+            <select id="slab-main-spc" onchange="calcSlab()" style="flex:1;"><option value="100">@ 100mm c/c</option><option value="125">@ 125mm c/c</option><option value="150" selected>@ 150mm c/c</option><option value="175">@ 175mm c/c</option><option value="200">@ 200mm c/c</option></select>
           </div>
         </div>
         <div class="form-group">
           <label>Dist. Bar (Long Span)</label>
           <div style="display:flex;gap:6px;">
-            <select id="slab-dist-dia" onchange="calcSlab()" style="width:70px;">
-              <option selected>8</option><option>10</option>
-            </select>
-            <select id="slab-dist-spc" onchange="calcSlab()" style="flex:1;">
-              <option value="150">@ 150mm c/c</option>
-              <option value="200" selected>@ 200mm c/c</option>
-              <option value="250">@ 250mm c/c</option>
-            </select>
+            <select id="slab-dist-dia" onchange="calcSlab()" style="width:70px;"><option selected>8</option><option>10</option></select>
+            <select id="slab-dist-spc" onchange="calcSlab()" style="flex:1;"><option value="150">@ 150mm c/c</option><option value="200" selected>@ 200mm c/c</option><option value="250">@ 250mm c/c</option></select>
           </div>
         </div>
       </div>
-      <div class="grid-4" style="margin-top:10px;">
-        <div class="result-box">
-          <div class="result-label">Main Bars</div>
-          <div class="result-value" id="slab-main-nos">—</div>
-          <div class="result-unit">nos</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Dist Bars</div>
-          <div class="result-value" id="slab-dist-nos">—</div>
-          <div class="result-unit">nos</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Total Length</div>
-          <div class="result-value" id="slab-len">—</div>
-          <div class="result-unit">m</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Total Weight</div>
-          <div class="result-value" id="slab-wt">—</div>
-          <div class="result-unit">kg</div>
-        </div>
+      <div class="grid-4" style="margin-top:8px;">
+        <div class="result-box"><div class="result-label">Main Bars</div><div class="result-value" id="slab-main-nos">—</div><div class="result-unit">nos</div></div>
+        <div class="result-box"><div class="result-label">Dist Bars</div><div class="result-value" id="slab-dist-nos">—</div><div class="result-unit">nos</div></div>
+        <div class="result-box"><div class="result-label">Total Length</div><div class="result-value" id="slab-len">—</div><div class="result-unit">m</div></div>
+        <div class="result-box"><div class="result-label">Total Weight</div><div class="result-value" id="slab-wt">—</div><div class="result-unit">kg</div></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addQuickSlabToBBS()"><span class="material-icons">playlist_add</span> Add Main + Dist to BBS</button>
       </div>
     </div>
-  </div>
 
-  <div class="grid-2" style="margin-top:10px;">
     <!-- Lap Length Calculator -->
-    <div class="card">
-      <div class="card-title"><span>🔗</span> Lap Length (Splice) Calculator</div>
+    <div class="card" data-qcat="lap" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickLapToBBS();}">
+      <div class="card-title"><span class="material-icons">link</span> Lap Length (Splice) Calculator</div>
       <div class="grid-2">
-        <div class="form-group">
-          <label>Bar Diameter (mm)</label>
-          <select id="lap-dia" onchange="calcLap()">
-            <option>8</option><option>10</option><option selected>12</option>
-            <option>16</option><option>20</option><option>25</option><option>32</option>
-          </select>
-        </div>
+        <div class="form-group"><label>Member / Location</label><input type="text" id="lap-member" value="Column / Beam Lap Splice" placeholder="e.g. Col C1 Lap" /></div>
+        <div class="form-group"><label>Bar Diameter (mm)</label><select id="lap-dia" onchange="calcLap()"><option>8</option><option>10</option><option selected>12</option><option>16</option><option>20</option><option>25</option><option>32</option></select></div>
+      </div>
+      <div class="grid-2">
         <div class="form-group">
           <label>Lap Condition</label>
           <select id="lap-cond" onchange="calcLap()">
@@ -1469,51 +1398,28 @@
             <option value="30">Compression Bars (30φ)</option>
           </select>
         </div>
+        <div class="form-group"><label>Number of Lap Splices</label><input type="number" id="lap-nos" value="5" min="1" oninput="calcLap()" /></div>
       </div>
-      <div class="form-group">
-        <label>Number of Lap Splices</label>
-        <input type="number" id="lap-nos" value="5" min="1" oninput="calcLap()" />
+      <div class="grid-3" style="margin-top:8px;">
+        <div class="result-box"><div class="result-label">Lap Length</div><div class="result-value" id="lap-len">—</div><div class="result-unit">mm</div></div>
+        <div class="result-box"><div class="result-label">Extra Steel Length</div><div class="result-value" id="lap-total-len">—</div><div class="result-unit">metres (m)</div></div>
+        <div class="result-box"><div class="result-label">Extra Lap Weight</div><div class="result-value" id="lap-wt">—</div><div class="result-unit">kg</div></div>
       </div>
-      <div class="grid-3" style="margin-top:10px;">
-        <div class="result-box">
-          <div class="result-label">Lap Length</div>
-          <div class="result-value" id="lap-len">—</div>
-          <div class="result-unit">mm</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Extra Steel Length</div>
-          <div class="result-value" id="lap-total-len">—</div>
-          <div class="result-unit">metres (m)</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Extra Lap Weight</div>
-          <div class="result-value" id="lap-wt">—</div>
-          <div class="result-unit">kg</div>
-        </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addQuickLapToBBS()"><span class="material-icons">add</span> Add to BBS</button>
       </div>
     </div>
 
     <!-- Crank / Bent-Up Bar Calculator -->
-    <div class="card">
-      <div class="card-title"><span>📐</span> Crank / Bent-Up Bar Calculator</div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Bar Diameter (mm)</label>
-          <select id="cr-dia" onchange="calcCrank()">
-            <option>8</option><option>10</option><option selected>12</option>
-            <option>16</option><option>20</option><option>25</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Straight Span L (m)</label>
-          <input type="number" id="cr-L" value="5.0" step="0.1" oninput="calcCrank()" />
-        </div>
-      </div>
+    <div class="card" data-qcat="crank" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickCrankToBBS();}">
+      <div class="card-title"><span class="material-icons">timeline</span> Crank / Bent-Up Bar Calculator</div>
       <div class="grid-3">
-        <div class="form-group">
-          <label>Crank Depth D (mm)</label>
-          <input type="number" id="cr-D" value="120" oninput="calcCrank()" />
-        </div>
+        <div class="form-group"><label>Member / Location</label><input type="text" id="cr-member" value="Cranked Slab / Beam Bar" placeholder="e.g. Slab S1 Crank" /></div>
+        <div class="form-group"><label>Bar Diameter (mm)</label><select id="cr-dia" onchange="calcCrank()"><option>8</option><option>10</option><option selected>12</option><option>16</option><option>20</option><option>25</option></select></div>
+        <div class="form-group"><label>Straight Span L (m)</label><input type="number" id="cr-L" value="5.0" step="0.1" oninput="calcCrank()" /></div>
+      </div>
+      <div class="grid-4">
+        <div class="form-group"><label>Crank Depth D (mm)</label><input type="number" id="cr-D" value="120" oninput="calcCrank()" /></div>
         <div class="form-group">
           <label>Crank Angle</label>
           <select id="cr-angle" onchange="calcCrank()">
@@ -1522,22 +1428,15 @@
             <option value="60">60° (0.58 D)</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>No. of Cranks</label>
-          <input type="number" id="cr-cranks" value="2" min="1" oninput="calcCrank()" />
-        </div>
+        <div class="form-group"><label>No. of Cranks</label><input type="number" id="cr-cranks" value="2" min="1" oninput="calcCrank()" /></div>
+        <div class="form-group"><label>No. of Bars</label><input type="number" id="cr-nos" value="1" min="1" /></div>
       </div>
-      <div class="grid-2" style="margin-top:10px;">
-        <div class="result-box">
-          <div class="result-label">Extra Length per Crank</div>
-          <div class="result-value" id="cr-extra">—</div>
-          <div class="result-unit">mm / crank</div>
-        </div>
-        <div class="result-box">
-          <div class="result-label">Total Bar Length</div>
-          <div class="result-value" id="cr-total">—</div>
-          <div class="result-unit">metres (m)</div>
-        </div>
+      <div class="grid-2" style="margin-top:8px;">
+        <div class="result-box"><div class="result-label">Extra Length per Crank</div><div class="result-value" id="cr-extra">—</div><div class="result-unit">mm / crank</div></div>
+        <div class="result-box"><div class="result-label">Total Bar Length</div><div class="result-value" id="cr-total">—</div><div class="result-unit">metres (m)</div></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addQuickCrankToBBS()"><span class="material-icons">add</span> Add to BBS</button>
       </div>
     </div>
   </div>
@@ -1548,12 +1447,12 @@
      PAGE 5 — REFERENCE (EXPANDED TECHNICAL GUIDE)
 ================================================================ -->
 <div id="page-ref" class="page">
-  <div class="section-title">📖 Comprehensive Technical Reference (IS Codes & BBS Standards)</div>
+  <div class="section-title"><span class="material-icons">menu_book</span> Comprehensive Technical Reference (IS Codes &amp; BBS Standards)</div>
 
   <div class="grid-2">
     <!-- IS 2502 Core Formulas -->
     <div class="card">
-      <div class="card-title"><span>📐</span> Core IS 2502 Reinforcement Formulas</div>
+      <div class="card-title"><span class="material-icons">functions</span> Core IS 2502 Reinforcement Formulas</div>
       <p class="text-sm" style="color:var(--text2);margin-bottom:12px;">Standardized bending and cutting rules per Bureau of Indian Standards:</p>
 
       <div class="highlight-card">
@@ -1593,7 +1492,7 @@
 
     <!-- Standard Unit Weights & Areas Table -->
     <div class="card">
-      <div class="card-title"><span>⚖️</span> Standard Bar Properties Table (IS 1786)</div>
+      <div class="card-title"><span class="material-icons">scale</span> Standard Bar Properties Table (IS 1786)</div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1621,7 +1520,7 @@
         </table>
       </div>
 
-      <div class="card-title" style="margin-top:20px;font-size:0.88rem;"><span>🛡️</span> IS 456 Minimum Concrete Clear Cover</div>
+      <div class="card-title" style="margin-top:16px;"><span class="material-icons">shield</span> IS 456 Minimum Concrete Clear Cover</div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Structural Member</th><th>Minimum Clear Cover (mm)</th><th>Notes</th></tr></thead>
@@ -1644,7 +1543,7 @@
   <div class="grid-2" style="margin-top:10px;">
     <!-- Hook Allowance Table -->
     <div class="card">
-      <div class="card-title"><span>🪝</span> Hook Allowance Table (IS 2502 & IS 13920)</div>
+      <div class="card-title"><span class="material-icons">turn_right</span> Hook Allowance Table (IS 2502 &amp; IS 13920)</div>
       <p class="text-sm" style="color:var(--text2);margin-bottom:10px;">Standard allowances for hooks and end anchorages:</p>
       <div class="table-wrap">
         <table>
@@ -1698,7 +1597,7 @@
 
     <!-- Bend Deduction Table -->
     <div class="card">
-      <div class="card-title"><span>📌</span> IS 2502 Bend Deduction Matrix</div>
+      <div class="card-title"><span class="material-icons">architecture</span> IS 2502 Bend Deduction Matrix</div>
       <p class="text-sm" style="color:var(--text2);margin-bottom:10px;">Deductions to compensate for rebar elongation during cold bending:</p>
       <div class="table-wrap">
         <table>
@@ -1759,7 +1658,7 @@
   <!-- Development Length & Bond Stress Tables -->
   <div class="grid-2" style="margin-top:10px;">
     <div class="card">
-      <div class="card-title"><span>📏</span> Development Length (Ld in mm) — IS 456 Table 65</div>
+      <div class="card-title"><span class="material-icons">straighten</span> Development Length (Ld in mm) — IS 456 Table 65</div>
       <p class="text-sm" style="color:var(--text2);margin-bottom:10px;">Full tensile development lengths for deformed bars (Fe 415 & Fe 500):</p>
       <div class="table-wrap">
         <table>
@@ -1778,7 +1677,7 @@
         </table>
       </div>
 
-      <div class="card-title" style="margin-top:16px;font-size:0.86rem;"><span>🧪</span> Design Bond Stress τbd — IS 456 Table 21 (Cl. 26.2.1.1)</div>
+      <div class="card-title" style="margin-top:16px;"><span class="material-icons">science</span> Design Bond Stress τbd — IS 456 Table 21 (Cl. 26.2.1.1)</div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Concrete Grade</th><th>M20</th><th>M25</th><th>M30</th><th>M35</th><th>M40</th></tr></thead>
@@ -1792,7 +1691,7 @@
 
     <!-- Applicable Codes & Detailing Rules -->
     <div class="card">
-      <div class="card-title"><span>📜</span> Indian Standards & Detailing References</div>
+      <div class="card-title"><span class="material-icons">gavel</span> Indian Standards &amp; Detailing References</div>
       
       <div class="highlight-card">
         <strong style="color:var(--accent);">IS 2502 : 1963</strong>
@@ -1835,7 +1734,7 @@
 </main>
 
 <!-- Toast Notification -->
-<div id="toast">✅ <span id="toast-msg">Operation completed</span></div>
+<div id="toast"><span class="material-icons" style="font-size:17px;">check_circle</span> <span id="toast-msg">Operation completed</span></div>
 
 <!-- ================================================================
      OFFICIAL GOVERNMENT BBS EXPORT MODAL (PWD / CPWD / NHAI FORMAT)
@@ -1843,11 +1742,11 @@
 <div id="pdf-modal" class="modal-backdrop" onclick="if(event.target===this) closePdfModal()">
   <div class="modal-window">
     <div class="modal-header">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span style="font-size:1.45rem;">📑</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="material-icons" style="font-size:22px;color:var(--primary);">picture_as_pdf</span>
         <div>
-          <div style="font-weight:900;font-size:1.05rem;color:#ffffff;letter-spacing:0.3px;">Official PWD / Government BBS PDF Export</div>
-          <div style="font-size:0.75rem;color:#fbbf24;font-weight:700;">Format compliant with IS 2502:1963 • IS 456:2000 • IS 1786 • SP 34</div>
+          <div style="font-weight:700;font-size:15px;color:var(--text);">Official PWD / Government BBS PDF Export</div>
+          <div style="font-size:11.5px;color:var(--text3);font-weight:500;">Format compliant with IS 2502:1963 • IS 456:2000 • IS 1786 • SP 34</div>
         </div>
       </div>
       <button class="modal-close-btn" onclick="closePdfModal()" title="Close dialog">✕</button>
@@ -1855,7 +1754,7 @@
 
     <div class="modal-body">
       <!-- Section 1: Page & Paper Layout -->
-      <div class="modal-section-title">📐 Page Format & Geometry</div>
+      <div class="modal-section-title"><span class="material-icons" style="font-size:16px;">aspect_ratio</span> Page Format &amp; Geometry</div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Page Size</label>
@@ -1883,7 +1782,7 @@
       </div>
 
       <!-- Section 2: Department Branding & Authority Header -->
-      <div class="modal-section-title">🏛️ Government Department / Authority Letterhead</div>
+      <div class="modal-section-title"><span class="material-icons" style="font-size:16px;">account_balance</span> Government Department / Authority Letterhead</div>
       <div class="grid-2" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Department / Ministry / Agency Name</label>
@@ -1900,7 +1799,7 @@
       </div>
 
       <!-- Section 3: Document Reference & Technical Sanctions -->
-      <div class="modal-section-title">📋 Document Reference & Sanction Numbers</div>
+      <div class="modal-section-title"><span class="material-icons" style="font-size:16px;">assignment</span> Document Reference &amp; Sanction Numbers</div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Work Order / Contract No.</label>
@@ -1937,7 +1836,7 @@
       </div>
 
       <!-- Section 4: Three-Tier Official Verification & Approval Signatories -->
-      <div class="modal-section-title">✍️ Three-Tier Formal Official Signature Block</div>
+      <div class="modal-section-title"><span class="material-icons" style="font-size:16px;">draw</span> Three-Tier Formal Official Signature Block</div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="form-group">
           <label>1. Prepared By (Site / JE Civil)</label>
@@ -1954,7 +1853,7 @@
       </div>
 
       <!-- Section 5: Checkbox Inclusions -->
-      <div class="modal-section-title">📌 Report Inclusions & Detailing</div>
+      <div class="modal-section-title"><span class="material-icons" style="font-size:16px;">checklist</span> Report Inclusions &amp; Detailing</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px;margin-bottom:16px;">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;font-weight:700;">
           <input type="checkbox" id="pdf-inc-dia-summary" checked style="width:auto;margin:0;" />
@@ -1975,21 +1874,21 @@
       </div>
 
       <div class="info-box" style="margin-bottom:0;font-size:0.78rem;">
-        <span class="icon">ℹ️</span>
+        <span class="material-icons" style="font-size:18px;color:var(--primary);">info</span>
         <span>
-          <strong>Report Compliance:</strong> Generates client-side vector PDF using jsPDF and autoTable. If running completely offline or without CDN script access, Antigravity automatically switches to the dedicated PWD Landscape Print Layout and triggers browser "Save as PDF" / Print without interruption.
+          <strong>Report Compliance:</strong> Generates client-side vector PDF using jsPDF and autoTable. If running completely offline or without CDN script access, CivilMate automatically switches to the dedicated PWD Landscape Print Layout and triggers browser "Save as PDF" / Print without interruption.
         </span>
       </div>
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="generateOfficialPDF()" style="padding:10px 22px;font-size:0.92rem;background:linear-gradient(135deg, #b45309, #d97706);border-color:#b45309;font-weight:800;box-shadow:0 4px 14px rgba(180,83,9,0.35);">
-        📥 Generate & Download PDF
+      <button class="btn btn-primary" onclick="generateOfficialPDF()">
+        <span class="material-icons">download</span> Generate &amp; Download PDF
       </button>
-      <button class="btn btn-secondary" onclick="triggerOfficialPrint()" style="padding:10px 18px;font-size:0.88rem;">
-        🖨️ Browser Print / Save as PDF
+      <button class="btn btn-secondary" onclick="triggerOfficialPrint()">
+        <span class="material-icons">print</span> Browser Print / Save as PDF
       </button>
-      <button class="btn btn-outline" onclick="closePdfModal()" style="padding:10px 16px;">
+      <button class="btn btn-outline" onclick="closePdfModal()">
         Close
       </button>
     </div>
@@ -2471,27 +2370,27 @@ function addRow(data) {
   
   tr.innerHTML = `
     <td style="font-weight:700;color:var(--text3);text-align:center;">${rowCount}</td>
-    <td><input type="text" value="${d.mark || 'B' + rowCount}" style="width:85px" onchange="calculateAll()"/></td>
-    <td><input type="text" value="${d.loc || 'Main Span'}" placeholder="Location" style="width:130px" onchange="calculateAll()"/></td>
+    <td><input type="text" value="${d.mark || 'B' + rowCount}" style="width:64px" onchange="calculateAll()"/></td>
+    <td><input type="text" value="${d.loc || 'Main Span'}" placeholder="Location" style="width:120px" onchange="calculateAll()"/></td>
     <td>
-      <select style="width:125px" onchange="calculateAll()">
+      <select style="width:115px" onchange="calculateAll()">
         ${ALL_SHAPES.map(s => `<option${s === (d.shape || 'Straight') ? ' selected' : ''}>${s}</option>`).join('')}
       </select>
     </td>
     <td>
-      <select onchange="updateRowCalc(this)" style="width:70px">
+      <select onchange="updateRowCalc(this)" style="width:60px">
         ${[6,8,10,12,16,20,25,28,32,36,40].map(x => `<option${x === (d.dia || 12) ? ' selected' : ''}>${x}</option>`).join('')}
       </select>
     </td>
-    <td><input type="number" value="${d.mem || 1}" min="1" style="width:65px" oninput="updateRowCalc(this)"/></td>
-    <td><input type="number" value="${d.bpm || 1}" min="1" style="width:65px" oninput="updateRowCalc(this)"/></td>
-    <td class="total-bars" style="font-weight:800;text-align:center;">${(d.mem || 1) * (d.bpm || 1)}</td>
-    <td><input type="number" value="${parseFloat(d.cutLen || 1.0).toFixed(2)}" min="0" step="0.01" style="width:85px" oninput="updateRowCalc(this)"/></td>
+    <td><input type="number" value="${d.mem || 1}" min="1" style="width:54px;text-align:right;" oninput="updateRowCalc(this)"/></td>
+    <td><input type="number" value="${d.bpm || 1}" min="1" style="width:56px;text-align:right;" oninput="updateRowCalc(this)"/></td>
+    <td class="total-bars" style="font-weight:700;text-align:center;">${(d.mem || 1) * (d.bpm || 1)}</td>
+    <td><input type="number" value="${parseFloat(d.cutLen || 1.0).toFixed(2)}" min="0" step="0.01" style="width:70px;text-align:right;" oninput="updateRowCalc(this)"/></td>
     <td class="row-total-len" style="font-weight:700;text-align:right;">0.00</td>
     <td class="row-uw" style="text-align:right;color:var(--text3);">—</td>
-    <td class="row-total-wt" style="font-weight:800;text-align:right;color:var(--accent);">0.00</td>
+    <td class="row-total-wt" style="font-weight:700;text-align:right;color:var(--primary);">0.00</td>
     <td style="text-align:center;">
-      <button class="btn btn-danger btn-sm" onclick="deleteRow(${rowCount})" title="Delete row" style="padding:4px 9px;">✕</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteRow(${rowCount})" title="Delete row" style="padding:3px 7px;">×</button>
     </td>
   `;
   tbody.appendChild(tr);
@@ -2634,6 +2533,31 @@ function renderDiaSummaryTable(diaMap, totLen, totWt) {
       <td style="text-align:center;"><span class="badge badge-success">GROSS TOTAL</span></td>
     </tr>
   `;
+  const mdWrap = document.getElementById('mem-dia-wrap');
+  if (mdWrap) {
+    const bRows = getBbsTableRows();
+    if (!bRows.length) {
+      mdWrap.innerHTML = '<div style="padding:10px;color:var(--text3);font-size:0.8rem;">No member rows added yet.</div>';
+    } else {
+      const mMap = new Map();
+      bRows.forEach(r => {
+        const memName = (r.loc || r.mark || 'Member').trim() || 'Member';
+        const d = parseFloat(r.dia) || 0, w = parseFloat(r.totWt) || 0;
+        if (!mMap.has(memName)) mMap.set(memName, { byDia: {}, tot: 0 });
+        const rec = mMap.get(memName);
+        if (d > 0) rec.byDia[d] = (rec.byDia[d] || 0) + w;
+        rec.tot += w;
+      });
+      const colTots = {}; dias.forEach(d => colTots[d] = 0);
+      let idx = 1, gTot = 0, mHtml = '';
+      mMap.forEach((rec, nm) => {
+        dias.forEach(d => colTots[d] += (rec.byDia[d] || 0));
+        gTot += rec.tot;
+        mHtml += `<tr><td style="text-align:center;">${idx++}</td><td><b>${nm.replace(/</g,'&lt;')}</b></td>${dias.map(d => `<td style="text-align:right;">${rec.byDia[d] ? rec.byDia[d].toFixed(2) : '—'}</td>`).join('')}<td style="text-align:right;font-weight:800;">${rec.tot.toFixed(2)}</td><td style="text-align:right;">${(rec.tot / 1000).toFixed(3)}</td></tr>`;
+      });
+      mdWrap.innerHTML = `<table><thead><tr><th style="width:38px;">#</th><th>Member / Location</th>${dias.map(d => `<th style="text-align:right;">Φ ${d}mm (kg)</th>`).join('')}<th style="text-align:right;">Total (kg)</th><th style="text-align:right;">Total (MT)</th></tr></thead><tbody>${mHtml}</tbody><tfoot><tr class="total-row"><td colspan="2">GRAND TOTAL</td>${dias.map(d => `<td style="text-align:right;">${colTots[d].toFixed(2)}</td>`).join('')}<td style="text-align:right;">${gTot.toFixed(2)}</td><td style="text-align:right;">${(gTot / 1000).toFixed(3)}</td></tr></tfoot></table>`;
+    }
+  }
 }
 
 function deleteRow(id) {
@@ -4066,6 +3990,21 @@ const BAR_SHAPES = [
 
 let selectedShape = null;
 
+const SHAPE_SVGS = {
+  straight_plain: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><line x1="6" y1="18" x2="58" y2="18" stroke="#0b57d0" stroke-width="2.6" stroke-linecap="round"/><circle cx="6" cy="18" r="2" fill="#0b57d0"/><circle cx="58" cy="18" r="2" fill="#0b57d0"/></svg>',
+  straight_180: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M16 14 L12 14 A5 5 0 0 0 12 24 L52 24 A5 5 0 0 0 52 14 L48 14" stroke="#0b57d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  straight_90: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M10 10 L10 24 L54 24 L54 10" stroke="#0b57d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  lbar: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M14 7 L14 27 L54 27" stroke="#0b57d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  zbar: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M8 9 L24 9 L24 27 L42 27 L42 9 L56 9" stroke="#0b57d0" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sbar: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M10 8 L32 8 L32 28 L54 28" stroke="#0b57d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  ubar: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M14 7 L14 26 A3 3 0 0 0 17 29 L47 29 A3 3 0 0 0 50 26 L50 7" stroke="#0b57d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tbar: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M14 9 L50 9 M32 9 L32 30" stroke="#0b57d0" stroke-width="2.5" stroke-linecap="round"/><rect x="27" y="6" width="10" height="5" rx="1" fill="#0b57d0" opacity="0.25"/></svg>',
+  crank: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M6 25 L22 25 L32 11 L58 11" stroke="#0b57d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  double_crank: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M5 25 L16 25 L23 11 L41 11 L48 25 L59 25" stroke="#0b57d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  curved: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M8 27 Q32 4 56 27" stroke="#0b57d0" stroke-width="2.5" stroke-linecap="round"/><line x1="8" y1="27" x2="56" y2="27" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2 2"/></svg>',
+  offset: '<svg viewBox="0 0 64 36" width="54" height="30" fill="none"><path d="M26 5 L26 14 L38 22 L38 31" stroke="#0b57d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
 function initShapeGrid() {
   const grid = document.getElementById('shape-grid');
   if (!grid) return;
@@ -4074,7 +4013,7 @@ function initShapeGrid() {
     const card = document.createElement('div');
     card.className = 'shape-card' + (idx === 0 ? ' selected' : '');
     card.innerHTML = `
-      <div class="shape-icon">${s.emoji}</div>
+      <div class="shape-icon">${SHAPE_SVGS[s.id] || s.emoji}</div>
       <div class="shape-name">${s.name}</div>
     `;
     card.onclick = () => selectShape(idx, card);
@@ -5732,6 +5671,25 @@ function filterStirrups(category, btnEl) {
   initStirrupGrid();
 }
 
+const STIRRUP_SVGS = {
+  stirrup_2leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="12" y="5" width="40" height="28" rx="3" stroke="#0b57d0" stroke-width="2.2"/><path d="M16 9 L21 14 M19 5 L24 10" stroke="#0b57d0" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="9" r="2" fill="#334155"/><circle cx="48" cy="9" r="2" fill="#334155"/><circle cx="16" cy="29" r="2" fill="#334155"/><circle cx="48" cy="29" r="2" fill="#334155"/></svg>',
+  stirrup_3leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="10" y="5" width="44" height="28" rx="3" stroke="#0b57d0" stroke-width="2"/><line x1="32" y1="6" x2="32" y2="32" stroke="#d97706" stroke-width="2"/><circle cx="15" cy="9" r="1.8" fill="#334155"/><circle cx="32" cy="9" r="1.8" fill="#334155"/><circle cx="49" cy="9" r="1.8" fill="#334155"/><circle cx="15" cy="29" r="1.8" fill="#334155"/><circle cx="32" cy="29" r="1.8" fill="#334155"/><circle cx="49" cy="29" r="1.8" fill="#334155"/></svg>',
+  stirrup_4leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="8" y="5" width="48" height="28" rx="3" stroke="#0b57d0" stroke-width="2"/><rect x="22" y="7" width="20" height="24" rx="2" stroke="#137333" stroke-width="1.8"/><circle cx="13" cy="9" r="1.7" fill="#334155"/><circle cx="24" cy="9" r="1.7" fill="#334155"/><circle cx="40" cy="9" r="1.7" fill="#334155"/><circle cx="51" cy="9" r="1.7" fill="#334155"/><circle cx="13" cy="29" r="1.7" fill="#334155"/><circle cx="24" cy="29" r="1.7" fill="#334155"/><circle cx="40" cy="29" r="1.7" fill="#334155"/><circle cx="51" cy="29" r="1.7" fill="#334155"/></svg>',
+  stirrup_5leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="8" y="5" width="48" height="28" rx="3" stroke="#0b57d0" stroke-width="2"/><rect x="19" y="7" width="26" height="24" rx="2" stroke="#137333" stroke-width="1.7"/><line x1="32" y1="7" x2="32" y2="31" stroke="#d97706" stroke-width="1.7"/></svg>',
+  stirrup_6leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="7" y="5" width="50" height="28" rx="3" stroke="#0b57d0" stroke-width="2"/><rect x="17" y="7" width="13" height="24" rx="2" stroke="#137333" stroke-width="1.6"/><rect x="34" y="7" width="13" height="24" rx="2" stroke="#d97706" stroke-width="1.6"/></svg>',
+  stirrup_8leg: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="6" y="5" width="52" height="28" rx="3" stroke="#0b57d0" stroke-width="2"/><rect x="15" y="7" width="10" height="24" rx="1.5" stroke="#137333" stroke-width="1.5"/><rect x="27" y="7" width="10" height="24" rx="1.5" stroke="#d97706" stroke-width="1.5"/><rect x="39" y="7" width="10" height="24" rx="1.5" stroke="#137333" stroke-width="1.5"/></svg>',
+  square: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="17" y="5" width="30" height="28" rx="3" stroke="#0b57d0" stroke-width="2.2"/><path d="M21 9 L26 14 M24 5 L29 10" stroke="#0b57d0" stroke-width="1.7" stroke-linecap="round"/><circle cx="21" cy="9" r="2" fill="#334155"/><circle cx="43" cy="9" r="2" fill="#334155"/><circle cx="21" cy="29" r="2" fill="#334155"/><circle cx="43" cy="29" r="2" fill="#334155"/></svg>',
+  circular: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><circle cx="32" cy="19" r="14" stroke="#0b57d0" stroke-width="2.2"/><circle cx="32" cy="8" r="1.7" fill="#334155"/><circle cx="32" cy="30" r="1.7" fill="#334155"/><circle cx="21" cy="19" r="1.7" fill="#334155"/><circle cx="43" cy="19" r="1.7" fill="#334155"/></svg>',
+  diamond: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><rect x="12" y="5" width="40" height="28" rx="3" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="2 2"/><polygon points="32,6 50,19 32,32 14,19" stroke="#0b57d0" stroke-width="2.1" stroke-linejoin="round"/></svg>',
+  triangular: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><polygon points="32,6 50,32 14,32" stroke="#0b57d0" stroke-width="2.2" stroke-linejoin="round"/><circle cx="32" cy="11" r="1.8" fill="#334155"/><circle cx="19" cy="29" r="1.8" fill="#334155"/><circle cx="45" cy="29" r="1.8" fill="#334155"/></svg>',
+  trapezoidal: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><polygon points="20,6 44,6 52,32 12,32" stroke="#0b57d0" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+  open_u: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><path d="M16 7 L16 29 A2 2 0 0 0 18 31 L46 31 A2 2 0 0 0 48 29 L48 7" stroke="#0b57d0" stroke-width="2.3" stroke-linecap="round"/><path d="M16 7 L22 11 M48 7 L42 11" stroke="#0b57d0" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  hairpin: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><path d="M14 14 L44 14 A5 5 0 0 1 44 24 L14 24" stroke="#0b57d0" stroke-width="2.3" stroke-linecap="round"/></svg>',
+  spiral: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><ellipse cx="32" cy="9" rx="16" ry="3.5" stroke="#0b57d0" stroke-width="2"/><ellipse cx="32" cy="19" rx="16" ry="3.5" stroke="#0b57d0" stroke-width="2"/><ellipse cx="32" cy="29" rx="16" ry="3.5" stroke="#0b57d0" stroke-width="2"/></svg>',
+  crosstie: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><path d="M16 14 L12 19 L50 19 L50 26" stroke="#0b57d0" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="19" r="2" fill="#334155"/><circle cx="48" cy="19" r="2" fill="#334155"/></svg>',
+  octagonal: '<svg viewBox="0 0 64 38" width="54" height="32" fill="none"><polygon points="24,5 40,5 49,13 49,25 40,33 24,33 15,25 15,13" stroke="#0b57d0" stroke-width="2.1" stroke-linejoin="round"/></svg>'
+};
+
 function initStirrupGrid() {
   const grid = document.getElementById('stirrup-grid');
   if (!grid) return;
@@ -5748,9 +5706,9 @@ function initStirrupGrid() {
     const card = document.createElement('div');
     card.className = 'shape-card' + (s === selectedStirrup || (!selectedStirrup && idx === 0) ? ' selected' : '');
     card.innerHTML = `
-      ${s.cat === 'multi' ? '<span class="shape-badge">Multi-Leg</span>' : ''}
-      <div class="shape-icon">${s.emoji}</div>
+      <div class="shape-icon">${STIRRUP_SVGS[s.id] || s.emoji}</div>
       <div class="shape-name">${s.name}</div>
+      ${s.cat === 'multi' ? '<span class="shape-badge">Multi-Leg</span>' : ''}
     `;
     card.onclick = () => selectStirrup(s, card);
     grid.appendChild(card);
@@ -6251,6 +6209,80 @@ function calcCrank() {
   if (elTot) elTot.textContent = Math.max(0, totalLen).toFixed(3);
 }
 
+function filterQuickTools(cat, btnEl) {
+  document.querySelectorAll('#quickFilterBar .filter-pill').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  document.querySelectorAll('#quickCardsGrid > [data-qcat]').forEach(c => {
+    c.style.display = (cat === 'all' || c.dataset.qcat === cat) ? '' : 'none';
+  });
+}
+
+function addQuickUwToBBS() {
+  const loc = document.getElementById('uw-member')?.value?.trim() || 'Main Reinforcement';
+  const dia = parseFloat(document.getElementById('uw-dia')?.value) || 16;
+  const len = parseFloat(document.getElementById('uw-len')?.value) || 0;
+  const nos = parseInt(document.getElementById('uw-nos')?.value) || 1;
+  if (len <= 0 || nos <= 0) { toast('Enter bar length & count', 'warning'); return; }
+  addRow({ mark: 'Q' + (rowCount + 1), loc, shape: 'Straight', dia, mem: 1, bpm: nos, cutLen: len });
+  cmNotifySave();
+  toast(`Added ${nos} × Φ${dia}mm (${len.toFixed(2)}m) to BBS Schedule`);
+}
+
+function addQuickStirrupToBBS() {
+  calcQuickStirrups();
+  const type = document.getElementById('q-stir-type')?.value || 'rect';
+  const loc = document.getElementById('q-stir-member')?.value?.trim() || 'Stirrups';
+  const dia = parseFloat(document.getElementById('q-stir-dia')?.value) || 8;
+  const nos = parseInt(document.getElementById('q-stir-nos')?.value) || 1;
+  const cut = parseFloat(document.getElementById('q-stir-cut')?.textContent) || 0;
+  if (cut <= 0) { toast('Enter stirrup dimensions', 'warning'); return; }
+  const shape = type === 'square' ? 'Stirrup Square' : (type === 'circular' ? 'Stirrup Circular' : '2-Leg Stirrup');
+  addRow({ mark: 'ST' + (rowCount + 1), loc, shape, dia, mem: 1, bpm: nos, cutLen: cut });
+  cmNotifySave();
+  toast(`Added ${nos} × ${shape} (${cut.toFixed(2)}m) to BBS Schedule`);
+}
+
+function addQuickSlabToBBS() {
+  calcSlab();
+  const loc = document.getElementById('slab-member')?.value?.trim() || 'Roof Slab S1';
+  const Lx = parseFloat(document.getElementById('slab-lx')?.value) || 0;
+  const Ly = parseFloat(document.getElementById('slab-ly')?.value) || 0;
+  const mDia = parseFloat(document.getElementById('slab-main-dia')?.value) || 10;
+  const dDia = parseFloat(document.getElementById('slab-dist-dia')?.value) || 8;
+  const mainNos = parseInt(document.getElementById('slab-main-nos')?.textContent) || 0;
+  const distNos = parseInt(document.getElementById('slab-dist-nos')?.textContent) || 0;
+  if (Lx <= 0 || Ly <= 0 || mainNos <= 0) { toast('Enter valid slab dimensions', 'warning'); return; }
+  addRow({ mark: 'SLM' + (rowCount + 1), loc: `${loc} — Main Bars`, shape: 'Straight', dia: mDia, mem: 1, bpm: mainNos, cutLen: Ly + 0.1 });
+  addRow({ mark: 'SLD' + (rowCount + 1), loc: `${loc} — Dist. Bars`, shape: 'Straight', dia: dDia, mem: 1, bpm: distNos, cutLen: Lx + 0.1 });
+  cmNotifySave();
+  toast(`Added ${loc} Main (${mainNos} bars) & Dist. (${distNos} bars) to BBS Schedule`);
+}
+
+function addQuickLapToBBS() {
+  calcLap();
+  const loc = document.getElementById('lap-member')?.value?.trim() || 'Lap Splice Allowance';
+  const dia = parseFloat(document.getElementById('lap-dia')?.value) || 12;
+  const nos = parseInt(document.getElementById('lap-nos')?.value) || 1;
+  const lapMm = parseFloat(document.getElementById('lap-len')?.textContent) || 0;
+  if (lapMm <= 0) return;
+  addRow({ mark: 'LP' + (rowCount + 1), loc, shape: 'Straight', dia, mem: 1, bpm: nos, cutLen: lapMm / 1000 });
+  cmNotifySave();
+  toast(`Added ${nos} lap splice(s) (${(lapMm / 1000).toFixed(2)}m) to BBS Schedule`);
+}
+
+function addQuickCrankToBBS() {
+  calcCrank();
+  const loc = document.getElementById('cr-member')?.value?.trim() || 'Cranked Slab / Beam Bar';
+  const dia = parseFloat(document.getElementById('cr-dia')?.value) || 12;
+  const nos = Math.max(1, parseInt(document.getElementById('cr-nos')?.value) || 1);
+  const totLen = parseFloat(document.getElementById('cr-total')?.textContent) || 0;
+  if (totLen <= 0) { toast('Enter valid span and crank depth', 'warning'); return; }
+  const cranks = parseInt(document.getElementById('cr-cranks')?.value) || 2;
+  addRow({ mark: 'CR' + (rowCount + 1), loc, shape: cranks > 1 ? 'Double Cranked' : 'Cranked 45°', dia, mem: 1, bpm: nos, cutLen: totLen });
+  cmNotifySave();
+  toast(`Added ${nos} cranked bar(s) (${totLen.toFixed(2)}m) to BBS Schedule`);
+}
+
 // ================================================================
 // CIVILMATE WORKSPACE BRIDGE & 2-WAY PROJECT SYNC
 // ================================================================
@@ -6355,6 +6387,11 @@ function cmHydrateBbs(msg) {
     if (saved.syncMode && document.getElementById('cmSyncMode')) document.getElementById('cmSyncMode').value = saved.syncMode;
     if (document.getElementById('cmIncludeWastage')) document.getElementById('cmIncludeWastage').checked = !!saved.includeWastage;
 
+    const badge = document.getElementById('cmScopeBadge');
+    if (badge) {
+      if (msg.scopeLabel) { badge.style.display = 'inline-flex'; badge.textContent = msg.scopeLabel; }
+      else badge.style.display = 'none';
+    }
     const tbody = document.getElementById('bbs-body');
     if (tbody) tbody.innerHTML = '';
     rowCount = 0;
@@ -6386,8 +6423,44 @@ function cmBackToEstimate() {
   window.parent.postMessage({ type: 'CM_BBS_BACK' }, '*');
 }
 
+function cmUpdateSanctionsSummary() {
+  const lbl = document.getElementById('cmSancLabel');
+  if (!lbl) return;
+  const conc = document.getElementById('proj-conc')?.value || 'M30';
+  const steel = document.getElementById('proj-steel')?.value || 'Fe 500D';
+  const cov = document.getElementById('proj-cover')?.value || '25';
+  const ref = document.getElementById('proj-ref')?.value || '';
+  lbl.textContent = `${conc} • ${steel} • Cover ${cov}mm${ref ? ' • Ref ' + ref : ''}`;
+}
+['proj-conc', 'proj-steel', 'proj-cover', 'proj-ref'].forEach(id => {
+  document.addEventListener('change', e => { if (e.target?.id === id) cmUpdateSanctionsSummary(); });
+  document.addEventListener('input', e => { if (e.target?.id === id) cmUpdateSanctionsSummary(); });
+});
+
 window.addEventListener('message', e => {
-  if (e.data && e.data.type === 'CM_BBS_INIT') cmHydrateBbs(e.data);
+  const m = e.data;
+  if (!m || typeof m !== 'object') return;
+  if (m.type === 'CM_BBS_INIT') {
+    cmHydrateBbs(m);
+    cmUpdateSanctionsSummary();
+  } else if (m.type === 'CM_BBS_PAGE' && m.page) {
+    showPage(m.page);
+  } else if (m.type === 'CM_BBS_TRIGGER_SYNC') {
+    if (m.targetItemId && document.getElementById('cmTargetItem')) document.getElementById('cmTargetItem').value = m.targetItemId;
+    if (m.syncMode && document.getElementById('cmSyncMode')) document.getElementById('cmSyncMode').value = m.syncMode;
+    if (document.getElementById('cmIncludeWastage')) document.getElementById('cmIncludeWastage').checked = !!m.includeWastage;
+    cmSyncToEstimate();
+  } else if (m.type === 'CM_BBS_IMPORT_BASIC' && Array.isArray(m.rows)) {
+    _cmHydrating = true;
+    try {
+      m.rows.forEach(r => addRow(r));
+      calculateTotals();
+    } finally {
+      _cmHydrating = false;
+    }
+    cmNotifySave();
+    toast(`Imported ${m.rows.length} Basic BBS row(s) into Advanced Studio`, 'success');
+  }
 });
 
 // ================================================================
@@ -6396,6 +6469,8 @@ window.addEventListener('message', e => {
 document.addEventListener('DOMContentLoaded', () => {
   if (window.parent !== window) {
     document.body.classList.add('cm-embedded');
+    const sanc = document.getElementById('cmSanctionsDetails');
+    if (sanc) sanc.open = false;
     const bar = document.getElementById('cmSyncBar');
     if (bar) bar.style.display = 'flex';
   }
