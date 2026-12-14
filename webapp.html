@@ -240,35 +240,62 @@
 </div>
 
 <div class="app-shell">
-  <aside class="sidebar">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="sidebar" id="appSidebar">
     <div class="brand">
       <img src="logo.png" alt="CivilMate India">
-      <div class="brand-text"><div class="brand-title">CivilMate India</div><div class="brand-sub">Estimation Workspace</div></div>
+      <div class="brand-text" style="flex:1; min-width:0;"><div class="brand-title">CivilMate India</div><div class="brand-sub">Estimation Workspace</div></div>
+      <button type="button" class="sidebar-close-btn" id="btnSidebarClose" aria-label="Close Menu"><span class="material-icons">close</span></button>
     </div>
     <nav class="nav-list">
-      <div class="nav-group-lbl">Core Estimation</div>
-      <button class="nav-item active" data-view="projects" title="Dashboard &amp; Projects" aria-label="Dashboard &amp; Projects"><span class="material-icons">dashboard</span><span class="nav-label">Dashboard &amp; Projects</span></button>
-      <button class="nav-item expanded" id="navProjWorkspaceBtn" data-view="project" title="Project Workspace" aria-label="Project Workspace"><span class="material-icons">account_tree</span><span class="nav-label">Project Workspace</span><span class="material-icons nav-caret">expand_more</span></button>
-      <div class="nav-sub-list open" id="navProjSubList">
-        <button class="nav-sub-item" data-view="rce" title="Rough Cost Estimate (PAR)" aria-label="Rough Cost Estimate (PAR)"><span class="material-icons">domain</span><span>Rough Cost (PAR)</span></button>
-        <button class="nav-sub-item" data-view="estimate" title="Detailed Estimate (HSR / NS)" aria-label="Detailed Estimate"><span class="material-icons">calculate</span><span>Detailed Estimate</span></button>
-        <button class="nav-sub-item" data-view="bbs" title="Steel &amp; BBS Workspace (Lumpsum, Basic BBS &amp; Advanced CAD)" aria-label="Steel &amp; BBS"><span class="material-icons">grid_on</span><span>Steel &amp; BBS</span></button>
-        <button class="nav-sub-item" data-view="bill" title="Running &amp; Final Bills" aria-label="Running / Final Bills"><span class="material-icons">receipt_long</span><span>Running / Final Bills</span></button>
-        <button class="nav-sub-item" data-view="reports" title="Reports &amp; Analytics" aria-label="Reports &amp; Analytics"><span class="material-icons">assessment</span><span>Reports &amp; Analytics</span></button>
+      <!-- CONTEXT A: DASHBOARD & GLOBAL TOOLS -->
+      <div id="navCtxGlobal" class="nav-ctx-pane">
+        <div class="nav-group-lbl">Workspace</div>
+        <button class="nav-item active" data-view="projects" title="Dashboard &amp; Projects" aria-label="Dashboard &amp; Projects"><span class="material-icons">dashboard</span><span class="nav-label">Dashboard &amp; Projects</span></button>
+        <button class="nav-item" id="navResumeProjBtn" data-view="project" style="display:none;" title="Open Active Project Workspace" aria-label="Active Project Workspace">
+          <span class="material-icons">account_tree</span>
+          <span class="nav-label" style="min-width:0; overflow:hidden; text-overflow:ellipsis;">Active: <span id="navResumeProjSub" style="font-weight:700; color:var(--primary);">Project</span></span>
+        </button>
+
+        <div class="nav-group-lbl">Rates &amp; Community</div>
+        <button class="nav-item" data-view="hsr" title="HSR 2021 &amp; NS Rate Library" aria-label="HSR 2021 &amp; NS Library"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
+        <button class="nav-item" data-view="ar-studio" title="Analysed Rates (AR / DAR) Studio" aria-label="AR / DAR Studio"><span class="material-icons">analytics</span><span class="nav-label">AR / DAR Studio</span></button>
+        <button class="nav-item" data-view="ratelib" title="Local Rate Library (MCD/LCD &amp; NS)" aria-label="Rate Library"><span class="material-icons">library_books</span><span class="nav-label">Rate Library</span></button>
+        <button class="nav-item" data-view="marketplace" title="CivilMate Community Marketplace" aria-label="Community Marketplace"><span class="material-icons">storefront</span><span class="nav-label">Marketplace</span></button>
+
+        <div class="nav-group-lbl">HEWP &amp; Documents</div>
+        <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge nav-hewp-badge" id="navHewpBadge">0</span></button>
+        <button class="nav-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor" aria-label="PDF BoQ Extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
+        <button class="nav-item" data-view="pdf-tools" title="PDF Utilities (Merge, Split, Extract)" aria-label="PDF Utilities"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
+        <button class="nav-item" data-view="docs" title="PWD Documents &amp; Circulars Hub" aria-label="PWD Documents Hub"><span class="material-icons">folder_shared</span><span class="nav-label">PWD Documents Hub</span></button>
       </div>
-      <div class="nav-group-lbl">Cloud &amp; HEWP</div>
-      <button class="nav-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor" aria-label="PDF BoQ Extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
-      <button class="nav-item" data-view="pdf-tools" title="PDF Utilities (Merge, Split, Extract)" aria-label="PDF Utilities"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
-      <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge" id="navHewpBadge">0</span></button>
-      <div class="nav-group-lbl">Library &amp; Account</div>
-      <button class="nav-item" data-view="integrations" title="Sheets Add-On &amp; Chrome Extension" aria-label="Sheets Add-On &amp; Extension"><span class="material-icons">extension</span><span class="nav-label">Sheets Add-On &amp; Ext.</span></button>
-      <button class="nav-item" data-view="hsr" title="HSR 2021 &amp; NS Rate Library" aria-label="HSR 2021 &amp; NS Library"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
-      <button class="nav-item" data-view="docs" title="PWD Documents &amp; Circulars Hub" aria-label="PWD Documents Hub"><span class="material-icons">folder_shared</span><span class="nav-label">PWD Documents Hub</span></button>
-      <button class="nav-item" data-view="profile" title="Profile &amp; Defaults" aria-label="Profile &amp; Defaults"><span class="material-icons">manage_accounts</span><span class="nav-label">Profile &amp; Defaults</span></button>
-      <button class="nav-item" data-view="support" title="Feedback &amp; Support" aria-label="Feedback &amp; Support"><span class="material-icons">rate_review</span><span class="nav-label">Feedback &amp; Support</span></button>
-      <div id="navAdminGroup" style="display:none;">
-        <div class="nav-group-lbl">Admin</div>
-        <button class="nav-item" data-view="admin" title="Admin Console" aria-label="Admin Console"><span class="material-icons">admin_panel_settings</span><span class="nav-label">Admin Console</span></button>
+
+      <!-- CONTEXT B: INSIDE AN ACTIVE PROJECT STAGE -->
+      <div id="navCtxProject" class="nav-ctx-pane" style="display:none;">
+        <button type="button" class="nav-item nav-back-btn" data-view="projects" title="Back to Dashboard &amp; Projects"><span class="material-icons">arrow_back</span><span class="nav-label">All Projects</span></button>
+        <button type="button" class="side-proj-pill" id="sideCtxProjCard" title="Click to edit Project Folder details">
+          <span class="material-icons" style="font-size:16px; color:var(--primary); flex-shrink:0;">folder_open</span>
+          <span class="nav-label" id="sideCtxProjName" style="min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:700; color:var(--text);">Active Project</span>
+        </button>
+
+        <div class="nav-group-lbl">Project Stages</div>
+        <button class="nav-item" data-view="rce" title="Rough Cost Estimate (PAR)" aria-label="Rough Cost Estimate (PAR)"><span class="material-icons">domain</span><span class="nav-label">Rough Cost (PAR)</span></button>
+        <button class="nav-item" data-view="estimate" title="Detailed Estimate (HSR / NS)" aria-label="Detailed Estimate"><span class="material-icons">calculate</span><span class="nav-label">Detailed Estimate</span></button>
+        <button class="nav-item" data-view="bill" title="DNIT, Variations, Running &amp; Final Bills" aria-label="Running / Final Bills"><span class="material-icons">receipt_long</span><span class="nav-label">Running / Final Bills</span></button>
+
+        <div class="nav-group-lbl">Rates &amp; Sync</div>
+        <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge nav-hewp-badge" id="navHewpBadgeProj">0</span></button>
+        <button class="nav-item" data-view="hsr" title="HSR 2021 &amp; NS Rate Library" aria-label="HSR 2021 &amp; NS Library"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
+        <button class="nav-item" data-view="ar-studio" title="Analysed Rates (AR / DAR) Studio" aria-label="AR / DAR Studio"><span class="material-icons">analytics</span><span class="nav-label">AR / DAR Studio</span></button>
+        <button class="nav-item" data-view="ratelib" title="Local Rate Library (MCD/LCD &amp; NS)" aria-label="Rate Library"><span class="material-icons">library_books</span><span class="nav-label">Rate Library</span></button>
+
+        <button type="button" class="nav-item" id="navProjMoreBtn" title="More Utilities"><span class="material-icons">apps</span><span class="nav-label">More Tools</span><span class="material-icons nav-caret">expand_more</span></button>
+        <div class="nav-sub-list" id="navProjMoreList">
+          <button class="nav-sub-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor"><span class="material-icons">document_scanner</span><span>PDF BoQ Extractor</span></button>
+          <button class="nav-sub-item" data-view="pdf-tools" title="PDF Utilities"><span class="material-icons">picture_as_pdf</span><span>PDF Utilities</span></button>
+          <button class="nav-sub-item" data-view="marketplace" title="Marketplace"><span class="material-icons">storefront</span><span>Marketplace</span></button>
+          <button class="nav-sub-item" data-view="docs" title="PWD Documents Hub"><span class="material-icons">folder_shared</span><span>PWD Documents Hub</span></button>
+        </div>
       </div>
     </nav>
     <div class="quota-box">
@@ -280,31 +307,43 @@
   <main class="main">
     <header class="topbar">
       <div class="topbar-title" style="min-width:0; flex:1;">
+        <button type="button" class="mob-menu-btn" id="btnSidebarToggle" aria-label="Open Navigation Menu" title="Menu"><span class="material-icons">menu</span></button>
         <span class="material-icons" style="color:var(--primary); font-size:20px; flex-shrink:0;" id="topIcon">dashboard</span>
-        <span id="topTitle" style="white-space:nowrap;">Dashboard &amp; Projects</span>
+        <span id="topTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Dashboard &amp; Projects</span>
         <div id="topProjCtx" style="display:none; align-items:center; gap:3px; min-width:0; overflow:hidden;">
-          <button type="button" class="bc-link" onclick="switchView('projects')">Projects</button>
-          <span class="bc-sep">›</span>
+          <span class="bc-home-part" style="display:inline-flex; align-items:center; gap:3px;">
+            <button type="button" class="bc-link" onclick="switchView('projects')">Projects</button>
+            <span class="bc-sep">›</span>
+          </span>
           <button type="button" class="bc-proj" id="activeProjBadge" title="Click to edit project details"></button>
           <span class="bc-sep">›</span>
           <span class="bc-stage" id="topStageLbl">Detailed Estimate</span>
         </div>
       </div>
-      <div class="bar" style="gap:10px;">
+      <div class="bar" style="gap:10px; flex-shrink:0;">
         <div class="prof-menu-wrap">
-          <button type="button" class="prof-avatar-btn" id="topProfileBtn" title="Account &amp; Settings">CE</button>
+          <button type="button" class="prof-avatar-btn" id="topProfileBtn" title="Account, Settings &amp; Admin">CE</button>
           <div class="prof-dropdown" id="topProfileMenu">
             <div class="prof-dd-hdr">
-              <div style="font-weight:700; font-size:13px;" id="ddProfName">Guest Engineer</div>
-              <div class="mu" style="font-size:11px; overflow:hidden; text-overflow:ellipsis;" id="ddProfEmail">Local Workspace</div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                <div style="font-weight:700; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="ddProfName">Guest Engineer</div>
+                <span class="pill pill-blue" id="ddProfRole" style="display:none; font-size:9.5px; padding:1px 6px; white-space:nowrap;"></span>
+              </div>
+              <div class="mu" style="font-size:11px; overflow:hidden; text-overflow:ellipsis; margin-top:2px;" id="ddProfEmail">Local Workspace</div>
             </div>
-            <button type="button" class="prof-dd-item" onclick="switchView('profile');closeProfMenu();"><span class="material-icons">person</span> Profile &amp; Office Defaults</button>
-            <button type="button" class="prof-dd-item" onclick="switchView('integrations');closeProfMenu();"><span class="material-icons">extension</span> Sheets Add-On &amp; Extensions</button>
+            <div class="prof-dd-lbl">Account &amp; Office</div>
+            <button type="button" class="prof-dd-item" data-profview="profile" onclick="switchView('profile');closeProfMenu();"><span class="material-icons">manage_accounts</span> Profile &amp; Office Defaults</button>
             <button type="button" class="prof-dd-item" onclick="openOnboardingTour();closeProfMenu();"><span class="material-icons">waving_hand</span> Welcome Setup Tour</button>
-            <button type="button" class="prof-dd-item" id="ddAdminBtn" style="display:none;" onclick="switchView('admin');closeProfMenu();"><span class="material-icons">admin_panel_settings</span> Admin Console</button>
+            <div class="prof-dd-lbl">Ecosystem &amp; Support</div>
+            <button type="button" class="prof-dd-item" data-profview="integrations" onclick="switchView('integrations');closeProfMenu();"><span class="material-icons">extension</span> Extensions &amp; Sheets Add-On</button>
+            <button type="button" class="prof-dd-item" data-profview="support" onclick="switchView('support');closeProfMenu();"><span class="material-icons">rate_review</span> Feedback &amp; Support</button>
+            <div id="ddAdminSection" style="display:none;">
+              <div class="prof-dd-lbl">Administration</div>
+              <button type="button" class="prof-dd-item" id="ddAdminBtn" data-profview="admin" onclick="switchView('admin');closeProfMenu();"><span class="material-icons" style="color:var(--primary);">admin_panel_settings</span> Admin Console</button>
+            </div>
+            <div style="border-top:1px solid var(--border); margin-top:4px;"></div>
             <button type="button" class="prof-dd-item" onclick="window.location.href='index.html'"><span class="material-icons">home</span> Main Page</button>
-            <div style="border-top:1px solid var(--border);"></div>
-            <button type="button" class="prof-dd-item" id="ddSignOutBtn" style="color:var(--danger);"><span class="material-icons" style="color:var(--danger);">logout</span> <span id="ddSignOutLbl">Sign In / Out</span></button>
+            <button type="button" class="prof-dd-item" id="ddSignOutBtn" style="color:var(--danger);"><span class="material-icons" style="color:var(--danger);">logout</span> <span id="ddSignOutLbl">Sign Out</span></button>
           </div>
         </div>
       </div>
@@ -395,6 +434,7 @@
               <button type="button" class="dash-tool-pill" id="btnDashCreateNs"><span class="material-icons">add_box</span> Create NS Item</button>
               <button type="button" class="dash-tool-pill" id="btnDashRateLib"><span class="material-icons">library_books</span> Rate Libraries</button>
               <button type="button" class="dash-tool-pill" id="btnDashMarketplace"><span class="material-icons">storefront</span> Marketplace</button>
+              <button type="button" class="dash-tool-pill" onclick="switchView('integrations')"><span class="material-icons">extension</span> Install Extensions</button>
             </div>
           </div>
         </div>
@@ -412,6 +452,7 @@
             <button class="btn btn-ghost btn-sm" id="btnRceCsv" title="Download RCE Abstract, Metadata &amp; DOQ as Excel CSV"><span class="material-icons" style="font-size:15px;">download</span> CSV</button>
             <button class="btn btn-ghost btn-sm" id="btnRceRatesRef"><span class="material-icons" style="font-size:15px;">search</span> Rates &amp; Conditions</button>
             <button class="btn btn-soft btn-sm" id="btnRcePreview" title="In-app RCE Print Preview"><span class="material-icons" style="font-size:15px;">visibility</span> Preview</button>
+            <button class="btn btn-ghost btn-sm" id="btnRceReports" title="Open RCE inside Reports Hub"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
             <button class="btn btn-primary btn-sm" id="btnRcePrint"><span class="material-icons" style="font-size:15px;">print</span> Print RCE</button>
           </div>
         </div>
@@ -462,9 +503,10 @@
             <button class="btn btn-ghost btn-sm" id="btnRptDoq" title="Details of Quantity"><span class="material-icons" style="font-size:15px;">straighten</span> DOQ</button>
             <button class="btn btn-ghost btn-sm" id="btnRptAoc" title="Abstract of Cost"><span class="material-icons" style="font-size:15px;">table_chart</span> AOC</button>
             <button class="btn btn-ghost btn-sm" id="btnRptRes" title="Resources Analysis &amp; Abstract"><span class="material-icons" style="font-size:15px;">inventory_2</span> Resources</button>
+            <button class="btn btn-ghost btn-sm" id="btnEstReports" title="Detailed Estimate Reports &amp; Analytics"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
             <button class="btn btn-ghost btn-sm" id="btnToolSuite" title="CivilMate Engineering Suite (BBS, Earthwork, Footings, Pipe, Structural Steel)"><span class="material-icons" style="font-size:15px;">construction</span> Eng. Tools</button>
             <button class="btn btn-ghost btn-sm" id="btnToolEi" title="Electrical Installation (EI) Annexure Matrix"><span class="material-icons" style="font-size:15px;">electrical_services</span> EI Annexure</button>
-            <button class="btn btn-ghost btn-sm" id="btnToolBbs" title="Open Unified Steel &amp; BBS Workspace (Lumpsum, Basic &amp; Advanced CAD)"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
+            <button class="btn btn-ghost btn-sm" id="btnToolBbs" title="Open Steel &amp; BBS for this Detailed Estimate"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
             <button class="btn btn-soft btn-sm" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons" style="font-size:15px;">upload_file</span> Import PDF</button>
             <input type="file" id="estPdfInput" accept="application/pdf" style="display:none;">
             <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
@@ -526,6 +568,8 @@
             <button class="btn btn-ghost btn-sm" id="btnBillImportEst"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Estimate</button>
             <button class="btn btn-soft btn-sm" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons" style="font-size:15px;">upload_file</span> Import HEWP PDF</button>
             <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
+            <button class="btn btn-soft btn-sm" id="btnBillBbs" style="display:none;" title="Open Steel &amp; BBS specifically for the active Bill"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
+            <button class="btn btn-ghost btn-sm" id="btnBillReports" title="Reports, DOQ / M.B., Abstract &amp; Resources for active Bill / DNIT / Variation"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
             <button class="btn btn-ghost btn-sm" id="btnBillCsv"><span class="material-icons" style="font-size:15px;">download</span> Export CSV</button>
             <button class="btn btn-ghost btn-sm" id="btnBillPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
             <button class="btn btn-primary btn-sm" id="btnBillAddHsr"><span class="material-icons" style="font-size:15px;">add</span> Add Item</button>
@@ -763,16 +807,16 @@
         </div>
       </section>
 
-      <!-- VIEW 4.5: FULL-CANVAS REPORTS & ANALYTICS -->
+      <!-- VIEW 4.5: MULTI-SCOPE REPORTS & ANALYTICS -->
       <section class="view" id="view-reports">
         <div class="kpi-bar" style="gap:10px;">
-          <div class="seg-toggle" id="repTabs" style="flex-wrap:wrap;">
-            <button type="button" class="on" data-reptab="overview">Overview &amp; Charts</button>
-            <button type="button" data-reptab="doq">DOQ</button>
-            <button type="button" data-reptab="aoc">Abstract (AOC)</button>
-            <button type="button" data-reptab="resources">Resources &amp; Justification</button>
-            <button type="button" data-reptab="rce">RCE Preview</button>
-            <button type="button" data-reptab="annexures">Annexures (EI + BBS)</button>
+          <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRepBack" title="Back to parent stage"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="repBackLbl">Back</span></button>
+            <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:6px;">
+              <span class="mu" style="font-size:11.5px; font-weight:700; white-space:nowrap;">Report For:</span>
+              <select id="repScopeSel" data-native="1" style="width:auto; min-width:190px; font-weight:700; color:var(--primary);"></select>
+            </label>
+            <div class="seg-toggle" id="repTabs" style="flex-wrap:wrap;"></div>
           </div>
           <div class="bar" style="gap:6px;">
             <label class="ck" id="repHideZeroWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="repHideZero"> Hide 0 Qty items</label>
@@ -980,27 +1024,77 @@
             <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">cloud_upload</span> HEWP Portal Upload Queue</span>
             <button type="button" class="btn btn-soft btn-sm" id="btnHewpRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh Queue</button>
           </h2>
-          <div style="display:flex; align-items:flex-start; gap:9px; padding:10px 12px; background:#eff6ff; border:1px solid var(--primary-border); border-radius:9px; font-size:12px; color:#1e40af; margin-bottom:12px;">
+          <div style="display:flex; align-items:flex-start; gap:9px; padding:10px 12px; background:#eff6ff; border:1px solid var(--primary-border); border-radius:9px; font-size:12px; color:#1e40af; margin-bottom:10px;">
             <span class="material-icons" style="font-size:17px; flex-shrink:0; margin-top:1px;">schedule</span>
             <div><strong>Automatic 3-Day Cleanup:</strong> Estimates and Bills prepared for uploading to the Haryana Engineering Works Portal (HEWP) remain available here for <strong>3 days</strong> from generation and are automatically deleted afterward.</div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; margin-bottom:12px;">
+            <div style="min-width:220px; flex:1;">
+              <div style="font-weight:700; font-size:12.5px; color:#0f172a;">Install the CivilMate HEWP Browser Extension</div>
+              <div class="mu" style="font-size:11.5px; margin-top:2px;">Push your queued Estimates, Bills &amp; Variations directly into HEWP in 1 click on Chrome or Edge.</div>
+            </div>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <a href="https://chromewebstore.google.com/detail/paadmpfoldjolnnojnihfobplhplbobh?utm_source=item-share-cb" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">extension</span> Install on Chrome</a>
+              <a href="https://microsoftedge.microsoft.com/addons/detail/civilmate-extension/lgagpkhicfddhcihofkkbjgmfhangbel" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">public</span> Install on Edge</a>
+              <a href="faq.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">help_outline</span> Guide</a>
+            </div>
           </div>
           <div id="hewpQueueList" style="overflow-x:auto;"></div>
         </div>
       </section>
 
-      <!-- VIEW 9: SHEETS ADD-ON & EXTENSIONS -->
+      <!-- VIEW 9: BROWSER EXTENSIONS & GOOGLE SHEETS ADD-ON -->
       <section class="view" id="view-integrations">
-        <div class="card">
-          <h2><span>CivilMate Google Sheets™ Add-On Access</span></h2>
-          <div id="addonStatusBox" class="bar" style="justify-content:space-between; padding:12px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);"></div>
-        </div>
-        <div class="card">
-          <h2><span>HEWP Portal Chrome Extension</span></h2>
-          <p class="mu" style="margin:0 0 10px;">Use the CivilMate HEWP Chrome Extension to push your staged estimates directly into Haryana Engineering Works Portal (HEWP) without manual re-typing.</p>
-          <div class="bar">
-            <button type="button" class="btn btn-soft btn-sm" onclick="switchView('hewp')"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Open HEWP Sync Queue</button>
-            <a href="faq.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Setup Guide &amp; FAQ</a>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-bottom:12px;">
+          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                <div style="width:40px; height:40px; border-radius:10px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">extension</span></div>
+                <span class="pill pill-blue" style="font-size:10.5px;">Chrome Web Store</span>
+              </div>
+              <div style="font-weight:700; font-size:15px; color:#0f172a;">Google Chrome™ Extension</div>
+              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Automate HEWP Estimate &amp; Bill uploads, extract tender BoQ PDFs directly in-browser, and sync with your CivilMate Cloud queue.</p>
+            </div>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <a href="https://chromewebstore.google.com/detail/paadmpfoldjolnnojnihfobplhplbobh?utm_source=item-share-cb" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Chrome</a>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('hewp')">Open HEWP Queue</button>
+            </div>
           </div>
+
+          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                <div style="width:40px; height:40px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">public</span></div>
+                <span class="pill pill-blue" style="font-size:10.5px; background:#e0f2fe; color:#0369a1;">Edge Add-ons</span>
+              </div>
+              <div style="font-weight:700; font-size:15px; color:#0f172a;">Microsoft Edge™ Extension</div>
+              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Official Microsoft Edge add-on for Haryana PWD &amp; HEWP portal automation on Windows PCs and Laptops without installing Chrome.</p>
+            </div>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <a href="https://microsoftedge.microsoft.com/addons/detail/civilmate-extension/lgagpkhicfddhcihofkkbjgmfhangbel" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none; background:#0284c7;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Edge</a>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('hewp')">Open HEWP Queue</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                <div style="width:40px; height:40px; border-radius:10px; background:#e6f4ea; color:#137333; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">table_chart</span></div>
+                <span class="pill pill-green" style="font-size:10.5px;">Google Workspace™</span>
+              </div>
+              <div style="font-weight:700; font-size:15px; color:#0f172a;">CivilMate Google Sheets™ Add-On</div>
+              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Live HSR 2021 lookup, measurement sheets, DOQ/AOC generators, and Resource Analysis right inside Google Sheets.</p>
+            </div>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <a href="https://workspace.google.com/marketplace/app/civilmate/716518784539" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none; color:#137333; background:#e6f4ea;"><span class="material-icons" style="font-size:15px;">download</span> Install Sheets Add-On</a>
+              <a href="faq.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Setup Guide</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>Google Sheets™ Add-On Seat Status</span></h2>
+          <div id="addonStatusBox" class="bar" style="justify-content:space-between; padding:12px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);"></div>
         </div>
       </section>
 
@@ -1022,6 +1116,390 @@
         </div>
       </section>
 
+      <!-- VIEW 10B: CIVILMATE COMMUNITY MARKETPLACE -->
+      <section class="view" id="view-marketplace">
+        <div class="card">
+          <h2>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:19px;color:var(--primary);">storefront</span> CivilMate Community Marketplace <span class="pill pill-gray" id="mpTotalCountPill" style="font-size:11px;">0 listings</span></span>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <div class="seg-toggle" id="mpSubNav">
+                <button type="button" class="on" data-mpview="explore">Explore</button>
+                <button type="button" data-mpview="leaderboard">Leaderboard</button>
+                <button type="button" data-mpview="mine">My Published</button>
+              </div>
+              <label class="btn btn-soft btn-sm" style="cursor:pointer;" title="Import any .cmpack.json or .cmlib.json file">
+                <span class="material-icons" style="font-size:15px;">upload_file</span> Import File
+                <input type="file" id="mpImportFile" accept=".json,.cmpack,.cmlib" style="display:none;">
+              </label>
+              <button type="button" class="btn btn-primary btn-sm" id="btnMpOpenPublish"><span class="material-icons" style="font-size:15px;">publish</span> Share / Publish</button>
+            </div>
+          </h2>
+          <div id="mpCloudNotice" style="display:none; margin-bottom:12px;"></div>
+
+          <div id="mp-pane-explore">
+            <div class="mp-type-chips" id="mpTypeChips" style="margin-bottom:10px;">
+              <button type="button" class="mp-chip on" data-mptype="all"><span class="material-icons">apps</span>All Types</button>
+              <button type="button" class="mp-chip" data-mptype="project"><span class="material-icons">folder_copy</span>Full Project (RCE+DE)</button>
+              <button type="button" class="mp-chip" data-mptype="rce"><span class="material-icons">domain</span>Rough Cost (PAR)</button>
+              <button type="button" class="mp-chip" data-mptype="estimate"><span class="material-icons">calculate</span>Detailed Estimate</button>
+              <button type="button" class="mp-chip" data-mptype="mcd_lcd"><span class="material-icons">inventory_2</span>MCD/LCD Local Rates</button>
+              <button type="button" class="mp-chip" data-mptype="ar"><span class="material-icons">analytics</span>Analysed Rates (AR)</button>
+              <button type="button" class="mp-chip" data-mptype="ns"><span class="material-icons">playlist_add_check</span>NS Rate Packs</button>
+            </div>
+            <div class="bar" style="gap:8px; margin-bottom:12px; flex-wrap:wrap; padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;">
+              <div class="proj-search-box" style="flex:1; min-width:220px; background:#fff;">
+                <span class="material-icons">search</span>
+                <input id="mpSearchInput" placeholder="Search title, item codes, tags, district or contributor...">
+              </div>
+              <select id="mpCatFilter" data-native="1" style="width:auto; min-width:150px;"><option value="all">All Categories</option></select>
+              <select id="mpDistFilter" data-native="1" style="width:auto; min-width:140px;"><option value="all">All Districts</option></select>
+              <select id="mpTrustFilter" data-native="1" style="width:auto; min-width:155px;">
+                <option value="all">All Trust Levels</option>
+                <option value="verified">Verified by CivilMate</option>
+                <option value="peer">Peer Approved (3+ Eng.)</option>
+                <option value="trusted">Verified OR Peer Approved</option>
+              </select>
+              <select id="mpSortSel" data-native="1" style="width:auto; min-width:145px;">
+                <option value="top">Sort: Top Ranked</option>
+                <option value="imports">Most Imported</option>
+                <option value="rating">Highest Rated</option>
+                <option value="approvals">Most Endorsed</option>
+                <option value="newest">Newest First</option>
+              </select>
+            </div>
+            <div id="mpAuthorFilterBanner" style="display:none; margin-bottom:10px;"></div>
+            <div id="mpCardsGrid" class="mp-grid"></div>
+          </div>
+
+          <div id="mp-pane-leaderboard" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <div>
+                <strong style="font-size:14px; color:var(--text);">Top CivilMate Contributors &amp; Community Benchmarks</strong>
+                <div class="mu" style="font-size:12px;">Score = (Imports × 2) + (Peer Approvals × 5) + (CivilMate Verified × 25) + (Avg Rating × 10)</div>
+              </div>
+              <select id="mpLbTypeFilter" data-native="1" style="width:auto; min-width:165px;">
+                <option value="all">All Asset Types</option>
+                <option value="project">Full Projects</option>
+                <option value="rce">Rough Cost (PAR)</option>
+                <option value="estimate">Detailed Estimates</option>
+                <option value="mcd_lcd">MCD/LCD Rates</option>
+                <option value="ar">Analysed Rates (AR)</option>
+                <option value="ns">NS Rate Packs</option>
+              </select>
+            </div>
+            <div id="mpPodiumWrap" class="mp-podium"></div>
+            <div class="grid" style="grid-template-columns:1.1fr 1fr; gap:14px; align-items:start;">
+              <div style="border:1px solid var(--border); border-radius:10px; overflow:hidden; background:#fff;">
+                <div style="padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border); font-weight:700; font-size:12.5px;">Contributor Leaderboard (Click to Filter Packs)</div>
+                <div id="mpContribTableWrap" style="overflow-x:auto;"></div>
+              </div>
+              <div style="border:1px solid var(--border); border-radius:10px; overflow:hidden; background:#fff;">
+                <div style="padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border); font-weight:700; font-size:12.5px;">Top Ranked Templates &amp; Rate Packs</div>
+                <div id="mpTopAssetsWrap" style="overflow-x:auto;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="mp-pane-mine" style="display:none;">
+            <div id="mpMyListWrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 10B: ANALYSED RATES (AR / DAR) STUDIO -->
+      <section class="view" id="view-ar-studio">
+        <div class="card" style="margin-bottom:12px;">
+          <h2 style="gap:10px; flex-wrap:wrap;">
+            <span style="display:inline-flex; align-items:center; gap:7px;">
+              <span class="material-icons" style="font-size:19px; color:var(--primary);">analytics</span>
+              Analysed Rates (AR / DAR) Studio
+              <span class="pill pill-blue" id="arSourceBadge" style="font-size:11px;">New Analysis Sheet</span>
+            </span>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <div class="seg-toggle" id="arModeToggle">
+                <button type="button" class="on" data-armode="hsr2021" title="Official Haryana PWD AOR 2021: W → +0.5% Water → X → +13.7% GST → Y → +12.5% CP&OH → Z → +1% Cess">Haryana PWD (HSR 2021)</button>
+                <button type="button" data-armode="cpwd" title="CPWD / Market Post-GST DAR: W → +Water → +CPOH → +Cess → +GST">CPWD / Custom DAR</button>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" id="btnArToggleClone"><span class="material-icons" style="font-size:15px;">account_tree</span> Clone HSR (MFD/LFD)</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnArTogglePaste"><span class="material-icons" style="font-size:15px;">content_paste_go</span> Paste Official AOR</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArNew"><span class="material-icons" style="font-size:15px;">note_add</span> New</button>
+            </div>
+          </h2>
+
+          <!-- Inline Helper Drawers (Clone from HSR / Paste Official AOR) -->
+          <div id="arCloneDrawer" class="aor-drawer" style="display:none; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <strong style="font-size:12.5px; color:var(--primary);">Clone Official HSR Item Recipe (Saved AOR Sheet or Live MFD/LFD Factors)</strong>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="$('arCloneDrawer').style.display='none';">Close</button>
+            </div>
+            <div style="position:relative;">
+              <div class="proj-search-box" style="background:#fff;">
+                <span class="material-icons">search</span>
+                <input id="arCloneHsrSearch" placeholder="Type HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword to load its MFD/LFD &amp; AOR...">
+              </div>
+              <div id="arCloneHsrDrop" class="aor-ac-drop" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div id="arPasteDrawer" class="aor-drawer" style="display:none; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <strong style="font-size:12.5px; color:var(--primary);">Paste Raw Text from Haryana PWD Complete AORs PDF</strong>
+              <div class="bar" style="gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnArParseText"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Auto-Parse AOR</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="$('arPasteDrawer').style.display='none';">Close</button>
+              </div>
+            </div>
+            <textarea id="arPasteInput" rows="4" placeholder="Paste any item block from Complete AORs PDF (e.g. '6.23.2.1 ... Detail of cost for 1.00 cum MATERIAL ... MACHINERY ... LABOUR ...')"></textarea>
+          </div>
+
+          <!-- Top Metadata + Rate Library Strip -->
+          <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; margin-bottom:12px;">
+            <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
+              <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:6px;">
+                <span style="font-size:11.5px; font-weight:700; white-space:nowrap;">Apply Rate Library:</span>
+                <select id="arRateLibSel" data-native="1" style="width:auto; min-width:210px;"><option value="">Official HSR Base Rates</option></select>
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArResetRates" style="display:none;" title="Reset overridden rows back to HSR Base Rates"><span class="material-icons" style="font-size:14px;">restart_alt</span> Reset to HSR Rates</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('ratelib')"><span class="material-icons" style="font-size:14px;">library_books</span> Manage Rate Libraries</button>
+            </div>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <div class="seg-toggle" id="arScopeToggle">
+                <button type="button" class="on" data-arscope="personal">Personal NS/AR</button>
+                <button type="button" data-arscope="shared">Shared NS_DB</button>
+              </div>
+              <input type="hidden" id="arScope" value="personal">
+              <button type="button" class="btn btn-soft btn-sm" id="btnArPrint"><span class="material-icons" style="font-size:15px;">print</span> Print AOR</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnArShareMp"><span class="material-icons" style="font-size:15px;">storefront</span> Share</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnArSaveSheet"><span class="material-icons" style="font-size:15px;">save</span> Save Sheet</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnArSaveNs"><span class="material-icons" style="font-size:15px;">playlist_add</span> Save NS &amp; Add to Est.</button>
+            </div>
+          </div>
+
+          <div class="grid" style="grid-template-columns:130px 1fr 90px 160px; gap:10px; margin-bottom:10px;">
+            <label class="fld">AR / NS Code<input id="arCode" placeholder="AR-01 / PNS-1"></label>
+            <label class="fld">Item Description *<input id="arDesc" placeholder="Detailed specification of non-schedule / analysed item..."></label>
+            <label class="fld">Unit *<input id="arUnit" value="Cum" placeholder="Cum / Sqm"></label>
+            <label class="fld">Taking / Base Qty *
+              <div class="bar" style="gap:4px;">
+                <input type="number" step="0.001" id="arBaseQty" value="1" style="flex:1;">
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px; font-size:10.5px;" onclick="$('arBaseQty').value='1';$('arBaseQty').dispatchEvent(new Event('input'));">1</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px; font-size:10.5px;" onclick="$('arBaseQty').value='10';$('arBaseQty').dispatchEvent(new Event('input'));">10</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px; font-size:10.5px;" onclick="$('arBaseQty').value='100';$('arBaseQty').dispatchEvent(new Event('input'));">100</button>
+              </div>
+            </label>
+          </div>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px;">
+            <label class="fld">Category<input id="arCat" placeholder="e.g. Civil, Road, PH, Elect."></label>
+            <label class="fld">District<input id="arDistrict" list="hrDistrictList" placeholder="e.g. Karnal"></label>
+            <label class="fld">Block / Tehsil<input id="arBlock" placeholder="e.g. Nilokheri"></label>
+            <label class="fld">Brand / Quotation Source<input id="arBrand" placeholder="e.g. Ultratech / Local Mkt"></label>
+            <label class="fld">Based On HSR Ref.<input id="arHsrRef" placeholder="Optional HSR code"></label>
+          </div>
+
+          <!-- 2-Column Studio Body -->
+          <div class="aor-studio-grid">
+            <div style="min-width:0;">
+              <div class="bar" style="gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                <div style="position:relative; flex:1; min-width:220px;">
+                  <div class="proj-search-box" style="background:#fff;">
+                    <span class="material-icons">add_circle_outline</span>
+                    <input id="arResSearch" placeholder="Search MCD/LCD Resource (e.g. Cement, Mason, B0016, LB0033) to add row...">
+                  </div>
+                  <div id="arResDrop" class="aor-ac-drop" style="display:none;"></div>
+                </div>
+                <input id="arHsrAddCode" placeholder="HSR Code" style="width:115px;">
+                <button type="button" class="btn btn-soft btn-sm" id="btnArAddHsr">+ HSR Item</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnArAddBlank">+ Custom Row</button>
+              </div>
+              <div style="border:1px solid var(--border); border-radius:9px; overflow-x:auto; background:#fff;">
+                <table class="std est-tbl">
+                  <thead>
+                    <tr>
+                      <th style="width:94px;">Kind</th>
+                      <th style="width:82px;">Code</th>
+                      <th>Resource / Item Description</th>
+                      <th style="width:74px;">Unit</th>
+                      <th class="r" style="width:88px;">Qty (Base)</th>
+                      <th class="r" style="width:104px;">Rate (₹)</th>
+                      <th class="r" style="width:96px;">Amount (₹)</th>
+                      <th style="width:32px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="arRowsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right Panel: Live Costing Cascade & Derived MFD/LFD -->
+            <div style="display:grid; gap:12px; align-content:start;">
+              <div class="aor-cascade-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <strong style="font-size:13px; color:var(--primary);" id="arCascadeTitle">Official HSR 2021 Cascade</strong>
+                  <span class="pill pill-blue" id="arBaseQtyPill">Per 1 Unit</span>
+                </div>
+                <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+                  <label class="fld" style="font-size:10.5px;">Water %<input type="number" step="0.1" id="arWaterPct" value="0.5" style="text-align:right;"></label>
+                  <label class="fld" style="font-size:10.5px;">GST %<input type="number" step="0.1" id="arGstPct" value="13.7" style="text-align:right;"></label>
+                  <label class="fld" style="font-size:10.5px;">CP&amp;OH %<input type="number" step="0.1" id="arCpohPct" value="12.5" style="text-align:right;"></label>
+                  <label class="fld" style="font-size:10.5px;">Cess %<input type="number" step="0.1" id="arCessPct" value="1.0" style="text-align:right;"></label>
+                </div>
+                <div class="bar" style="gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arExclNested" checked> Exclude HSR (W − A)</label>
+                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arRoundRupee" checked> Round to ₹1</label>
+                </div>
+                <div id="arCascadeBox" class="mono" style="font-size:11.5px; line-height:1.55;"></div>
+              </div>
+
+              <div class="aor-cascade-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <strong style="font-size:12.5px; color:#0f172a;">Auto-Derived MFD &amp; LFD (Per 1 Unit)</strong>
+                  <span class="pill pill-gray" id="arFactorsCountPill" style="font-size:10px;">0 factors</span>
+                </div>
+                <div id="arFactorsBox" style="max-height:200px; overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved AR Sheets Shelf -->
+        <div class="card">
+          <h2>
+            <span style="display:inline-flex; align-items:center; gap:6px;"><span class="material-icons" style="font-size:18px; color:var(--primary);">folder_special</span> My Saved Analysed Rate (AR) Sheets <span class="pill pill-gray" id="arSavedCountPill" style="font-size:11px;">0</span></span>
+            <input id="arSavedSearch" placeholder="Filter saved AR sheets..." style="width:230px;">
+          </h2>
+          <div id="arSavedList" style="display:grid; gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 10C: LOCAL RATE LIBRARY MANAGER (MCD/LCD + NS/AR) -->
+      <section class="view" id="view-ratelib">
+        <div class="rl2-shell">
+          <div class="card rl2-rail" style="margin:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:10px;">
+              <strong style="font-size:14px; color:#0f172a;">Rate Libraries</strong>
+              <div class="bar" style="gap:4px;">
+                <label class="btn btn-ghost btn-sm" style="cursor:pointer; padding:4px 7px;" title="Import .cmlib.json">
+                  <span class="material-icons" style="font-size:15px;">upload_file</span>
+                  <input type="file" id="rl2ImportFile" accept=".json,.cmlib.json" style="display:none;">
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" id="btnRl2New"><span class="material-icons" style="font-size:15px;">add</span> New</button>
+              </div>
+            </div>
+            <div class="proj-search-box" style="margin-bottom:8px; background:var(--surface-2);">
+              <span class="material-icons">search</span>
+              <input id="rl2Search" placeholder="Search library or district...">
+            </div>
+            <div id="rl2List" style="display:grid; gap:6px; max-height:66vh; overflow-y:auto;"></div>
+          </div>
+
+          <div class="card" id="rl2Canvas" style="margin:0; min-width:0;">
+            <div id="rl2EmptyWrap" style="display:none;"></div>
+            <div id="rl2EditorWrap">
+              <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px;">
+                  <span class="material-icons" style="color:var(--primary);">library_books</span>
+                  <input id="rl2Name" placeholder="Library Name (e.g. Karnal Division Rates 2026)" style="font-size:15px; font-weight:700; flex:1;">
+                </div>
+                <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnRl2ApplyEst" title="Apply MCD/LCD rates to Active Estimate Resource Abstract"><span class="material-icons" style="font-size:15px;">bolt</span> Apply to Estimate</button>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2UseAr" title="Open in AR Studio with this library"><span class="material-icons" style="font-size:15px;">analytics</span> Use in AR Studio</button>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2SyncNs" title="Sync custom NS items into personal NS library"><span class="material-icons" style="font-size:15px;">playlist_add_check</span> Sync NS</button>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2ShareMp"><span class="material-icons" style="font-size:15px;">storefront</span> Share</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnRl2Export"><span class="material-icons" style="font-size:15px;">download</span> Export</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="btnRl2Delete" title="Delete Library"><span class="material-icons" style="font-size:15px;">delete_outline</span></button>
+                </div>
+              </div>
+
+              <!-- Rich Location & Market Metadata -->
+              <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; padding:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; margin-bottom:12px;">
+                <label class="fld">District<input id="rl2District" list="hrDistrictList" placeholder="e.g. Karnal"></label>
+                <label class="fld">Block / Tehsil<input id="rl2Block" placeholder="e.g. Gharaunda"></label>
+                <label class="fld">Area Type<select id="rl2Area" data-native="1"><option value="rural">Rural</option><option value="urban">Urban</option><option value="both">Both</option></select></label>
+                <label class="fld">Department / Div.<input id="rl2Dept" placeholder="Haryana PWD (B&amp;R)"></label>
+                <label class="fld">Effective Date<input type="date" id="rl2Date"></label>
+                <label class="fld">GST Status<select id="rl2GstMode" data-native="1"><option value="excl">Excl. GST (Base)</option><option value="incl">Incl. GST (Market)</option></select></label>
+                <label class="fld">Remarks / Quotation Ref<input id="rl2Remarks" placeholder="e.g. DC Rate / Vendor Quote"></label>
+              </div>
+
+              <!-- Sub-Tabs: MCD/LCD Resource Rates vs Custom NS & AR Items -->
+              <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+                <div class="seg-toggle" id="rl2TabBar">
+                  <button type="button" class="on" data-rltab="mcd_lcd">MCD / LCD Market Rates (<span id="rl2ResCnt">0</span>)</button>
+                  <button type="button" data-rltab="ns">Custom NS &amp; AR Items (<span id="rl2NsCnt">0</span>)</button>
+                </div>
+                <span class="mu" id="rl2SyncStatus" style="font-size:11.5px;"></span>
+              </div>
+
+              <div id="rl2-pane-mcd_lcd">
+                <div class="bar" style="gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                  <div style="position:relative; flex:1; min-width:240px;">
+                    <div class="proj-search-box" style="background:#fff;">
+                      <span class="material-icons">search</span>
+                      <input id="rl2ResSearch" placeholder="Search official HSR Material (MCD) or Labour/Machinery (LCD) to set local rate...">
+                    </div>
+                    <div id="rl2ResDrop" class="aor-ac-drop" style="display:none;"></div>
+                  </div>
+                  <select id="rl2ResKindFilter" data-native="1" style="width:auto; min-width:130px;">
+                    <option value="all">All (MCD + LCD)</option>
+                    <option value="Material">Materials (MCD)</option>
+                    <option value="Labour">Labour/Mach (LCD)</option>
+                  </select>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2PullEst" title="Import resources already overridden in active project"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Active Est.</button>
+                </div>
+                <div style="border:1px solid var(--border); border-radius:9px; overflow-x:auto; background:#fff;">
+                  <table class="std est-tbl">
+                    <thead>
+                      <tr>
+                        <th>Code &amp; Resource</th>
+                        <th style="width:105px;">HSR Unit / Rate</th>
+                        <th style="width:132px;">Local Unit</th>
+                        <th class="r" style="width:86px;" title="Local Units per 1 HSR Unit (e.g. 20 bags per Tonne)">Conv. Fac</th>
+                        <th class="r" style="width:100px;">Local Rate (₹)</th>
+                        <th class="r" style="width:102px;">Eff. HSR Rate</th>
+                        <th class="r" style="width:74px;">Var %</th>
+                        <th style="width:140px;">Brand / Ref &amp; Date</th>
+                        <th style="width:32px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="rl2ResBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="rl2-pane-ns" style="display:none;">
+                <div class="grid" style="grid-template-columns:105px 1fr 78px 94px 125px 120px auto; gap:6px; align-items:end; margin-bottom:10px;">
+                  <label class="fld">Code<input id="rl2NsCode" placeholder="RL-01"></label>
+                  <label class="fld">Description *<input id="rl2NsDesc" placeholder="Custom Non-Schedule / Local item..."></label>
+                  <label class="fld">Unit<input id="rl2NsUnit" value="Cum"></label>
+                  <label class="fld">Rate (₹)<input type="number" step="0.01" id="rl2NsRate" placeholder="0"></label>
+                  <label class="fld">Brand / Make<input id="rl2NsBrand" placeholder="ISI / Brand"></label>
+                  <label class="fld">Source / Date<input id="rl2NsSource" placeholder="Local Mkt"></label>
+                  <div class="bar" style="gap:4px;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnRl2AddNs" style="height:33px;"><span class="material-icons" style="font-size:15px;">add</span> Add</button>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnRl2NewAr" style="height:33px;" title="Build Rate Analysis in AR Studio"><span class="material-icons" style="font-size:15px;">analytics</span></button>
+                  </div>
+                </div>
+                <div style="border:1px solid var(--border); border-radius:9px; overflow-x:auto; background:#fff;">
+                  <table class="std est-tbl">
+                    <thead>
+                      <tr>
+                        <th style="width:95px;">Code</th>
+                        <th>Description</th>
+                        <th style="width:68px;">Unit</th>
+                        <th class="r" style="width:96px;">Rate (₹)</th>
+                        <th style="width:130px;">Brand / Source</th>
+                        <th style="width:128px;">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rl2NsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW 11: PWD DOCUMENTS HUB -->
       <section class="view" id="view-docs">
         <div class="card">
@@ -1029,14 +1507,22 @@
             <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">folder_shared</span> PWD Documents &amp; Circulars Hub <span class="pill pill-gray" id="docsCountPill" style="font-size:11px;">0</span></span>
             <button type="button" class="btn btn-soft btn-sm" id="btnDocsRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
           </h2>
-          <div class="bar" style="justify-content:space-between; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
-            <div class="proj-search-box" style="max-width:340px;">
+          <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+            <div class="proj-search-box" style="flex:1; min-width:220px; max-width:380px;">
               <span class="material-icons">search</span>
-              <input id="docsSearch" placeholder="Search circular, HSR amendment, or code...">
+              <input id="docsSearch" placeholder="Search circular, HSR amendment, memo no. or department...">
             </div>
-            <div class="bar" id="docsCatChips" style="gap:5px; flex-wrap:wrap;"></div>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <select id="docsDeptFilter" data-native="1" style="width:auto; min-width:155px;"><option value="all">All Departments</option></select>
+              <select id="docsSortSel" data-native="1" style="width:auto; min-width:155px;">
+                <option value="newest">Sort: Newest First</option>
+                <option value="title">Title (A–Z)</option>
+                <option value="category">Category</option>
+              </select>
+            </div>
           </div>
-          <div id="docsHubList" style="display:grid; gap:8px;"></div>
+          <div class="bar" id="docsCatChips" style="gap:5px; flex-wrap:wrap; margin-bottom:12px;"></div>
+          <div id="docsHubList" class="docs-grid"></div>
         </div>
       </section>
 
@@ -1079,6 +1565,8 @@
                 <button type="button" class="on" data-atab="users">Users &amp; Access</button>
                 <button type="button" data-atab="docs">PWD Documents</button>
                 <button type="button" data-atab="feedback">Feedback Tracker</button>
+                <button type="button" data-atab="marketplace">Marketplace</button>
+                <button type="button" data-atab="aor">HSR AOR / MFD-LFD</button>
               </div>
               <button type="button" class="btn btn-soft btn-sm" id="btnAdmRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
             </div>
@@ -1128,26 +1616,222 @@
             </div>
             <div id="admFbTableWrap" style="display:grid; gap:8px;"></div>
           </div>
+          <div id="adm-pane-marketplace" style="display:none;">
+            <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+              <div class="seg-toggle" id="admMpFilterToggle">
+                <button type="button" class="on" data-ampf="all">All Listings</button>
+                <button type="button" data-ampf="flagged">Flagged / Reported</button>
+                <button type="button" data-ampf="unverified">Pending Verification</button>
+                <button type="button" data-ampf="verified">Verified</button>
+              </div>
+              <div class="bar" style="gap:6px;">
+                <button type="button" class="btn btn-soft btn-sm" id="btnAdmCopyMpSql" title="Copy Supabase Marketplace SQL Setup Script"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL Schema</button>
+                <span class="mu" id="admMpCountLbl" style="font-size:12px;"></span>
+              </div>
+            </div>
+            <div id="admMpTableWrap" style="display:grid; gap:8px;"></div>
+          </div>
+          <div id="adm-pane-aor" style="display:none;">
+            <div id="admAorSqlNotice" style="display:none; margin-bottom:10px;"></div>
+            <div style="display:grid; gap:12px;">
+              <!-- Step 1: Select HSR Item & Status -->
+              <div style="padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <strong style="font-size:12.5px; color:var(--primary);">1. Select Official HSR 2021 Item</strong>
+                  <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                    <span class="pill pill-gray" id="admAorHsrRatePill">No HSR item loaded</span>
+                    <span class="pill pill-gray" id="admAorExistingPill">MFD: 0 • LFD: 0</span>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorBrowseSaved"><span class="material-icons" style="font-size:14px;">folder_open</span> Saved AORs (<span id="admAorSavedCnt">0</span>)</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmCopyAorSql"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL Schema</button>
+                  </div>
+                </div>
+                <div class="bar" style="gap:8px; flex-wrap:wrap;">
+                  <div style="position:relative; flex:1; min-width:260px;">
+                    <div class="proj-search-box" style="background:#fff;">
+                      <span class="material-icons">search</span>
+                      <input id="admAorHsrSearch" placeholder="Type HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword to load &amp; edit MFD/LFD...">
+                    </div>
+                    <div id="admAorHsrDrop" class="aor-ac-drop" style="display:none;"></div>
+                  </div>
+                  <input id="admAorItemCode" placeholder="HSR Code" style="width:120px; font-weight:700; color:var(--primary);">
+                  <input id="admAorUnit" placeholder="Unit" style="width:82px;">
+                  <input type="number" step="0.01" id="admAorOfficialRate" placeholder="Official ₹" style="width:105px; text-align:right;" title="Official HSR Through Rate for verification">
+                  <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorLoadExisting" title="Reload existing MFD/LFD &amp; AOR sheet from Supabase"><span class="material-icons" style="font-size:14px;">cloud_download</span> Load Existing</button>
+                </div>
+                <div id="admAorItemDesc" class="mu" style="font-size:11.5px; margin-top:6px;"></div>
+                <div id="admAorSavedDrawer" style="display:none; margin-top:8px; max-height:180px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:8px; padding:6px;"></div>
+              </div>
+
+              <!-- Step 2: Fast Entry Helpers (Paste Official AOR Text or Expand Existing HSR Item) -->
+              <div class="grid" style="grid-template-columns:1.3fr 1fr; gap:10px; align-items:start;">
+                <div style="padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#fff;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                    <strong style="font-size:12px; color:#0f172a;">2A. Paste Official AOR Text (from Complete AORs PDF)</strong>
+                    <div class="bar" style="gap:4px;">
+                      <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorParse"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Parse AOR</button>
+                      <button type="button" class="btn btn-ghost btn-sm" onclick="$('admAorPaste').value='';">Clear</button>
+                    </div>
+                  </div>
+                  <textarea id="admAorPaste" rows="3" placeholder="Copy-paste block from Haryana PWD Complete AORs PDF (Detail of cost for N ..., MATERIAL, MACHINERY, LABOUR)..."></textarea>
+                </div>
+                <div style="padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#fff;">
+                  <strong style="font-size:12px; color:#0f172a; display:block; margin-bottom:6px;">2B. Expand / Import From Another HSR Item</strong>
+                  <div class="mu" style="font-size:11px; margin-bottom:8px;">Pulls MFD/LFD or AOR rows from an existing HSR code multiplied by your scale factor (e.g. sub-item or composite work).</div>
+                  <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                    <input id="admAorRefCode" placeholder="Source HSR Code" style="flex:1; min-width:120px;">
+                    <input type="number" step="0.001" id="admAorRefMult" value="1" placeholder="Mult" style="width:76px; text-align:right;" title="Multiplier (e.g. 0.5 or 10)">
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorExpand"><span class="material-icons" style="font-size:14px;">playlist_add</span> Expand</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 3: AOR Worksheet & Live Haryana PWD Rate Cross-Check -->
+              <div style="border:1px solid var(--border); border-radius:9px; padding:10px 12px; background:#fff;">
+                <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <div class="bar" style="gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:12.5px; color:#0f172a;">3. AOR Worksheet</strong>
+                    <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:4px; font-size:11.5px;">Base Qty:
+                      <input type="number" step="0.001" id="admAorBaseQty" value="1" style="width:74px; text-align:right; font-weight:700;">
+                    </label>
+                    <div class="bar" style="gap:3px;">
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:10.5px;" onclick="$('admAorBaseQty').value='1';$('admAorBaseQty').dispatchEvent(new Event('input'));">1</button>
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:10.5px;" onclick="$('admAorBaseQty').value='10';$('admAorBaseQty').dispatchEvent(new Event('input'));">10</button>
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:10.5px;" onclick="$('admAorBaseQty').value='100';$('admAorBaseQty').dispatchEvent(new Event('input'));">100</button>
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:10.5px;" onclick="$('admAorBaseQty').value='1000';$('admAorBaseQty').dispatchEvent(new Event('input'));">1000</button>
+                    </div>
+                  </div>
+                  <div class="bar" style="gap:8px; flex-wrap:wrap;">
+                    <label class="fld" style="margin:0;flex-direction:row;align-items:center;gap:3px;font-size:11px;">Water%<input type="number" step="0.1" id="admAorWater" value="0.5" style="width:52px;text-align:right;"></label>
+                    <label class="fld" style="margin:0;flex-direction:row;align-items:center;gap:3px;font-size:11px;">GST%<input type="number" step="0.1" id="admAorGst" value="13.7" style="width:56px;text-align:right;"></label>
+                    <label class="fld" style="margin:0;flex-direction:row;align-items:center;gap:3px;font-size:11px;">CP&amp;OH%<input type="number" step="0.1" id="admAorCpoh" value="12.5" style="width:54px;text-align:right;"></label>
+                    <label class="fld" style="margin:0;flex-direction:row;align-items:center;gap:3px;font-size:11px;">Cess%<input type="number" step="0.1" id="admAorCess" value="1.0" style="width:50px;text-align:right;"></label>
+                  </div>
+                </div>
+                <div class="bar" style="gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                  <div style="position:relative; flex:1; min-width:220px;">
+                    <div class="proj-search-box" style="background:var(--surface-2);">
+                      <span class="material-icons">add_circle_outline</span>
+                      <input id="admAorResSearch" placeholder="Search MCD/LCD Resource code or name (e.g. B0016, LB0033, PM0023) to add...">
+                    </div>
+                    <div id="admAorResDrop" class="aor-ac-drop" style="display:none;"></div>
+                  </div>
+                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;" title="Include LS001/LS004 lump-sum sundries in MFD/LFD rows"><input type="checkbox" id="admAorIncludeLs"> Include LS Sundries in MFD/LFD</label>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorAddRow">+ Custom Row</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorClearRows">Clear Rows</button>
+                </div>
+                <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">
+                  <table class="std est-tbl">
+                    <thead>
+                      <tr>
+                        <th style="width:94px;">Kind</th>
+                        <th style="width:82px;">Code</th>
+                        <th>Resource Description</th>
+                        <th style="width:72px;">Unit</th>
+                        <th class="r" style="width:86px;">AOR Qty</th>
+                        <th class="r" style="width:88px;">Rate (₹)</th>
+                        <th class="r" style="width:92px;">Amount (₹)</th>
+                        <th style="width:30px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="admAorRowsBody"></tbody>
+                  </table>
+                </div>
+                <div id="admAorVerifyBar" style="margin-top:10px;"></div>
+              </div>
+
+              <!-- Step 4: Auto-Derived MFD & LFD Preview + Save to Supabase -->
+              <div style="border:1px solid var(--primary-border); border-radius:9px; padding:10px 12px; background:#f8fafc;">
+                <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <div>
+                    <strong style="font-size:12.5px; color:var(--primary);">4. Derived Per-1-Unit MFD &amp; LFD Factors (Auto-Divided by Base Qty)</strong>
+                    <div class="mu" style="font-size:11px;">Ready to write directly into Supabase <code>mfd</code>, <code>lfd</code> &amp; <code>hsr_aor_sheets</code>.</div>
+                  </div>
+                  <div class="bar" style="gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorSendAr"><span class="material-icons" style="font-size:14px;">analytics</span> Open in AR Studio</button>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorCopySql"><span class="material-icons" style="font-size:14px;">code</span> Copy MFD/LFD SQL</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorSave"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Save MFD &amp; LFD to Supabase</button>
+                  </div>
+                </div>
+                <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+                  <div style="background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+                    <div style="padding:6px 10px; background:#eff6ff; font-weight:700; font-size:11.5px; color:var(--primary); border-bottom:1px solid var(--border);">Material Factor Data (MFD) — <span id="admAorMfdCnt">0</span> row(s)</div>
+                    <div id="admAorMfdPreview" style="max-height:200px; overflow-y:auto;"></div>
+                  </div>
+                  <div style="background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+                    <div style="padding:6px 10px; background:#fef3c7; font-weight:700; font-size:11.5px; color:#92400e; border-bottom:1px solid var(--border);">Labour &amp; Machinery Factor Data (LFD) — <span id="admAorLfdCnt">0</span> row(s)</div>
+                    <div id="admAorLfdPreview" style="max-height:200px; overflow-y:auto;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>
   </main>
+
+  <!-- Context-Aware Phone Quick Navigation Bar (<= 768px) -->
+  <nav class="mob-bottom-nav" id="mobBottomNav" aria-label="Quick Mobile Navigation">
+    <div class="mob-nav-strip" id="mobNavGlobal">
+      <button type="button" class="mob-nav-btn active" data-view="projects"><span class="material-icons">dashboard</span><span>Projects</span></button>
+      <button type="button" class="mob-nav-btn" data-view="hsr"><span class="material-icons">menu_book</span><span>HSR/NS</span></button>
+      <button type="button" class="mob-nav-btn" data-view="ratelib"><span class="material-icons">library_books</span><span>Rates</span></button>
+      <button type="button" class="mob-nav-btn" data-view="hewp"><span class="material-icons">cloud_upload</span><span>HEWP</span></button>
+      <button type="button" class="mob-nav-btn" data-mobmenu="1"><span class="material-icons">menu</span><span>More</span></button>
+    </div>
+    <div class="mob-nav-strip" id="mobNavProject" style="display:none;">
+      <button type="button" class="mob-nav-btn" data-view="rce"><span class="material-icons">domain</span><span>RCE</span></button>
+      <button type="button" class="mob-nav-btn" data-view="estimate"><span class="material-icons">calculate</span><span>Estimate</span></button>
+      <button type="button" class="mob-nav-btn" data-view="bill"><span class="material-icons">receipt_long</span><span>Bills</span></button>
+      <button type="button" class="mob-nav-btn" data-view="hewp"><span class="material-icons">cloud_upload</span><span>HEWP</span></button>
+      <button type="button" class="mob-nav-btn" data-mobmenu="1"><span class="material-icons">menu</span><span>More</span></button>
+    </div>
+  </nav>
 </div>
 
 <!-- MODAL: ADMIN ADD / EDIT PWD DOCUMENT -->
 <div class="modal-bg" id="admDocModal">
-  <div class="modal" style="max-width:520px;">
+  <div class="modal" style="max-width:580px;">
     <div class="modal-hdr"><h3><span class="material-icons">description</span> <span id="admDocTitleHdr">Add PWD Document</span></h3><button class="btn btn-ghost btn-sm" data-close="admDocModal">Close</button></div>
+    <datalist id="admDocCatList">
+      <option value="Schedule of Rates"><option value="PWD Circulars"><option value="HEWP Guidelines"><option value="IS Codes"><option value="Forms &amp; Formats">
+    </datalist>
     <div style="display:grid; gap:10px;">
       <label class="fld">Document Title *<input id="admDocTitle" placeholder="e.g. Haryana PWD HSR 2021 Schedule"></label>
-      <label class="fld">Category<input id="admDocCat" placeholder="e.g. HSR 2021, Circular, PAR, Format"></label>
-      <label class="fld">File / Drive URL *<input id="admDocUrl" placeholder="https://..."></label>
-      <label class="fld">Description (opt.)<textarea id="admDocDesc" rows="2"></textarea></label>
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">Category *<input id="admDocCat" list="admDocCatList" placeholder="e.g. Schedule of Rates, PWD Circulars"></label>
+        <label class="fld">Department<input id="admDocDept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">Reference / Memo No.<input id="admDocRef" placeholder="e.g. Memo No. 85806-85818/WI"></label>
+        <label class="fld">Issue Date<input type="date" id="admDocDate"></label>
+      </div>
+      <label class="fld">Document URL (https://...) *<input id="admDocUrl" placeholder="https://drive.google.com/... or official PDF URL"></label>
+      <label class="fld">Summary / Notes (opt.)<textarea id="admDocDesc" rows="2" placeholder="Brief summary of amendment, applicability or notes..."></textarea></label>
       <div class="bar" style="justify-content:flex-end;">
         <button type="button" class="btn btn-ghost btn-sm" data-close="admDocModal">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnAdmDocSave">Save Document</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- MODAL: PWD DOCUMENT INLINE PREVIEW -->
+<div class="modal-bg" id="docPreviewModal">
+  <div class="modal" style="max-width:960px; width:96vw; padding:16px;">
+    <div class="modal-hdr" style="margin-bottom:10px;">
+      <div style="min-width:0; flex:1;">
+        <h3 style="margin:0;"><span class="material-icons">picture_as_pdf</span> <span id="docPrevTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Document Preview</span></h3>
+        <div class="mu" id="docPrevMeta" style="font-size:11.5px; margin-top:2px;"></div>
+      </div>
+      <div class="bar" style="gap:6px; flex-shrink:0;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnDocPrevCopy"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy Link</button>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btnDocPrevExt" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open in New Tab</a>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="docPreviewModal">Close</button>
+      </div>
+    </div>
+    <div class="mu" style="font-size:11.5px; margin-bottom:8px;">If an official portal blocks inline preview, click <b>Open in New Tab</b> above to view or download the PDF directly.</div>
+    <iframe id="docPrevFrame" title="Document Preview" style="width:100%; height:70vh; border:1px solid var(--border); border-radius:9px; background:#f8fafc;"></iframe>
   </div>
 </div>
 
@@ -1358,7 +2042,14 @@
       </div>
       <div id="nsBuilderBox" style="display:none; border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--surface-2);">
         <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-          <strong style="font-size:12px; color:var(--primary);">NS RATE ANALYSIS BUILDER (RESOURCES + NESTED HSR)</strong>
+          <div class="bar" style="gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:12px; color:var(--primary);">NS RATE ANALYSIS BUILDER (DAR)</strong>
+            <div class="seg-toggle" id="nsFormulaToggle">
+              <button type="button" class="on" data-nsfmode="cpwd">CPWD / Custom</button>
+              <button type="button" data-nsfmode="hsr2021" title="W → +0.5% Water → X → +13.7% GST → Y → +12.5% CP&amp;OH → Z → +1% Cess">Haryana PWD 2021</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnNsOpenArStudio" style="font-size:11px; padding:2px 7px;" title="Open in Full-Canvas AR Studio"><span class="material-icons" style="font-size:13px;">open_in_new</span> Full AR Studio</button>
+          </div>
           <div class="bar" style="gap:6px;">
             <button type="button" class="btn btn-soft btn-sm" id="btnNsAddRes">+ Resource (MCD/LCD)</button>
             <input id="nsHsrCodeInp" placeholder="HSR Code (e.g. 6.1.8)" style="width:145px; padding:3px 7px; font-size:11.5px;">
@@ -1429,39 +2120,131 @@
   </div>
 </div>
 
-<!-- MODAL: MARKETPLACE (PUBLISH OR IMPORT PACKS) -->
-<div class="modal-bg" id="marketplaceModal">
-  <div class="modal" style="max-width:860px;">
+<!-- MODAL: MARKETPLACE PUBLISH ASSET -->
+<div class="modal-bg" id="mpPublishModal">
+  <div class="modal" style="max-width:780px;">
     <div class="modal-hdr">
-      <h3><span class="material-icons">storefront</span> CivilMate Rate &amp; NS Marketplace</h3>
-      <div class="bar" style="gap:8px;">
-        <div class="seg-toggle" id="mpTabToggle">
-          <button type="button" class="on" data-mptab="import">Import Packs</button>
-          <button type="button" data-mptab="publish">Publish Pack</button>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-close="marketplaceModal">Close</button>
-      </div>
+      <h3><span class="material-icons">publish</span> Share / Publish to CivilMate Marketplace</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="mpPublishModal">Close</button>
     </div>
-    <div id="mpPaneImport">
-      <div class="bar" style="justify-content:space-between; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
-        <input id="mpSearch" placeholder="Search marketplace rate packs..." style="flex:1; min-width:220px;">
-        <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-          <span class="material-icons" style="font-size:15px;">upload_file</span> Import .JSON Pack
-          <input type="file" id="mpImportFile" accept=".json,.cmlib" style="display:none;">
+    <div style="display:grid; gap:10px;">
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">What Are You Sharing? *
+          <select id="mpPubType" data-native="1">
+            <option value="project">Full Project (RCE + Detailed Estimate)</option>
+            <option value="rce">Rough Cost Estimate (PAR Only)</option>
+            <option value="estimate">Detailed Estimate (HSR / NS Only)</option>
+            <option value="mcd_lcd">Local MCD / LCD Resource Rates</option>
+            <option value="ar">Analysed Rates (AR / DAR Sheets)</option>
+            <option value="ns">NS Rate Pack / Division Rate Library</option>
+          </select>
+        </label>
+        <label class="fld" id="mpPubSourceLbl">Select Source From Your Workspace *
+          <select id="mpPubSource" data-native="1"></select>
         </label>
       </div>
-      <div id="mpPackList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:10px; max-height:56vh; overflow-y:auto;"></div>
-    </div>
-    <div id="mpPanePublish" style="display:none;">
-      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-        <label class="fld">Select Your Rate Library to Publish<select id="mpPubSource"></select></label>
-        <label class="fld">Category / Discipline<select id="mpPubCat"><option>Civil Works</option><option>Building &amp; Finishing</option><option>Public Health (P.H.)</option><option>Electrical (E.I.)</option><option>Roads &amp; Bridges</option></select></label>
-        <label class="fld" style="grid-column:span 2;">Pack Title<input id="mpPubTitle" placeholder="e.g. Haryana PWD Common Market NS Rates 2026"></label>
-        <label class="fld" style="grid-column:span 2;">Short Summary / Notes<textarea id="mpPubDesc" rows="2" placeholder="Describe what items and rates are included..."></textarea></label>
+      <div id="mpPubSummaryPill" class="mu" style="padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:12px;"></div>
+      <div class="grid" style="grid-template-columns:1.4fr 1fr; gap:10px;">
+        <label class="fld">Listing Title *<input id="mpPubTitle" placeholder="e.g. PHC Building (Rural) Complete RCE + Detailed Estimate"></label>
+        <label class="fld">Work Category / Discipline *<select id="mpPubCat" data-native="1"></select></label>
       </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr 1.2fr; gap:10px;">
+        <label class="fld">District<select id="mpPubDist" data-native="1"></select></label>
+        <label class="fld">Block / Tehsil<input id="mpPubBlock" placeholder="e.g. Nilokheri"></label>
+        <label class="fld">Area Type<select id="mpPubArea" data-native="1"><option value="rural">Rural</option><option value="urban">Urban</option><option value="both">Both / General</option></select></label>
+        <label class="fld">Tags (comma separated)<input id="mpPubTags" placeholder="e.g. PHC, HSR 2021, PCC"></label>
+      </div>
+      <label class="fld">Engineering Notes &amp; Scope Summary<textarea id="mpPubDesc" rows="2" placeholder="Describe plinth area, drawing assumptions, market rate date, or included components..."></textarea></label>
+      <div class="bar" style="justify-content:space-between; margin-top:4px; flex-wrap:wrap;">
+        <span class="mu" style="font-size:11px;">Privacy check: Private bills, client/agency names &amp; financial deductions are stripped automatically from Project shares.</span>
+        <div class="bar" style="gap:8px;">
+          <button type="button" class="btn btn-soft btn-sm" id="btnMpDownloadPack"><span class="material-icons" style="font-size:15px;">download</span> Download .cmpack.json</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMpPublishCloud"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Publish to Marketplace</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: MARKETPLACE PREVIEW, IMPORT & REVIEWS -->
+<div class="modal-bg" id="mpPreviewModal">
+  <div class="modal" style="max-width:960px;">
+    <div class="modal-hdr">
+      <div style="min-width:0; flex:1;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;" id="mpPrevBadges"></div>
+        <h3 style="margin:0; font-size:16px;" id="mpPrevTitle">Marketplace Preview</h3>
+        <div class="mu" style="font-size:11.5px; margin-top:2px;" id="mpPrevMetaLine"></div>
+      </div>
+      <div class="bar" style="gap:6px; flex-shrink:0;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnMpPrevApprove" title="Endorse accuracy of this item"><span class="material-icons" style="font-size:15px;">verified</span> <span id="mpPrevApproveLbl">Approve</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnMpPrevReport" title="Report spam or inaccurate rates" style="color:var(--danger);"><span class="material-icons" style="font-size:15px;">flag</span> Report</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnMpPrevDownload" title="Download offline .cmpack.json"><span class="material-icons" style="font-size:15px;">download</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="mpPreviewModal">Close</button>
+      </div>
+    </div>
+
+    <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+      <div class="seg-toggle" id="mpPrevTabs">
+        <button type="button" class="on" data-mpptab="contents">Contents Preview &amp; Import</button>
+        <button type="button" data-mpptab="reviews">Reviews &amp; Endorsements (<span id="mpPrevRevCnt">0</span>)</button>
+      </div>
+      <div class="mp-stats-strip" id="mpPrevStatsStrip"></div>
+    </div>
+
+    <div id="mpPrevPaneContents">
+      <div id="mpPrevDescBox" class="mu" style="font-size:12px; margin-bottom:10px; padding:8px 10px; background:var(--surface-2); border-radius:8px; border:1px solid var(--border);"></div>
+      <div id="mpPrevContentBox" style="max-height:36vh; overflow:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;"></div>
+      <div style="padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;">
+        <div style="font-weight:700; font-size:12.5px; color:var(--text); margin-bottom:8px;">Choose How to Import Into Your Workspace</div>
+        <div id="mpPrevImportModes" style="display:grid; gap:7px; margin-bottom:10px;"></div>
+        <div id="mpPrevImportTargetWrap" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; background:#fff; border:1px solid var(--border); border-radius:8px;"></div>
+        <div class="bar" style="justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-ghost btn-sm" data-close="mpPreviewModal">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMpConfirmImport"><span class="material-icons" style="font-size:15px;">download_done</span> Import Into Workspace</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mpPrevPaneReviews" style="display:none;">
+      <div style="padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <strong style="font-size:13px;">Leave Your Engineering Rating &amp; Review</strong>
+          <div id="mpStarPicker" style="display:inline-flex; gap:2px;">
+            <button type="button" class="mp-star-btn on" data-star="1"><span class="material-icons">star</span></button>
+            <button type="button" class="mp-star-btn on" data-star="2"><span class="material-icons">star</span></button>
+            <button type="button" class="mp-star-btn on" data-star="3"><span class="material-icons">star</span></button>
+            <button type="button" class="mp-star-btn on" data-star="4"><span class="material-icons">star</span></button>
+            <button type="button" class="mp-star-btn on" data-star="5"><span class="material-icons">star</span></button>
+          </div>
+        </div>
+        <textarea id="mpRevComment" rows="2" placeholder="Comment on item accuracy, completeness, or local market rate validity..."></textarea>
+        <div class="bar" style="justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnMpSubmitReview"><span class="material-icons" style="font-size:15px;">rate_review</span> Submit Review</button>
+        </div>
+      </div>
+      <div id="mpPrevReviewsBox" style="max-height:36vh; overflow-y:auto; display:grid; gap:8px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: REPORT SPAM / INACCURATE LISTING -->
+<div class="modal-bg" id="mpReportModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-hdr"><h3><span class="material-icons" style="color:var(--danger);">flag</span> Report Spam or Inaccurate Data</h3><button type="button" class="btn btn-ghost btn-sm" data-close="mpReportModal">Close</button></div>
+    <div style="display:grid; gap:10px;">
+      <label class="fld">Reason *
+        <select id="mpRepReason" data-native="1">
+          <option value="Inaccurate / Outdated Rates">Inaccurate / Outdated Rates</option>
+          <option value="Spam / Promotional Content">Spam / Promotional Content</option>
+          <option value="Incomplete / Corrupted Data">Incomplete / Corrupted Data</option>
+          <option value="Duplicate Listing">Duplicate Listing</option>
+          <option value="Wrong Category or District">Wrong Category or District</option>
+        </select>
+      </label>
+      <label class="fld">Details (Optional)<textarea id="mpRepDetails" rows="3" placeholder="Explain what is wrong so Admins and engineers can verify..."></textarea></label>
       <div class="bar" style="justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnMpDownloadPack"><span class="material-icons" style="font-size:15px;">download</span> Download Shareable .JSON</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btnMpPublishCloud"><span class="material-icons" style="font-size:15px;">publish</span> Publish to Marketplace</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="mpReportModal">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnMpSubmitReport">Submit Report</button>
       </div>
     </div>
   </div>
@@ -1483,8 +2266,7 @@
     <div id="loginFormBox" style="display:grid; gap:10px;">
       <label class="fld">Email<input type="email" id="loginEmail" placeholder="you@example.com"></label>
       <label class="fld">Password<input type="password" id="loginPass" placeholder="Password"></label>
-      <div class="bar" style="justify-content:space-between;">
-        <a href="portal.html" class="btn btn-ghost btn-sm">Open Portal</a>
+      <div class="bar" style="justify-content:flex-end;">
         <button type="button" class="btn btn-primary btn-sm" id="btnLoginSubmit">Sign In</button>
       </div>
     </div>
@@ -2036,5 +2818,7 @@
 <script src="js/webapp-core.js"></script>
 <script src="js/webapp-tools.js"></script>
 <script src="js/webapp-portal.js"></script>
+<script src="js/webapp-marketplace.js"></script>
+<script src="js/webapp-aor.js"></script>
 </body>
 </html>
