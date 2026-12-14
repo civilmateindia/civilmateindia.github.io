@@ -588,8 +588,14 @@ function steelUnitLabel(u){
  const f=steelUnitFactor(u);
  return f===0.001?'MT':(f===0.01?'Qtl':'kg');
 }
-if($('btnToolBbs')) $('btnToolBbs').onclick=()=>switchView('bbs');
-if($('btnOpenFullBbsFromModal')) $('btnOpenFullBbsFromModal').onclick=()=>{$('toolsSuiteModal').classList.remove('open');switchView('bbs');};
+window.openBbsForScope=function(scopeKey){
+ const p=curProj(); if(!p)return;
+ p.estimate.activeBbsScope=scopeKey||'estimate';
+ saveProjectsLocal();
+ switchView('bbs');
+};
+if($('btnToolBbs')) $('btnToolBbs').onclick=()=>window.openBbsForScope('estimate');
+if($('btnOpenFullBbsFromModal')) $('btnOpenFullBbsFromModal').onclick=()=>{$('toolsSuiteModal').classList.remove('open');window.openBbsForScope('estimate');};
 
 // Unified 3-Tier Steel & BBS Workspace (1. Lumpsum kg/Cum | 2. Basic BBS & Stirrups | 3. Blended Advanced CAD)
 let bbUnit='metric';
@@ -789,7 +795,8 @@ function renderBbsWorkspace(){
  }
  if($('btnBbsWsSync')) $('btnBbsWsSync').innerHTML=`<span class="material-icons" style="font-size:15px;">sync</span> Sync to ${esc(activeSc.kind==='bill'?activeSc.label:'Estimate')}`;
  if($('bbsWsBackLbl')) $('bbsWsBackLbl').textContent=activeSc.kind==='bill'?activeSc.label:'Estimate';
- if($('topStageLbl') && ACTIVE_VIEW==='bbs') $('topStageLbl').textContent=`Steel BBS Studio (${activeSc.label})`;
+ if($('topStageLbl') && ACTIVE_VIEW==='bbs') $('topStageLbl').textContent=`${activeSc.label} › Steel & BBS`;
+ if(typeof syncSidebarContext==='function' && ACTIVE_VIEW==='bbs') syncSidebarContext('bbs');
 
  const store=getBbsStore(p);
  store.steelMode=store.steelMode||'basic';
@@ -1094,34 +1101,62 @@ window.addEventListener('message',e=>{
   toast(`Synced ${rows.length} BBS row(s) (${uLbl}) to ${sc.label}!`);
  }
 });
-function collectProjectBbsEntries(p){
+window.getBbsStoreForKey=function(p, scopeKey='estimate'){
+ if(!p)return {store:{},kind:'estimate',billObj:null};
+ const scopes=getBbsScopes(p);
+ const sc=scopes.find(s=>s.key===scopeKey)||scopes[0];
+ if(sc && sc.kind==='bill' && sc.billObj){
+  sc.billObj.bbs=sc.billObj.bbs||{steelMode:'basic',steelTargetId:'',steelSyncMode:'dia',steelIncludeWastage:false,steelLumpsum:[],steelBasic:[],bbsStudio:{}};
+  return {store:sc.billObj.bbs,kind:'bill',billObj:sc.billObj,label:sc.label};
+ }
+ return {store:p.estimate||{},kind:'estimate',billObj:null,label:'Detailed Estimate'};
+};
+function collectProjectBbsEntries(p, scopeKey='estimate'){
  const entries=[];
- (p?.estimate?.steelBasic||[]).forEach(r=>{
+ const {store,kind,billObj}=window.getBbsStoreForKey(p,scopeKey);
+ (store?.steelBasic||[]).forEach(r=>{
   entries.push({mark:'',member:r.member,role:r.role||'',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLenM||0,bars:+r.bars||0,totLenM:+r.totLenM||0,uw:+r.uw||((+r.dia||12)**2/162.2),wtKg:+r.wtKg||0});
  });
- const studioRows=p?.estimate?.bbsStudio?.rows||[];
+ const studioRows=store?.bbsStudio?.rows||[];
  studioRows.forEach(r=>{
   const dia=+r.dia||12, uw=+r.uw||((dia*dia)/162.2), totLenM=+r.totLen||((+r.totBars||0)*(+r.cutLen||0));
   entries.push({mark:r.mark||'',member:String(r.loc||r.mark||'BBS Studio').trim(),role:r.shape||'',dia,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLen||0,bars:+r.totBars||0,totLenM,uw,wtKg:+r.totWt||(totLenM*uw)});
  });
  const qRows=[];
- (p?.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>(it.meas||[]).forEach(m=>{if(m.tsMeta?.tool==='bbs')qRows.push(m);}))));
+ if(kind==='bill' && billObj){
+  (billObj.items||[]).forEach(it=>(it.meas||[]).forEach(m=>{if(m.tsMeta?.tool==='bbs')qRows.push(m);}));
+ } else {
+  (p?.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>(it.meas||[]).forEach(m=>{if(m.tsMeta?.tool==='bbs')qRows.push(m);}))));
+ }
  return entries.concat(normalizeQuickBbsEntries(qRows));
 }
-function hasBbsAnnexureData(p){
- return collectProjectBbsEntries(p).length>0 || (p?.estimate?.steelLumpsum?.length>0);
+function hasBbsAnnexureData(p, scopeKey='estimate'){
+ const {store}=window.getBbsStoreForKey(p,scopeKey);
+ return collectProjectBbsEntries(p,scopeKey).length>0 || (store?.steelLumpsum?.length>0);
 }
-function buildBbsAnnexureHtml(p){
- const lsRows=p?.estimate?.steelLumpsum||[];
+function buildBbsAnnexureHtml(p, scopeKey='estimate'){
+ const {store,kind,billObj}=window.getBbsStoreForKey(p,scopeKey);
+ const lsRows=store?.steelLumpsum||[];
+ const eObj=(kind==='estimate'&&p)?calcEst(p):null;
+ const scopeItems=(kind==='bill'&&billObj)
+  ?(billObj.items||[]).map((bi,idx)=>({id:bi.id||('bi_'+(idx+1)),code:bi.isNs?'NS':(bi.code||''),desc:bi.desc||'',unit:bi.unit||'',qty:itemQty(bi,null)}))
+  :[];
+ const resolveLsConc=r=>{
+  if(r.concItemId && kind==='bill'){
+   const hit=scopeItems.find(x=>x.id===r.concItemId);
+   if(hit) return {qty:hit.qty,label:`#${hit.code} — ${hit.desc.slice(0,36)} (${hit.unit||''})`};
+  }
+  return getConcQtyForLsRow(p,r);
+ };
  let lsHtml='';
  if(lsRows.length){
   let lsKg=0;
-  const trs=lsRows.map((r,i)=>{const s=getConcQtyForLsRow(p,r),wt=s.qty*(+r.rateKgPerCum||0);lsKg+=wt;return `<tr><td class="c">${i+1}</td><td><b>${esc(r.member)}</b></td><td>${esc(s.label)}</td><td class="r mono">${f3(s.qty)}</td><td class="r mono">${r.rateKgPerCum}</td><td class="r mono"><b>${f2(wt)}</b></td><td class="r mono">${(wt/1000).toFixed(3)}</td></tr>`;}).join('');
+  const trs=lsRows.map((r,i)=>{const s=resolveLsConc(r),wt=s.qty*(+r.rateKgPerCum||0);lsKg+=wt;return `<tr><td class="c">${i+1}</td><td><b>${esc(r.member)}</b></td><td>${esc(s.label)}</td><td class="r mono">${f3(s.qty)}</td><td class="r mono">${r.rateKgPerCum}</td><td class="r mono"><b>${f2(wt)}</b></td><td class="r mono">${(wt/1000).toFixed(3)}</td></tr>`;}).join('');
   lsHtml=`<h4 style="margin:6px 0;font-size:12.5px;color:var(--text);">Reinforcement Steel Lumpsum Summary (kg / Cum)</h4><table class="std" style="margin-bottom:14px;"><thead><tr><th style="width:36px;">S.No</th><th>Member / Element</th><th>Concrete Source</th><th class="r">Qty (Cum)</th><th class="r">Rate (kg/m³)</th><th class="r">Steel (kg)</th><th class="r">Steel (MT)</th></tr></thead><tbody>${trs}<tr class="tot"><td colspan="5">Lumpsum Sub-Total</td><td class="r mono">${f2(lsKg)} kg</td><td class="r mono">${(lsKg/1000).toFixed(3)} MT</td></tr></tbody></table>`;
  }
- const entries=collectProjectBbsEntries(p);
+ const entries=collectProjectBbsEntries(p,scopeKey);
  if(!entries.length && !lsHtml) return '';
- const wastePct=p?.estimate?.bbsStudio?.rows?.length?(+p.estimate.bbsStudio.wastagePct||0):(p?.estimate?.steelIncludeWastage?3:0);
+ const wastePct=store?.bbsStudio?.rows?.length?(+store.bbsStudio.wastagePct||0):(store?.steelIncludeWastage?3:0);
  return lsHtml + (entries.length?buildFullBbsReportHtml(entries, wastePct):'');
 }
 

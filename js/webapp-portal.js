@@ -1092,7 +1092,7 @@ function flattenHewpPayloadItems(pl){
 }
 window.refreshHewpBadge=async()=>{
  if(!sbClient||!sbSession?.user)return;
- try{const {count}=await sbClient.from('staged_exports').select('*',{count:'exact',head:true}).eq('user_email',sbSession.user.email);if($('navHewpBadge'))$('navHewpBadge').textContent=count||0;}catch(_){}
+ try{const {count}=await sbClient.from('staged_exports').select('*',{count:'exact',head:true}).eq('user_email',sbSession.user.email);document.querySelectorAll('.nav-hewp-badge').forEach(el=>el.textContent=count||0);}catch(_){}
 };
 window.previewHewpExport=idx=>{
  const r=(window._hewpQueueCache||[])[idx]; if(!r)return;
@@ -1125,7 +1125,7 @@ window.loadHewpQueue=async()=>{
   const {data,error}=await sbClient.from('staged_exports').select('*').eq('user_email',sbSession.user.email).order('created_at',{ascending:false}).limit(40);
   if(error) throw error;
   window._hewpQueueCache=data||[];
-  if($('navHewpBadge')) $('navHewpBadge').textContent=(data||[]).length;
+  document.querySelectorAll('.nav-hewp-badge').forEach(el=>el.textContent=(data||[]).length);
   el.innerHTML=(data&&data.length)?`<div style="display:grid;gap:10px;">${data.map((r,idx)=>{
    const pl=r.payload||{};
    const {kind,pillCls,pillStyle}=getHewpExportKind(r);
@@ -1295,47 +1295,175 @@ window.renderLibView=async()=>{
  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Source</th><th>Description</th><th>Unit</th><th class="r">Through/Rate</th>${hasProj?'<th style="width:74px;"></th>':''}</tr></thead><tbody>${shown.map(r=>`<tr><td><b>${esc(r.item_no)}</b></td><td class="mu">${esc(r.source||'HSR 2021')}</td><td style="font-size:12px;">${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(getHsrRate(r))}</b></td>${hasProj?`<td class="r"><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="addLibItemToActiveEstimate('${esc(r.item_no)}','${esc(r.source||'HSR 2021')}')">+ Add</button></td>`:''}</tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'menu_book',title:'No Matching HSR Items',subtitle:'Try searching by HSR code (e.g. 6.1.8) or keyword (e.g. Brick, Concrete, Plaster).'});
 };
 
-// PWD Documents Hub (Search + Category Filter Chips + Clean Document Cards)
-let docsHubCache=[], docsHubCat='all';
+// PWD Documents Hub (Real doc_url / get_document_link + Preview + Filters)
+let docsHubCache=[], docsHubCat='all', docPrevCurrentUrl='';
+const getDocRawUrl=d=>String(d?.doc_url||d?.file_url||d?.url||'').trim();
+const getDocSummary=d=>String(d?.summary||d?.description||'').trim();
+function toEmbedPreviewUrl(url){
+ const u=String(url||'').trim();
+ const gd1=u.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i);
+ if(gd1) return `https://drive.google.com/file/d/${gd1[1]}/preview`;
+ const gd2=u.match(/drive\.google\.com\/open\?[^#]*\bid=([^&#]+)/i);
+ if(gd2) return `https://drive.google.com/file/d/${gd2[1]}/preview`;
+ if(/\.pdf(?:[?#]|$)/i.test(u) || /egazette|gov\.in|haryanapwd/i.test(u)){
+  return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(u)}`;
+ }
+ return u;
+}
+async function resolvePwdDocUrl(docId){
+ const hit=docsHubCache.find(x=>String(x.id)===String(docId))||(typeof admDocsCache!=='undefined'?admDocsCache.find(x=>String(x.id)===String(docId)):null);
+ const direct=getDocRawUrl(hit);
+ if(/^https?:\/\//i.test(direct)) return {url:direct,doc:hit};
+ if(!sbClient) throw new Error('Supabase client unavailable.');
+ const {data,error}=await sbClient.rpc('get_document_link',{p_doc_id:docId});
+ if(error) throw error;
+ const resolved=String(data||'').trim();
+ if(!/^https?:\/\//i.test(resolved)) throw new Error('Document URL is unavailable for this entry.');
+ if(hit) hit.doc_url=resolved;
+ return {url:resolved,doc:hit};
+}
+window.openPwdDoc=async(docId,btnEl)=>{
+ const hit=docsHubCache.find(x=>String(x.id)===String(docId))||(typeof admDocsCache!=='undefined'?admDocsCache.find(x=>String(x.id)===String(docId)):null);
+ const direct=getDocRawUrl(hit);
+ if(/^https?:\/\//i.test(direct)){
+  window.open(direct,'_blank','noopener,noreferrer');
+  return;
+ }
+ const old=btnEl?btnEl.innerHTML:'';
+ if(btnEl){btnEl.disabled=true;btnEl.textContent='Opening...';}
+ try{
+  const {url}=await resolvePwdDocUrl(docId);
+  window.open(url,'_blank','noopener,noreferrer');
+ }catch(err){
+  toast('Could not open document: '+(err.message||'Sign in or check link'));
+ }finally{
+  if(btnEl){btnEl.disabled=false;btnEl.innerHTML=old;}
+ }
+};
+window.previewPwdDoc=async(docId,btnEl)=>{
+ const old=btnEl?btnEl.innerHTML:'';
+ if(btnEl){btnEl.disabled=true;btnEl.textContent='Loading...';}
+ try{
+  const {url,doc}=await resolvePwdDocUrl(docId);
+  docPrevCurrentUrl=url;
+  if($('docPrevTitle')) $('docPrevTitle').textContent=doc?.title||doc?.name||'Document Preview';
+  const dt=doc?.issue_date?fmtDMY(String(doc.issue_date).slice(0,10)):(doc?.created_at?fmtDMY(String(doc.created_at).slice(0,10)):'');
+  if($('docPrevMeta')) $('docPrevMeta').textContent=[doc?.category,doc?.department,doc?.reference_no?`Ref: ${doc.reference_no}`:'',dt].filter(Boolean).join(' • ');
+  if($('btnDocPrevExt')) $('btnDocPrevExt').href=url;
+  if($('docPrevFrame')) $('docPrevFrame').src=toEmbedPreviewUrl(url);
+  $('docPreviewModal')?.classList.add('open');
+ }catch(err){
+  toast('Could not preview document: '+(err.message||'Sign in or check link'));
+ }finally{
+  if(btnEl){btnEl.disabled=false;btnEl.innerHTML=old;}
+ }
+};
+window.copyPwdDocLink=async docId=>{
+ try{
+  const {url}=await resolvePwdDocUrl(docId);
+  navigator.clipboard?.writeText(url);
+  toast('Document link copied to clipboard!');
+ }catch(err){
+  toast('Could not copy link: '+(err.message||'Unavailable'));
+ }
+};
+$('btnDocPrevCopy')?.addEventListener('click',()=>{
+ if(!docPrevCurrentUrl)return;
+ navigator.clipboard?.writeText(docPrevCurrentUrl);
+ toast('Document link copied!');
+});
+document.querySelector('[data-close="docPreviewModal"]')?.addEventListener('click',()=>{
+ if($('docPrevFrame')) $('docPrevFrame').src='about:blank';
+});
+
 function renderDocsHub(){
  const el=$('docsHubList'); if(!el)return;
  const q=($('docsSearch')?.value||'').trim().toLowerCase();
- const cats=[...new Set(docsHubCache.map(d=>d.category||'Circular').filter(Boolean))];
+ const dept=$('docsDeptFilter')?.value||'all';
+ const sort=$('docsSortSel')?.value||'newest';
+
+ const catCounts=new Map();
+ docsHubCache.forEach(d=>{const c=d.category||'Circular';catCounts.set(c,(catCounts.get(c)||0)+1);});
+ const cats=[...catCounts.keys()].sort((a,b)=>a.localeCompare(b));
  if($('docsCatChips')){
-  $('docsCatChips').innerHTML=[{k:'all',l:'All'},...cats.map(c=>({k:c,l:c}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${esc(x.k).replace(/'/g,"\\'")}';renderDocsHub();">${esc(x.l)}</button>`).join('');
+  $('docsCatChips').innerHTML=[{k:'all',l:`All (${docsHubCache.length})`},...cats.map(c=>({k:c,l:`${c} (${catCounts.get(c)})`}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${esc(x.k).replace(/'/g,"\\'")}';renderDocsHub();">${esc(x.l)}</button>`).join('');
  }
+ if($('docsDeptFilter')){
+  const depts=[...new Set(docsHubCache.map(d=>String(d.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const curD=$('docsDeptFilter').value||'all';
+  $('docsDeptFilter').innerHTML=`<option value="all">All Departments</option>`+depts.map(dp=>`<option value="${esc(dp)}" ${dp===curD?'selected':''}>${esc(dp)}</option>`).join('');
+ }
+
  const rows=docsHubCache.filter(d=>{
   if(docsHubCat!=='all' && (d.category||'Circular')!==docsHubCat) return false;
-  if(q && !(String(d.title||d.name||'')+' '+String(d.category||'')+' '+String(d.description||'')).toLowerCase().includes(q)) return false;
+  if(dept!=='all' && String(d.department||'').trim()!==dept) return false;
+  if(q){
+   const hay=[d.title,d.name,d.category,d.department,d.reference_no,getDocSummary(d)].filter(Boolean).join(' ').toLowerCase();
+   if(!hay.includes(q)) return false;
+  }
   return true;
+ }).sort((a,b)=>{
+  if(sort==='title') return String(a.title||a.name||'').localeCompare(String(b.title||b.name||''));
+  if(sort==='category') return String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''));
+  const da=new Date(a.issue_date||a.created_at||0).getTime(), db=new Date(b.issue_date||b.created_at||0).getTime();
+  return db-da;
  });
+
  if($('docsCountPill')) $('docsCountPill').textContent=rows.length;
- el.innerHTML=rows.length?rows.map(d=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;flex-wrap:wrap;">
-  <div style="display:flex;align-items:center;gap:11px;min-width:220px;flex:1;">
-   <div style="width:36px;height:36px;border-radius:9px;background:#eff6ff;color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons" style="font-size:19px;">description</span></div>
-   <div style="min-width:0;">
-    <div style="font-weight:700;font-size:13.5px;color:#0f172a;line-height:1.35;">${esc(d.title||d.name)}</div>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap;">
-     <span class="pill pill-blue" style="font-size:10.5px;white-space:nowrap;">${esc(d.category||'Circular')}</span>
-     <span class="mu" style="font-size:11.5px;">Added ${d.created_at?fmtDMY(d.created_at.slice(0,10)):'—'}</span>
+ el.innerHTML=rows.length?rows.map(d=>{
+  const title=d.title||d.name||'Untitled Document';
+  const cat=d.category||'Circular';
+  const sum=getDocSummary(d);
+  const dtRaw=d.issue_date||d.created_at||'';
+  const dtTxt=dtRaw?fmtDMY(String(dtRaw).slice(0,10)):'—';
+  const isRate=/schedule|hsr|rate/i.test(cat);
+  const hasDirect=/^https?:\/\//i.test(getDocRawUrl(d));
+  return `<div class="doc-card-v2">
+   <div>
+    <div class="doc-card-top">
+     <div class="doc-card-ic ${isRate?'':'is-cir'}"><span class="material-icons" style="font-size:20px;">${isRate?'menu_book':'description'}</span></div>
+     <div style="min-width:0; flex:1;">
+      <div style="font-weight:700;font-size:13.5px;color:#0f172a;line-height:1.35;">${esc(title)}</div>
+      <div class="doc-meta-chips">
+       <span class="pill ${isRate?'pill-blue':'pill-amber'}" style="font-size:10px;padding:2px 7px;">${esc(cat)}</span>
+       ${d.department?`<span class="pill pill-gray" style="font-size:10px;padding:2px 7px;">${esc(d.department)}</span>`:''}
+       ${d.reference_no?`<span class="mu mono" style="font-size:11px;">Ref: ${esc(d.reference_no)}</span>`:''}
+       <span class="mu" style="font-size:11px;">${d.issue_date?'Issued':'Added'} ${esc(dtTxt)}</span>
+      </div>
+     </div>
     </div>
+    ${sum?`<div class="mu" style="font-size:11.5px;margin-top:8px;line-height:1.45;">${esc(sum)}</div>`:''}
    </div>
-  </div>
-  <a href="${esc(d.file_url||d.url||'#')}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="text-decoration:none;white-space:nowrap;"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open</a>
- </div>`).join(''):'<div style="text-align:center;padding:28px;color:var(--subtext);">No matching PWD documents found.</div>';
+   <div class="doc-card-actions">
+    <button type="button" class="btn btn-ghost btn-sm" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy document link"><span class="material-icons" style="font-size:14px;">link</span> Copy Link</button>
+    <button type="button" class="btn btn-soft btn-sm" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview inside CivilMate"><span class="material-icons" style="font-size:14px;">visibility</span> Preview</button>
+    ${hasDirect
+     ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</a>`
+     :`<button type="button" class="btn btn-primary btn-sm" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</button>`}
+   </div>
+  </div>`;
+ }).join(''):'<div style="grid-column:1/-1;">'+renderEmptyState({icon:'folder_shared',title:'No Matching PWD Documents',subtitle:'Try clearing your search filter or switching categories.'})+'</div>';
 }
 window.loadDocsHub=async()=>{
  const el=$('docsHubList'); if(!el)return;
- if(!sbClient){el.innerHTML='<p class="mu">Supabase client unavailable.</p>';return;}
+ const client=sbClient||(typeof getCivilMateClient==='function'?getCivilMateClient():null);
+ if(!client){el.innerHTML='<p class="mu">Supabase client unavailable.</p>';return;}
  el.innerHTML=renderSkeletonRows(4,'list');
  try{
-  const {data,error}=await sbClient.from('civilmate_documents').select('*').order('created_at',{ascending:false}).limit(100);
-  if(error) throw error;
-  docsHubCache=data||[]; renderDocsHub();
- }catch(_){el.innerHTML='<p class="mu">Could not load PWD Documents.</p>';}
+  let {data,error}=await client.from('civilmate_documents').select('*').order('created_at',{ascending:false}).limit(200);
+  if(error || !Array.isArray(data) || !data.length){
+   const rpcRes=await client.rpc('search_documents_public',{p_query:'',p_category:'',p_dept:'',p_page:1});
+   if(!rpcRes.error && Array.isArray(rpcRes.data) && rpcRes.data.length) data=rpcRes.data;
+   else if(error) throw error;
+  }
+  docsHubCache=data||[];
+  renderDocsHub();
+ }catch(e){el.innerHTML=`<p class="mu">Could not load PWD Documents (${esc(e.message||'Error')}).</p>`;}
 };
 $('btnDocsRefresh').onclick=()=>loadDocsHub();
 $('docsSearch').oninput=()=>renderDocsHub();
+$('docsDeptFilter')?.addEventListener('change',()=>renderDocsHub());
+$('docsSortSel')?.addEventListener('change',()=>renderDocsHub());
 
 // Feedback & Support (Category Chips + Timeline Cards)
 $('fbTypeChips')?.addEventListener('click',e=>{
@@ -1380,7 +1508,9 @@ let admUsersCache=[], admDocsCache=[], admFbsCache=[], admProjStatsMap={}, admEd
 $('admTabBar').onclick=e=>{
  const b=e.target.closest('[data-atab]'); if(!b)return;
  $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- ['users','docs','feedback'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
+ ['users','docs','feedback','marketplace','aor'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
+ if(b.dataset.atab==='marketplace'&&typeof loadAdmMarketplace==='function') loadAdmMarketplace();
+ if(b.dataset.atab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio();
 };
 $('btnAdmRefresh').onclick=()=>loadAdminConsole();
 $('admUserSearch').oninput=()=>renderAdmUsersTable();
@@ -1442,21 +1572,32 @@ window.updateAdmFeedbackStatus=async(id,st)=>{
 };
 $('btnAdmAddDoc').onclick=()=>{
  admEditDocId=null; $('admDocTitleHdr').textContent='Add PWD Document';
- $('admDocTitle').value=''; $('admDocCat').value='Circular'; $('admDocUrl').value=''; $('admDocDesc').value='';
+ $('admDocTitle').value=''; $('admDocCat').value='PWD Circulars';
+ if($('admDocDept')) $('admDocDept').value='Haryana PWD (B&R)';
+ if($('admDocRef')) $('admDocRef').value='';
+ if($('admDocDate')) $('admDocDate').value='';
+ $('admDocUrl').value=''; $('admDocDesc').value='';
  $('admDocModal').classList.add('open');
 };
 window.openAdmEditDoc=id=>{
  const d=admDocsCache.find(x=>String(x.id)===String(id)); if(!d)return;
  admEditDocId=d.id; $('admDocTitleHdr').textContent='Edit PWD Document';
- $('admDocTitle').value=d.title||d.name||''; $('admDocCat').value=d.category||''; $('admDocUrl').value=d.file_url||d.url||''; $('admDocDesc').value=d.description||'';
+ $('admDocTitle').value=d.title||d.name||'';
+ $('admDocCat').value=d.category||'';
+ if($('admDocDept')) $('admDocDept').value=d.department||'';
+ if($('admDocRef')) $('admDocRef').value=d.reference_no||'';
+ if($('admDocDate')) $('admDocDate').value=d.issue_date?String(d.issue_date).slice(0,10):'';
+ $('admDocUrl').value=getDocRawUrl(d);
+ $('admDocDesc').value=getDocSummary(d);
  $('admDocModal').classList.add('open');
 };
 $('btnAdmDocSave').onclick=async()=>{
  if(!sbClient)return;
- const title=$('admDocTitle').value.trim(), category=$('admDocCat').value.trim()||'Circular', file_url=$('admDocUrl').value.trim(), description=$('admDocDesc').value.trim();
- if(!title||!file_url){toast('Title and URL are required');return;}
+ const title=$('admDocTitle').value.trim(), category=$('admDocCat').value.trim()||'PWD Circulars', doc_url=$('admDocUrl').value.trim(), summary=$('admDocDesc').value.trim();
+ const department=$('admDocDept')?.value.trim()||'', reference_no=$('admDocRef')?.value.trim()||'', issue_date=$('admDocDate')?.value||null;
+ if(!title||!/^https?:\/\//i.test(doc_url)){toast('Title and a valid https:// URL are required');return;}
  try{
-  const payload={title,category,file_url,description};
+  const payload={title,category,department,reference_no,issue_date,doc_url,summary};
   const {error}=admEditDocId?await sbClient.from('civilmate_documents').update(payload).eq('id',admEditDocId):await sbClient.from('civilmate_documents').insert([payload]);
   if(error) throw error;
   $('admDocModal').classList.remove('open'); toast('Document saved!'); loadAdminConsole();
@@ -1521,15 +1662,18 @@ function renderAdmDocs(){
  }
  const rows=admDocsCache.filter(d=>{
   if(admDocCat!=='all'&&(d.category||'Circular')!==admDocCat) return false;
-  if(q&&!(String(d.title||d.name||'')+' '+String(d.category||'')).toLowerCase().includes(q)) return false;
+  if(q&&!(String(d.title||d.name||'')+' '+String(d.category||'')+' '+String(d.department||'')+' '+String(d.reference_no||'')).toLowerCase().includes(q)) return false;
   return true;
  });
- $('admDocsTableWrap').innerHTML=rows.length?`<table class="std"><thead><tr><th>Document Title</th><th style="width:150px;">Category</th><th style="width:105px;">Added</th><th class="r" style="width:165px;">Actions</th></tr></thead><tbody>${rows.map(d=>`<tr>
-  <td><b>${esc(d.title||d.name)}</b></td>
+ $('admDocsTableWrap').innerHTML=rows.length?`<table class="std"><thead><tr><th>Document Title &amp; Ref</th><th style="width:155px;">Category</th><th style="width:105px;">Date</th><th class="r" style="width:185px;">Actions</th></tr></thead><tbody>${rows.map(d=>{
+  const u=getDocRawUrl(d), dt=d.issue_date||d.created_at||'';
+  return `<tr>
+  <td><b>${esc(d.title||d.name)}</b>${(d.department||d.reference_no)?`<div class="mu" style="font-size:11px;">${[d.department,d.reference_no].filter(Boolean).map(esc).join(' • ')}</div>`:''}</td>
   <td><span class="pill pill-blue" style="white-space:nowrap;">${esc(d.category||'Circular')}</span></td>
-  <td class="mu" style="font-size:11.5px;">${d.created_at?fmtDMY(d.created_at.slice(0,10)):'—'}</td>
-  <td class="r" style="white-space:nowrap;"><a href="${esc(d.file_url||d.url||'#')}" target="_blank" class="btn btn-ghost btn-sm" style="text-decoration:none;">Open</a> <button class="btn btn-soft btn-sm" onclick="openAdmEditDoc('${esc(d.id)}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteAdmDoc('${esc(d.id)}')">×</button></td>
- </tr>`).join('')}</tbody></table>`:'<p class="mu">No matching documents.</p>';
+  <td class="mu" style="font-size:11.5px;">${dt?fmtDMY(String(dt).slice(0,10)):'—'}</td>
+  <td class="r" style="white-space:nowrap;">${/^https?:\/\//i.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;">Open</a>`:`<button type="button" class="btn btn-ghost btn-sm" onclick="openPwdDoc('${esc(d.id)}',this)">Open</button>`} <button class="btn btn-soft btn-sm" onclick="openAdmEditDoc('${esc(d.id)}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteAdmDoc('${esc(d.id)}')">×</button></td>
+ </tr>`;
+ }).join('')}</tbody></table>`:'<p class="mu">No matching documents.</p>';
 }
 function renderAdmFeedback(){
  const rows=admFbsCache.filter(f=>admFbFilter==='all'||String(f.status||'new')===admFbFilter);
@@ -1589,6 +1733,8 @@ window.loadAdminConsole=async()=>{
   renderAdmUsersTable();
   renderAdmDocs();
   renderAdmFeedback();
+  if(typeof loadAdmMarketplace==='function') loadAdmMarketplace();
+  if(typeof loadAdmAorStudio==='function') loadAdmAorStudio(true);
  }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
 
