@@ -521,8 +521,10 @@
           <div class="bar">
             <div class="attn-wrap" id="billAttnWrap"></div>
             <button class="btn btn-soft btn-sm" id="btnDnitSyncToBill" style="display:none;" title="Push / Merge DNIT Abstract items &amp; rates into active R.A. / Final Bill"><span class="material-icons" style="font-size:15px;">sync_alt</span> Sync DNIT → Bill</button>
+            <button class="btn btn-soft btn-sm" id="btnVarApplyDnit" style="display:none;" title="Apply proposed variation quantities &amp; new items to DNIT Abstract &amp; Active Bill"><span class="material-icons" style="font-size:15px;">published_with_changes</span> Apply to DNIT</button>
+            <button class="btn btn-soft btn-sm" id="btnBillExportHewp" style="display:none;" title="Export JSON to Cloud Queue for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> <span id="btnBillExportHewpLbl">Export HEWP</span></button>
             <button class="btn btn-ghost btn-sm" id="btnBillImportEst"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Estimate</button>
-            <button class="btn btn-soft btn-sm" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons" style="font-size:15px;">upload_file</span> Import HEWP PDF</button>
+            <button class="btn btn-soft btn-sm" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons" style="font-size:15px;">upload_file</span> Import HEWP PDF</button>
             <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
             <button class="btn btn-ghost btn-sm" id="btnBillCsv"><span class="material-icons" style="font-size:15px;">download</span> Export CSV</button>
             <button class="btn btn-ghost btn-sm" id="btnBillPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
@@ -531,9 +533,10 @@
         </div>
         <div class="card">
           <h2>
-            <span>DNIT Abstract &amp; Bills</span>
+            <span>DNIT Abstract, Variations &amp; Bills</span>
             <div class="bar" style="gap:6px; flex-wrap:wrap;">
               <div class="seg-toggle" id="billTabsBar"></div>
+              <button type="button" class="btn btn-soft btn-sm" id="btnAddVariation" title="Create a new Site Variation comparing Previous Approval vs Proposed Site Qty"><span class="material-icons" style="font-size:14px;">compare_arrows</span> + Variation</button>
               <button type="button" class="btn btn-soft btn-sm" id="btnAddRaBill"><span class="material-icons" style="font-size:14px;">add</span> New R.A. Bill</button>
               <button type="button" class="btn btn-primary btn-sm" id="btnAddFinalBill"><span class="material-icons" style="font-size:14px;">verified</span> Final Bill</button>
               <div class="seg-toggle" id="billTypeToggle" style="display:none;">
@@ -547,6 +550,12 @@
             <label class="fld">Agency / Contractor<input id="dnitAgency" placeholder="e.g. OM CONSTRUCTIONS"></label>
             <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="dnitTenderPct"></label>
             <label class="fld">Agreement Date<input type="date" id="dnitDateInput"></label>
+          </div>
+          <div class="grid" id="varMetaFields" style="display:none; grid-template-columns:1.1fr 1fr 180px 150px;">
+            <label class="fld">Variation Title / No.<input id="varTitleInput" placeholder="e.g. Variation 1"></label>
+            <label class="fld">Allotment / Sanction Ref.<input id="varAllotmentInput" placeholder="e.g. DEV/FY2024-25/..."></label>
+            <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="varTenderPct"></label>
+            <label class="fld">Variation Date<input type="date" id="varDateInput"></label>
           </div>
           <div class="grid" id="billMetaFields">
             <label class="fld">Bill Title / Number<input id="billTitleInput" placeholder="e.g. 1st R.A. Bill / Final Bill"></label>
@@ -582,6 +591,10 @@
               <input type="number" id="billBulkPct" value="100" min="0" max="100" step="1" style="width:58px;padding:3px 6px;font-size:11.5px;text-align:right;" title="% Payable">
               <button type="button" class="btn btn-primary btn-sm" id="billBulkApplyPct">Set % Pay</button>
               <button type="button" class="btn btn-soft btn-sm" id="billBulkZeroQty">Zero Qty</button>
+            </span>
+            <span id="varBulkActionsWrap" class="bar" style="display:none; gap:5px;">
+              <button type="button" class="btn btn-soft btn-sm" id="varBulkOmit" title="Set Proposed Qty to 0.000">Omit (Set 0)</button>
+              <button type="button" class="btn btn-soft btn-sm" id="varBulkReset" title="Reset Proposed Qty back to Prev Qty">Reset to Prev</button>
             </span>
             <button type="button" class="btn btn-danger btn-sm" id="billBulkDel">Delete</button>
             <button type="button" class="btn btn-ghost btn-sm" id="billBulkClr">Clear</button>
