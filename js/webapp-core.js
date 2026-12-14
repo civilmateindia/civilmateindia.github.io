@@ -69,7 +69,7 @@ function switchView(v){
  if($('topStageLbl')) $('topStageLbl').textContent=v==='rce'?'Rough Cost (PAR)':(v==='bill'?'Running / Final Bill':(v==='bbs'?'Steel BBS Studio':(v==='reports'?'Reports & Analytics':'Detailed Estimate')));
  $('workspaceScroll').scrollTop=0;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.remove('scrolled'));
- if(v==='bbs'&&typeof pushProjectToBbsFrame==='function') pushProjectToBbsFrame();
+ if(v==='bbs'){if(typeof renderBbsWorkspace==='function')renderBbsWorkspace(); else if(typeof pushProjectToBbsFrame==='function')pushProjectToBbsFrame();}
  else if(v==='reports'&&typeof renderReportsView==='function') renderReportsView();
  else if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
  else if(v==='hewp'&&typeof loadHewpQueue==='function') loadHewpQueue();
@@ -156,14 +156,25 @@ function getProjectIssues(p){
   ei.matrix.forEach(loc=>(loc.rows||[]).forEach(rw=>ei.cols.forEach(c=>{colTot[c.id]+=+(rw.vals?.[c.id]||0);})));
   ei.cols.forEach(c=>{if((colTot[c.id]||0)>0 && !c.linkItemId) eiUnlinked.push(c.name||'Fixture');});
  }
- let rceZeroItems=0, rceZeroAcd=0;
+ let rceZeroItems=0, rceMissingEiQty=0, rceNoEiPkg=0, rceLbOver3=0;
  const rceItems=p?.rce?.items||[];
+ const storeys=+(p?.rce?.ext?.storeys||1);
  rceItems.forEach(it=>{
   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
   const rate=it.rate!==''&&it.rate!=null?+it.rate:c.r;
   const q=c.k==='ls'?((it.n!==''&&it.n!=null)?(+it.n||0):1):(+it.q||0);
   if(q<=0 || rate<=0) rceZeroItems++;
-  if(c.k==='b' && it.el?.acd?.on && (!it.el.acd.q || +it.el.acd.q<=0)) rceZeroAcd++;
+  if(c.k==='b'){
+   if(it.cat==='lb' && storeys>3) rceLbOver3++;
+   const pkg=PAR_EI_PKGS[it.pk];
+   if(!pkg && !(it.customEl||[]).some(ce=>ce&&ce.on) && !c.noAll && it.cat!=='lb') rceNoEiPkg++;
+   if(pkg && it.el){
+    [...pkg.lines,...PAR_EI_CM].forEach(l=>{
+     const e=it.el[l.c];
+     if(e && e.on && ['A','B','K','T','H'].includes(l.b) && (!e.q || +e.q<=0)) rceMissingEiQty++;
+    });
+   }
+  }
  });
  const bill=p?(Array.isArray(p.bills)&&p.bills.length?(p.bills[p.activeBillIdx||0]||p.bills[0]):p.bill):null;
  const billItems=bill?.items||[];
@@ -174,11 +185,11 @@ function getProjectIssues(p){
   if((+it.dnitQty||0)>0 && vari<0) billOverDnit++;
  });
  const estTotalCount=estZeroQty.length+estZeroRate.length+eiUnlinked.length;
- const rceTotalCount=rceZeroItems+rceZeroAcd;
+ const rceTotalCount=rceZeroItems+rceMissingEiQty+rceNoEiPkg+rceLbOver3;
  const billTotalCount=billZeroQty+billOverDnit;
  return {
   estItemCount, estZeroQty, estZeroRate, eiUnlinked, estTotalCount,
-  rceItemCount:rceItems.length, rceZeroItems, rceZeroAcd, rceTotalCount,
+  rceItemCount:rceItems.length, rceZeroItems, rceMissingEiQty, rceZeroAcd:rceMissingEiQty, rceNoEiPkg, rceLbOver3, rceTotalCount,
   billItemCount:billItems.length, billZeroQty, billOverDnit, billTotalCount,
   totalCount:estTotalCount+rceTotalCount+billTotalCount
  };
@@ -201,7 +212,7 @@ function renderProjects(){
   $('activeProjBadge').textContent=cp.meta.work;
   $('activeProjBadge').title=`${cp.meta.work} (${fmtDMY(cp.meta.date)}) — Click to edit project details`;
  }
- const isProjSt=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill')&&!!cp;
+ const isProjSt=(ACTIVE_VIEW==='rce'||ACTIVE_VIEW==='estimate'||ACTIVE_VIEW==='bill'||ACTIVE_VIEW==='bbs'||ACTIVE_VIEW==='reports')&&!!cp;
  if($('topTitle')) $('topTitle').style.display=isProjSt?'none':'inline';
  if($('topProjCtx')) $('topProjCtx').style.display=isProjSt?'inline-flex':'none';
 
@@ -532,8 +543,202 @@ $('btnMpPublishCloud')?.addEventListener('click',async()=>{
  $('btnMpDownloadPack').click();
  toast('Pack exported as .cmlib.json (ready to share/import)!');
 });
-window.backupProject=id=>{const p=PROJECTS.find(x=>x.id===id);if(!p)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.download=(p.meta.work||'project').replace(/[^a-z0-9_-]/gi,'_')+'.civilmate';a.click();};
-$('importBackupInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);p.id='proj_'+Date.now();PROJECTS.unshift(p);ACTIVE_ID=p.id;renderAll();toast('Project backup restored!');}catch(_){toast('Invalid backup file');}};r.readAsText(f);};
+// Encrypted Project Vault (.civilmate CMVT v2 — AES-256-GCM + PBKDF2-SHA256)
+const CMVT_MAGIC=[0x43,0x4D,0x56,0x54], CMVT_VER=2, CMVT_HDR_LEN=34;
+const CMVT_PEPPER=[67,77,86,84,45,118,50,58,58,67,105,118,105,108,77,97,116,101,73,110,100,105,97,58,58,72,97,114,121,97,110,97,80,87,68,58,58,50,48,50,54].map(c=>String.fromCharCode(c)).join('');
+function sanitizeVaultData(val){
+ return JSON.parse(JSON.stringify(val,(k,v)=>(k==='__proto__'||k==='constructor'||k==='prototype')?undefined:v));
+}
+async function sha256Hex(bytes){
+ const h=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function deriveVaultKey(salt,flags,passphrase,accountEmail){
+ const parts=[CMVT_PEPPER,'f='+flags];
+ if(flags&2) parts.push('acct='+String(accountEmail||'').trim().toLowerCase());
+ if(flags&1) parts.push('pw='+String(passphrase||''));
+ const raw=new TextEncoder().encode(parts.join('|'));
+ const baseKey=await crypto.subtle.importKey('raw',raw,'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:210000,hash:'SHA-256'},baseKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encryptProjectVault(project,{passphrase='',accountLock=false,accountEmail=''}={}){
+ if(!crypto?.subtle) throw new Error('Web Crypto API is unavailable in this browser context.');
+ const acct=String(accountEmail||'').trim().toLowerCase();
+ if(accountLock && !acct) throw new Error('Sign in required to lock a vault to your account.');
+ const flags=(passphrase?1:0)|(accountLock?2:0);
+ const cleanProj=sanitizeVaultData(project);
+ const canonicalJson=JSON.stringify(cleanProj);
+ const checksum=await sha256Hex(new TextEncoder().encode(canonicalJson));
+ const envelope={v:CMVT_VER,app:'CivilMate-India',exportedAt:new Date().toISOString(),exportedBy:acct,checksum,project:cleanProj};
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const header=new Uint8Array(CMVT_HDR_LEN);
+ header.set(CMVT_MAGIC,0); header[4]=CMVT_VER; header[5]=flags;
+ header.set(salt,6); header.set(iv,22);
+ const key=await deriveVaultKey(salt,flags,passphrase,acct);
+ const plain=new TextEncoder().encode(JSON.stringify(envelope));
+ const cipherBuf=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header},key,plain);
+ const cipher=new Uint8Array(cipherBuf);
+ const out=new Uint8Array(CMVT_HDR_LEN+cipher.length);
+ out.set(header,0); out.set(cipher,CMVT_HDR_LEN);
+ return out;
+}
+function normalizeRestoredProject(raw){
+ if(!raw||typeof raw!=='object'||!raw.meta||typeof raw.meta!=='object') throw new Error('INVALID_SCHEMA');
+ const np=sanitizeVaultData(raw);
+ np.id='proj_'+Date.now();
+ np.meta={work:String(np.meta.work||'Restored Project'),...np.meta};
+ np.rce=np.rce&&typeof np.rce==='object'?np.rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()};
+ if(!np.rce.ext) np.rce.ext={storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'};
+ if(!Array.isArray(np.rce.items)) np.rce.items=[];
+ if(!Array.isArray(np.rce.charges)) np.rce.charges=defRceCharges();
+ np.estimate=np.estimate&&typeof np.estimate==='object'?np.estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]};
+ if(!Array.isArray(np.estimate.components)) np.estimate.components=[];
+ if(!np.estimate.hsrCharges) np.estimate.hsrCharges=defDeHsrCharges();
+ if(!np.estimate.nsCharges) np.estimate.nsCharges=defDeNsCharges();
+ np.bill=np.bill&&typeof np.bill==='object'?np.bill:defBillState(false);
+ if(!Array.isArray(np.bill.items)) np.bill.items=[];
+ np.dnit=np.dnit&&typeof np.dnit==='object'?{...defDnitState(),...np.dnit,items:Array.isArray(np.dnit.items)?np.dnit.items:[]}:defDnitState();
+ if(np.activeBillTab!=='dnit'&&np.activeBillTab!=='bill') np.activeBillTab=(np.dnit.items.length||!np.bill.items.length)?'dnit':'bill';
+ if(Array.isArray(np.bills)&&np.bills.length){
+  np.bills=np.bills.map(b=>({...defBillState(false),...b,items:Array.isArray(b?.items)?b.items:[]}));
+  const bi=Math.max(0,Math.min(np.activeBillIdx||0,np.bills.length-1));
+  np.activeBillIdx=bi; np.bill=np.bills[bi];
+ } else {
+  np.bill={...defBillState(false),...np.bill};
+  np.bills=[np.bill]; np.activeBillIdx=0;
+ }
+ return np;
+}
+async function decryptProjectVault(arrayBuffer,{passphrase='',accountEmail=''}={}){
+ if(!crypto?.subtle) throw new Error('Web Crypto API is unavailable in this browser context.');
+ const bytes=arrayBuffer instanceof Uint8Array?arrayBuffer:new Uint8Array(arrayBuffer||0);
+ if(bytes.byteLength<CMVT_HDR_LEN+16) throw new Error('NOT_VAULT');
+ for(let i=0;i<4;i++){if(bytes[i]!==CMVT_MAGIC[i]) throw new Error('NOT_VAULT');}
+ if(bytes[4]!==CMVT_VER) throw new Error('NOT_VAULT');
+ const flags=bytes[5], salt=bytes.slice(6,22), iv=bytes.slice(22,34), header=bytes.slice(0,CMVT_HDR_LEN), cipher=bytes.slice(CMVT_HDR_LEN);
+ if((flags&1)&&!passphrase) throw new Error('NEED_PASS');
+ const acct=String(accountEmail||'').trim().toLowerCase();
+ if((flags&2)&&!acct) throw new Error('NEED_ACCOUNT');
+ const key=await deriveVaultKey(salt,flags,passphrase,acct);
+ let plainBuf;
+ try{
+  plainBuf=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:header},key,cipher);
+ }catch(_){
+  throw new Error((flags&1)?'BAD_PASS_OR_TAMPERED':((flags&2)?'WRONG_ACCOUNT_OR_TAMPERED':'TAMPERED'));
+ }
+ let env;
+ try{env=JSON.parse(new TextDecoder().decode(plainBuf));}catch(_){throw new Error('TAMPERED');}
+ if(!env||env.app!=='CivilMate-India'||!env.project||typeof env.project!=='object') throw new Error('TAMPERED');
+ const expectedSum=await sha256Hex(new TextEncoder().encode(JSON.stringify(env.project)));
+ if(env.checksum!==expectedSum) throw new Error('TAMPERED');
+ return normalizeRestoredProject(env.project);
+}
+window.CivilMateVault={encryptProjectVault,decryptProjectVault};
+
+let vaultExportProjId=null, pendingVaultImport=null;
+window.backupProject=id=>{
+ const p=PROJECTS.find(x=>x.id===id); if(!p)return;
+ vaultExportProjId=id;
+ $('veProjName').textContent=p.meta?.work||'Untitled Work';
+ const email=sbSession?.user?.email||'';
+ $('veAccountLock').checked=false;
+ $('veAccountLock').disabled=!email;
+ $('veAccountEmail').textContent=email?`Only ${email} can decrypt this vault file.`:'Sign in to enable account-bound locking.';
+ $('veUsePass').checked=false;
+ $('vePassWrap').style.display='none';
+ $('vePass1').value=''; $('vePass2').value=''; $('veShowPass').checked=false;
+ $('vePass1').type='password'; $('vePass2').type='password';
+ $('veErr').style.display='none';
+ $('vaultExportModal').classList.add('open');
+};
+$('veUsePass')?.addEventListener('change',e=>{
+ $('vePassWrap').style.display=e.target.checked?'grid':'none';
+ $('veErr').style.display='none';
+ if(e.target.checked) setTimeout(()=>$('vePass1')?.focus(),30);
+});
+$('veShowPass')?.addEventListener('change',e=>{
+ const tp=e.target.checked?'text':'password';
+ $('vePass1').type=tp; $('vePass2').type=tp;
+});
+$('btnVeDownload')?.addEventListener('click',async()=>{
+ const p=PROJECTS.find(x=>x.id===vaultExportProjId); if(!p)return;
+ const errEl=$('veErr'), usePass=$('veUsePass').checked, acctLock=$('veAccountLock').checked;
+ errEl.style.display='none';
+ let pw='';
+ if(usePass){
+  pw=$('vePass1').value;
+  if(pw.length<6){errEl.textContent='Passphrase must be at least 6 characters.';errEl.style.display='block';$('vePass1').focus();return;}
+  if(pw!==$('vePass2').value){errEl.textContent='Passphrases do not match.';errEl.style.display='block';$('vePass2').focus();return;}
+ }
+ const btn=$('btnVeDownload'), oldHtml=btn.innerHTML;
+ btn.disabled=true; btn.textContent='Encrypting...';
+ try{
+  const bin=await encryptProjectVault(p,{passphrase:pw,accountLock:acctLock,accountEmail:sbSession?.user?.email||''});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bin],{type:'application/octet-stream'}));
+  a.download=(p.meta?.work||'project').replace(/[^a-z0-9_-]/gi,'_')+'.civilmate';
+  a.click();
+  $('vaultExportModal').classList.remove('open');
+  toast('Encrypted .civilmate vault downloaded!');
+ }catch(err){
+  errEl.textContent=err.message||'Encryption failed'; errEl.style.display='block';
+ }finally{btn.disabled=false; btn.innerHTML=oldHtml;}
+});
+function describeVaultErr(err){
+ const code=err?.message||'';
+ if(code==='NOT_VAULT') return 'Invalid or unencrypted file. Only encrypted .civilmate vaults are supported.';
+ if(code==='NEED_ACCOUNT') return 'This vault is locked to a CivilMate account. Sign in to decrypt.';
+ if(code==='WRONG_ACCOUNT_OR_TAMPERED') return 'Cannot decrypt: file belongs to another CivilMate account or was tampered with.';
+ if(code==='BAD_PASS_OR_TAMPERED') return 'Incorrect passphrase or tampered vault file.';
+ if(code==='TAMPERED') return 'Tamper check failed! This .civilmate file appears corrupted or modified.';
+ if(code==='INVALID_SCHEMA') return 'Vault decrypted, but project structure is invalid.';
+ return 'Could not import vault file.';
+}
+function finalizeVaultRestore(p){
+ PROJECTS.unshift(p); ACTIVE_ID=p.id;
+ saveProjectsLocal(); renderAll();
+ toast(`Encrypted vault restored: ${p.meta?.work||'Project'}`);
+}
+$('importBackupInput').onchange=async e=>{
+ const f=e.target.files?.[0];
+ e.target.value='';
+ if(!f)return;
+ let buf=null;
+ try{
+  buf=await f.arrayBuffer();
+  const proj=await decryptProjectVault(buf,{accountEmail:sbSession?.user?.email||''});
+  finalizeVaultRestore(proj);
+ }catch(err){
+  if(err?.message==='NEED_PASS'&&buf){
+   pendingVaultImport={buf,name:f.name};
+   $('vpFileName').textContent=`File: ${f.name}`;
+   $('vpPassInput').value=''; $('vpErr').style.display='none';
+   $('vaultPassModal').classList.add('open');
+   setTimeout(()=>$('vpPassInput')?.focus(),40);
+   return;
+  }
+  toast(describeVaultErr(err));
+ }
+};
+$('vpForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!pendingVaultImport)return;
+ const pw=$('vpPassInput').value, errEl=$('vpErr');
+ if(!pw){errEl.textContent='Enter the vault passphrase.';errEl.style.display='block';return;}
+ errEl.style.display='none';
+ const btn=$('btnVpUnlock'), oldHtml=btn.innerHTML;
+ btn.disabled=true; btn.textContent='Decrypting...';
+ try{
+  const proj=await decryptProjectVault(pendingVaultImport.buf,{passphrase:pw,accountEmail:sbSession?.user?.email||''});
+  pendingVaultImport=null;
+  $('vaultPassModal').classList.remove('open');
+  finalizeVaultRestore(proj);
+ }catch(err){
+  errEl.textContent=describeVaultErr(err); errEl.style.display='block';
+  $('vpPassInput').select();
+ }finally{btn.disabled=false; btn.innerHTML=oldHtml;}
+});
 
 let editProjId=null;
 window.openProjModal=id=>{
@@ -547,7 +752,7 @@ function saveProjModal(targetView){
  const meta={};['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>meta[k]=$('pm'+k[0].toUpperCase()+k.slice(1)).value.trim());
  meta.work=meta.work||'Untitled Work';
  if(editProjId) PROJECTS.find(x=>x.id===editProjId).meta=meta;
- else{const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},items:[],charges:PREFS.defRceCharges?JSON.parse(JSON.stringify(PREFS.defRceCharges)):[{id:'gst',on:true,name:'GST',op:'+',mode:'pct',pct:PREFS.rceGst||5.35,autoRunning:true,expr:'A'},{id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',autoRunning:false,expr:'A',autoSlab:true,useSlabFloor:true}]},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},bill:defBillState()};PROJECTS.unshift(np);ACTIVE_ID=np.id;}
+ else{const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},dnit:defDnitState(),bill:defBillState(),activeBillTab:'dnit'};PROJECTS.unshift(np);ACTIVE_ID=np.id;}
  $('projModal').classList.remove('open');
  if(targetView==='rce'){switchView('rce');toast('Project saved — ready for Rough Cost (PAR)!');}
  else if(targetView==='estimate'){switchView('estimate');toast('Project saved — ready to add items!');}
@@ -566,56 +771,79 @@ function evalExpr(expr,vals){
  try{const v=Function('"use strict";return ('+rep+')')();return Number.isFinite(v)?v:0;}catch(_){return 0;}
 }
 
-// RCE Engine (Full PAR + GF Extras + E.I. + A/B/C Charges)
+// RCE Engine (Full Haryana PWD B&R PAR + GF/All-Floor Extras + E.I. + A/B/C Charges)
+const upStep=x=>Math.ceil(+Number(x||0).toFixed(6));
 function rceExtras(e){
  const gf=[],all=[];
- if(e.storeys>3)gf.push([`>${3} storeys (${e.storeys-3}x800 GF)`,(e.storeys-3)*800]);
- if(e.raft)gf.push(['Raft (GF)',4200]);if(e.pile)gf.push(['Pile (GF)',13000]);if(e.sulph)gf.push(['Sulphate (GF)',300]);
- if(+e.sbc>0)gf.push(['Low SBC (GF)',+e.sbc]);
- if(e.depth>1.2)gf.push([`Depth ${e.depth}m GF`,Math.ceil((e.depth-1.2)/0.3)*125]);
- if(+e.fire)all.push(['Fire fighting',+e.fire]);
- if(e.height>3.6)all.push([`Height ${e.height}m`,Math.ceil((e.height-3.6)/0.3)*300]);
- if(e.heavy)all.push(['Heavy load',1800]);
- return{gf,all,gfAdd:gf.reduce((s,x)=>s+x[1],0),allAdd:all.reduce((s,x)=>s+x[1],0)};
+ const storeys=+(e?.storeys||1), height=+(e?.height||3.6), depth=+(e?.depth||1.2), sbc=+(e?.sbc||0), fire=+(e?.fire||0);
+ const storeyExtra=storeys>3?(storeys-3)*800:0;
+ if(storeyExtra>0)gf.push([`>3 storeys excl. Mumty (${storeys-3}×800 GF)`,storeyExtra]);
+ if(e?.raft)gf.push(['Raft foundation (GF)',4200]);
+ if(e?.pile)gf.push(['Pile foundation (GF)',13000]);
+ if(e?.sulph)gf.push(['Sulphate / chloride prone (GF)',300]);
+ if(sbc>0)gf.push(['Low SBC <10 T/sqm (GF)',sbc]);
+ if(depth>1.2){const st=upStep((depth-1.2)/0.3);gf.push([`Deeper foundation ${depth}m (${st}×0.3m @ ₹125 GF)`,st*125]);}
+ if(fire>0)all.push(['Fire fighting system',fire]);
+ if(height>3.6){const st=upStep((height-3.6)/0.3);all.push([`Floor height ${height}m (${st}×0.3m @ ₹300)`,st*300]);}
+ if(e?.heavy)all.push(['Heavy load (700–1200 kg/sqm)',1800]);
+ return{gf,all,storeyExtra,gfAdd:gf.reduce((s,x)=>s+x[1],0),allAdd:all.reduce((s,x)=>s+x[1],0)};
 }
 function calcRce(p){
- if(!p)return{R:[],T:[],sub:0,bldgCost:0,grand:0,taxInfo:[],vals:{A:0,BLDG:0},ex:{gfAdd:0,allAdd:0,gf:[],all:[]}};
- const ex=rceExtras(p.rce.ext), R=[]; let sub=0, bldgCost=0;
+ if(!p)return{R:[],T:[],sub:0,bldgCost:0,grand:0,taxInfo:[],vals:{A:0,BLDG:0},ex:{gfAdd:0,allAdd:0,storeyExtra:0,gf:[],all:[]},itemStats:[]};
+ const ex=rceExtras(p.rce.ext), R=[], itemStats=[]; let sub=0, bldgCost=0;
+ const phBaseMode=p.rce.ext?.phBase==='civil'?'civil':'base';
  p.rce.items.forEach((it,i)=>{
   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0], rate=it.rate!==''&&it.rate!=null?+it.rate:c.r, nm=it.d||c.n;
   if(c.k==='b'){
-   const q=it.u==='sft'?(+it.q||0)*SQFT:(+it.q||0), baseCiv=q*rate, r=rate+ex.allAdd, a=q*r;
-   let gfQ=0; if(ex.gfAdd>0){if(it.gf!==''&&it.gf!=null&&+it.gf>=0)gfQ=it.u==='sft'?(+it.gf*SQFT):+it.gf;else if(!c.noGf)gfQ=p.rce.ext.storeys>1?q/p.rce.ext.storeys:q;}
-   const gfA=gfQ*ex.gfAdd, civ=a+gfA; sub+=civ;
-   let itemEi=0;
-   R.push({sr:i+1,d:nm+(it.u==='sft'?` [${it.q} sft]`:'')+(ex.allAdd?` (incl. all-floor extras ₹${ex.allAdd}/sqm)`:''),q,u:'Sqm.',r,a});
-   if(gfA>0)R.push({sr:'',d:'Add GF-only foundation extras',q:gfQ,u:'Sqm.',r:ex.gfAdd,a:gfA});
+   const applyAll=it.applyAll!==undefined?!!it.applyAll:!c.noAll;
+   const applyGf=it.applyGf!==undefined?!!it.applyGf:!c.noGf;
+   const itemAllAdd=applyAll?ex.allAdd:0;
+   const itemGfRate=applyGf?(it.cat==='lb'?Math.max(0,ex.gfAdd-ex.storeyExtra):ex.gfAdd):0;
+   const q=it.u==='sft'?(+it.q||0)*SQFT:(+it.q||0), baseCiv=q*rate, r=rate+itemAllAdd, a=q*r;
+   let gfQ=0;
+   if(itemGfRate>0){
+    if(it.gf!==''&&it.gf!=null&&+it.gf>=0) gfQ=it.u==='sft'?(+it.gf*SQFT):+it.gf;
+    else if(applyGf) gfQ=(p.rce.ext.storeys||1)>1?q/(p.rce.ext.storeys||1):q;
+   }
+   const gfA=gfQ*itemGfRate, civ=a+gfA; sub+=civ;
+   let itemEi=0, eiActiveCount=0;
+   R.push({sr:i+1,d:nm+(it.u==='sft'?` [${it.q} sft]`:'')+(itemAllAdd?` (incl. all-floor extras ₹${itemAllAdd}/sqm)`:''),q,u:'Sqm.',r,a});
+   if(gfA>0)R.push({sr:'',d:'Add GF-only foundation extras',q:gfQ,u:'Sqm.',r:itemGfRate,a:gfA});
    const pkg=PAR_EI_PKGS[it.pk];
-   if(pkg&&it.el)[...pkg.lines,...PAR_EI_CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const er=e.r!==''&&e.r!=null?+e.r:l.r,eq=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q),ea=eq*er;sub+=ea;itemEi+=ea;R.push({sr:'',d:'Add E.I.: '+l.l,q:eq,u:RCE_EI_U[l.b]||l.b,r:er,a:ea});});
-   (it.customEl||[]).forEach(ce=>{if(!ce||!ce.on)return;const eq=+ce.q||0,er=+ce.r||0,ea=eq*er;sub+=ea;itemEi+=ea;R.push({sr:'',d:'Add E.I.: '+(ce.l||'Custom E.I.'),q:eq,u:ce.u||'Nos.',r:er,a:ea});});
+   if(pkg&&it.el)[...pkg.lines,...PAR_EI_CM].forEach(l=>{const e=it.el[l.c];if(!e||!e.on)return;const er=e.r!==''&&e.r!=null?+e.r:l.r,eq=l.b==='S'?q:(e.q===''||e.q==null?(l.b==='N'?1:0):+e.q),ea=eq*er;sub+=ea;itemEi+=ea;eiActiveCount++;R.push({sr:'',d:'Add E.I.: '+l.l,q:eq,u:RCE_EI_U[l.b]||l.b,r:er,a:ea});});
+   (it.customEl||[]).forEach(ce=>{if(!ce||!ce.on)return;const eq=+ce.q||0,er=+ce.r||0,ea=eq*er;sub+=ea;itemEi+=ea;eiActiveCount++;R.push({sr:'',d:'Add E.I.: '+(ce.l||'Custom E.I.'),q:eq,u:ce.u||'Nos.',r:er,a:ea});});
    const pi=it.phI!==''&&it.phI!=null?+it.phI:c.ph, pe=it.phE!==''&&it.phE!=null?+it.phE:(p.meta.area==='rural'?c.er:c.eu);
    let pha=0;
-   if(pi+pe>0){pha=baseCiv*(pi+pe)/100;sub+=pha;R.push({sr:'',d:`Add P.H. (${pi}% Int + ${pe}% Ext on base plinth)`,q:'',u:'',r:'',a:pha});}
+   if(pi+pe>0){
+    const phBaseAmt=phBaseMode==='civil'?civ:baseCiv;
+    pha=phBaseAmt*(pi+pe)/100; sub+=pha;
+    R.push({sr:'',d:`Add P.H. (${pi}% Int + ${pe}% Ext on ${phBaseMode==='civil'?'civil cost':'base plinth'})`,q:'',u:'',r:'',a:pha});
+   }
    bldgCost+=civ+itemEi+pha;
+   itemStats[i]={civ,itemEi,pha,total:civ+itemEi+pha,eiActiveCount};
   } else if(c.k==='a'){
    const raw=(it.n!=null&&it.l!=null&&it.l!=='')?(+it.n||1)*(+it.l||0)*(+it.b||1):(+it.q||0);
    const s=it.u==='sft'?raw*SQFT:raw, a=s*rate; sub+=a;
    R.push({sr:i+1,d:nm+(it.u==='sft'?` [${f2(raw)} sft]`:''),q:s,u:'Sqm.',r:rate,a});
+   itemStats[i]={total:a};
   } else if(c.k==='l'){
    const raw=(it.n!=null&&it.l!=null&&it.l!=='')?((+it.n||1)*(+it.l||0)-(+it.ded||0)):(+it.q||0);
    const m=it.u==='rft'?raw*FT:raw, a=m*rate; sub+=a;
    R.push({sr:i+1,d:nm+(it.u==='rft'?` [${f2(raw)} rft]`:''),q:m,u:'Rmt',r:rate,a});
+   itemStats[i]={total:a};
   } else if(c.k==='ls'){
    const n=(it.n!==''&&it.n!=null)?(+it.n||0):1, a=n*rate; sub+=a;
    R.push({sr:i+1,d:nm,q:n,u:'L.S.',r:rate,a});
+   itemStats[i]={total:a};
   } else {
    const q=(it.q!==''&&it.q!=null)?(+it.q||0):(+it.n||1)*(+it.l||1)*(+it.b||1)*(+it.h||1), a=q*rate; sub+=a;
    R.push({sr:i+1,d:nm,q,u:it.u||'unit',r:rate,a});
+   itemStats[i]={total:a};
   }
  });
  const T=[]; let run=sub; T.push(['Sub-total (A)',sub]);
  const vals={A:sub,BLDG:bldgCost}; let code=66; const letters=['A'], taxInfo=[];
- p.rce.charges.forEach((ch,idx)=>{
+ (p.rce.charges||[]).forEach((ch,idx)=>{
   if(!ch.on){taxInfo[idx]={letter:'',amt:0,expr:''};return;}
   const letter=String.fromCharCode(code++), sign=ch.op==='-'?-1:1, verb=ch.op==='-'?'Less':'Add';
   if(ch.mode==='ls'){const amt=(+ch.pct||0)*sign;run+=amt;vals[letter]=amt;T.push([`${letter}. ${verb} ${ch.name} (Lump Sum)`,amt]);letters.push(letter);taxInfo[idx]={letter,amt,expr:'Lump Sum'};return;}
@@ -635,13 +863,57 @@ function calcRce(p){
   run+=amt;vals[letter]=amt;letters.push(letter);T.push([`${letter}. ${verb} ${ch.name} @ ${pc}% on ${exprTxt}`,amt]);taxInfo[idx]={letter,amt,expr:`${pc}% of ${exprTxt}`};
  });
  T.push([`Grand Total (${letters.join(' + ')})`,run,'gt']); T.push(['Say Rs.',f2(run/1e5)+' lakh','gt']);
- return{R,T,sub,bldgCost,grand:run,taxInfo,vals,ex};
+ return{R,T,sub,bldgCost,grand:run,taxInfo,vals,ex,itemStats};
 }
 const RCE_EI_PRESETS=[
- {l:'Passenger Lift (8/10 Pass.)',q:1,u:'Nos.',r:1400000},
- {l:'Fire Alarm System',q:1,u:'L.S.',r:0},
- {l:'DG Set / Generator',q:1,u:'Nos.',r:375000}
+ {l:'Passenger Lift (8/10 Pass., up to 3 floors)',q:1,u:'Nos.',r:1400000},
+ {l:'Fire Alarm System (Manual >15m)',q:1,u:'Nos.',r:300000},
+ {l:'DG Set / Generator (15 kVA / General Office)',q:1,u:'Nos.',r:500000}
 ];
+function getRceLiftExtraNeed(p, it){
+ const storeys=+(p?.rce?.ext?.storeys||1);
+ if(storeys<=3 || !it?.el) return {needed:0,current:0,liftQty:0};
+ const liftCodes=['lift','lift2','bed'];
+ let liftQty=0;
+ liftCodes.forEach(c=>{const e=it.el[c];if(e&&e.on) liftQty+=(e.q===''||e.q==null)?1:(+e.q||0);});
+ if(liftQty<=0) return {needed:0,current:0,liftQty:0};
+ const needed=(storeys-3)*liftQty;
+ const x=it.el.x_lfa;
+ const current=(x&&x.on)?((x.q===''||x.q==null)?1:(+x.q||0)):0;
+ return {needed,current,liftQty};
+}
+window.applyRceLiftExtra=(idx,qty)=>{
+ const p=curProj(); if(!p)return;
+ const it=p.rce.items[idx]; if(!it)return;
+ it.el=it.el||{};
+ it.el.x_lfa={...(it.el.x_lfa||{}),on:true,q:qty};
+ it.eiOpen=true;
+ renderRce(); saveProjectsLocal(); renderProjects();
+ toast(`Applied ${qty} lift extra floor-stop(s) @ ₹90,000!`);
+};
+window.moveRceItem=(idx,dir)=>{
+ const p=curProj(); if(!p)return;
+ const a=p.rce.items, ni=idx+dir;
+ if(ni<0||ni>=a.length)return;
+ [a[idx],a[ni]]=[a[ni],a[idx]];
+ renderAll();
+};
+window.dupRceItem=idx=>{
+ const p=curProj(); if(!p)return;
+ const cp=JSON.parse(JSON.stringify(p.rce.items[idx]));
+ p.rce.items.splice(idx+1,0,cp);
+ renderAll(); toast('RCE item duplicated!');
+};
+window.quickAddRceStdCharge=kind=>{
+ const p=curProj(); if(!p)return;
+ p.rce.charges=p.rce.charges||[];
+ const spec=kind==='land'
+  ?{id:'land',on:true,name:'Landscaping',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'}
+  :{id:'cons',on:true,name:'Consultancy Services',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'};
+ const hit=p.rce.charges.find(ch=>ch.id===spec.id||new RegExp(spec.name,'i').test(ch.name||''));
+ if(hit){hit.on=true;} else {p.rce.charges.unshift(spec);}
+ renderAll(); toast(`Added ${spec.name} (1% of Building Cost)`);
+};
 window.toggleRceEl=(idx,c,field,val)=>{
  const p=curProj(); if(!p)return;
  const it=p.rce.items[idx]; it.el=it.el||{}; it.el[c]=it.el[c]||{};
@@ -689,13 +961,57 @@ function renderRceAttn(p){
  const iss=getProjectIssues(p);
  if(!iss.rceItemCount){w.innerHTML='';return;}
  if(!iss.rceTotalCount){
-  w.innerHTML='<span class="attn-pill ok" title="All RCE items have valid quantities &amp; rates"><span class="material-icons" style="font-size:14px;">check_circle</span> RCE Ready</span>';
+  w.innerHTML='<span class="attn-pill ok" title="All RCE items have valid quantities, rates &amp; E.I. inputs"><span class="material-icons" style="font-size:14px;">check_circle</span> RCE Ready</span>';
   return;
  }
  const msgs=[];
  if(iss.rceZeroItems) msgs.push(`${iss.rceZeroItems} item(s) with 0 qty or ₹0 rate`);
- if(iss.rceZeroAcd) msgs.push(`${iss.rceZeroAcd} ACD connection(s) missing KW`);
+ if(iss.rceMissingEiQty) msgs.push(`${iss.rceMissingEiQty} E.I. line(s) missing qty`);
+ if(iss.rceNoEiPkg) msgs.push(`${iss.rceNoEiPkg} building(s) missing E.I. package`);
+ if(iss.rceLbOver3) msgs.push(`${iss.rceLbOver3} load-bearing item(s) >3 storeys`);
  w.innerHTML=`<button type="button" class="attn-pill warn" onclick="$('rceItemsList').scrollIntoView({behavior:'smooth',block:'start'});toast('${esc(msgs.join(' • '))}');"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.rceTotalCount} alert${iss.rceTotalCount>1?'s':''}</button>`;
+}
+function syncRceGlobalMetaUI(p, r){
+ const e=p.rce.ext||{};
+ $('rceExSum').textContent=`All-floor: +₹${r.ex.allAdd}/sqm | GF-only: +₹${r.ex.gfAdd}/sqm GF`;
+ if($('rceCondBadges')){
+  const b=[];
+  const st=+(e.storeys||1);
+  if(st>1) b.push(`<span class="pill ${st>3?'pill-amber':'pill-blue'}" style="font-size:10.5px;">${st} Storeys${st>3?` (+₹${r.ex.storeyExtra} GF)`:''}</span>`);
+  if(+e.fire) b.push(`<span class="pill pill-blue" style="font-size:10.5px;">Fire +₹${e.fire}</span>`);
+  if((+e.height||3.6)>3.6) b.push(`<span class="pill pill-blue" style="font-size:10.5px;">Ht ${e.height}m</span>`);
+  if((+e.depth||1.2)>1.2) b.push(`<span class="pill pill-blue" style="font-size:10.5px;">Depth ${e.depth}m</span>`);
+  if(e.raft) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Raft +₹4200 GF</span>');
+  if(e.pile) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Pile +₹13000 GF</span>');
+  if(e.sulph) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Sulphate +₹300 GF</span>');
+  if(+e.sbc>0) b.push(`<span class="pill pill-amber" style="font-size:10.5px;">Low SBC +₹${e.sbc} GF</span>`);
+  if(e.heavy) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Heavy Load +₹1800</span>');
+  $('rceCondBadges').innerHTML=b.length?b.join(''):'<span class="pill pill-gray" style="font-size:10.5px;">Normal Site (≤3 Storeys)</span>';
+ }
+ const warns=[];
+ if((+e.storeys||1)>3 && (p.rce.items||[]).some(i=>i.cat==='lb')) warns.push('Load-bearing rate (Sr. 11) is valid up to 3 storeys only — switch to an RCC framed category for taller buildings.');
+ if(e.raft&&e.pile) warns.push('Both Raft and Pile foundations are selected — normally only one foundation extra applies.');
+ if((+e.storeys||1)>3 && !(+e.fire||0)) warns.push('Building exceeds 3 storeys: verify if Fire Fighting provision is required.');
+ if((+e.depth||1.2)>1.2 && (e.raft||e.pile)) warns.push('Deeper foundation extra is active alongside Raft/Pile foundation.');
+ (p.rce.items||[]).forEach((it,idx)=>{
+  const le=getRceLiftExtraNeed(p,it);
+  if(le.needed>le.current) warns.push(`Item #${idx+1}: Building has ${e.storeys} storeys with ${le.liftQty} lift(s) — add ${le.needed} extra floor-stop(s) @ ₹90,000 in E.I. drawer.`);
+ });
+ if($('rceWarn')){
+  $('rceWarn').style.display=warns.length?'block':'none';
+  $('rceWarn').innerHTML=warns.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');
+ }
+}
+function renderRceChargeQuickBar(p){
+ const qb=$('rceChargeQuickBar'); if(!qb||!p)return;
+ const charges=p.rce.charges||[];
+ const hasLand=charges.some(c=>c.id==='land'||/landscap/i.test(c.name||''));
+ const hasCons=charges.some(c=>c.id==='cons'||/consult/i.test(c.name||''));
+ const btns=[];
+ if(!hasLand) btns.push(`<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11.5px;" onclick="quickAddRceStdCharge('land')">+ Landscaping (1% BLDG)</button>`);
+ if(!hasCons) btns.push(`<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11.5px;" onclick="quickAddRceStdCharge('cons')">+ Consultancy (1% BLDG)</button>`);
+ qb.style.display=btns.length?'flex':'none';
+ qb.innerHTML=btns.length?`<span class="mu" style="font-size:11.5px;">PWD Std. Extras (Sr. 16–17):</span>${btns.join('')}`:'';
 }
 function updateRceComputedOnly(){
  const p=curProj(); if(!p)return;
@@ -704,17 +1020,19 @@ function updateRceComputedOnly(){
  setKpiAmt('rceKpiGrand',r.grand);
  renderRceAttn(p);
  $('rceTaxRef').textContent=`(A: ₹${f2(r.sub)} • Building: ₹${f2(r.bldgCost)})`;
- const e=p.rce.ext;
- $('rceExSum').textContent=`All-floor: +₹${r.ex.allAdd}/sqm | GF-only: +₹${r.ex.gfAdd}/sqm GF`;
- const warns=[];
- if(e.raft&&e.pile) warns.push('Both Raft and Pile foundations are selected — normally only one foundation extra applies.');
- if((+e.storeys||1)>3 && !(+e.fire||0)) warns.push('Building exceeds 3 storeys: verify if Fire Fighting provision is required.');
- if((+e.depth||1.2)>1.2 && (e.raft||e.pile)) warns.push('Deeper foundation extra is active alongside Raft/Pile foundation.');
- if($('rceWarn')){
-  $('rceWarn').style.display=warns.length?'block':'none';
-  $('rceWarn').innerHTML=warns.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');
- }
+ syncRceGlobalMetaUI(p, r);
+ (p.rce.items||[]).forEach((it,i)=>{
+  const st=r.itemStats?.[i]; if(!st)return;
+  const ce=document.querySelector(`[data-rcecost="${i}"]`);
+  if(ce){
+   ce.textContent=st.civ!==undefined?`Civil ₹${fmtCompactRs(st.civ).replace('₹','')} + PH ₹${fmtCompactRs(st.pha).replace('₹','')} + EI ₹${fmtCompactRs(st.itemEi).replace('₹','')} = ${fmtCompactRs(st.total)}`:fmtCompactRs(st.total);
+   ce.title=`Exact Item Total: ₹${f2(st.total)}`;
+  }
+  const se=document.querySelector(`[data-rceeisum="${i}"]`);
+  if(se) se.textContent=st.eiActiveCount?`${st.eiActiveCount} active • ₹${f2(st.itemEi)}`:'None selected';
+ });
  $('rceTaxRows').innerHTML=renderChargeCards(p.rce.charges,r.taxInfo,'rce');
+ renderRceChargeQuickBar(p);
  $('rceAbstractOut').innerHTML=`<table class="std"><thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>`+
   r.R.map(x=>`<tr><td>${x.sr}</td><td>${esc(x.d)}</td><td>${x.u}</td><td class="r mono">${x.q===''?'':f2(x.q)}</td><td class="r mono">${x.r===''?'':f2(x.r)}</td><td class="r mono">${f2(x.a)}</td></tr>`).join('')+
   r.T.map(t=>`<tr class="tot ${t[2]||''}"><td></td><td colspan="4">${esc(t[0])}</td><td class="r mono">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`).join('')+'</tbody></table>';
@@ -725,22 +1043,32 @@ function renderRce(){
  const p=curProj();if(!p)return;
  const r=calcRce(p);
  setKpiAmt('rceKpiSub',r.sub); setKpiAmt('rceKpiGrand',r.grand); renderRceAttn(p); $('rceTaxRef').textContent=`(A: ₹${f2(r.sub)} • Building: ₹${f2(r.bldgCost)})`;
- const e=p.rce.ext; $('rceStoreys').value=e.storeys;$('rceFire').value=String(e.fire??'0');syncSearchableSelect($('rceFire'));$('rceHeight').value=e.height;$('rceDepth').value=e.depth;$('rceSbc').value=e.sbc;$('rceRaft').checked=e.raft;$('rcePile').checked=e.pile;$('rceSulph').checked=e.sulph;$('rceHeavy').checked=e.heavy;
- $('rceExSum').textContent=`All-floor: +₹${r.ex.allAdd}/sqm | GF-only: +₹${r.ex.gfAdd}/sqm GF`;
- const warns=[];
- if(e.raft&&e.pile) warns.push('Both Raft and Pile foundations are selected — normally only one foundation extra applies.');
- if((+e.storeys||1)>3 && !(+e.fire||0)) warns.push('Building exceeds 3 storeys: verify if Fire Fighting provision is required.');
- if((+e.depth||1.2)>1.2 && (e.raft||e.pile)) warns.push('Deeper foundation extra is active alongside Raft/Pile foundation.');
- if($('rceWarn')){
-  $('rceWarn').style.display=warns.length?'block':'none';
-  $('rceWarn').innerHTML=warns.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');
- }
+ const e=p.rce.ext; $('rceStoreys').value=e.storeys;$('rceFire').value=String(e.fire??'0');syncSearchableSelect($('rceFire'));$('rceHeight').value=e.height;$('rceDepth').value=e.depth;$('rceSbc').value=e.sbc;if($('rcePhBase'))$('rcePhBase').value=e.phBase||'base';$('rceRaft').checked=e.raft;$('rcePile').checked=e.pile;$('rceSulph').checked=e.sulph;$('rceHeavy').checked=e.heavy;
+ syncRceGlobalMetaUI(p, r);
+ const civGrpMap=new Map(); PAR_CIVIL.forEach(x=>{if(!civGrpMap.has(x.g))civGrpMap.set(x.g,[]);civGrpMap.get(x.g).push(x);});
+ const eiGrpMap=new Map(); Object.values(PAR_EI_PKGS).forEach(pk=>{if(!eiGrpMap.has(pk.g))eiGrpMap.set(pk.g,[]);eiGrpMap.get(pk.g).push(pk);});
  $('rceItemsList').innerHTML=p.rce.items.map((it,i)=>{
   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
-  const eiOpts=Object.values(PAR_EI_PKGS).map(pk=>`<option value="${pk.id}" ${pk.id===it.pk?'selected':''}>${esc(pk.g)} — ${esc(pk.n)}</option>`).join('');
+  const st=r.itemStats?.[i]||{total:0,civ:0,pha:0,itemEi:0,eiActiveCount:0};
+  const catOpts=[...civGrpMap.entries()].map(([g,arr])=>`<optgroup label="${esc(g)}">${arr.map(x=>`<option value="${x.id}" ${x.id===it.cat?'selected':''}>${esc(x.n)} (₹${x.r}/${x.u})</option>`).join('')}</optgroup>`).join('');
+  const eiOpts=[...eiGrpMap.entries()].map(([g,arr])=>`<optgroup label="${esc(g)}">${arr.map(pk=>`<option value="${pk.id}" ${pk.id===it.pk?'selected':''}>${esc(pk.n)}</option>`).join('')}</optgroup>`).join('');
   const pkg=PAR_EI_PKGS[it.pk], custEls=it.customEl||[];
+  const liftExtra=getRceLiftExtraNeed(p, it);
   const customEiRows=custEls.map((ce,ci)=>`<tr><td class="c"><input type="checkbox" ${ce.on?'checked':''} onchange="editRceCustomEl(${i},${ci},'on',this.checked)"></td><td><input value="${esc(ce.l||'')}" oninput="editRceCustomEl(${i},${ci},'l',this.value)" style="padding:2px 5px;font-size:11px;"></td><td><input type="number" step="any" value="${esc(ce.q??1)}" oninput="editRceCustomEl(${i},${ci},'q',this.value)" style="padding:2px 5px;font-size:11px;"></td><td><input value="${esc(ce.u||'Nos.')}" oninput="editRceCustomEl(${i},${ci},'u',this.value)" style="padding:2px 5px;font-size:11px;"></td><td><div style="display:flex;gap:3px;align-items:center;"><input type="number" step="any" value="${esc(ce.r??0)}" oninput="editRceCustomEl(${i},${ci},'r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"><button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;font-size:10.5px;" onclick="delRceCustomEl(${i},${ci})" title="Remove line">×</button></div></td></tr>`).join('');
-  const elBlockHtml=c.k==='b'?`<details style="margin-top:8px; border-top:1px dashed var(--border); padding-top:6px;" ${it.eiOpen?'open':''} ontoggle="if(curProj()?.rce?.items[${i}])curProj().rce.items[${i}].eiOpen=this.open;"><summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--primary);">Electrical (E.I.) Services ${pkg?`(${esc(pkg.n)})`:'(Custom / None)'}</summary><div class="grid" style="margin-top:6px; grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${(pkg||custEls.length)?`<div style="max-height:210px; overflow-y:auto; margin-top:6px; border:1px solid var(--border); border-radius:6px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:88px;">Qty</th><th style="width:62px;">Unit</th><th style="width:118px;">Rate (₹)</th></tr></thead><tbody>${pkg?[...pkg.lines,...PAR_EI_CM].map(l=>{const elv=(it.el&&it.el[l.c])||{};const needK=l.b==='K'&&elv.on&&(!elv.q||+elv.q<=0);return `<tr><td class="c"><input type="checkbox" ${elv.on?'checked':''} onchange="toggleRceEl(${i},'${l.c}','on',this.checked)"></td><td>${esc(l.l)}${needK?' <span style="color:var(--warning);font-size:10px;font-weight:700;">(enter KW)</span>':''}</td><td>${l.b==='S'?'<span class="mu">plinth</span>':`<input type="number" step="any" value="${esc(elv.q??'')}" placeholder="${l.b==='N'?1:(l.b==='K'?'KW':'0')}" oninput="toggleRceEl(${i},'${l.c}','q',this.value)" style="padding:2px 5px;font-size:11px;${needK?'border-color:#f59e0b;background:#fffbeb;':''}">`}</td><td>${RCE_EI_U[l.b]||l.b}</td><td><input type="number" step="any" value="${esc(elv.r??'')}" placeholder="${l.r}" oninput="toggleRceEl(${i},'${l.c}','r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"></td></tr>`;}).join(''):''}${customEiRows}</tbody></table></div>`:''}<div class="bar" style="margin-top:6px;gap:5px;"><span class="mu" style="font-size:11px;">Add E.I.:</span><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},0)">+ Lift</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},1)">+ Fire Alarm</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},2)">+ DG Set</button><button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},null)">+ Custom E.I. Line</button></div></details>`:'';
+  const eiRowsHtml=pkg?[...pkg.lines,...PAR_EI_CM].map(l=>{
+   const elv=(it.el&&it.el[l.c])||{};
+   const needQty=['A','B','K','T','H'].includes(l.b)&&elv.on&&(!elv.q||+elv.q<=0);
+   const eiMeasCnt=(elv.meas||[]).length, eiHasMeas=eiMeasCnt>0;
+   const hintMap={K:'KW',A:'Area (sqm)',B:'Beds',T:'TR',H:'HP',N:1};
+   const qtyHtml=l.b==='S'
+    ?'<span class="mu">plinth</span>'
+    :(l.b==='A'
+      ?`<div style="display:flex;align-items:center;gap:3px;"><button type="button" class="btn-icon ${eiHasMeas?'meas-on':''}" style="width:24px;height:24px;flex-shrink:0;" onclick="openMeasModal('rce_ei',${i},0,'${l.c}')" title="Measure ${esc(l.l)}"><span class="material-icons" style="font-size:13px;">straighten</span><span class="cnt-dot">${eiMeasCnt}</span></button><input type="number" step="any" value="${esc(elv.q??'')}" placeholder="Area" ${eiHasMeas?'readonly':''} oninput="toggleRceEl(${i},'${l.c}','q',this.value)" style="padding:2px 5px;font-size:11px;${eiHasMeas?'background:#eff6ff;color:var(--primary);font-weight:700;':(needQty?'border-color:#f59e0b;background:#fffbeb;':'')}"></div>`
+      :`<input type="number" step="any" value="${esc(elv.q??'')}" placeholder="${hintMap[l.b]??'0'}" oninput="toggleRceEl(${i},'${l.c}','q',this.value)" style="padding:2px 5px;font-size:11px;${needQty?'border-color:#f59e0b;background:#fffbeb;':''}">`);
+   return `<tr><td class="c"><input type="checkbox" ${elv.on?'checked':''} onchange="toggleRceEl(${i},'${l.c}','on',this.checked)"></td><td>${esc(l.l)}${needQty?` <span style="color:var(--warning);font-size:10px;font-weight:700;">(enter ${hintMap[l.b]||'qty'})</span>`:''}</td><td>${qtyHtml}</td><td>${RCE_EI_U[l.b]||l.b}</td><td><input type="number" step="any" value="${esc(elv.r??'')}" placeholder="${l.r}" oninput="toggleRceEl(${i},'${l.c}','r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"></td></tr>`;
+  }).join(''):'';
+  const liftWarnBanner=liftExtra.needed>liftExtra.current?`<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#92400e;"><span><b>Lift >3 Floors:</b> ${e.storeys} storeys × ${liftExtra.liftQty} lift(s) = <b>${liftExtra.needed}</b> additional floor-stop(s) @ ₹90,000/stop.</span><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="applyRceLiftExtra(${i},${liftExtra.needed})">Apply +${liftExtra.needed} Stops</button></div>`:'';
+  const elBlockHtml=c.k==='b'?`<details style="margin-top:8px; border-top:1px dashed var(--border); padding-top:6px;" ${it.eiOpen?'open':''} ontoggle="if(curProj()?.rce?.items[${i}])curProj().rce.items[${i}].eiOpen=this.open;"><summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--primary); display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Electrical (E.I.) Services ${pkg?`(${esc(pkg.n)})`:'(Custom / None)'}</span><span class="pill ${st.eiActiveCount?'pill-blue':'pill-gray'}" style="font-size:10.5px;font-weight:600;" data-rceeisum="${i}">${st.eiActiveCount?`${st.eiActiveCount} active • ₹${f2(st.itemEi)}`:'None selected'}</span></summary><div class="grid" style="margin-top:6px; grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${liftWarnBanner}${(pkg||custEls.length)?`<div style="max-height:220px; overflow-y:auto; margin-top:6px; border:1px solid var(--border); border-radius:6px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:118px;">Qty</th><th style="width:58px;">Unit</th><th style="width:108px;">Rate (₹)</th></tr></thead><tbody>${eiRowsHtml}${customEiRows}</tbody></table></div>`:''}<div class="bar" style="margin-top:6px;gap:5px;"><span class="mu" style="font-size:11px;">Add E.I.:</span><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},0)">+ Lift</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},1)">+ Fire Alarm</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},2)">+ DG Set</button><button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},null)">+ Custom E.I. Line</button></div></details>`:'';
   const mLen=(it.meas||[]).length, hasMeas=mLen>0;
   const rceQtyHtml=(lbl,f)=>`<label class="fld">${lbl}<div style="display:flex;align-items:center;gap:4px;"><button type="button" class="btn-icon ${hasMeas?'meas-on':''}" style="width:28px;height:28px;flex-shrink:0;" onclick="openMeasModal('rce',0,0,${i})" title="Measure ${lbl}"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="any" data-rcei="${i}" data-rcef="${f}" value="${esc(it[f])}" ${hasMeas?'readonly style="background:#eff6ff;color:var(--primary);font-weight:700;"':''}></div></label>`;
   const unitOptsHtml=(c.k==='b'||c.k==='a')
@@ -748,25 +1076,42 @@ function renderRce(){
    :(c.k==='l'
      ?`<option value="rmt" ${it.u==='rmt'?'selected':''}>rmt</option><option value="rft" ${it.u==='rft'?'selected':''}>rft</option>`
      :`<option value="unit" ${it.u==='unit'?'selected':''}>unit</option><option value="cum" ${it.u==='cum'?'selected':''}>cum</option><option value="sqm" ${it.u==='sqm'?'selected':''}>sqm</option><option value="rmt" ${it.u==='rmt'?'selected':''}>rmt</option>`);
+  const applyAll=it.applyAll!==undefined?!!it.applyAll:!c.noAll;
+  const applyGf=it.applyGf!==undefined?!!it.applyGf:!c.noGf;
+  const gfPh=!applyGf?'0 (excl.)':((+e.storeys||1)>1?`auto (÷${e.storeys})`:'auto (= Area)');
   const dimFields=c.k==='b'
-   ?`${rceQtyHtml('Area','q')}<label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="auto"></label><label class="fld">Unit${hasMeas?' <span style="font-size:10px;color:var(--primary);">(sheet)</span>':''}<select data-rcei="${i}" data-rcef="u" ${hasMeas?'disabled title="Unit locked to metric from Measurement Sheet"':''}>${unitOptsHtml}</select></label><label class="fld">P.H. Int %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phI" value="${esc(it.phI??'')}" placeholder="${c.ph}"></label><label class="fld">P.H. Ext %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phE" value="${esc(it.phE??'')}" placeholder="${p.meta.area==='rural'?c.er:c.eu}"></label>`
+   ?`${rceQtyHtml('Area','q')}<label class="fld">GF Area (opt.)<input type="number" step="any" data-rcei="${i}" data-rcef="gf" value="${esc(it.gf)}" placeholder="${gfPh}"></label><label class="fld">Unit${hasMeas?' <span style="font-size:10px;color:var(--primary);">(sheet)</span>':''}<select data-rcei="${i}" data-rcef="u" ${hasMeas?'disabled title="Unit locked to metric from Measurement Sheet"':''}>${unitOptsHtml}</select></label><label class="fld">P.H. Int %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phI" value="${esc(it.phI??'')}" placeholder="${c.ph}"></label><label class="fld">P.H. Ext %<input type="number" step="0.1" data-rcei="${i}" data-rcef="phE" value="${esc(it.phE??'')}" placeholder="${p.meta.area==='rural'?c.er:c.eu}"></label>`
    :(c.k==='ls'
      ?`<label class="fld">Nos.<input type="number" step="any" data-rcei="${i}" data-rcef="n" value="${esc(it.n??1)}"></label><label class="fld">Lump Sum Rate (₹)<input type="number" step="any" data-rcei="${i}" data-rcef="rate" value="${esc(it.rate??'')}" placeholder="0"></label>`
      :`${rceQtyHtml('Qty / L','q')}<label class="fld">Unit${hasMeas?' <span style="font-size:10px;color:var(--primary);">(sheet)</span>':''}<select data-rcei="${i}" data-rcef="u" ${hasMeas?'disabled title="Unit locked to metric from Measurement Sheet"':''}>${unitOptsHtml}</select></label>`);
-  return `<div class="card" style="padding:10px; background:var(--surface-2); margin-bottom:8px;">
-   <div class="grid" style="grid-template-columns:2fr 1.5fr 100px auto; gap:8px; margin-bottom:8px;">
-    <label class="fld">Category<select data-rcei="${i}" data-rcef="cat">${PAR_CIVIL.map(x=>`<option value="${x.id}" ${x.id===it.cat?'selected':''}>${esc(x.n)} (₹${x.r}/${x.u})</option>`).join('')}</select></label>
+  const costTxt=c.k==='b'?`Civil ₹${fmtCompactRs(st.civ).replace('₹','')} + PH ₹${fmtCompactRs(st.pha).replace('₹','')} + EI ₹${fmtCompactRs(st.itemEi).replace('₹','')} = ${fmtCompactRs(st.total)}`:fmtCompactRs(st.total);
+  const scopeRowHtml=c.k==='b'?`<div class="bar" style="margin-top:6px;gap:10px;flex-wrap:wrap;justify-content:space-between;"><div class="bar" style="gap:8px;"><label class="ck" style="padding:2px 7px;font-size:11px;" title="Include All-Floor global extras (Fire fighting, Floor height, Heavy load)"><input type="checkbox" data-rcei="${i}" data-rcef="applyAll" ${applyAll?'checked':''}>Apply All-Floor Extras</label><label class="ck" style="padding:2px 7px;font-size:11px;" title="Include GF-only foundation extras (&gt;3 storeys, Raft, Pile, Sulphate, Depth, Low SBC)"><input type="checkbox" data-rcei="${i}" data-rcef="applyGf" ${applyGf?'checked':''}>Apply GF Extras</label></div>${it.cat==='lb'?'<span class="mu" style="font-size:11px;color:#b45309;">Load-bearing (Sr. 11, ≤3 storeys): enter P.H. Int/Ext % manually if plumbing applies.</span>':''}</div>`:'';
+  return `<div class="card" style="padding:10px 12px; background:var(--surface-2); margin-bottom:8px;">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:7px;">
+     <span class="sr-badge">#${i+1}</span>
+     <span class="pill pill-blue" style="font-size:11px;" data-rcecost="${i}" title="Exact Item Total: ₹${f2(st.total)}">${costTxt}</span>
+    </div>
+    <div class="bar" style="gap:4px;">
+     <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="moveRceItem(${i},-1)" title="Move Up" ${i===0?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_upward</span></button>
+     <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="moveRceItem(${i},1)" title="Move Down" ${i===p.rce.items.length-1?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_downward</span></button>
+     <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;" onclick="dupRceItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:14px;">content_copy</span></button>
+     <button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px;" onclick="curProj().rce.items.splice(${i},1);renderAll();">Delete</button>
+    </div>
+   </div>
+   <div class="grid" style="grid-template-columns:2fr 1.5fr 110px; gap:8px; margin-bottom:8px;">
+    <label class="fld">Category<select data-rcei="${i}" data-rcef="cat">${catOpts}</select></label>
     <label class="fld">Custom Description (opt.)<input data-rcei="${i}" data-rcef="d" value="${esc(it.d||'')}" placeholder="${esc(c.n)}"></label>
     ${c.k!=='ls'?`<label class="fld">Own Rate (₹)<input type="number" step="any" data-rcei="${i}" data-rcef="rate" value="${esc(it.rate??'')}" placeholder="${c.r}"></label>`:'<div></div>'}
-    <div style="display:flex; align-items:end;"><button class="btn btn-danger btn-sm" onclick="curProj().rce.items.splice(${i},1);renderAll();">Delete</button></div>
    </div>
-   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px;">${dimFields}</div>
-   ${c.k==='b'?'<div class="mu" style="font-size:11px;margin-top:6px;">Includes P.H. Int/Ext % above &amp; Electrical (E.I.) Services drawer below — no need to add separately.</div>':''}
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:8px;">${dimFields}</div>
+   ${scopeRowHtml}
    ${elBlockHtml}
   </div>`;
  }).join('')||renderEmptyState({icon:'domain_add',title:'No Building or Site Items Yet',subtitle:'Add a Haryana PWD Plinth Area building, road, boundary wall, or pick a quick-add item below.',ctaLabel:'Add Building / Item',ctaOnclick:"$('btnRceAddItem').click()"});
- $('rceQuickBar').innerHTML='<span class="mu" style="font-size:11.5px;">Quick Add:</span>'+RCE_QUICK.map((q,qi)=>`<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="curProj().rce.items.push({cat:'ls',d:'${esc(q[0])}',n:1,q:1,u:'ls',rate:${q[1]},phI:'',phE:'',pk:'',eiOpen:false,el:{},customEl:[]});renderAll();">+ ${esc(q[0])}</button>`).join('');
+ $('rceQuickBar').innerHTML='<span class="mu" style="font-size:11.5px;">Quick Add:</span>'+RCE_QUICK.map(q=>`<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="curProj().rce.items.push({cat:'ls',d:'${esc(q[0])}',n:1,q:1,u:'ls',rate:${q[1]},phI:'',phE:'',pk:'',eiOpen:false,el:{},customEl:[]});renderAll();">+ ${esc(q[0])}</button>`).join('');
  $('rceTaxRows').innerHTML=renderChargeCards(p.rce.charges,r.taxInfo,'rce');
+ renderRceChargeQuickBar(p);
  $('rceAbstractOut').innerHTML=`<table class="std"><thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>`+
   r.R.map(x=>`<tr><td>${x.sr}</td><td>${esc(x.d)}</td><td>${x.u}</td><td class="r mono">${x.q===''?'':f2(x.q)}</td><td class="r mono">${x.r===''?'':f2(x.r)}</td><td class="r mono">${f2(x.a)}</td></tr>`).join('')+
   r.T.map(t=>`<tr class="tot ${t[2]||''}"><td></td><td colspan="4">${esc(t[0])}</td><td class="r mono">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`).join('')+'</tbody></table>';
@@ -775,14 +1120,15 @@ function renderRce(){
 $('btnRceAddItem').onclick=()=>{curProj().rce.items.push({cat:PAR_CIVIL[0].id,d:'',q:0,gf:'',n:1,u:'sqm',rate:'',phI:'',phE:'',pk:PAR_CIVIL[0].ei||'',eiOpen:false,el:{ei:{on:true,q:'',r:''}},customEl:[]});renderAll();};
 $('btnRceAddTax').onclick=()=>openTaxModal('rce',-1);
 $('btnRceRatesRef').onclick=()=>{renderRatesModal();$('ratesModal').classList.add('open');};
-function printDocument(title, bodyHtml, orient='portrait'){
+function printDocument(title, bodyHtml, orient='portrait', opts={}){
  const p=curProj(), m=p?.meta||{};
+ const psz=opts.paperSize||PREFS.psz||'A4';
  const hdr=`<div class="hdr"><h2>${esc(m.dept||'Haryana PWD (B&R)')}${m.division?' — '+esc(m.division):''}</h2><div class="sub">${esc(m.work||'Estimate')}${m.loc?' • '+esc(m.loc):''}${m.date?' • Date: '+fmtDMY(m.date):''}</div><h3>${esc(title)}</h3></div>`;
- const sigs=`<div class="sigs"><div>${esc(PREFS.sig1d||'Junior Engineer')}</div><div>${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</div><div>${esc(PREFS.sig3d||'Executive Engineer')}</div></div>`;
+ const sigs=opts.hideSigs?'':`<div class="sigs"><div>${esc(PREFS.sig1d||'Junior Engineer')}</div><div>${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</div><div>${esc(PREFS.sig3d||'Executive Engineer')}</div></div>`;
  const w=window.open('','_blank');
  if(w){
   w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title><style>
-   @page{size:${PREFS.psz||'A4'} ${orient||'portrait'};margin:10mm;}
+   @page{size:${psz} ${orient||'portrait'};margin:10mm;}
    body{font:9.5pt/1.38 "Roboto",Arial,sans-serif;color:#111;margin:0;padding:12px;}
    .hdr{text-align:center;border-bottom:2px solid #0b57d0;padding-bottom:8px;margin-bottom:10px;}
    .hdr h2{margin:0;font-size:13pt;text-transform:uppercase;}
@@ -807,13 +1153,98 @@ function printDocument(title, bodyHtml, orient='portrait'){
  const oldTitle=document.title; document.title=title; window.print();
  setTimeout(()=>{document.title=oldTitle;},500);
 }
+function buildRceDocumentHtml(p, opts={}){
+ const r=calcRce(p), m=p?.meta||{}, e=p?.rce?.ext||{};
+ const incAbs=opts.incAbs!==false, incCond=opts.incCond!==false, incDoq=opts.incDoq!==false, incRules=!!opts.incRules;
+ const parts=[];
+ const offParts=[['Circle',m.circle],['Division',m.division],['Sub-Division',m.subdiv],['Office',m.office]].filter(x=>x[1]).map(x=>`<b>${x[0]}:</b> ${esc(x[1])}`);
+ const siteParts=[['Location',m.loc],['Tehsil/Block',m.tehsil],['District',m.district],['Area',m.area==='urban'?'Urban':'Rural'],['Date',fmtDMY(m.date||'')]].filter(x=>x[1]).map(x=>`<b>${x[0]}:</b> ${esc(x[1])}`);
+ if(offParts.length||siteParts.length){
+  parts.push(`<div style="margin-bottom:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:8.5pt;line-height:1.45;">${offParts.length?`<div>${offParts.join(' • ')}</div>`:''}${siteParts.length?`<div>${siteParts.join(' • ')}</div>`:''}</div>`);
+ }
+ if(incCond){
+  const condList=[...r.ex.all.map(x=>`${x[0]} (+₹${x[1]}/sqm All-floor)`),...r.ex.gf.map(x=>`${x[0]} (+₹${x[1]}/sqm GF)`)];
+  parts.push(`<div style="margin:6px 0 10px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:8.5pt;"><b>Conditions Applied (${e.storeys||1} Storey${(e.storeys||1)>1?'s':''}, Floor Ht ${e.height||3.6}m, Depth ${e.depth||1.2}m, P.H. on ${e.phBase==='civil'?'Civil Cost':'Base Plinth'}):</b> ${condList.length?condList.map(esc).join(' • '):'Normal site conditions up to 3 storeys (no extra conditions applied).'}</div>`);
+ }
+ if(incAbs){
+  const absTbl=`<table class="std"><thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>`+
+   r.R.map(x=>`<tr><td class="c">${x.sr}</td><td>${esc(x.d)}</td><td class="c">${x.u}</td><td class="r mono">${x.q===''?'':f2(x.q)}</td><td class="r mono">${x.r===''?'':f2(x.r)}</td><td class="r mono">${f2(x.a)}</td></tr>`).join('')+
+   r.T.map(t=>`<tr class="tot ${t[2]||''}"><td></td><td colspan="4">${esc(t[0])}</td><td class="r mono">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`).join('')+'</tbody></table>';
+  parts.push(absTbl);
+  parts.push(`<div style="margin:8px 0;padding:8px 12px;border:1.5px solid #0b57d0;border-radius:6px;background:#eff6ff;display:flex;justify-content:space-between;font-weight:700;font-size:9.5pt;color:#0b57d0;"><span>GRAND TOTAL (ESTIMATED COST): ₹ ${f2(r.grand)}</span><span>SAY: ₹ ${f2(r.grand/1e5)} LAKH</span></div>`);
+ }
+ if(incDoq){
+  const mRows=[];
+  (p.rce.items||[]).forEach((it,idx)=>{
+   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
+   if((it.meas||[]).length){
+    mRows.push(`<tr style="background:#eef4ff;font-weight:600;"><td colspan="7">#${idx+1} ${esc(it.d||c.n)} (${esc(it.unitSys||'metric')})</td></tr>`);
+    (it.meas||[]).forEach(rw=>mRows.push(`<tr><td>${esc(rw.desc||'—')}</td><td class="r mono">${fmtM3(rw.no)}</td><td class="r mono">${fmtM3(rw.l)}</td><td class="r mono">${fmtM3(rw.b)}</td><td class="r mono">${fmtM3(rw.h)}</td><td class="r mono">${fmtM3(rw.direct)}</td><td class="r mono"><b>${f3(rowMeasQty(rw,it.unitSys||'metric',null))}</b></td></tr>`));
+   }
+   const pkg=PAR_EI_PKGS[it.pk];
+   if(pkg&&it.el){
+    [...pkg.lines,...PAR_EI_CM].forEach(l=>{
+     const ev=it.el[l.c];
+     if(ev&&ev.on&&(ev.meas||[]).length){
+      mRows.push(`<tr style="background:#f0fdf4;font-weight:600;"><td colspan="7">#${idx+1} E.I.: ${esc(l.l)} (${esc(ev.unitSys||'metric')})</td></tr>`);
+      ev.meas.forEach(rw=>mRows.push(`<tr><td>${esc(rw.desc||'—')}</td><td class="r mono">${fmtM3(rw.no)}</td><td class="r mono">${fmtM3(rw.l)}</td><td class="r mono">${fmtM3(rw.b)}</td><td class="r mono">${fmtM3(rw.h)}</td><td class="r mono">${fmtM3(rw.direct)}</td><td class="r mono"><b>${f3(rowMeasQty(rw,ev.unitSys||'metric',null))}</b></td></tr>`));
+     }
+    });
+   }
+  });
+  if(mRows.length){
+   parts.push(`<h3 style="margin:12px 0 6px;font-size:10.5pt;color:#0b57d0;">RCE Detail of Measurements (DOQ)</h3><table class="std"><thead><tr><th>Description</th><th class="r">No.</th><th class="r">L</th><th class="r">B</th><th class="r">H</th><th class="r">Direct</th><th class="r">Net Metric Qty</th></tr></thead><tbody>${mRows.join('')}</tbody></table>`);
+  }
+ }
+ const notes=(opts.notes||'').trim();
+ if(notes){
+  const nHtml=opts.notesMode==='para'
+   ?notes.split(/\r?\n\s*\r?\n/).map(pr=>`<p style="margin:4px 0;font-size:8.8pt;">${esc(pr).replace(/\r?\n/g,'<br>')}</p>`).join('')
+   :`<ol style="margin:4px 0;padding-left:18px;font-size:8.8pt;">${notes.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>`;
+  parts.push(`<div style="margin:10px 0;"><b style="font-size:9pt;">Note / Site-Specific Conditions:</b>${nHtml}</div>`);
+ }
+ if(incRules){
+  parts.push(`<div style="margin:10px 0;"><b style="font-size:9pt;">Governing Civil Conditions (Memo No. 85806-85818/WI dt. 26.05.2021):</b><ol style="margin:4px 0 8px;padding-left:18px;font-size:8pt;line-height:1.45;">${PAR_CONDS.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><b style="font-size:9pt;">Electrical (E.I.) Notes (Memo No. 97580-97594 dt. 11.06.2021):</b><ol style="margin:4px 0;padding-left:18px;font-size:8pt;line-height:1.45;">${PAR_EI_NOTES.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`);
+ }
+ parts.push(`<div style="margin-top:8px;padding:6px 9px;border-top:1px dashed #cbd5e1;font-size:8pt;color:#475569;"><div><b>Reference:</b> Haryana PWD (B&amp;R) Plinth Area Rates Memo No. 85806-85818/WI dt. 26.05.2021 (circulated vide 86808/WI dt. 27.05.2021) &amp; EIC (E,M&amp;H) Memo No. 97580-97594 dt. 11.06.2021.</div><div style="margin-top:3px;"><b>Disclaimer:</b> ${esc(PAR_DISCLAIMER)}</div></div>`);
+ return parts.join('');
+}
+let rcePrtNotesMode='list';
+$('rcePrtNotesMode')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-nmode]'); if(!b)return;
+ rcePrtNotesMode=b.dataset.nmode;
+ $('rcePrtNotesMode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+});
 $('btnRcePreview')?.addEventListener('click',()=>openReportsView('rce'));
 $('btnRcePrint').onclick=()=>{
- const p=curProj(), r=calcRce(p);
- const condList=[...r.ex.all.map(x=>x[0]+' (+₹'+x[1]+'/sqm)'),...r.ex.gf.map(x=>x[0]+' (+₹'+x[1]+'/sqm GF)')];
- const condHtml=condList.length?`<div style="margin:8px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:8.5pt;"><b>Conditions Applied:</b> ${condList.map(esc).join(' • ')}</div>`:'';
- printDocument('Rough Cost Estimate (RCE)', condHtml + $('rceAbstractOut').innerHTML);
+ const p=curProj(); if(!p)return;
+ if($('rcePrtPaper')) $('rcePrtPaper').value=PREFS.psz||'A4';
+ if($('rcePrtNotes')) $('rcePrtNotes').value=p.rce.printNotes||'';
+ if($('rcePrintModal')){
+  $('rcePrintModal').classList.add('open');
+ } else {
+  printDocument('Rough Cost Estimate (RCE)', buildRceDocumentHtml(p,{incRules:false}));
+ }
 };
+$('btnRcePrintRun')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const notes=$('rcePrtNotes')?.value||'';
+ p.rce.printNotes=notes;
+ saveProjectsLocal();
+ const body=buildRceDocumentHtml(p,{
+  incAbs:$('rcePrtAbs')?$('rcePrtAbs').checked:true,
+  incCond:$('rcePrtCond')?$('rcePrtCond').checked:true,
+  incDoq:$('rcePrtDoq')?$('rcePrtDoq').checked:true,
+  incRules:$('rcePrtRules')?$('rcePrtRules').checked:false,
+  notes,
+  notesMode:rcePrtNotesMode
+ });
+ const orient=$('rcePrtOrient')?.value||'portrait';
+ const paperSize=$('rcePrtPaper')?.value||PREFS.psz||'A4';
+ const hideSigs=$('rcePrtSigs')?!$('rcePrtSigs').checked:false;
+ $('rcePrintModal').classList.remove('open');
+ printDocument('Rough Cost Estimate (RCE)', body, orient, {paperSize,hideSigs});
+});
 $('btnRceCsv')?.addEventListener('click',()=>{
  const p=curProj(); if(!p)return;
  const r=calcRce(p), m=p.meta||{};
@@ -829,13 +1260,20 @@ $('btnRceCsv')?.addEventListener('click',()=>{
  ];
  r.R.forEach(x=>lines.push([x.sr,x.d,x.u,x.q===''?'':f2(x.q),x.r===''?'':f2(x.r),f2(x.a)]));
  r.T.forEach(t=>lines.push(['',t[0],'','','',typeof t[1]==='number'?f2(t[1]):t[1]]));
- const measItems=p.rce.items.map((it,idx)=>({it,idx,c:PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0]})).filter(x=>(x.it.meas||[]).length);
- if(measItems.length){
-  lines.push([],['DETAIL OF MEASUREMENTS (DOQ)'],['Item','Description','Unit System','No.','L','B','H','Direct Qty','Net Metric Qty']);
-  measItems.forEach(({it,idx,c})=>{
-   const nm=it.d||c.n;
-   (it.meas||[]).forEach(rw=>lines.push([`#${idx+1} ${nm}`,rw.desc||'',it.unitSys||'metric',rw.no??'',rw.l??'',rw.b??'',rw.h??'',rw.direct??'',f3(rowMeasQty(rw,it.unitSys||'metric',null))]));
-  });
+ const doqRows=[];
+ (p.rce.items||[]).forEach((it,idx)=>{
+  const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0], nm=it.d||c.n;
+  (it.meas||[]).forEach(rw=>doqRows.push([`#${idx+1} ${nm}`,rw.desc||'',it.unitSys||'metric',rw.no??'',rw.l??'',rw.b??'',rw.h??'',rw.direct??'',f3(rowMeasQty(rw,it.unitSys||'metric',null))]));
+  const pkg=PAR_EI_PKGS[it.pk];
+  if(pkg&&it.el){
+   [...pkg.lines,...PAR_EI_CM].forEach(l=>{
+    const ev=it.el[l.c];
+    if(ev&&ev.on&&(ev.meas||[]).length) ev.meas.forEach(rw=>doqRows.push([`#${idx+1} E.I.: ${l.l}`,rw.desc||'',ev.unitSys||'metric',rw.no??'',rw.l??'',rw.b??'',rw.h??'',rw.direct??'',f3(rowMeasQty(rw,ev.unitSys||'metric',null))]));
+   });
+  }
+ });
+ if(doqRows.length){
+  lines.push([],['DETAIL OF MEASUREMENTS (DOQ)'],['Item','Description','Unit System','No.','L','B','H','Direct Qty','Net Metric Qty'],...doqRows);
  }
  const csv=lines.map(row=>row.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}));
@@ -853,20 +1291,36 @@ $('btnRceSaveTaxDef')?.addEventListener('click',async()=>{
 let rceRefTab='civil';
 function renderRatesModal(){
  const q=($('ratesSearch').value||'').toLowerCase();
- const tabs=`<div class="seg-toggle" id="rceRefTabs" style="margin-bottom:10px;"><button type="button" class="${rceRefTab==='civil'?'on':''}" data-rreft="civil">Civil Plinth Area Rates</button><button type="button" class="${rceRefTab==='ei'?'on':''}" data-rreft="ei">Electrical (E.I.) Rates</button><button type="button" class="${rceRefTab==='cond'?'on':''}" data-rreft="cond">Governing Conditions (${PAR_CONDS.length})</button></div>`;
+ const tabs=`<div class="seg-toggle" id="rceRefTabs" style="margin-bottom:10px;"><button type="button" class="${rceRefTab==='civil'?'on':''}" data-rreft="civil">Civil Plinth Area Rates</button><button type="button" class="${rceRefTab==='ei'?'on':''}" data-rreft="ei">Electrical (E.I.) Rates</button><button type="button" class="${rceRefTab==='cond'?'on':''}" data-rreft="cond">Governing Conditions (${PAR_CONDS.length+PAR_EI_NOTES.length})</button></div>`;
  let body='';
  if(rceRefTab==='civil'){
-  body=`<table class="std"><thead><tr><th>Description</th><th class="r">Civil Rate</th><th class="c">P.H. Int</th><th class="c">P.H. Ext (R/U)</th></tr></thead><tbody>`+
-   PAR_CIVIL.filter(c=>(c.g+c.n).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.n)}</b><div class="mu">${esc(c.g)}</div></td><td class="r mono">₹${c.r}/${c.u}</td><td class="c">${c.ph}%</td><td class="c">${c.er}% / ${c.eu}%</td></tr>`).join('')+'</tbody></table>';
+  const civFiltered=PAR_CIVIL.filter(c=>c.r>0&&(c.g+c.n).toLowerCase().includes(q));
+  let curG='';
+  const rows=civFiltered.map(c=>{
+   const hdr=c.g!==curG?`<tr class="tot"><td colspan="4">${esc(curG=c.g)}</td></tr>`:'';
+   return hdr+`<tr><td><b>${esc(c.n)}</b></td><td class="r mono">₹${f2(c.r).replace(/\.00$/,'')}/${c.u}</td><td class="c">${c.ph?c.ph+'%':'—'}</td><td class="c">${c.er||c.eu?`${c.er}% / ${c.eu}%`:'—'}</td></tr>`;
+  }).join('');
+  body=`<div class="mu" style="font-size:11.5px;margin-bottom:6px;">Haryana PWD (B&amp;R) Letter No. 85806-85818/WI dt. 26.05.2021</div><table class="std"><thead><tr><th>Description</th><th class="r">Civil Rate</th><th class="c">P.H. Int</th><th class="c">P.H. Ext (R/U)</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="c mu">No matching Civil rates.</td></tr>'}</tbody></table>`;
  } else if(rceRefTab==='ei'){
   const rows=[];
   Object.values(PAR_EI_PKGS).forEach(pk=>{
    pk.lines.forEach(l=>{if(!q||(pk.g+pk.n+l.l).toLowerCase().includes(q)) rows.push(`<tr><td><b>${esc(pk.n)}</b><div class="mu">${esc(pk.g)}</div></td><td>${esc(l.l)}</td><td class="r mono">₹${f2(l.r)}</td><td>${RCE_EI_U[l.b]||l.b}</td></tr>`);});
   });
-  body=`<table class="std"><thead><tr><th>Package</th><th>Service</th><th class="r">Rate</th><th>Basis</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4" class="c mu">No matching E.I. rates.</td></tr>'}</tbody></table>`;
+  PAR_EI_CM.forEach(l=>{
+   if(!q||('common add-ons note 8 ac vrv chiller basement ventilation lift '+l.l).toLowerCase().includes(q)){
+    rows.push(`<tr style="background:#f8fafc;"><td><b>Common Add-Ons &amp; Note 8 AC</b><div class="mu">Any Building Category</div></td><td>${esc(l.l)}</td><td class="r mono">₹${f2(l.r)}</td><td>${RCE_EI_U[l.b]||l.b}</td></tr>`);
+   }
+  });
+  body=`<div class="mu" style="font-size:11.5px;margin-bottom:6px;">Haryana PWD (B&amp;R) Electrical Wing Memo No. 97580-97594 dt. 11.06.2021</div><table class="std"><thead><tr><th>Package</th><th>Service</th><th class="r">Rate</th><th>Basis</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4" class="c mu">No matching E.I. rates.</td></tr>'}</tbody></table>`;
  } else {
-  const slabTbl=`<div style="margin-bottom:12px;"><div style="font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;margin-bottom:6px;">Haryana PWD Official Contingency Slabs</div><table class="std"><thead><tr><th>Estimated Cost Slab</th><th class="r">Contingency %</th><th class="r">Minimum Amount</th></tr></thead><tbody><tr><td>Up to ₹1.00 Crore</td><td class="r mono">1.00%</td><td class="r mono">—</td></tr><tr><td>Above ₹1.00 Cr up to ₹5.00 Cr</td><td class="r mono">0.75%</td><td class="r mono">₹1,00,000</td></tr><tr><td>Above ₹5.00 Cr up to ₹20.00 Cr</td><td class="r mono">0.50%</td><td class="r mono">₹3,75,000</td></tr><tr><td>Above ₹20.00 Crore</td><td class="r mono">0.25%</td><td class="r mono">₹10,00,000</td></tr></tbody></table></div>`;
-  body=slabTbl+`<ol style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.55;">${PAR_CONDS.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:6px;">${esc(x)}</li>`).join('')}</ol>`;
+  const slabTbl=`<div style="margin-bottom:12px;"><div style="font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;margin-bottom:6px;">Haryana PWD Official Contingency Slabs (Sr. 18)</div><table class="std"><thead><tr><th>Estimated Cost Slab</th><th class="r">Contingency %</th><th class="r">Minimum Amount</th></tr></thead><tbody><tr><td>Up to ₹1.00 Crore</td><td class="r mono">1.00%</td><td class="r mono">—</td></tr><tr><td>Above ₹1.00 Cr up to ₹5.00 Cr</td><td class="r mono">0.75%</td><td class="r mono">₹1,00,000</td></tr><tr><td>Above ₹5.00 Cr up to ₹20.00 Cr</td><td class="r mono">0.50%</td><td class="r mono">₹3,75,000</td></tr><tr><td>Above ₹20.00 Crore</td><td class="r mono">0.25%</td><td class="r mono">₹10,00,000</td></tr></tbody></table></div>`;
+  const civConds=PAR_CONDS.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:5px;">${esc(x)}</li>`).join('');
+  const eiNotes=PAR_EI_NOTES.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:5px;">${esc(x)}</li>`).join('');
+  const discBox=`<div style="margin-top:12px;padding:9px 12px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;"><b>Official Disclaimer:</b> ${esc(PAR_DISCLAIMER)}</div>`;
+  body=slabTbl
+   +(civConds?`<div style="font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;margin:8px 0 6px;">Civil Building Conditions (Memo No. 85806-85818/WI dt. 26.05.2021)</div><ul style="margin:0 0 12px;padding-left:18px;font-size:12.5px;line-height:1.5;list-style:disc;">${civConds}</ul>`:'')
+   +(eiNotes?`<div style="font-size:11.5px;font-weight:700;color:#b45309;text-transform:uppercase;margin:8px 0 6px;">Electrical (E.I.) Notes (Memo No. 97580-97594 dt. 11.06.2021)</div><ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;list-style:disc;">${eiNotes}</ul>`:'')
+   +discBox;
  }
  $('ratesBody').innerHTML=tabs+body;
  $('rceRefTabs').onclick=ev=>{const b=ev.target.closest('[data-rreft]');if(!b)return;rceRefTab=b.dataset.rreft;renderRatesModal();};
@@ -1363,25 +1817,142 @@ $('estBulkDel').onclick=()=>{
  renderAll(); toast(`Deleted ${coords.length} item(s)`);
 };
 window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
-function getNextNsCode(){
- const p=curProj(), nums=[];
- const scan=c=>{const m=String(c||'').match(/NS[-_]?(\d+)/i);if(m)nums.push(parseInt(m[1],10));};
- getLocalNsLib().forEach(x=>scan(x.item_no));
- if(p)p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(x=>{if(x.isNs)scan(x.code);})));
- const nxt=nums.length?Math.max(...nums,1000)+1:1001;
- return 'NS-'+nxt;
+window._nsDbCache=[]; window._nsDbLoadedAt=0; window._nsEditingExisting=false;
+async function fetchCloudNsDb(force=false){
+ if(!sbClient) return window._nsDbCache;
+ if(!force && window._nsDbCache.length && (Date.now()-window._nsDbLoadedAt<60000)) return window._nsDbCache;
+ try{
+  const {data,error}=await sbClient.from('NS_DB').select('*').limit(1000);
+  if(!error && Array.isArray(data)){
+   window._nsDbCache=data.filter(r=>r&&r.Item_Description).map(r=>({
+    item_no:String(r.Unique_ID||r.item_no||'').trim()||'NS',
+    category:String(r.Category||'Uncategorized').trim(),
+    description:String(r.Item_Description||'').trim(),
+    unit:String(r.Unit||'Unit').trim(),
+    rate:+(r.Rate||0),
+    source:String(r.Source||'NS_DB').trim(),
+    dept:String(r.Department||'').trim(),
+    district:String(r.District||'').trim(),
+    block:String(r.Block_Tehsil||r.block_tehsil||r.block||'').trim(),
+    brand:String(r.Brand_Make||r.brand_make||r.brand||'').trim(),
+    createdBy:String(r.Created_By||r.created_by||'').trim(),
+    date:String(r.Date_Item||'').trim(),
+    scope:'shared',
+    isNs:true,
+    fromCloud:true
+   }));
+   window._nsDbLoadedAt=Date.now();
+  }
+ }catch(_){}
+ return window._nsDbCache;
 }
-function getLocalNsLib(){try{return JSON.parse(localStorage.getItem('cm_ns_library')||'[]');}catch(_){return [];}}
-function saveLocalNsLib(item){const lib=getLocalNsLib().filter(x=>x.item_no!==item.item_no);lib.unshift(item);localStorage.setItem('cm_ns_library',JSON.stringify(lib));}
- async function searchNsDatabase(q, terms=[]){
+function nsLibKey(){return sbSession?.user?.id?uKey('cm_ns_library',sbSession.user.id):'cm_ns_library';}
+function getLocalNsLib(){
+ const map=new Map();
+ const add=x=>{
+  if(!x||!x.description)return;
+  const k=String(x.item_no||'').trim().toUpperCase()||('NS|'+x.description.slice(0,40));
+  if(!map.has(k)) map.set(k,x);
+ };
+ try{
+  const raw=JSON.parse(localStorage.getItem(nsLibKey())||'[]');
+  if(Array.isArray(raw)) raw.forEach(add);
+ }catch(_){}
+ if(Array.isArray(PREFS.userNsItems)) PREFS.userNsItems.forEach(add);
+ return [...map.values()];
+}
+function saveLocalNsLib(item){
+ const kUp=String(item.item_no||'').trim().toUpperCase();
+ let existing=[];
+ try{existing=JSON.parse(localStorage.getItem(nsLibKey())||'[]');}catch(_){existing=[];}
+ if(!Array.isArray(existing)) existing=[];
+ const next=[item,...existing.filter(x=>String(x.item_no||'').trim().toUpperCase()!==kUp)];
+ try{localStorage.setItem(nsLibKey(),JSON.stringify(next));}catch(_){}
+ if(item.scope==='personal'||!item.fromCloud){
+  const pArr=Array.isArray(PREFS.userNsItems)?PREFS.userNsItems:[];
+  PREFS={...PREFS,userNsItems:[item,...pArr.filter(x=>String(x.item_no||'').trim().toUpperCase()!==kUp)]};
+  if(sbClient&&sbSession?.user) Promise.resolve(sbClient.rpc('save_rce_preferences',{p_prefs:PREFS})).catch(()=>{});
+ }
+}
+window.deleteLocalNsLib=code=>{
+ const kUp=String(code||'').trim().toUpperCase();
+ [nsLibKey(),'cm_ns_library'].forEach(k=>{
+  try{
+   const arr=JSON.parse(localStorage.getItem(k)||'[]');
+   if(Array.isArray(arr)) localStorage.setItem(k,JSON.stringify(arr.filter(x=>String(x?.item_no||'').trim().toUpperCase()!==kUp)));
+  }catch(_){}
+ });
+ if(Array.isArray(PREFS.userNsItems)){
+  PREFS={...PREFS,userNsItems:PREFS.userNsItems.filter(x=>String(x?.item_no||'').trim().toUpperCase()!==kUp)};
+  if(sbClient&&sbSession?.user) Promise.resolve(sbClient.rpc('save_rce_preferences',{p_prefs:PREFS})).catch(()=>{});
+ }
+};
+function getNextNsCode(scope='shared'){
+ if(scope==='personal'){
+  const pNums=[];
+  const scanP=c=>{const m=String(c||'').match(/^PNS[-_]?(\d+)$/i);if(m)pNums.push(parseInt(m[1],10));};
+  getLocalNsLib().forEach(x=>scanP(x.item_no));
+  (PROJECTS||[]).forEach(pr=>{
+   (pr.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(x=>{if(x.isNs)scanP(x.code);})));
+   (pr.bill?.items||[]).forEach(bi=>{if(bi.isNs)scanP(bi.code);});
+  });
+  const usedP=new Set(pNums);
+  let pn=pNums.length?Math.max(...pNums)+1:1;
+  while(usedP.has(pn)) pn++;
+  return 'PNS-'+pn;
+ }
+ const cloudNums=[];
+ (window._nsDbCache||[]).forEach(x=>{
+  const m=String(x.item_no||'').match(/^NS[-_]?(\d+)$/i);
+  if(m) cloudNums.push(parseInt(m[1],10));
+ });
+ const used=new Set(cloudNums);
+ let n=cloudNums.length?Math.max(...cloudNums)+1:1;
+ while(used.has(n)) n++;
+ return 'NS-'+n;
+}
+async function syncNextNsCodeToInput(){
+ await fetchCloudNsDb(true);
+ if(!window._nsEditingExisting && $('nsCreateModal')?.classList.contains('open') && $('nsCode')){
+  $('nsCode').value=getNextNsCode($('nsScope')?.value||'shared');
+ }
+}
+async function searchNsDatabase(q, terms=[], filters={}){
+ await fetchCloudNsDb(false);
+ const localAnalysisMap=new Map();
+ getLocalNsLib().forEach(x=>{if(x?.item_no&&x.analysis)localAnalysisMap.set(String(x.item_no).trim().toUpperCase(),x.analysis);});
  const map=new Map(), p=curProj();
- const push=x=>{if(!x||!x.description)return;const k=String(x.item_no||'NS').toUpperCase()+'|'+x.description.slice(0,40);if(!map.has(k))map.set(k,x);};
+ const push=x=>{
+  if(!x||!x.description)return;
+  const codeUp=String(x.item_no||'NS').trim().toUpperCase();
+  const k=(codeUp&&codeUp!=='NS')?codeUp:('NS|'+x.description.slice(0,50));
+  if(!map.has(k)){
+   map.set(k,{...x,analysis:x.analysis||localAnalysisMap.get(codeUp)||null});
+  } else {
+   const cur=map.get(k);
+   if(!cur.analysis&&x.analysis) cur.analysis=x.analysis;
+   ['dept','district','block','brand','createdBy'].forEach(f=>{if(!cur[f]&&x[f])cur[f]=x[f];});
+  }
+ };
+ (window._nsDbCache||[]).forEach(push);
  getLocalNsLib().forEach(push);
- if(p)p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(x=>{if(x.isNs)push({item_no:x.code||'NS',category:x.category||'',source:x.source||'Project NS',description:x.desc,unit:x.unit,rate:x.rate,date:x.date||'',isNs:true,analysis:x.analysis||null});})));
- const all=[...map.values()];
- if(!q)return all;
- const ts=terms.length?terms:[q];
- return all.filter(x=>ts.every(t=>((x.item_no||'')+' '+(x.category||'')+' '+x.description).toLowerCase().includes(t.toLowerCase())));
+ if(p)p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(x=>{if(x.isNs)push({item_no:x.code||'NS',category:x.category||'',source:x.source||'Project NS',dept:x.dept||p.meta?.dept||'',district:x.district||p.meta?.district||'',block:x.block||p.meta?.tehsil||'',brand:x.brand||'',scope:x.scope||'personal',description:x.desc,unit:x.unit,rate:x.rate,date:x.date||'',isNs:true,analysis:x.analysis||null});})));
+ const all=[...map.values()].sort((a,b)=>compareItemNo(a.item_no,b.item_no));
+ const myEmail=(sbSession?.user?.email||'').toLowerCase();
+ return all.filter(x=>{
+  if(filters.scope==='mine'){
+   if(!(x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail))) return false;
+  } else if(filters.scope==='cloud'){
+   if(!x.fromCloud) return false;
+  }
+  if(filters.district && (x.district||'').toLowerCase()!==filters.district.toLowerCase()) return false;
+  if(filters.block && (x.block||'').toLowerCase()!==filters.block.toLowerCase()) return false;
+  if(filters.brand && (x.brand||'').toLowerCase()!==filters.brand.toLowerCase()) return false;
+  if(!q) return true;
+  const ts=terms.length?terms:[q];
+  const hay=((x.item_no||'')+' '+(x.category||'')+' '+(x.source||'')+' '+(x.dept||'')+' '+(x.district||'')+' '+(x.block||'')+' '+(x.brand||'')+' '+(x.createdBy||'')+' '+x.description).toLowerCase();
+  return ts.every(t=>hay.includes(t.toLowerCase()));
+ });
 }
 async function fetchItemBreakup(it, silent=true){
  if(!it||it.isNs||it._breakupLoaded||!sbClient||!sbSession?.user) return false;
@@ -1400,7 +1971,7 @@ async function fetchItemBreakup(it, silent=true){
 async function quickLookupItem(codeRaw){
  const code=codeRaw.trim(); if(!code)return null;
  if(/^ns$/i.test(code)) return 'OPEN_NS_PICKER';
- if(/^ns[-_\s]?\d+/i.test(code)){
+ if(/^p?ns[-_\s]?\d+/i.test(code)){
   const nsMatches=await searchNsDatabase(code);
   const exact=nsMatches.find(x=>String(x.item_no).toLowerCase()===code.toLowerCase())||nsMatches[0];
   if(exact) return {id:'it_'+Date.now()+'_'+Math.random(),code:exact.item_no,source:exact.source||'NS Rate',isNs:true,desc:exact.description,unit:exact.unit,rates:{'NS Rate':exact.rate},rateType:'NS Rate',baseRate:exact.rate,factor:1,premPct:0,rate:exact.rate,date:exact.date||'',unitSys:PREFS.deUnit||'metric',meas:[]};
@@ -1639,26 +2210,12 @@ function buildOverviewHtml(p){
  return bento + aoc.ovHtml;
 }
 function buildRcePreviewHtml(p){
- const r=calcRce(p), m=p.meta||{};
- const condList=[...r.ex.all.map(x=>`${x[0]} (+₹${x[1]}/sqm)`),...r.ex.gf.map(x=>`${x[0]} (+₹${x[1]}/sqm GF)`)];
- const condHtml=condList.length?`<div style="margin:8px 0 12px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:12px;"><b>Global Conditions Applied (${p.rce.ext?.storeys||1} Storey${(p.rce.ext?.storeys||1)>1?'s':''}, Height ${p.rce.ext?.height||3.6}m, Depth ${p.rce.ext?.depth||1.2}m):</b> ${condList.map(esc).join(' • ')}</div>`:'';
- const measItems=(p.rce.items||[]).map((it,idx)=>({it,idx,c:PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0]})).filter(x=>(x.it.meas||[]).length);
- let measHtml='';
- if(measItems.length){
-  const mRows=[];
-  measItems.forEach(({it,idx,c})=>{
-   mRows.push(`<tr style="background:#eef4ff;font-weight:600;"><td colspan="7">#${idx+1} ${esc(it.d||c.n)} (${esc(it.unitSys||'metric')})</td></tr>`);
-   (it.meas||[]).forEach(rw=>mRows.push(`<tr><td>${esc(rw.desc||'—')}</td><td class="r mono">${fmtM3(rw.no)}</td><td class="r mono">${fmtM3(rw.l)}</td><td class="r mono">${fmtM3(rw.b)}</td><td class="r mono">${fmtM3(rw.h)}</td><td class="r mono">${fmtM3(rw.direct)}</td><td class="r mono"><b>${f3(rowMeasQty(rw,it.unitSys||'metric',null))}</b></td></tr>`));
-  });
-  measHtml=`<h3 style="margin:16px 0 8px;font-size:13.5px;color:var(--primary);">RCE Detail of Measurements (DOQ)</h3><table class="std"><thead><tr><th>Description</th><th class="r">No.</th><th class="r">L</th><th class="r">B</th><th class="r">H</th><th class="r">Direct</th><th class="r">Net Metric Qty</th></tr></thead><tbody>${mRows.join('')}</tbody></table>`;
- }
+ const m=p.meta||{};
  return `<div class="bar" style="justify-content:space-between;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);">
    <div><strong style="font-size:14.5px;color:var(--text);">ROUGH COST ESTIMATE (PLINTH AREA RATES)</strong><div class="mu" style="font-size:12px;">Work: <b>${esc(m.work||'—')}</b> • ${esc(m.dept||'Haryana PWD (B&R)')} • ${esc(m.area||'Rural')} • ${esc(fmtDMY(m.date||''))}</div></div>
    <button type="button" class="btn btn-soft btn-sm" onclick="$('btnRceCsv').click()"><span class="material-icons" style="font-size:14px;">download</span> Download Complete RCE CSV</button>
   </div>
-  ${condHtml}
-  ${$('rceAbstractOut').innerHTML}
-  ${measHtml}
+  ${buildRceDocumentHtml(p,{incAbs:true,incCond:true,incDoq:true,incRules:false,notes:p.rce.printNotes||'',notesMode:rcePrtNotesMode})}
   <div class="mu" style="margin-top:22px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;font-size:11.5px;"><span>Prepared by: ${esc(PREFS.sig1d||'Junior Engineer')}</span><span>Checked by: ${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</span><span>Approved by: ${esc(PREFS.sig3d||'Executive Engineer')}</span></div>`;
 }
 function buildAnnexuresHtml(p){
@@ -1919,7 +2476,7 @@ $('btnExportHewp').onclick=async()=>{
     const rawB=cv(evalMeasNum(m.b)), rawH=cv(evalMeasNum(m.h));
     const rawD=evalMeasNum(m.direct);
     const lVal=rawL!==''?r3(rawL):1, bVal=rawB!==''?r3(rawB):1, dVal=rawH!==''?r3(rawH):1, qtyVal=(rawD!==''&&!isNaN(rawD))?r3(rawD):1;
-    if(isDeductDesc(mDesc) && (rawNo*lVal*bVal*dVal*qtyVal)>0) rawNo=-Math.abs(rawNo);
+    if((m.deduct||isDeductDesc(mDesc)) && (rawNo*lVal*bVal*dVal*qtyVal)>0) rawNo=-Math.abs(rawNo);
     return {desc:mDesc||'.',no:r3(rawNo)||1,l:lVal,b:bVal,d:dVal,qty:qtyVal};
    });
    if(child_rows.length){items.push({type:it.isNs?'NS':'HSR',hsr_no:it.code||'NS',desc:it.desc,rate_type:getItemRateType(it),child_rows});itemCount++;}
@@ -1962,21 +2519,106 @@ $('btnDeSaveDefault').onclick=async()=>{
  toast('Saved HSR & NS charges as default for all new Detailed Estimates!');
 };
 
-// Running / Final Bill (Add-On Standard Bill parity + Full-width description)
+// DNIT Abstract + Running / Final Bill (Detailed Estimate-style Single-Row UI + Reorder + Bulk Select)
+function dnitRowQty(it){
+ const ms=it?.meas||[];
+ if(ms.length) return itemQty(it,null);
+ return +it?.dnitQty||0;
+}
+function calcDnit(p){
+ const d=p?.dnit; if(!d)return{hsr:0,ns:0,tend:0,total:0,count:0};
+ let hsr=0,ns=0;
+ (d.items||[]).forEach(it=>{
+  const a=dnitRowQty(it)*(+it.rate||0);
+  if(it.isNs)ns+=a;else hsr+=a;
+ });
+ const tend=hsr*(+d.tenderPct||0)/100;
+ return{hsr,ns,tend,total:hsr+tend+ns,count:(d.items||[]).length};
+}
 function calcBill(p){
- if(!p)return{hsr:0,ns:0,tend:0,totAmt:0,gross:0,taxDed:0,net:0};
+ if(!p)return{hsr:0,ns:0,tend:0,totAmt:0,gross:0,taxDed:0,otherDed:0,net:0};
  const b=p.bill; let hsr=0,ns=0;
- b.items.forEach(it=>{const q=itemQty(it,null),a=q*(+it.rate||0);if(it.isNs)ns+=a;else hsr+=a;});
+ b.items.forEach(it=>{
+  const q=itemQty(it,null);
+  const pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0);
+  const a=q*(+it.rate||0)*(pctPay/100);
+  if(it.isNs)ns+=a;else hsr+=a;
+ });
  const tend=hsr*(+b.tenderPct||0)/100, totAmt=hsr+tend+ns;
  const gross=totAmt+(+b.escAmt||0)+(+b.prevSecAdv||0)+(+b.newSecAdv||0);
- const sd=gross*(+b.sdPct||0)/100, it=gross*(+b.itPct||0)/100, lc=gross*(+b.lcPct||0)/100, tds=gross*(+b.tdsGstPct||0)/100, coop=gross*(+b.coopPct||0)/100;
+ const taxBase=Math.max(0,gross-(+b.alreadyPaid||0));
+ const sd=taxBase*(+b.sdPct||0)/100, it=taxBase*(+b.itPct||0)/100, lc=taxBase*(+b.lcPct||0)/100, tds=taxBase*(+b.tdsGstPct||0)/100, coop=taxBase*(+b.coopPct||0)/100;
  const taxDed=sd+it+lc+tds+coop;
  const otherDed=(+b.alreadyPaid||0)+(+b.secAdvRec||0)+(+b.recAmt||0)+(+b.ldAmt||0);
- return{hsr,ns,tend,totAmt,gross,sd,it,lc,tds,coop,taxDed,otherDed,net:gross-taxDed-otherDed};
+ return{hsr,ns,tend,totAmt,gross,taxBase,sd,it,lc,tds,coop,taxDed,otherDed,net:gross-taxDed-otherDed};
 }
-let billFilter='all';
+window.editBillRate=i=>{
+ const p=curProj(), isDnit=(p?.activeBillTab==='dnit');
+ const arr=isDnit?p?.dnit?.items:p?.bill?.items;
+ if(!arr||!arr[i])return;
+ const it=arr[i];
+ const raw=prompt(`Finalised Rate (₹) for "${it.isNs?'NS':it.code}" (PDF / Agreement rate — never overwritten by live HSR/NS):`,it.rate??0);
+ if(raw===null)return;
+ const num=parseFloat(raw);
+ if(isNaN(num)||num<0){toast('Enter a valid non-negative rate');return;}
+ it.rate=num; it.rateLocked=true; it.rateSource=it.rateSource||'Manual Finalised Rate';
+ saveProjectsLocal(); renderBill(); toast('Updated rate');
+};
+window.dupBillItem=i=>{
+ const p=curProj(); if(!p)return;
+ const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
+ if(!arr[i])return;
+ const cp=JSON.parse(JSON.stringify(arr[i]));
+ cp.id=(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random();
+ arr.splice(i+1,0,cp);
+ saveProjectsLocal(); renderAll(); toast('Item duplicated!');
+};
+window.delBillRow=i=>{
+ const p=curProj(); if(!p)return;
+ const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
+ arr.splice(i,1); saveProjectsLocal(); renderAll();
+};
+window.syncDnitToActiveBill=(replace=false)=>{
+ const p=curProj(); if(!p)return;
+ ensureBills(p);
+ const dItems=p.dnit?.items||[];
+ if(!dItems.length){toast('DNIT Abstract has no items yet');return;}
+ const normK=x=>`${String(x.code||'').trim().toUpperCase()}|${String(x.desc||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,48)}`;
+ const toBill=dIt=>({
+  id:'bi_'+Date.now()+'_'+Math.random(),
+  code:dIt.code||'NS',
+  isNs:!!dIt.isNs,
+  desc:dIt.desc||'',
+  unit:dIt.unit||'Unit',
+  dnitQty:dnitRowQty(dIt),
+  prevQty:0,
+  rate:+dIt.rate||0,
+  rateLocked:!!dIt.rateLocked,
+  rateSource:dIt.rateSource||'DNIT Abstract',
+  pctPayable:100,
+  subWork:dIt.subWork||'',
+  meas:[]
+ });
+ if(replace||!p.bill.items.length){
+  p.bill.items=dItems.map(toBill);
+ } else {
+  dItems.forEach(dIt=>{
+   const k=normK(dIt), cUp=String(dIt.code||'').trim().toUpperCase(), dq=dnitRowQty(dIt);
+   const ex=p.bill.items.find(bi=>normK(bi)===k||(!dIt.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp));
+   if(ex){ex.dnitQty=dq;ex.rate=+dIt.rate||0;ex.rateLocked=!!dIt.rateLocked;ex.rateSource=dIt.rateSource||'DNIT Abstract';if(dIt.subWork&&!ex.subWork)ex.subWork=dIt.subWork;}
+   else p.bill.items.push(toBill(dIt));
+  });
+ }
+ if(!p.bill.tenderPct&&p.dnit.tenderPct) p.bill.tenderPct=+p.dnit.tenderPct||0;
+ p.activeBillTab='bill';
+ saveProjectsLocal(); renderAll();
+ toast(`Synced ${dItems.length} DNIT item(s) to ${p.bill.title||'R.A. Bill'}!`);
+};
+let billFilter='all', billClipLines=true, billSelectMode=false, billDragSrcIdx=null, pendingBillNewItemFocus=false;
 function ensureBills(p){
  if(!p)return null;
+ if(!p.dnit||typeof p.dnit!=='object') p.dnit=defDnitState();
+ else p.dnit={...defDnitState(),...p.dnit,items:Array.isArray(p.dnit.items)?p.dnit.items:[]};
  if(!Array.isArray(p.bills)||!p.bills.length){
   p.bills=[p.bill||defBillState(false)];
   p.activeBillIdx=0;
@@ -1984,7 +2626,30 @@ function ensureBills(p){
  const idx=Math.max(0,Math.min(p.activeBillIdx||0,p.bills.length-1));
  p.activeBillIdx=idx;
  p.bill=p.bills[idx];
+ if(p.activeBillTab!=='dnit'&&p.activeBillTab!=='bill'){
+  p.activeBillTab=(p.dnit.items.length||!(p.bill.items||[]).length)?'dnit':'bill';
+ }
  return p.bill;
+}
+function syncBillToolbarState(){
+ const w=$('billListWrap');
+ if(w) w.classList.toggle('est-clip',billClipLines);
+ const bt=$('btnBillToggleDescLines');
+ if(bt){
+  bt.className=billClipLines?'btn btn-soft btn-sm':'btn btn-ghost btn-sm';
+  bt.title=billClipLines?'Showing Single-Line Descriptions (Click for Multi-Line)':'Showing Multi-Line Descriptions (Click for Single-Line)';
+  const ic=bt.querySelector('.material-icons');
+  if(ic) ic.textContent=billClipLines?'short_text':'wrap_text';
+ }
+ const bs=$('btnBillSelectToggle');
+ if(bs) bs.className=billSelectMode?'btn btn-primary btn-sm':'btn btn-ghost btn-sm';
+}
+function syncBillBulkBar(){
+ const p=curProj(), isDnit=(p?.activeBillTab==='dnit');
+ const cks=[...document.querySelectorAll('.bill-item-ck:checked')];
+ if($('billBulkBar')) $('billBulkBar').style.display=cks.length?'flex':'none';
+ if($('billBulkCount')) $('billBulkCount').textContent=`${cks.length} selected`;
+ if($('billBulkPctWrap')) $('billBulkPctWrap').style.display=isDnit?'none':'inline-flex';
 }
 function renderBillAttn(p){
  const w=$('billAttnWrap'); if(!w||!p)return;
@@ -1995,59 +2660,167 @@ function renderBillAttn(p){
   return;
  }
  if(iss.billOverDnit){
-  w.innerHTML=`<button type="button" class="attn-pill danger" onclick="billFilter='over';$('billFilterToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bfilt==='over'));renderBill();"><span class="material-icons" style="font-size:14px;">error_outline</span> ${iss.billOverDnit} over-DNIT</button>`;
+  w.innerHTML=`<button type="button" class="attn-pill danger" onclick="if(curProj())curProj().activeBillTab='bill';billFilter='over';renderBill();"><span class="material-icons" style="font-size:14px;">error_outline</span> ${iss.billOverDnit} over-DNIT</button>`;
   return;
  }
- w.innerHTML=`<button type="button" class="attn-pill warn" onclick="billFilter='zero';$('billFilterToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bfilt==='zero'));renderBill();"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.billZeroQty} zero-qty</button>`;
+ w.innerHTML=`<button type="button" class="attn-pill warn" onclick="if(curProj())curProj().activeBillTab='bill';billFilter='zero';renderBill();"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.billZeroQty} zero-qty</button>`;
 }
 function renderBill(){
  const p=curProj();if(!p)return;
- const b=ensureBills(p), c=calcBill(p);
- setKpiAmt('billKpiGross',c.gross); setKpiAmt('billKpiDed',c.taxDed+c.otherDed,'- '); setKpiAmt('billKpiNet',c.net);
+ const b=ensureBills(p), d=p.dnit, isDnit=(p.activeBillTab==='dnit');
+ const c=calcBill(p), dc=calcDnit(p);
+ if($('billKpiLbl1')) $('billKpiLbl1').textContent=isDnit?'HSR DNIT Cost':'Total Gross Amount';
+ if($('billKpiLbl2')) $('billKpiLbl2').textContent=isDnit?'NS DNIT Cost':'Total Deductions';
+ if($('billKpiLbl3')) $('billKpiLbl3').textContent=isDnit?'Total DNIT / Agreement Cost':'Net Payable Amount';
+ if($('billKpiDed')) $('billKpiDed').className=isDnit?'kpi-val':'kpi-val is-danger';
+ if(isDnit){
+  setKpiAmt('billKpiGross',dc.hsr);
+  setKpiAmt('billKpiDed',dc.ns);
+  setKpiAmt('billKpiNet',dc.total);
+ } else {
+  setKpiAmt('billKpiGross',c.gross);
+  setKpiAmt('billKpiDed',c.taxDed+c.otherDed,'- ');
+  setKpiAmt('billKpiNet',c.net);
+ }
  renderBillAttn(p);
+ if($('btnDnitSyncToBill')) $('btnDnitSyncToBill').style.display=(isDnit&&d.items.length)?'inline-flex':'none';
+ if($('dnitMetaFields')) $('dnitMetaFields').style.display=isDnit?'grid':'none';
+ if($('billMetaFields')) $('billMetaFields').style.display=isDnit?'none':'grid';
+ if($('billRegTitle')) $('billRegTitle').textContent=isDnit?'DNIT Abstract — Sanctioned Agreement BOQ':'Bill Measurement & Variation Register';
+ if($('billSummaryTitle')) $('billSummaryTitle').textContent=isDnit?'DNIT Abstract Cost Summary':'Bill Calculations (Add-On Standard Bill)';
  if($('billTabsBar')){
-  $('billTabsBar').innerHTML=p.bills.map((bl,bi)=>`<button type="button" class="${bi===p.activeBillIdx?'on':''}" data-bidx="${bi}">${esc(bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`))}</button>`).join('');
+  const dTab=`<button type="button" class="${isDnit?'on':''}" data-btab="dnit" title="Sanctioned Agreement / DNIT Schedule"><span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:3px;">assignment</span>DNIT Abstract</button>`;
+  const rTabs=p.bills.map((bl,bi)=>`<button type="button" class="${(!isDnit&&bi===p.activeBillIdx)?'on':''}" data-bidx="${bi}">${esc(bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`))}</button>`).join('');
+  $('billTabsBar').innerHTML=dTab+rTabs;
  }
  if($('btnAddFinalBill')) $('btnAddFinalBill').style.display=p.bills.some(x=>x.billType==='final')?'none':'inline-flex';
  $('billTypeToggle').querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.btype===b.billType));
+ if($('dnitTenderId')) $('dnitTenderId').value=d.tenderId||'';
+ if($('dnitAgency')) $('dnitAgency').value=d.agency||'';
+ if($('dnitTenderPct')) $('dnitTenderPct').value=d.tenderPct??0;
+ if($('dnitDateInput')) $('dnitDateInput').value=d.date||'';
  $('billTitleInput').value=b.title||''; $('billTenderPct').value=b.tenderPct??0; $('billDateInput').value=b.date||'';
+
+ if($('billFilterToggle')){
+  const fOpts=isDnit?[['all','All'],['hsr','HSR'],['ns','NS']]:[['all','All'],['pos','Measured'],['zero','Zero'],['over','Over-DNIT']];
+  if(!fOpts.some(x=>x[0]===billFilter)) billFilter='all';
+  $('billFilterToggle').innerHTML=fOpts.map(([k,lbl])=>`<button type="button" class="${billFilter===k?'on':''}" data-bfilt="${k}">${lbl}</button>`).join('');
+ }
+ syncBillToolbarState();
+
  const bq=($('billSearchInput')?.value||'').trim().toLowerCase();
+ if(isDnit){
+  const visDnit=d.items.map((it,i)=>({it,i})).filter(({it})=>{
+   if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.subWork||'')).toLowerCase().includes(bq)) return false;
+   if(billFilter==='hsr' && it.isNs) return false;
+   if(billFilter==='ns' && !it.isNs) return false;
+   return true;
+  });
+  $('billListWrap').innerHTML=`<div style="overflow-x:auto;"><table class="std est-tbl">
+   <thead><tr>
+    <th class="c" style="width:${billSelectMode?'42px':'24px'};">${billSelectMode?'<input type="checkbox" class="bill-all-ck" title="Select all rows">':''}</th>
+    <th style="width:44px;">S.No</th>
+    <th style="width:92px;">Item No.</th>
+    <th style="min-width:210px;">Description</th>
+    <th style="width:62px;">Unit</th>
+    <th class="r" style="width:136px;">DNIT Qty</th>
+    <th class="r" style="width:118px;">Final Rate</th>
+    <th class="r" style="width:105px;">Amount</th>
+    <th style="width:54px;"></th>
+   </tr></thead>
+   <tbody>${visDnit.map(({it,i})=>{
+    const dq=dnitRowQty(it), amt=dq*(+it.rate||0), mLen=(it.meas||[]).length;
+    const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9.5px;padding:1px 5px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:11px;">lock</span> Finalised</span>`:'';
+    const swPill=it.subWork?`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;margin-right:6px;">${esc(it.subWork)}</span>`:'';
+    return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true">
+     <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
+     <td><span class="sr-badge">#${i+1}</span></td>
+     <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?(it.code||'NS'):it.code)}</span></td>
+     <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${swPill}${esc(it.desc)}</span></td>
+     <td><b>${esc(it.unit||'Unit')}</b></td>
+     <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:26px;height:26px;" onclick="openMeasModal('dnit',0,0,${i})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="0.001" data-di="${i}" value="${dq||''}" placeholder="0.000" ${mLen?'readonly title="Controlled by Measurement Sheet"':''} style="width:82px;text-align:right;font-weight:700;"></div></td>
+     <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;border:none;" onclick="editBillRate(${i})" title="Edit Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div>${lockPill?`<div style="margin-top:2px;text-align:right;">${lockPill}</div>`:''}</td>
+     <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
+     <td class="r" style="white-space:nowrap;">
+      <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
+      <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
+     </td>
+    </tr>`;
+   }).join('')}
+   ${!d.items.length?`<tr><td colspan="9" style="padding:14px;">${renderEmptyState({icon:'assignment',title:'No Items in DNIT Abstract Yet',subtitle:'Pull items from your Detailed Estimate, import a DNIT / Detailed Estimate PDF from HEWP, or quick-type an HSR Item No. below.',ctaLabel:'Pull from Estimate',ctaOnclick:"$('btnBillImportEst').click()",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visDnit.length?`<tr><td colspan="9" class="c mu" style="padding:14px;">No DNIT items match the active search or filter.</td></tr>`:'')}
+   <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="dnit" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly to DNIT Abstract...</td></tr>
+   </tbody></table></div>`;
+  $('billCalcRows').innerHTML=`<table class="std"><tbody>
+   <tr class="tot"><td colspan="2">DNIT / AGREEMENT COST ABSTRACT</td></tr>
+   <tr><td>HSR Items Total</td><td class="r mono">₹ ${f2(dc.hsr)}</td></tr>
+   <tr><td>@ ${d.tenderPct||0}% Tender Premium / Rebate on HSR</td><td class="r mono">₹ ${f2(dc.tend)}</td></tr>
+   <tr><td>NS Items Total</td><td class="r mono">₹ ${f2(dc.ns)}</td></tr>
+   <tr class="gt"><td>TOTAL SANCTIONED DNIT / AGREEMENT COST (${dc.count} items)</td><td class="r mono">₹ ${f2(dc.total)}</td></tr>
+  </tbody></table>`;
+  syncBillBulkBar();
+  if(pendingBillNewItemFocus){const ni=document.querySelector('[data-billnewitem]');if(ni){ni.focus();ni.scrollIntoView({block:'nearest'});}pendingBillNewItemFocus=false;}
+  return;
+ }
+
  const visItems=b.items.map((it,i)=>({it,i})).filter(({it})=>{
   const pq=itemQty(it,null), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-  if(bq && !(String(it.code||'')+' '+String(it.desc||'')).toLowerCase().includes(bq)) return false;
+  if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.subWork||'')).toLowerCase().includes(bq)) return false;
   if(billFilter==='pos' && pq<=0) return false;
   if(billFilter==='zero' && Math.abs(pq)>1e-9) return false;
   if(billFilter==='over' && vari>=0) return false;
   return true;
  });
 
- $('billListWrap').innerHTML=visItems.length?`<div style="overflow-x:auto;"><table class="std est-tbl">
-  <thead><tr><th style="width:46px;">Sr.</th><th style="width:90px;">Item No.</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">DNIT Qty</th><th class="r" style="width:95px;">Prev Qty</th><th class="r" style="width:142px;">Present Qty</th><th class="r" style="width:88px;">Rate</th><th class="r" style="width:105px;">Amount</th><th class="r" style="width:95px;">Variation</th><th style="width:34px;"></th></tr></thead>
+ $('billListWrap').innerHTML=`<div style="overflow-x:auto;"><table class="std est-tbl">
+  <thead><tr>
+   <th class="c" style="width:${billSelectMode?'42px':'24px'};">${billSelectMode?'<input type="checkbox" class="bill-all-ck" title="Select all rows">':''}</th>
+   <th style="width:44px;">Sr.</th>
+   <th style="width:84px;">Item No.</th>
+   <th style="min-width:190px;">Description</th>
+   <th style="width:54px;">Unit</th>
+   <th class="r" style="width:82px;">DNIT Qty</th>
+   <th class="r" style="width:84px;">Prev Qty</th>
+   <th class="r" style="width:124px;">Present Qty</th>
+   <th class="r" style="width:98px;">Rate</th>
+   <th class="r" style="width:62px;">% Pay</th>
+   <th class="r" style="width:98px;">Amount</th>
+   <th class="r" style="width:82px;">Var.</th>
+   <th style="width:54px;"></th>
+  </tr></thead>
   <tbody>${visItems.map(({it,i})=>{
-   const pq=itemQty(it,null), amt=pq*(+it.rate||0), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+   const pq=itemQty(it,null);
+   const pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0);
+   const amt=pq*(+it.rate||0)*(pctPay/100), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
    const mLen=(it.meas||[]).length;
    const canDirect=mLen===0||(mLen===1&&!it.meas[0].linkId&&(+it.meas[0].no||1)===1&&it.meas[0].l===''&&it.meas[0].b===''&&it.meas[0].h==='');
-   const rowSt=(pq<0||vari<0)?'background:#fef2f2;color:#b91c1c;':(Math.abs(pq)<1e-9?'opacity:0.65;background:#f8fafc;':'');
+   const rowSt=(pq<0||vari<0)?'background:#fef2f2;color:#b91c1c;':(Math.abs(pq)<1e-9?'opacity:0.72;':'');
    const qtyCell=canDirect
-    ?`<input type="number" step="0.001" value="${pq||''}" placeholder="0.000" data-bdirect="${i}" style="width:76px;text-align:right;padding:2px 5px;font-weight:700;">`
+    ?`<input type="number" step="0.001" value="${pq||''}" placeholder="0.000" data-bdirect="${i}" style="width:70px;text-align:right;padding:2px 4px;font-weight:700;">`
     :`<b style="${pq<0?'color:#b91c1c;':''}">${f3(pq)}</b>`;
-   return `<tr class="item-desc-row" style="${rowSt}">
+   const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9px;padding:0 4px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:10px;">lock</span> Finalised</span>`:'';
+   const swPill=it.subWork?`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;margin-right:5px;">${esc(it.subWork)}</span>`:'';
+   return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true" style="${rowSt}">
+    <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
     <td><span class="sr-badge">#${i+1}</span></td>
     <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?'NS':it.code)}</span></td>
-    <td colspan="8" style="font-weight:500;">${esc(it.desc)}</td>
-   </tr>
-   <tr class="item-data-row" style="${rowSt}">
-    <td colspan="2"></td>
+    <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${swPill}${esc(it.desc)}</span></td>
     <td><b>${esc(it.unit)}</b></td>
     <td class="r mono">${f3(it.dnitQty)}</td>
-    <td class="r"><input type="number" step="0.001" data-bi="${i}" data-bf="prevQty" value="${it.prevQty}" style="width:84px;text-align:right;"></td>
-    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:5px;">${qtyCell}<button class="btn-icon" style="width:26px;height:26px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
-    <td class="r mono">₹${f2(it.rate)}</td>
+    <td class="r"><input type="number" step="0.001" data-bi="${i}" data-bf="prevQty" value="${it.prevQty}" style="width:74px;text-align:right;"></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;">${qtyCell}<button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:24px;height:24px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:14px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 3px;border:none;" onclick="editBillRate(${i})" title="Edit Finalised Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div>${lockPill?`<div style="margin-top:2px;text-align:right;">${lockPill}</div>`:''}</td>
+    <td class="r"><input type="number" step="0.01" min="0" max="100" data-bi="${i}" data-bf="pctPayable" value="${pctPay}" style="width:54px;text-align:right;" title="% Payable"></td>
     <td class="r mono" style="color:${pq<0?'#b91c1c':'var(--primary)'};font-weight:700;">₹${f2(amt)}</td>
     <td class="r"><span class="pill ${vari>=0?'pill-green':'pill-amber'}" style="${vari<0?'background:var(--danger-bg);color:var(--danger);':''}">${f3(vari)}</span></td>
-    <td><button class="btn btn-danger btn-sm" onclick="curProj().bill.items.splice(${i},1);renderAll();">×</button></td>
+    <td class="r" style="white-space:nowrap;">
+     <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
+     <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
+    </td>
    </tr>`;
-  }).join('')}</tbody></table></div>`:(b.items.length?renderEmptyState({icon:'filter_list_off',title:'No bill items match this filter',subtitle:'Switch back to All items or clear the search box.',secondaryLabel:'Show All Items',secondaryOnclick:"billFilter='all';if($('billSearchInput'))$('billSearchInput').value='';$('billFilterToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bfilt==='all'));renderBill();"}):renderEmptyState({icon:'receipt_long',title:'No Running / Final Bill Items Yet',subtitle:'Pull items straight from your Detailed Estimate (with DNIT quantities) or add an individual HSR/NS item.',ctaLabel:'Pull from Estimate',ctaOnclick:"$('btnBillImportEst').click()",secondaryLabel:'+ Add Bill Item',secondaryOnclick:"$('btnBillAddHsr').click()"}));
+  }).join('')}
+  ${!b.items.length?`<tr><td colspan="13" style="padding:14px;">${d.items.length?renderEmptyState({icon:'sync_alt',title:'No Items in This Bill Tab Yet',subtitle:`Your DNIT Abstract has ${d.items.length} sanctioned item(s) ready to load with finalised rates.`,ctaLabel:'Load from DNIT Abstract',ctaOnclick:'syncDnitToActiveBill()',secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"}):renderEmptyState({icon:'receipt_long',title:'No Running / Final Bill Items Yet',subtitle:'Start with DNIT Abstract, pull items from your Detailed Estimate, import a HEWP PDF, or type an HSR code below.',ctaLabel:'Open DNIT Abstract',ctaOnclick:"curProj().activeBillTab='dnit';renderBill();",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visItems.length?`<tr><td colspan="13" class="c mu" style="padding:14px;">No bill items match this filter.</td></tr>`:'')}
+  <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="bill" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
+  </tbody></table></div>`;
 
  const inp=(k,v)=>`<input type="number" step="0.01" data-billf="${k}" value="${v}" style="width:110px; text-align:right; padding:4px 8px;">`;
  $('billCalcRows').innerHTML=`<table class="std"><tbody>
@@ -2073,8 +2846,19 @@ function renderBill(){
   <tr><td>Liquidated Damages (LD) Amount (₹)</td><td class="r">${inp('ldAmt',b.ldAmt)}</td></tr>
   <tr class="gt"><td>Net Payable Amount (${b.billType==='final'?'FINAL SETTLEMENT':'R.A. BILL'})</td><td class="r mono">₹ ${f2(c.net)}</td></tr>
  </tbody></table>`;
+ syncBillBulkBar();
+ if(pendingBillNewItemFocus){const ni=document.querySelector('[data-billnewitem]');if(ni){ni.focus();ni.scrollIntoView({block:'nearest'});}pendingBillNewItemFocus=false;}
 }
-$('billTabsBar').onclick=e=>{const btn=e.target.closest('[data-bidx]');if(!btn)return;const p=curProj();p.activeBillIdx=+btn.dataset.bidx;p.bill=p.bills[p.activeBillIdx];renderBill();};
+$('billTabsBar').onclick=e=>{
+ const p=curProj(); if(!p)return;
+ const dbtn=e.target.closest('[data-btab="dnit"]');
+ if(dbtn){p.activeBillTab='dnit';billFilter='all';renderBill();return;}
+ const btn=e.target.closest('[data-bidx]');
+ if(!btn)return;
+ p.activeBillTab='bill'; p.activeBillIdx=+btn.dataset.bidx; p.bill=p.bills[p.activeBillIdx]; billFilter='all';
+ renderBill();
+};
+$('btnDnitSyncToBill')?.addEventListener('click',()=>syncDnitToActiveBill(false));
 function addProjectBill(isFinal){
  const p=curProj(); if(!p)return;
  const prev=ensureBills(p), raCount=p.bills.filter(x=>x.billType!=='final').length;
@@ -2082,38 +2866,142 @@ function addProjectBill(isFinal){
  const nb=defBillState(false);
  nb.billType=isFinal?'final':'running';
  nb.title=isFinal?'Final Bill':`${ord(raCount+1)} R.A. Bill`;
- nb.tenderPct=prev.tenderPct||0;
- nb.items=(prev.items||[]).map(it=>({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:it.dnitQty,prevQty:(+it.prevQty||0)+itemQty(it,null),rate:it.rate,meas:[]}));
- p.bills.push(nb); p.activeBillIdx=p.bills.length-1; p.bill=nb;
- renderAll(); toast(`Created ${nb.title}!`);
+ const isCumPrev=prev.billMode==='cumulative';
+ if((prev.items||[]).length){
+  nb.tenderPct=prev.tenderPct||0;
+  nb.sdPct=prev.sdPct??5; nb.itPct=prev.itPct??2; nb.lcPct=prev.lcPct??1; nb.tdsGstPct=prev.tdsGstPct??2; nb.coopPct=prev.coopPct??1;
+  nb.items=prev.items.map(it=>({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:+it.dnitQty||0,prevQty:isCumPrev?itemQty(it,null):((+it.prevQty||0)+itemQty(it,null)),rate:+it.rate||0,rateLocked:!!it.rateLocked,rateSource:it.rateSource||'',pctPayable:it.pctPayable??100,subWork:it.subWork||'',meas:[]}));
+ } else if((p.dnit?.items||[]).length){
+  nb.tenderPct=+p.dnit.tenderPct||0;
+  nb.items=p.dnit.items.map(dIt=>({id:'bi_'+Date.now()+'_'+Math.random(),code:dIt.code,isNs:!!dIt.isNs,desc:dIt.desc,unit:dIt.unit,dnitQty:dnitRowQty(dIt),prevQty:0,rate:+dIt.rate||0,rateLocked:!!dIt.rateLocked,rateSource:dIt.rateSource||'DNIT Abstract',pctPayable:100,subWork:dIt.subWork||'',meas:[]}));
+ }
+ nb.alreadyPaid=0; nb.billMode='incremental';
+ p.bills.push(nb); p.activeBillIdx=p.bills.length-1; p.bill=nb; p.activeBillTab='bill';
+ saveProjectsLocal(); renderAll(); toast(`Created ${nb.title}!`);
 }
 $('btnAddRaBill').onclick=()=>addProjectBill(false);
 $('btnAddFinalBill').onclick=()=>addProjectBill(true);
 $('billTypeToggle').onclick=e=>{const btn=e.target.closest('[data-btype]');if(!btn)return;const b=curProj().bill;b.billType=btn.dataset.btype;if(b.billType==='final'&&/r\.a\./i.test(b.title))b.title='Final Bill';renderBill();};
- $('btnBillImportEst').onclick=()=>{
- const p=curProj(), items=[];
- p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>items.push({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:itemQty(it,null),prevQty:0,rate:calcFinalRate(it),meas:[]}))));
- p.bill.items=items; renderBill(); toast(`Pulled ${items.length} items from Detailed Estimate`);
+$('btnBillImportEst').onclick=()=>{
+ const p=curProj(); if(!p)return;
+ ensureBills(p);
+ const fromEst=[];
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>fromEst.push({code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:itemQty(it,null),rate:calcFinalRate(it),rateLocked:!!it.rateLocked,rateSource:it.rateSource||'Detailed Estimate',subWork:sc.name||''}))));
+ if(!fromEst.length){toast('No items in Detailed Estimate yet');return;}
+ if(p.activeBillTab==='dnit'){
+  p.dnit.items=fromEst.map(x=>({id:'di_'+Date.now()+'_'+Math.random(),...x,meas:[]}));
+  saveProjectsLocal(); renderBill(); toast(`Loaded ${fromEst.length} items from Detailed Estimate into DNIT Abstract`);
+ } else {
+  p.bill.items=fromEst.map(x=>({id:'bi_'+Date.now()+'_'+Math.random(),...x,prevQty:0,pctPayable:100,meas:[]}));
+  if(!p.dnit.items.length) p.dnit.items=fromEst.map(x=>({id:'di_'+Date.now()+'_'+Math.random(),...x,meas:[]}));
+  saveProjectsLocal(); renderBill(); toast(`Pulled ${fromEst.length} items from Detailed Estimate`);
+ }
 };
 $('btnBillAddHsr').onclick=()=>openHsrPicker(-1,-1);
 $('billSearchInput').oninput=renderBill;
-$('billFilterToggle').onclick=e=>{const b=e.target.closest('[data-bfilt]');if(!b)return;billFilter=b.dataset.bfilt;$('billFilterToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderBill();};
-$('billListWrap').onchange=e=>{
+$('btnBillSearchToggle')?.addEventListener('click',()=>{
+ const inp=$('billSearchInput'); if(!inp)return;
+ const open=inp.style.width==='210px';
+ if(open&&!inp.value){inp.style.width='0';inp.style.opacity='0';inp.style.padding='0';}
+ else{inp.style.width='210px';inp.style.opacity='1';inp.style.padding='3px 6px';inp.focus();}
+});
+$('billSearchInput')?.addEventListener('blur',()=>{
+ const inp=$('billSearchInput');
+ if(inp&&!inp.value){inp.style.width='0';inp.style.opacity='0';inp.style.padding='0';}
+});
+$('btnBillFilterToggle')?.addEventListener('click',()=>{
+ const w=$('billFilterWrap'); if(!w)return;
+ w.style.display=w.style.display==='none'?'inline-flex':'none';
+});
+$('btnBillToggleDescLines')?.addEventListener('click',()=>{billClipLines=!billClipLines;syncBillToolbarState();});
+$('btnBillSelectToggle')?.addEventListener('click',()=>{billSelectMode=!billSelectMode;renderBill();});
+$('billFilterToggle').onclick=e=>{const b=e.target.closest('[data-bfilt]');if(!b)return;billFilter=b.dataset.bfilt;renderBill();};
+document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.classList.contains('bill-all-ck')){
+  document.querySelectorAll('.bill-item-ck').forEach(c=>c.checked=t.checked);
+  syncBillBulkBar();
+ } else if(t.classList.contains('bill-item-ck')){syncBillBulkBar();}
+});
+$('billBulkClr')?.addEventListener('click',()=>{document.querySelectorAll('.bill-item-ck,.bill-all-ck').forEach(c=>c.checked=false);syncBillBulkBar();});
+$('billBulkApplyPct')?.addEventListener('click',()=>{
+ const p=curProj(), val=Math.max(0,Math.min(100,+$('billBulkPct')?.value||0));
+ const cks=[...document.querySelectorAll('.bill-item-ck:checked')];
+ if(!p||!cks.length)return;
+ cks.forEach(c=>{const it=p.bill.items[+c.dataset.bck];if(it)it.pctPayable=val;});
+ saveProjectsLocal(); renderAll(); toast(`Updated % Pay to ${val}% on ${cks.length} item(s)`);
+});
+$('billBulkZeroQty')?.addEventListener('click',()=>{
+ const p=curProj(), cks=[...document.querySelectorAll('.bill-item-ck:checked')];
+ if(!p||!cks.length)return;
+ cks.forEach(c=>{const it=p.bill.items[+c.dataset.bck];if(it)it.meas=[];});
+ saveProjectsLocal(); renderAll(); toast(`Cleared present qty on ${cks.length} item(s)`);
+});
+$('billBulkDel')?.addEventListener('click',()=>{
+ const p=curProj(), cks=[...document.querySelectorAll('.bill-item-ck:checked')];
+ if(!p||!cks.length)return;
+ const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
+ cks.map(c=>+c.dataset.bck).sort((a,b)=>b-a).forEach(idx=>arr.splice(idx,1));
+ saveProjectsLocal(); renderAll(); toast(`Deleted ${cks.length} item(s)`);
+});
+$('billListWrap').addEventListener('dragstart',e=>{
+ const tr=e.target.closest('tr[data-bdragidx]'); if(!tr)return;
+ billDragSrcIdx=+tr.dataset.bdragidx;
+ e.dataTransfer.effectAllowed='move';
+});
+$('billListWrap').addEventListener('dragover',e=>{
+ const tr=e.target.closest('tr[data-bdragidx]'); if(!tr||billDragSrcIdx===null)return;
+ e.preventDefault();
+ document.querySelectorAll('#billListWrap tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));
+ tr.classList.add('est-drag-over');
+});
+$('billListWrap').addEventListener('dragleave',e=>{const tr=e.target.closest('tr[data-bdragidx]');if(tr)tr.classList.remove('est-drag-over');});
+$('billListWrap').addEventListener('drop',e=>{
+ const tr=e.target.closest('tr[data-bdragidx]');
+ document.querySelectorAll('#billListWrap tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));
+ if(!tr||billDragSrcIdx===null)return;
+ e.preventDefault();
+ const dstIdx=+tr.dataset.bdragidx, p=curProj();
+ const arr=(p?.activeBillTab==='dnit')?p.dnit.items:p?.bill?.items;
+ if(arr&&billDragSrcIdx!==dstIdx){
+  const [mv]=arr.splice(billDragSrcIdx,1);
+  arr.splice(dstIdx,0,mv);
+  saveProjectsLocal(); renderAll();
+ }
+ billDragSrcIdx=null;
+});
+$('billListWrap').addEventListener('dragend',()=>{billDragSrcIdx=null;document.querySelectorAll('#billListWrap tr.est-drag-over').forEach(x=>x.classList.remove('est-drag-over'));});
+$('billListWrap').onchange=e=>{
+ const t=e.target, p=curProj(); if(!p)return;
  if(t.dataset.bdirect!==undefined){
-  const it=curProj().bill.items[+t.dataset.bdirect]; if(!it)return;
+  const it=p.bill.items[+t.dataset.bdirect]; if(!it)return;
   const val=t.value.trim();
   it.meas=val===''?[]:[{desc:'',no:1,l:'',b:'',h:'',direct:+val}];
-  renderAll();
+  saveProjectsLocal(); renderAll();
+ } else if(t.dataset.di!==undefined){
+  const it=p.dnit.items[+t.dataset.di]; if(!it)return;
+  const val=+t.value||0;
+  it.dnitQty=val; it.meas=[];
+  saveProjectsLocal(); renderAll();
  }
 };
 $('btnBillCsv').onclick=()=>{
  const p=curProj(); if(!p)return;
+ const isDnit=(p.activeBillTab==='dnit');
+ if(isDnit){
+  const d=p.dnit, dc=calcDnit(p);
+  const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Final Rate","Amount"'];
+  (d.items||[]).forEach((it,i)=>{const dq=dnitRowQty(it);lines.push([i+1,it.isNs?(it.code||'NS'):it.code,it.desc,it.unit,f3(dq),f2(it.rate),f2(dq*(+it.rate||0))].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));});
+  lines.push(''); lines.push(`"Total DNIT / Agreement Cost","${f2(dc.total)}"`);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+  a.download=('DNIT_Abstract_'+(p.meta?.work||'Project')).replace(/[^a-z0-9]+/gi,'_')+'.csv'; a.click(); toast('Exported DNIT Abstract CSV!');
+  return;
+ }
  const b=p.bill, c=calcBill(p);
- const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","Amount","Variation"'];
+ const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","% Pay","Amount","Variation"'];
  b.items.forEach((it,i)=>{
-  const pq=itemQty(it,null), amt=pq*(+it.rate||0), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-  lines.push([i+1,it.isNs?'NS':it.code,it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+  const pq=itemQty(it,null), pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0), amt=pq*(+it.rate||0)*(pctPay/100), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+  lines.push([i+1,it.isNs?'NS':it.code,it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(pctPay),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
  });
  lines.push('');
  lines.push(`"Total Gross Amount","${f2(c.gross)}"`);
@@ -2126,22 +3014,35 @@ $('btnBillCsv').onclick=()=>{
 };
 $('btnBillPrint').onclick=()=>{
  const p=curProj(); if(!p)return;
- const b=p.bill;
- printDocument(`${b.title||'Running / Final Bill'} — ${p.meta?.work||'Project'}`, ($('billListWrap').innerHTML||'')+'<h3 style="margin-top:14px;">Bill Summary</h3>'+($('billCalcRows').innerHTML||''));
+ const isDnit=(p.activeBillTab==='dnit'), b=p.bill;
+ const ttl=isDnit?`DNIT Abstract — ${p.meta?.work||'Project'}`:`${b.title||'Running / Final Bill'} — ${p.meta?.work||'Project'}`;
+ printDocument(ttl, ($('billListWrap').innerHTML||'')+`<h3 style="margin-top:14px;">${isDnit?'DNIT Abstract Cost Summary':'Bill Summary'}</h3>`+($('billCalcRows').innerHTML||''));
 };
 
 // Measurement Ruler Modal (Always-ready blank row, Metric/Imperial, Direct Qty, Link/Copy)
 let mmTarget=null, mmRows=[], mmUnitSys='metric';
 window.openMeasModal=(kind,mi,si,ii)=>{
  mmTarget={kind,mi,si,ii}; const p=curProj();
- const it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:(kind==='rce'?p.rce.items[ii]:p.bill.items[ii]);
+ let it=null, lbl='';
+ if(kind==='rce_ei'){
+  const rceIt=p.rce.items[mi];
+  rceIt.el=rceIt.el||{};
+  rceIt.el[ii]=rceIt.el[ii]||{on:true,q:'',r:''};
+  it=rceIt.el[ii];
+  const pkg=PAR_EI_PKGS[rceIt.pk];
+  const line=[...(pkg?.lines||[]),...PAR_EI_CM].find(x=>x.c===ii);
+  lbl=`E.I. Area — ${line?.l||ii} (Sqm.)`;
+ } else {
+  it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:(kind==='rce'?p.rce.items[ii]:(kind==='dnit'?p.dnit.items[ii]:p.bill.items[ii]));
+  lbl=kind==='rce'?(it.d||(PAR_CIVIL.find(x=>x.id===it.cat)?.n)||'RCE Item'):`${it.code||'NS'} (${it.unit})`;
+ }
  mmUnitSys=it.unitSys||'metric';
  mmRows=JSON.parse(JSON.stringify(it.meas||[])).filter(r=>r.linkId||r.tsMeta||r.eiSync||r.eiLinked||r.bbsLinked||r.desc||r.l!==''||r.b!==''||r.h!==''||r.direct!=='');
  mmRows.push({desc:'',no:1,l:'',b:'',h:'',direct:''});
- const lbl=kind==='rce'?(it.d||(PAR_CIVIL.find(x=>x.id===it.cat)?.n)||'RCE Item'):`${it.code||'NS'} (${it.unit})`;
  $('mmTitle').textContent=`Measurements — ${lbl}`;
- if($('btnMmTools')) $('btnMmTools').style.display=kind==='rce'?'none':'';
- if($('btnToggleMmLink')) $('btnToggleMmLink').style.display=kind==='rce'?'none':'';
+ const isRceLike=(kind==='rce'||kind==='rce_ei');
+ if($('btnMmTools')) $('btnMmTools').style.display=isRceLike?'none':'';
+ if($('btnToggleMmLink')) $('btnToggleMmLink').style.display=isRceLike?'none':'';
  let refSr=1; const grpHtml=[];
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>{
   const opts=[];
@@ -2164,12 +3065,18 @@ $('btnToggleMmLink').onclick=()=>{const b=$('mmLinkCopyBar');b.style.display=b.s
 let mmQMap={};
 function getMmTargetItem(){
  const p=curProj(); if(!p||!mmTarget)return null;
- return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:(mmTarget.kind==='rce'?p.rce.items[mmTarget.ii]:p.bill.items[mmTarget.ii]);
+ if(mmTarget.kind==='rce_ei'){
+  const rceIt=p.rce.items[mmTarget.mi]; if(!rceIt)return null;
+  rceIt.el=rceIt.el||{}; rceIt.el[mmTarget.ii]=rceIt.el[mmTarget.ii]||{on:true,q:'',r:''};
+  return rceIt.el[mmTarget.ii];
+ }
+ return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:(mmTarget.kind==='rce'?p.rce.items[mmTarget.ii]:(mmTarget.kind==='dnit'?p.dnit.items[mmTarget.ii]:p.bill.items[mmTarget.ii]));
 }
-function syncRceMeasQty(it){
+function syncRceMeasQty(it, kind='rce'){
  if(!it)return;
  const rawQ=itemQty(it,null);
  it.q=Math.round(rawQ*100)/100;
+ if(kind==='rce_ei'){if(it.q>0) it.on=true; return;}
  if((it.meas||[]).length){
   const c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
   if(c.k==='b'||c.k==='a') it.u='sqm';
@@ -2180,7 +3087,8 @@ function autoSaveMeas(){
  const it=getMmTargetItem(); if(!it)return;
  it.linkId=''; it.unitSys=mmUnitSys;
  it.meas=mmRows.filter(m=>m.linkId||m.tsMeta||m.eiSync||m.eiLinked||m.bbsLinked||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
- if(mmTarget.kind==='rce'){syncRceMeasQty(it);renderRce();saveProjectsLocal();}
+ if(mmTarget.kind==='rce'||mmTarget.kind==='rce_ei'){syncRceMeasQty(it,mmTarget.kind);renderRce();saveProjectsLocal();}
+ else if(mmTarget.kind==='dnit'){if(it.meas.length)it.dnitQty=itemQty(it,null);renderBill();saveProjectsLocal();}
  else if(mmTarget.kind==='est') renderEstimate();
  else renderBill();
 }
@@ -2522,7 +3430,7 @@ $('mmDoneBtn').onclick=()=>{
  const it=getMmTargetItem(); if(!it)return;
  it.linkId=''; it.unitSys=mmUnitSys;
  it.meas=mmRows.filter(m=>m.linkId||m.tsMeta||m.eiSync||m.eiLinked||m.bbsLinked||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
- if(mmTarget.kind==='rce') syncRceMeasQty(it);
+ if(mmTarget.kind==='rce'||mmTarget.kind==='rce_ei') syncRceMeasQty(it,mmTarget.kind);
  $('measModal').classList.remove('open'); renderAll(); toast('Measurements updated!');
 };
 
@@ -2558,9 +3466,10 @@ function setNsModalLocked(locked, usedProjects=[]){
    if($('btnNsUnlock')) $('btnNsUnlock').textContent=nsIsLocked?'Unlock Editing':'Re-Lock';
   }
  }
- ['nsCat','nsSource','nsDesc','nsUnit','nsDate','nsWaterPct','nsOhPct','nsCessPct','nsGstPct','nsExcludeNested','nsHsrCodeInp'].forEach(id=>{
+ ['nsCat','nsSource','nsDesc','nsUnit','nsDate','nsDept','nsDistrict','nsBlock','nsBrand','nsWaterPct','nsOhPct','nsCessPct','nsGstPct','nsExcludeNested','nsHsrCodeInp'].forEach(id=>{
   if($(id)) $(id).disabled=nsIsLocked;
  });
+ $('nsScopeToggle')?.querySelectorAll('button').forEach(b=>b.disabled=nsIsLocked);
  if($('nsRate')) $('nsRate').disabled=nsIsLocked;
  ['btnNsAddRes','btnNsAddHsr','btnAddNsItem'].forEach(id=>{if($(id))$(id).disabled=nsIsLocked;});
  $('nsBuilderBody')?.querySelectorAll('input,select,button').forEach(el=>el.disabled=nsIsLocked);
@@ -2668,17 +3577,40 @@ $('btnNsAddHsr').onclick=async()=>{
   $('nsHsrCodeInp').value=''; renderNsBuilder();
  } else toast(`HSR "${code}" not found`);
 };
+function setNsScope(sc){
+ const v=sc==='personal'?'personal':'shared';
+ if($('nsScope')) $('nsScope').value=v;
+ $('nsScopeToggle')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.nsscope===v));
+ if($('nsScopeHint')) $('nsScopeHint').textContent=v==='personal'
+  ?'Private to your account — synced to your profile, never published to shared NS_DB.'
+  :'Shared with office / community NS_DB (with your District, Block & Brand metadata).';
+ if(!window._nsEditingExisting && $('nsCode')) $('nsCode').value=getNextNsCode(v);
+}
+$('nsScopeToggle')?.addEventListener('click',e=>{
+ if(nsIsLocked)return;
+ const b=e.target.closest('[data-nsscope]');
+ if(b) setNsScope(b.dataset.nsscope);
+});
 window.openNsCreateModal=(mi,si,existing=null)=>{
  if(mi!==undefined) hsrCtx={mi,si};
  else if(!$('hsrModal')?.classList.contains('open')) hsrCtx=null;
- const code=existing?.item_no||getNextNsCode();
+ window._nsEditingExisting=!!existing;
+ const initScope=existing?(existing.scope||(existing.fromCloud?'shared':'personal')):'shared';
+ setNsScope(initScope);
+ const code=existing?.item_no||getNextNsCode(initScope);
  $('nsDate').value=existing?.date||new Date().toISOString().slice(0,10);
  $('nsCode').value=code;
+ if(!existing) syncNextNsCodeToInput();
+ const pm=curProj()?.meta||{};
  $('nsCat').value=existing?.category||'';
  $('nsDesc').value=existing?.description||'';
  $('nsUnit').value=existing?.unit||'Sqm';
  $('nsRate').value=existing?.rate??0;
  $('nsSource').value=existing?.source||'Local Market';
+ if($('nsDept')) $('nsDept').value=existing?.dept||(existing?'':(pm.dept||PREFS.dept||''));
+ if($('nsDistrict')) $('nsDistrict').value=existing?.district||(existing?'':(pm.district||PREFS.district||''));
+ if($('nsBlock')) $('nsBlock').value=existing?.block||(existing?'':(pm.tehsil||pm.loc||''));
+ if($('nsBrand')) $('nsBrand').value=existing?.brand||'';
  nsCompRows=existing?.analysis?.rows?JSON.parse(JSON.stringify(existing.analysis.rows)):[];
  const usedIn=existing?.item_no?findProjectsUsingNsCode(existing.item_no):[];
  setNsModalLocked(usedIn.length>0, usedIn);
@@ -2701,8 +3633,40 @@ window.openNsCreateModal=(mi,si,existing=null)=>{
  if(!usedIn.length) setTimeout(()=>$('nsDesc').focus(),60);
 };
 $('btnOpenNsCreate').onclick=()=>openNsCreateModal();
+let hsrNsScope='all', hsrNsDist='', hsrNsBlock='', hsrNsBrand='';
+function renderHsrNsFiltersBar(allNs){
+ const el=$('hsrNsFilters'); if(!el)return;
+ if(hsrDbMode!=='ns'){el.style.display='none';el.innerHTML='';return;}
+ el.style.display='flex';
+ const myEmail=(sbSession?.user?.email||'').toLowerCase();
+ const cntAll=allNs.length;
+ const cntMine=allNs.filter(x=>x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail)).length;
+ const cntCloud=allNs.filter(x=>!!x.fromCloud).length;
+ const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const dists=uniq(allNs.map(x=>x.district));
+ const blocks=uniq(allNs.filter(x=>!hsrNsDist||(x.district||'').toLowerCase()===hsrNsDist.toLowerCase()).map(x=>x.block));
+ const brands=uniq(allNs.map(x=>x.brand));
+ const chip=(k,l,c)=>`<button type="button" class="f-chip ${hsrNsScope===k?'on':''}" data-hnscope="${k}">${l} (${c})</button>`;
+ const opts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${v.toLowerCase()===cur.toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
+ const hasActive=hsrNsScope!=='all'||hsrNsDist||hsrNsBlock||hsrNsBrand;
+ el.innerHTML=chip('all','All',cntAll)+chip('mine','My Items',cntMine)+chip('cloud','NS_DB',cntCloud)+
+  `<select data-native="1" id="hsrNsDistSel" style="width:auto;min-width:126px;padding:4px 8px;font-size:11.5px;">${opts(dists,hsrNsDist,'All Districts')}</select>`+
+  `<select data-native="1" id="hsrNsBlockSel" style="width:auto;min-width:126px;padding:4px 8px;font-size:11.5px;">${opts(blocks,hsrNsBlock,'All Blocks/Tehsils')}</select>`+
+  `<select data-native="1" id="hsrNsBrandSel" style="width:auto;min-width:120px;padding:4px 8px;font-size:11.5px;">${opts(brands,hsrNsBrand,'All Brands')}</select>`+
+  (hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnHsrNsReset" style="padding:3px 8px;font-size:11px;">Reset</button>`:'');
+}
+$('hsrNsFilters')?.addEventListener('click',e=>{
+ const sc=e.target.closest('[data-hnscope]');
+ if(sc){hsrNsScope=sc.dataset.hnscope;$('btnHsrSearch').click();return;}
+ if(e.target.closest('#btnHsrNsReset')){hsrNsScope='all';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';$('btnHsrSearch').click();}
+});
+$('hsrNsFilters')?.addEventListener('change',e=>{
+ if(e.target.id==='hsrNsDistSel'){hsrNsDist=e.target.value;hsrNsBlock='';$('btnHsrSearch').click();}
+ else if(e.target.id==='hsrNsBlockSel'){hsrNsBlock=e.target.value;$('btnHsrSearch').click();}
+ else if(e.target.id==='hsrNsBrandSel'){hsrNsBrand=e.target.value;$('btnHsrSearch').click();}
+});
 window.openHsrPicker=(mi,si,mode='hsr')=>{
- hsrCtx={mi,si};hsrDbMode=mode;hsrTray=[];syncHsrDbUI();
+ hsrCtx={mi,si};hsrDbMode=mode;hsrTray=[];hsrNsScope='all';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';syncHsrDbUI();
  if(mode==='ns') $('btnHsrSearch').click(); else renderHsrResults();
  renderTray();$('hsrModal').classList.add('open');
 };
@@ -2711,7 +3675,8 @@ function syncHsrDbUI(){
  $('hsrDbToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.db===hsrDbMode));
  if($('hsrChapFilter')._ssWrap)$('hsrChapFilter')._ssWrap.style.display=hsrDbMode==='hsr'?'':'none';
  else $('hsrChapFilter').style.display=hsrDbMode==='hsr'?'':'none';
- $('hsrQuery').placeholder=hsrDbMode==='hsr'?'Search HSR code or keyword (use "term1" "term2")...':'Search NS items or click "+ Create NS Item"...';
+ if($('hsrNsFilters')) $('hsrNsFilters').style.display=hsrDbMode==='ns'?'flex':'none';
+ $('hsrQuery').placeholder=hsrDbMode==='hsr'?'Search HSR code or keyword (use "term1" "term2")...':'Search NS items, district, block, brand or click "Create NS Item"...';
 }
 $('hsrDbToggle').onclick=e=>{const b=e.target.closest('[data-db]');if(!b)return;hsrDbMode=b.dataset.db;syncHsrDbUI();$('btnHsrSearch').click();};
 const getHsrRate=r=>+r.through_rate||+r.rate||+r.labour||+r.labour_rate||+r.material||+r.material_rate||+r.machinery||+r.machinery_rate||0;
@@ -2767,7 +3732,13 @@ function renderHsrCodeCell(it, terms, extraPad){
   ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="openHsrVersions('${esc(it.item_no)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
   : `<b>${hlText(it.item_no,terms)}</b>`;
  const analBtn=!it.isNs?`<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="previewHsrBreakup('${esc(it.item_no)}','${esc(it.source||'HSR 2021')}')" title="Preview Rate Breakup / Analysis"><span class="material-icons" style="font-size:13px;color:var(--primary);">analytics</span></button>`:'';
- return `<td style="${extraPad?'padding-left:14px;':''}"><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${codeBtn}${analBtn}<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:10px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>${it.date?`<span class="mu mono" style="font-size:10px;">${fmtDMY(it.date)}</span>`:''}</div></td>`;
+ const srcBadge=it.isNs
+  ?`<span class="pill ${it.scope==='personal'||!it.fromCloud?'pill-green':'pill-blue'}" style="font-size:10px;padding:1px 6px;">${it.scope==='personal'||!it.fromCloud?'Personal':'NS_DB'}</span>`
+   +(it.district?`<span class="pill pill-gray" style="font-size:9.5px;padding:1px 5px;">${esc(it.district)}</span>`:'')
+   +(it.block?`<span class="pill pill-gray" style="font-size:9.5px;padding:1px 5px;">${esc(it.block)}</span>`:'')
+   +(it.brand?`<span class="pill pill-amber" style="font-size:9.5px;padding:1px 5px;">${esc(it.brand)}</span>`:'')
+  :`<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:10px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>`;
+ return `<td style="${extraPad?'padding-left:14px;':''}"><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${codeBtn}${analBtn}${srcBadge}${it.date?`<span class="mu mono" style="font-size:10px;">${fmtDMY(it.date)}</span>`:''}</div></td>`;
 }
 window.previewHsrBreakup=async(code,source)=>{
  const item=(hsrVersionsMap[code]||[]).find(x=>(x.source||'HSR 2021')===source)||hsrList.find(x=>x.item_no===code);
@@ -2889,7 +3860,10 @@ function renderTray(){
 $('btnHsrSearch').onclick=async()=>{
  const q=$('hsrQuery').value.trim(), ch=$('hsrChapFilter').value, terms=parseSearchTerms(q);
  if(hsrDbMode==='ns'){
-  hsrList=await searchNsDatabase(q,terms); renderHsrResults(); return;
+  const allNs=await searchNsDatabase(q,terms);
+  renderHsrNsFiltersBar(allNs);
+  hsrList=await searchNsDatabase(q,terms,{scope:hsrNsScope,district:hsrNsDist,block:hsrNsBlock,brand:hsrNsBrand});
+  renderHsrResults(); return;
  }
  const rpcQ=terms[0]||q, codeChap=(!ch&&/^(\d+)\./.test(rpcQ))?rpcQ.match(/^(\d+)\./)[1]:ch;
  if(sbClient){
@@ -2910,7 +3884,10 @@ $('btnAddTrayToEst').onclick=()=>{
   const rtType=pickDefaultRateType(tmp), rt=rates[rtType]??getHsrRate(r);
   const fac=isNs?1:(+(r.factor_instr??1)||1), prm=isNs?0:(+(r.premium_pct??0)||0);
   const fRate=isNs?rt:calcFinalRate({baseRate:rt,factor:fac,premPct:prm});
-  if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,rate:fRate,meas:[]});
+  if(hsrCtx.mi<0){
+   const targetObj={id:(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,rate:fRate,rateLocked:false,rateSource:isNs?(r.source||'NS'):(r.source||'HSR 2021'),pctPayable:100,subWork:'',meas:[]};
+   if(p.activeBillTab==='dnit') p.dnit.items.push(targetObj); else p.bill.items.push(targetObj);
+  }
   else{
    const newIt={id:'it_'+Date.now()+'_'+Math.random(),code:r.item_no||'NS',source:isNs?(r.source||'NS Rate'):(r.source||'HSR 2021'),isNs,desc:r.description,unit:r.unit,rates,rateType:rtType,baseRate:rt,factor:fac,premPct:prm,rate:fRate,date:r.date||'',unitSys:PREFS.deUnit||'metric',meas:[]};
    p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push(newIt);
@@ -2920,21 +3897,50 @@ $('btnAddTrayToEst').onclick=()=>{
  $('hsrModal').classList.remove('open'); renderAll(); toast(`Added ${hsrTray.length} item(s)!`);
 };
 $('btnAddNsItem').onclick=async()=>{
- const p=curProj(), code=$('nsCode').value.trim()||getNextNsCode(), cat=$('nsCat').value.trim()||'Uncategorized', desc=$('nsDesc').value.trim(), unit=$('nsUnit').value.trim()||'Sqm', date=$('nsDate').value||new Date().toISOString().slice(0,10), source=$('nsSource').value.trim()||'Local Market';
+ const p=curProj(), code=$('nsCode').value.trim()||getNextNsCode($('nsScope')?.value||'shared'), cat=$('nsCat').value.trim()||'Uncategorized', desc=$('nsDesc').value.trim(), unit=$('nsUnit').value.trim()||'Sqm', date=$('nsDate').value||new Date().toISOString().slice(0,10), source=$('nsSource').value.trim()||'Local Market';
+ const scope=$('nsScope')?.value||'shared';
+ const dept=$('nsDept')?.value.trim()||'', district=$('nsDistrict')?.value.trim()||'', block=$('nsBlock')?.value.trim()||'', brand=$('nsBrand')?.value.trim()||'';
+ const createdBy=(sbSession?.user?.email||'').toLowerCase();
  const analysis=nsMode==='builder'?{...calcNsAnalysis(),rows:JSON.parse(JSON.stringify(nsCompRows))}:null;
  const rate=analysis?analysis.finalRate:(+$('nsRate').value||0);
  if(!desc){toast('Enter NS Item description');return;}
- const nsObj={item_no:code,category:cat,description:desc,unit,rate,date,source,isNs:true,analysis};
+ const nsObj={item_no:code,category:cat,description:desc,unit,rate,date,source,dept,district,block,brand,scope,createdBy,isNs:true,fromCloud:scope==='shared',analysis};
  saveLocalNsLib(nsObj);
- if(sbClient&&sbSession?.user&&!window._nsTableMissing){try{const{error}=await sbClient.from('ns_items').upsert({item_no:code,category:cat,description:desc,unit,rate,source,rate_date:date,analysis},{onConflict:'item_no'});if(error&&(error.code==='PGRST205'||error.code==='42P01'||error.status===404))window._nsTableMissing=true;}catch(_){}}
+ if(scope==='shared' && sbClient){
+  try{
+   const corePayload={Unique_ID:code,Category:cat,Item_Description:desc,Unit:unit,Rate:rate,Source:source,Department:dept,District:district,Date_Item:date};
+   const fullPayload={...corePayload,Block_Tehsil:block,Brand_Make:brand,Created_By:createdBy};
+   let {error}=await sbClient.from('NS_DB').upsert(fullPayload,{onConflict:'Unique_ID'});
+   if(error && (error.code==='PGRST204'||/column|schema cache|does not exist/i.test(error.message||''))){
+    const fb=await sbClient.from('NS_DB').upsert(corePayload,{onConflict:'Unique_ID'});
+    error=fb.error;
+    if(error && /constraint|conflict/i.test(error.message||'')){
+     const ins=await sbClient.from('NS_DB').insert(corePayload);
+     error=ins.error;
+    }
+   } else if(error && /constraint|conflict/i.test(error.message||'')){
+    const ins=await sbClient.from('NS_DB').insert(fullPayload);
+    error=ins.error;
+   }
+   if(!error){window._nsDbLoadedAt=0;fetchCloudNsDb(true).catch(()=>{});}
+  }catch(_){}
+ }
  if(hsrCtx && hsrCtx.mi!=null && p){
-  if(hsrCtx.mi<0) p.bill.items.push({id:'bi_'+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,meas:[],analysis});
-  else if(p.estimate.components[hsrCtx.mi]?.subs?.[hsrCtx.si]) p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push({id:'it_'+Date.now(),code,source,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis});
+  const addedNs={id:'it_'+Date.now(),code,source,dept,district,block,brand,scope,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis};
+  if(hsrCtx.mi<0){
+   const nsTarget={id:(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,rateLocked:false,rateSource:source||'NS',pctPayable:100,subWork:'',meas:[],analysis};
+   if(p.activeBillTab==='dnit') p.dnit.items.push(nsTarget); else p.bill.items.push(nsTarget);
+  }
+  else if(p.estimate.components[hsrCtx.mi]?.subs?.[hsrCtx.si]) p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push(addedNs);
   toast(`Saved & added ${code}!`);
  } else {
-  toast(`Saved ${code} to your NS Library!`);
+  toast(scope==='personal'?`Saved ${code} to your Personal NS Library!`:`Saved ${code} to Cloud NS_DB!`);
  }
- $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open'); $('hsrModal').classList.remove('open'); renderAll();
+ $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open');
+ if(hsrCtx && hsrCtx.mi!=null && p) $('hsrModal').classList.remove('open');
+ renderAll();
+ if(ACTIVE_VIEW==='hsr' && typeof renderLibView==='function') renderLibView();
+ if($('hsrModal')?.classList.contains('open') && hsrDbMode==='ns') $('btnHsrSearch').click();
 };
 
 // Formula Modal (Shared for RCE & DE Charges)
@@ -3074,11 +4080,12 @@ document.addEventListener('input',e=>{
  const t=e.target, p=curProj(); if(!p)return;
  if(t.dataset.rcei!==undefined){
   const it=p.rce.items[+t.dataset.rcei], f=t.dataset.rcef;
-  it[f]=t.type==='number'&&t.value!==''?+t.value:t.value;
+  it[f]=t.type==='checkbox'?!!t.checked:(t.type==='number'&&t.value!==''?+t.value:t.value);
   if(f==='cat'){
    const c=PAR_CIVIL.find(x=>x.id===t.value);
    if(c){
     it.pk=c.ei||'';
+    delete it.applyAll; delete it.applyGf;
     if(c.k==='ls'){it.n=1;it.q=1;it.u='ls';}
     else if(c.k==='l'){if(it.u!=='rmt'&&it.u!=='rft')it.u='rmt';}
     else if(c.k==='b'||c.k==='a'){if(it.u!=='sqm'&&it.u!=='sft')it.u='sqm';}
@@ -3117,8 +4124,22 @@ document.addEventListener('input',e=>{
   it.rate=calcFinalRate(it); renderEstimate();
   if(t.tagName!=='SELECT'){const el=document.querySelector(`[data-est="${estKey}"][data-ef="${ef}"]`);if(el)el.focus();}
  }
- else if(t.dataset.bi!==undefined){p.bill.items[+t.dataset.bi][t.dataset.bf]=+t.value||0;renderBill();}
- else if(t.dataset.billf!==undefined){p.bill[t.dataset.billf]=+t.value||0;renderBill();}
+ else if(t.dataset.bi!==undefined){
+  const bi=t.dataset.bi, bf=t.dataset.bf;
+  let val=+t.value||0;
+  if(bf==='pctPayable') val=Math.max(0,Math.min(100,val));
+  p.bill.items[+bi][bf]=val;
+  renderBill(); saveProjectsLocal();
+  const nx=document.querySelector(`[data-bi="${bi}"][data-bf="${bf}"]`);
+  if(nx){nx.focus();try{const len=String(nx.value).length;nx.setSelectionRange(len,len);}catch(_){}}
+ }
+ else if(t.dataset.billf!==undefined){
+  const bf=t.dataset.billf;
+  p.bill[bf]=+t.value||0;
+  renderBill(); saveProjectsLocal();
+  const nx=document.querySelector(`[data-billf="${bf}"]`);
+  if(nx){nx.focus();try{const len=String(nx.value).length;nx.setSelectionRange(len,len);}catch(_){}}
+ }
 });
 document.addEventListener('change',e=>{
  const t=e.target, p=curProj(); if(!p)return;
@@ -3156,12 +4177,28 @@ document.addEventListener('keydown',async e=>{
   const old=p.estimate.components[mi].subs[si].items[ii];
   item.meas=old.meas||[]; item.unitSys=old.unitSys||'metric';
   p.estimate.components[mi].subs[si].items[ii]=item; renderAll(); toast(`Updated to ${item.code}`);
+ } else if(t.dataset.billnewitem!==undefined){
+  e.preventDefault();
+  const mode=t.dataset.billnewitem;
+  const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Searching HSR...';
+  let item=null;
+  try{item=await quickLookupItem(t.value);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
+  if(item==='OPEN_NS_PICKER'){openNsCreateModal(-1,-1);return;}
+  if(!item){toast('Item not found. Try + Add Item');t.focus();return;}
+  const newRow={id:(mode==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random(),code:item.code||'NS',isNs:!!item.isNs,desc:item.desc,unit:item.unit,dnitQty:0,prevQty:0,rate:item.rate||0,rateLocked:false,rateSource:item.source||'HSR 2021',pctPayable:100,subWork:'',meas:[]};
+  if(mode==='dnit') p.dnit.items.push(newRow); else p.bill.items.push(newRow);
+  pendingBillNewItemFocus=true;
+  saveProjectsLocal(); renderAll(); toast(`Added ${newRow.code}`);
  }
 });
-['rceStoreys','rceFire','rceHeight','rceDepth','rceSbc','rceRaft','rcePile','rceSulph','rceHeavy'].forEach(id=>$(id).oninput=()=>{const e=curProj().rce.ext;e.storeys=+$('rceStoreys').value||1;e.fire=$('rceFire').value;e.height=+$('rceHeight').value||3.6;e.depth=+$('rceDepth').value||1.2;e.sbc=+$('rceSbc').value||0;e.raft=$('rceRaft').checked;e.pile=$('rcePile').checked;e.sulph=$('rceSulph').checked;e.heavy=$('rceHeavy').checked;if(id==='rceFire')syncSearchableSelect($('rceFire'));updateRceComputedOnly();});
-$('billTitleInput').oninput=()=>{const p=curProj();p.bill.title=$('billTitleInput').value;const ab=$('billTabsBar')?.querySelector('button.on');if(ab)ab.textContent=p.bill.title||'Bill';};
-$('billTenderPct').oninput=()=>{curProj().bill.tenderPct=+$('billTenderPct').value||0;renderBill();};
-$('billDateInput').oninput=()=>{curProj().bill.date=$('billDateInput').value;};
+['rceStoreys','rceFire','rceHeight','rceDepth','rceSbc','rcePhBase','rceRaft','rcePile','rceSulph','rceHeavy'].forEach(id=>{if($(id))$(id).oninput=()=>{const e=curProj().rce.ext;e.storeys=+$('rceStoreys').value||1;e.fire=$('rceFire').value;e.height=+$('rceHeight').value||3.6;e.depth=+$('rceDepth').value||1.2;e.sbc=+$('rceSbc').value||0;if($('rcePhBase'))e.phBase=$('rcePhBase').value||'base';e.raft=$('rceRaft').checked;e.pile=$('rcePile').checked;e.sulph=$('rceSulph').checked;e.heavy=$('rceHeavy').checked;if(id==='rceFire')syncSearchableSelect($('rceFire'));updateRceComputedOnly();};});
+$('billTitleInput').oninput=()=>{const p=curProj();p.bill.title=$('billTitleInput').value;const ab=$('billTabsBar')?.querySelector('button.on[data-bidx]');if(ab)ab.textContent=p.bill.title||'Bill';};
+$('billTenderPct').oninput=()=>{curProj().bill.tenderPct=+$('billTenderPct').value||0;renderBill();saveProjectsLocal();};
+$('billDateInput').oninput=()=>{curProj().bill.date=$('billDateInput').value;saveProjectsLocal();};
+$('dnitTenderId')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.tenderId=$('dnitTenderId').value;saveProjectsLocal();}});
+$('dnitAgency')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.agency=$('dnitAgency').value;saveProjectsLocal();}});
+$('dnitTenderPct')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.tenderPct=+$('dnitTenderPct').value||0;renderBill();saveProjectsLocal();}});
+$('dnitDateInput')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.date=$('dnitDateInput').value;saveProjectsLocal();}});
 
 // Cloud & Unified Auth Gate Init
 let sbClient=null, sbSession=null, sbUserProfile=null;
@@ -3494,7 +4531,7 @@ async function syncProjectsToCloud(manual=false){
    // 1. Upsert project headers (meta) in user_projects (keeps full data only if child tables aren't created yet)
    const rceRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.rce||{},grand_total:+(calcRce(p).grand||0),updated_at:nowIso}));
    const estRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.estimate||{},grand_total:+(calcEst(p).grand||0),updated_at:nowIso}));
-   const billRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
+   const billRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0,dnit:p.dnit||null,activeBillTab:p.activeBillTab||'dnit'},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
    // Ensure parent rows exist first for FK integrity
    const metaOnlyRows=PROJECTS.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:{id:p.id,meta:p.meta},updated_at:nowIso}));
    const {error:tblErr}=await sbClient.from('user_projects').upsert(metaOnlyRows,{onConflict:'user_id,id'});
@@ -3568,8 +4605,12 @@ async function loadUserCloudData(user){
      if(bd.bill) base.bill=bd.bill;
      if(bd.bills) base.bills=bd.bills;
      if(bd.activeBillIdx!=null) base.activeBillIdx=bd.activeBillIdx;
+     if(bd.dnit) base.dnit=bd.dnit;
+     if(bd.activeBillTab) base.activeBillTab=bd.activeBillTab;
     }
-    base.rce=base.rce||{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false},items:[],charges:[]};
+    base.rce=base.rce||{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:[]};
+    if(!base.rce.ext) base.rce.ext={storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'};
+    if(!base.rce.ext.phBase) base.rce.ext.phBase='base';
     base.estimate=base.estimate||{components:[],hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges()};
     base.bill=base.bill||defBillState(false);
     return base;
@@ -3618,21 +4659,28 @@ async function initCloud(){
   sbClient=typeof getCivilMateClient==='function'?getCivilMateClient():null;
   if(!sbClient){setAuthGateView('login');return;}
   await refreshAuthSession();
+  fetchCloudNsDb(true).catch(()=>{});
   const {data:catData}=await sbClient.rpc('get_par_catalog');
   if(catData?.civil_rates?.length){
    const sp=[
-    {id:'ls',g:'Other items',n:'Lump sum (L.S.)',r:0,u:'L.S.',k:'ls',ph:0,er:0,eu:0,ei:'',noGf:true},
-    {id:'ca',g:'Other items',n:'Area item - own rate (per sqm)',r:0,u:'sqm',k:'a',ph:0,er:0,eu:0,ei:'',noGf:true},
-    {id:'cl',g:'Other items',n:'Linear item - own rate (per m)',r:0,u:'rmt',k:'l',ph:0,er:0,eu:0,ei:'',noGf:true},
-    {id:'m',g:'Other items',n:'Manual: N x L x B x H x rate',r:0,u:'unit',k:'m',ph:0,er:0,eu:0,ei:'',noGf:true}
+    {id:'ls',g:'Other items',n:'Lump sum (L.S.)',r:0,u:'L.S.',k:'ls',ph:0,er:0,eu:0,ei:'',noGf:true,noAll:true},
+    {id:'ca',g:'Other items',n:'Area item - own rate (per sqm)',r:0,u:'sqm',k:'a',ph:0,er:0,eu:0,ei:'',noGf:true,noAll:true},
+    {id:'cl',g:'Other items',n:'Linear item - own rate (per m)',r:0,u:'rmt',k:'l',ph:0,er:0,eu:0,ei:'',noGf:true,noAll:true},
+    {id:'m',g:'Other items',n:'Manual: N x L x B x H x rate',r:0,u:'unit',k:'m',ph:0,er:0,eu:0,ei:'',noGf:true,noAll:true}
    ];
-   const mapped=catData.civil_rates.map(r=>({id:r.id,g:r.group_name,n:r.description,r:+r.rate,u:r.unit,k:r.calc_kind,ph:+r.ph_internal||0,er:+r.ph_estate_rural||0,eu:+r.ph_estate_urban||0,ei:r.default_ei_pkg||'',noGf:!!r.no_gf_extras}));
+   const mapped=catData.civil_rates.map(r=>({id:r.id,g:r.group_name,n:r.description,r:+r.rate,u:r.unit,k:r.calc_kind,ph:+r.ph_internal||0,er:+r.ph_estate_rural||0,eu:+r.ph_estate_urban||0,ei:r.default_ei_pkg||'',noGf:!!r.no_gf_extras||RCE_NO_GF.has(r.id),noAll:RCE_NO_ALL.has(r.id)}));
    const ids=new Set(mapped.map(x=>x.id));
    PAR_CIVIL=[...mapped,...sp.filter(x=>!ids.has(x.id))];
    if(catData.ei_packages&&catData.ei_services){
     PAR_EI_PKGS={}; PAR_EI_CM=[];
     catData.ei_packages.forEach(pk=>{if(!pk.is_common)PAR_EI_PKGS[pk.id]={id:pk.id,g:pk.group_name,n:pk.package_name,lines:[]};});
     catData.ei_services.forEach(s=>{const row={c:s.service_code,l:s.label,r:+s.rate,b:s.basis};if(s.package_id==='common')PAR_EI_CM.push(row);else if(PAR_EI_PKGS[s.package_id])PAR_EI_PKGS[s.package_id].lines.push(row);});
+   }
+   if(Array.isArray(catData.conditions)&&catData.conditions.length){
+    const civ=catData.conditions.filter(x=>x.section==='civil'&&x.title).map(x=>x.title);
+    const ei=catData.conditions.filter(x=>x.section==='ei'&&x.title).map(x=>x.title);
+    if(civ.length) PAR_CONDS=civ;
+    if(ei.length) PAR_EI_NOTES=ei;
    }
   }
  }catch(_){}

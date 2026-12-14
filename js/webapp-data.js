@@ -9,10 +9,11 @@ let modalMouseDownBg=null;
 document.addEventListener('mousedown',e=>{modalMouseDownBg=e.target.classList.contains('modal-bg')?e.target:null;});
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$(c.dataset.close).classList.remove('open');if(e.target.classList.contains('modal-bg')&&modalMouseDownBg===e.target)e.target.classList.remove('open');});
 
-const RCE_NO_GF=new Set(['bs1','bs2','bs3','edu_cy','edu_cp']);
+const RCE_NO_GF=new Set(['bs1','bs2','bs3','edu_cy','edu_cp','stilt']);
+const RCE_NO_ALL=new Set(['bs1','bs2','bs3','edu_cy','edu_cp','stilt']);
 let PAR_CIVIL=[
  ['med_h','1. Medical buildings (RCC)','Hospitals',20000,'sqm','b',12],
- ['med_c','1. Medical buildings (RCC)','Community Health Centres',15000,'sqm','b',12],
+ ['med_c','1. Medical buildings (RCC)','Community Health Centres',15000,'sqm','b',12,10,7,'med_chc'],
  ['med_p','1. Medical buildings (RCC)','Primary Health Centres, Sub-Health Centres (Rural), Family Welfare Centres & ESI Dispensaries',14500,'sqm','b',12,10,7,'med_phc'],
  ['edu_c','2. Educational buildings (RCC)','Colleges',15000,'sqm','b',7,10,7,'edu_col'],
  ['edu_su','2. Educational buildings (RCC)','Schools (Urban)',15000,'sqm','b',7,10,7,'edu_sch'],
@@ -33,9 +34,9 @@ let PAR_CIVIL=[
  ['bus_w','6. Bus stand (RCC)','Workshop with standard designs',17000,'sqm','b',12,10,7,'bus'],
  ['aud','7. Auditorium / Seminar hall / Museum / Multipurpose hall (RCC)','Excl. false ceiling, wall panelling, sound proofing, sound & lighting systems - provide extra',18000,'sqm','b',9,10,7,'hall'],
  ['rest','8. Rest / Circuit houses (RCC)','Excl. furnishing; furniture / E.I. appliances extra',18000,'sqm','b',20,8,5,'rest_sub'],
- ['bs1','9. Basement (RCC, height up to 3.35 m)','1st basement',22000,'sqm','b',0,0,0],
- ['bs2','9. Basement (RCC, height up to 3.35 m)','2nd basement',24000,'sqm','b',0,0,0],
- ['bs3','9. Basement (RCC, height up to 3.35 m)','3rd basement',30000,'sqm','b',0,0,0],
+ ['bs1','9. Basement (RCC, height up to 3.35 m, kota stone / HDPE membrane i/c integral crystalline waterproofing)','1st basement',22000,'sqm','b',0,0,0],
+ ['bs2','9. Basement (RCC, height up to 3.35 m, kota stone / HDPE membrane i/c integral crystalline waterproofing)','2nd basement',24000,'sqm','b',0,0,0],
+ ['bs3','9. Basement (RCC, height up to 3.35 m, kota stone / HDPE membrane i/c integral crystalline waterproofing)','3rd basement',30000,'sqm','b',0,0,0],
  ['oth','10-12. Other buildings','All other buildings not in above categories (RCC)',16000,'sqm','b',12,10,7,'oth'],
  ['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',0,0,0,'oth'],
  ['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',0,0,0,'oth'],
@@ -49,7 +50,7 @@ let PAR_CIVIL=[
  ['ca','Other items','Area item - own rate (per sqm)',0,'sqm','a',0,0,0],
  ['cl','Other items','Linear item - own rate (per m)',0,'rmt','l',0,0,0],
  ['m','Other items','Manual: N x L x B x H x rate',0,'unit','m',0,0,0]
-].map(a=>({id:a[0],g:a[1],n:a[2],r:a[3],u:a[4],k:a[5],ph:a[6]||0,er:a[7]??(a[6]?10:0),eu:a[8]??(a[6]?7:0),ei:a[9]||'',noGf:RCE_NO_GF.has(a[0])}));
+].map(a=>({id:a[0],g:a[1],n:a[2],r:a[3],u:a[4],k:a[5],ph:a[6]||0,er:a[7]??(a[6]?10:0),eu:a[8]??(a[6]?7:0),ei:a[9]||'',noGf:RCE_NO_GF.has(a[0]),noAll:RCE_NO_ALL.has(a[0])}));
 const PAR_EI_RAW=`#med_phc|Medical|Primary Health Centre
 ei|Internal E.I. incl. fan & fittings|700|S
 est|Estate services (plot area)|70|A
@@ -88,6 +89,69 @@ ot|Modular OT (one OT only, each)|75L|N
 sp|Solar power|12L|N
 swh|Solar water heating (2000 LPD)|4L|N
 cctv|CCTV|15L|N
+#med_h100|Medical|100-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|500|S
+dg|Generator set with AMF (200 kVA)|20L|N
+info|Information display and public address system|100|S
+lan|LAN charges|125|S
+acd|ACD / service connection|40L|N
+wc|Water cooler, RO and AC etc.|20L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (3 OTs std., ₹75 L/OT)|75L|N
+sp|Solar power|15L|N
+swh|Solar water heating (4000 LPD)|8L|N
+cctv|CCTV|20L|N
+nc|Nursing call system|25L|N
+rm|Rising main|20L|N
+#med_h200|Medical|200-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|90|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+info|Information display and public address|100|S
+sub|Substation|550|S
+dg|Generator set with AMF (500 kVA 27L + 200 kVA 13.5L)|40L|N
+lan|LAN charges|125|S
+acd|ACD / service connection|75L|N
+wc|Water cooler, RO, AC etc.|30L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (each)|75L|N
+swh|Solar water heater (8000 LPD)|16L|N
+sp|Solar power|45L|N
+nc|Nursing call system|40L|N
+cctv|CCTV|40L|N
+rm|Rising main|30L|N
+lmo|LMO tank, compressor, non-vacuum pump|35L|N
+#med_h500|Medical|200 above - 500-bedded Hospital
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|90|A
+info|Information display and public address|100|S
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|125|S
+sub|Substation|700|S
+dg|Generator set with AMF|100L|N
+lan|LAN charges|125|S
+wc|Appliances i.e. water cooler, RO, AC etc.|80L|N
+lift|Lift 13/16 passenger (each, up to 3 floors)|16L|N
+bed|Bed lift (each, up to 3 floors)|24L|N
+gas|Medical gas pipe line|65000|B
+ot|Modular OTs (each)|75L|N
+bms|BMS along with HVAC|100L|N
+cctv|CCTV|100L|N
+park|Parking management and boom barriers|150L|N
+acd|ACD / service connection|135L|N
+spw|Solar power & solar water heating|150L|N
+nc|Nursing call system|75L|N
+rm|Rising main|35L|N
+lmo|LMO tank, compressor, non-vacuum pump|35L|N
 #edu_col|Educational|College building
 ei|Internal E.I. incl. fan & fittings|650|S
 est|Estate E.I. - security / street light (campus area)|70|A
@@ -100,6 +164,8 @@ cctv|CCTV|5L|N
 acd|ACD / service connection|15L|N
 ac|Air conditioning|10L|N
 sp|Solar power plant|10L|N
+ap|Appliances i.e. water cooler, RO, stabilizer etc.|10L|N
+aud|Air conditioning & sound system for auditorium (district level only)|80L|N
 #edu_sch|Educational|School building
 ei|Internal E.I. incl. fan & fittings|650|S
 est|Estate E.I. - security / street light (campus area)|70|A
@@ -109,13 +175,27 @@ sp|Solar power plant|5L|N
 ei|Internal E.I. incl. fan & fittings|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
 mot|Motor / power wiring in workshop (workshop area)|700|A
+fa|Fire alarm for workshop & substation only (that area)|350|A
 sub|Substation|350|S
 dg|Generator set|225|S
+lan|LAN charges|10L|N
+ic|Intercom / EPABX|5L|N
+cctv|CCTV|10L|N
 acd|ACD / service connection|15L|N
+ac|Air conditioning|15L|N
 sp|Solar power plant|10L|N
+wc|Water cooler, RO etc.|10L|N
 #res_all|Residential|All categories of residences
 ei|Internal E.I. incl. fans|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
+#res_multi|Residential|Multi-storey houses / flats
+ei|Internal E.I. incl. fans (circular typo Rs.8000 -> verify site)|800|S
+est|Estate E.I. - security / street light (campus area)|70|A
+mtr|Metering panel / pedestal, cabling, earthing, energy meters etc.|10L|N
+lift|Lifts 8/10 passengers (each, up to 3 storeys)|14L|N
+fa|Fire alarm above 15 m height|200|S
+ep|EPBAX|20|S
+sub|Sub station|350|S
 #off_gen|Offices|General office buildings
 ei|Internal E.I. incl. fan & fittings|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
@@ -126,22 +206,94 @@ ac|Air conditioning, water cooler, RO etc.|7L|N
 acd|ACD|3000|K
 sp|Solar power plant|3L|N
 dg|Generator set|5L|N
+#off_mini|Offices|Mini Secretariat & Judicial Complex (multi-storey)
+ei|Internal E.I. incl. fan & fittings|850|S
+est|Estate E.I. - security / street light (campus area)|100|A
+ic|Intercom / EPABX|200|S
+lan|LAN charges|200|S
+sub|Substation|500|S
+dg|Generator set|300|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+lift2|Lift 13/16 passenger (each)|16L|N
+pa|Public address system|3L|N
+car|Car call hailer|100000|N
+acd|ACD / service connection|3000|K
+cctv1|CCTV indoor & outdoor - Mini Secretariat|40L|N
+cctv2|CCTV indoor & outdoor - Judicial Complex, district level|80L|N
+cctv3|CCTV indoor & outdoor - Judicial Complex, sub-divisional level|20L|N
+sp|Solar power plant|10L|N
+fa|Fire alarm|350|S
+acc|Access control system (each set)|12.5L|N
+#off_head|Offices|Head office of departments (Chandigarh & Panchkula)
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security / street light (campus area)|100|A
+fa|Fire alarm|350|S
+ic|Intercom / EPABX|200|S
+lan|LAN charges|200|S
+sub|Substation|400|S
+dg|Generator set|250|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+lift2|Lift 13/16 passenger (each)|16L|N
+pa|Public address system|2L|N
+car|Car call hailer|100000|N
+acd|ACD / service connection|3000|K
+cctv|CCTV indoor & outdoor|30L|N
+sp|Solar power plant|20L|N
+acc|Access control system (each set)|12.5L|N
 #bus|Transport|All bus stands & workshop buildings
 ei|Internal E.I. incl. fan & fittings|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
 mast|2 Nos. high mast light|8L|N
+mot|Motor / power wiring in workshop (workshop area)|700|A
 acd|ACD / service connection|3000|K
 sp|Solar power plant|10L|N
+cctv|CCTV indoor & outdoor|10L|N
 sub|Substation|350|S
 #rest_sub|Rest houses|Up to sub-divisional level
 ei|Internal E.I. incl. fan & fittings|1000|S
 est|Estate E.I. - security, street light, decorative poles (campus area)|125|A
-ap|Electrical appliances|15L|N
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|15L|N
 ic|Intercom / EPABX|100|S
 cctv|CCTV|5L|N
 dg|Generator set|5L|N
+inv|Inverter|50000|N
 acd|ACD / service connection|3000|K
 sp|Solar power plant|3L|N
+ac|Air conditioners|5L|N
+fa|Fire alarm|350|S
+#rest_dist|Rest houses|Up to district level
+ei|Internal E.I. incl. fan & fittings|1000|S
+est|Estate E.I. - security, street light, decorative poles, facade lights (campus area)|125|A
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|25L|N
+ic|Intercom / EPABX|125|S
+lan|LAN charges|250|S
+cctv|CCTV|10L|N
+dg|Generator set|200|S
+inv|Inverter|100000|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|10L|N
+ac|Air conditioners|15L|N
+lift|Lift 10/13 passenger (each, up to 3 floors)|16L|N
+sub|Sub station|400|S
+av|Audio / video conference system|10L|N
+fa|Fire alarm|350|S
+#rest_state|Rest houses|State Guest Houses
+ei|Internal E.I. incl. fan & fittings|1100|S
+est|Estate E.I. - security / street light with decorative pole (campus area)|150|A
+ap|Electrical appliances (TV, set-top box, microwave, refrigerator, water cooler, geysers)|30L|N
+ic|Intercom / EPABX|200|S
+lan|LAN charges|250|S
+cctv|CCTV|20L|N
+pa|Public address system|2L|N
+sub|Substation|500|S
+dg|Generator set|350|S
+fa|Fire alarm|400|S
+lift|Lift 8/10 passenger (each, up to 3 storeys)|14L|N
+car|Car call hailer|1L|N
+acd|ACD / service connection|3000|K
+sp|Solar power plant|20L|N
+av|Audio / video conference system|15L|N
+ac|Air conditioners|50L|N
 #hall|Auditorium|Multipurpose / Auditorium / Conference Hall
 ei|Internal E.I. incl. fan & fittings|1250|S
 est|Estate E.I. - security / street light (campus area)|125|A
@@ -153,34 +305,57 @@ sp|Solar power plant|6.5L|N
 ei|Internal E.I. incl. fan & fittings|750|S
 est|Estate E.I. - security / street light (campus area)|70|A
 acd|ACD / service connection|3000|K
-#*|common
+#* |common
 x_lfa|Lift / bed lift - each additional floor beyond 3 (per lift)|90000|N
 x_pmv|Pressurised mechanical ventilation (basement area only)|800|A
 x_cac|Central AC plant - energy efficient, incl. low side work|80000|T
 x_chl|Extra for stand-by chilling units, high side|38000|T
 x_vrv|VRV / VRF AC system incl. units, piping, wiring, fresh air|55000|H`;
 let PAR_EI_PKGS={}, PAR_EI_CM=[];
-(()=>{let cur=null;PAR_EI_RAW.trim().split('\n').forEach(s=>{s=s.trim();if(!s)return;if(s[0]==='#'){const[id,g,n]=s.slice(1).split('|');if(id==='*')cur=PAR_EI_CM;else{PAR_EI_PKGS[id]={id,g,n,lines:[]};cur=PAR_EI_PKGS[id].lines;}}else{const[c,l,r,b]=s.split('|');if(cur)cur.push({c,l,r:/L$/.test(r)?parseFloat(r)*1e5:+r,b});}});})();
+(()=>{let cur=null;PAR_EI_RAW.trim().split('\n').forEach(s=>{s=s.trim();if(!s)return;if(s[0]==='#'){const[idRaw,g,n]=s.slice(1).split('|');const id=idRaw.trim();if(id==='*')cur=PAR_EI_CM;else{PAR_EI_PKGS[id]={id,g,n,lines:[]};cur=PAR_EI_PKGS[id].lines;}}else{const[c,l,r,b]=s.split('|');if(cur)cur.push({c,l,r:/L$/.test(r)?parseFloat(r)*1e5:+r,b});}});})();
 const RCE_EI_U={S:'Sqm.',A:'Sqm.',N:'Nos.',K:'KW',T:'TR',H:'HP',B:'Bed'};
 const RCE_QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system',0]];
-const PAR_CONDS=[
- 'Rates apply to normal site conditions up to three storeys.',
- 'More than 3 storeys: extra foundation @ Rs.800/sqm of ground-floor area per additional storey.',
- 'Raft foundation: extra Rs.4200/sqm of ground-floor area.',
- 'Pile foundation: extra Rs.13000/sqm of ground-floor area.',
- 'Fire fighting: Rs.500/sqm (no wet riser), Rs.1000/sqm (wet riser), Rs.1500/sqm (wet riser + sprinkler).',
- 'Buildings to be designed and built to latest IS codes for earthquake-resistant structures.',
- 'Sulphate / chloride prone areas: extra Rs.300/sqm of ground-floor area.',
- 'Rates assume safe bearing capacity of 10 t/sqm; if less, extra cost added on ground-floor area.',
- 'Rates are for floor height 3.6 m; add Rs.300/sqm for every additional 0.3 m.',
- 'Deeper foundations: for every 0.30 m above normal depth of 1.2 m, Rs.125/sqm of ground-floor area only.',
- 'Heavy load above 700 kg/sqm and up to 1200 kg/sqm: Rs.1800/sqm extra.',
- 'P.H. internal % and P.H. estate % (10% rural / 7% urban; rest houses 8% / 5%) are added on civil cost.',
- 'E.I. rates follow Electrical Wing Memo No. 97580-97594 dt. 11.06.2021.'
+let PAR_CONDS=[
+ '(i) Rates are applicable for normal site conditions up to three storeys.',
+ '(ii) More than 3 storeys: extra rate for foundation @ Rs.800/sqm of Ground Floor area per additional storey. Mumty shall not be considered as an additional storey.',
+ '(iii) Raft foundation: extra rate of Rs.4,200/sqm of Ground Floor area.',
+ '(iv) Pile foundation: extra rate of Rs.13,000/sqm of Ground Floor area.',
+ '(v) Fire fighting system: Rs.500/sqm (wet riser not required), Rs.1,000/sqm (wet riser system), Rs.1,500/sqm (wet riser + sprinkler system where mandatory per local by-laws).',
+ '(vi) Economy committee specifications as approved by the Govt. shall be applicable.',
+ '(vii) Buildings shall be designed and constructed complying with latest IS code for earthquake-resistant structures.',
+ '(viii) Sulphates and chlorides prone areas: extra rate @ Rs.300/sqm of Ground Floor area.',
+ '(ix) Assumed safe bearing capacity (SBC) of soil is 10 tons/sqm; if SBC is less than 10 tons/sqm, extra cost shall be added on Ground Floor area.',
+ '(x) Above rates do not include furniture of any type.',
+ '(xi) External P.H. Estate Services shall be provided as per site requirement if existing sewerage disposal system is not available in the area.',
+ '(xii) Floor height: rates are for floor height of 3.6 m; for every 0.3 m additional height, Rs.300/sqm shall be added.',
+ '(xiii) Deeper foundations: for every 0.30 m above normal depth of 1.2 m, Rs.125/sqm of Ground Floor area only shall be added.',
+ '(xiv) Rates do not include earth filling in the campus area (make separate provision per site condition).',
+ '(xv) Provision of rain water harvesting system shall be made as per site condition.',
+ '(xvi) Heavy load (>700 kg/sqm up to 1200 kg/sqm): add Rs.1,800/sqm for stronger structural members.',
+ 'Sr. 16 & 17: Landscaping @ 1% of building cost and Consultancy services @ 1% of building cost (available in Financials & Taxes on BLDG).',
+ 'P.H. Internal % and P.H. Estate % (10% Rural / 7% Urban; Rest Houses 8% Rural / 5% Urban) are added per Haryana PWD B&R Memo No. 85806-85818/WI dt. 26.05.2021.'
 ];
+let PAR_EI_NOTES=[
+ 'Note 1: In all modular OTs, provision of OT lighting is not included.',
+ 'Note 2: Rough Cost Estimate of Independent Feeder will be submitted separately, if required.',
+ 'Note 3: In case of 500-Bedded Hospital, separate Rough Cost Estimate for 33 kV Sub-Station will be submitted, if required.',
+ 'Note 4: Items / services not included in the above list may be considered as per CPWD rates for rough cost estimation purpose.',
+ 'Note 5: Provision for lifts are to be made only in such building where lift well is provided in Architect Drawing (+Rs.90,000 per additional floor beyond 3 floors).',
+ 'Note 6: Guidelines of NBC are to be strictly followed while taking provision in rough cost estimates for Fire Alarm works.',
+ 'Note 7: Pressurised mechanical ventilation system in basement with supply duct & exhaust blowers @ Rs.800/sqm as per actual basement area.',
+ 'Note 8: Special AC rates — Central AC Plant @ Rs.80,000/TR (stand-by chilling units high side extra @ Rs.38,000/TR); VRV/VRF AC System @ Rs.55,000/HP.',
+ 'Estate E.I. (security / street light) is charged on campus area (plot area for PHC/CHC) — enter that area as quantity.'
+];
+const PAR_DISCLAIMER='Above plinth area rates are only for the preparation of rough cost estimates / preliminary project reports and are not to be used for assessment costs or fixing rents of building or for any other purpose.';
 const DEFAULT_PREFS={dept:'',circle:'',division:'',subdiv:'',office:'',area:'rural',rceGst:5.35,psz:'A4',sig1d:'',sig2d:'',sig3d:'',deUnit:'metric',deCont:1,deDept:1,deGst:18,billTend:0,billSd:5,billIt:2,billLc:1,billTds:2,billCoop:1};
 let PREFS={...DEFAULT_PREFS};
 try{const savedDef=JSON.parse(localStorage.getItem('cm_de_default_charges')||'null');if(savedDef){PREFS.defHsrCharges=savedDef.hsr;PREFS.defNsCharges=savedDef.ns;}}catch(_){}
+const defRceCharges=()=>PREFS.defRceCharges?JSON.parse(JSON.stringify(PREFS.defRceCharges)):[
+ {id:'land',on:false,name:'Landscaping',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'},
+ {id:'cons',on:false,name:'Consultancy Services',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'},
+ {id:'gst',on:true,name:'GST Differential (12% → 18%)',op:'+',mode:'pct',pct:PREFS.rceGst||5.35,autoRunning:true,expr:'A'},
+ {id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',autoRunning:false,expr:'A',autoSlab:true,useSlabFloor:true}
+];
 const defDeHsrCharges=()=>PREFS.defHsrCharges?JSON.parse(JSON.stringify(PREFS.defHsrCharges)):[
  {id:'dc1',on:true,name:'Contingency Charges',op:'+',mode:'pct',pct:PREFS.deCont,autoRunning:false,expr:'A1'},
  {id:'dc2',on:true,name:'Departmental Charges',op:'+',mode:'pct',pct:PREFS.deDept,autoRunning:false,expr:'A1'},
@@ -194,5 +369,10 @@ const defBillState=()=>({
  billType:'running',title:'1st R.A. Bill',date:new Date().toISOString().slice(0,10),tenderPct:PREFS.billTend||0,
  escAmt:0,prevSecAdv:0,newSecAdv:0,sdPct:5,itPct:2,lcPct:1,tdsGstPct:2,coopPct:1,
  alreadyPaid:0,secAdvRec:0,recAmt:0,ldAmt:0,
+ items:[]
+});
+const defDnitState=()=>({
+ tenderId:'',agency:'',agreementNo:'',tenderPct:PREFS.billTend||0,
+ date:new Date().toISOString().slice(0,10),
  items:[]
 });

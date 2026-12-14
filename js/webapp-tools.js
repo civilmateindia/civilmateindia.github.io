@@ -471,7 +471,33 @@ $('btnAddBbs').onclick=()=>{
  pushTsQueue(`${nm}: ${role} - ${dia}mm Ø${spStr} (L=${cut}${isImp?'ft':'mm'}${fac!==1?` → ${uLbl}`:''})`,memNo*cnt,wtBar,{tool:'bbs',unit:tsUnit,params:{name:nm,memNo,role,dia,cut,span,space,man}},tsFromMeas?'':($('tsTargetItem')?.value||''));
  $('bbsLen').value=''; updateBbsPreview();
 };
-$('ts-pane-bbs').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddBbs').click();}});
+$('tsBbsModeToggle')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-tsbbs]'); if(!b)return;
+ $('tsBbsModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ if($('tsBbsQuickBox')) $('tsBbsQuickBox').style.display=b.dataset.tsbbs==='bar'?'block':'none';
+ if($('tsBbsLumpBox')) $('tsBbsLumpBox').style.display=b.dataset.tsbbs==='lumpsum'?'block':'none';
+});
+function updateTsLsPreview(){
+ if(!$('tsLsPreview'))return;
+ const qty=+$('tsLsQty')?.value||0, rate=+$('tsLsRate')?.value||0, kg=qty*rate;
+ $('tsLsPreview').textContent=`${kg.toFixed(2)} kg = ${(kg/1000).toFixed(3)} MT`;
+}
+['tsLsQty','tsLsRate'].forEach(id=>{if($(id))$(id).oninput=updateTsLsPreview;});
+$('btnAddTsLumpsum')?.addEventListener('click',()=>{
+ const nm=($('tsLsName')?.value||'RCC Steel (Lumpsum)').trim(), qty=+$('tsLsQty')?.value||0, rate=+$('tsLsRate')?.value||0;
+ if(qty<=0||rate<=0){toast('Enter Concrete Qty and Steel Rate (kg/Cum)');return;}
+ const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
+ const wt=(qty*rate)*fac;
+ pushTsQueue(`[Steel Lumpsum] ${nm} (${qty} Cum × ${rate} kg/Cum${fac!==1?` → ${uLbl}`:''})`,1,wt,{tool:'lumpsum',params:{name:nm,qty,rate}},tsFromMeas?'':($('tsTargetItem')?.value||''));
+ $('tsLsQty').value=''; updateTsLsPreview();
+});
+$('ts-pane-bbs').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.tagName==='INPUT'){
+  e.preventDefault();
+  if($('tsBbsLumpBox')&&$('tsBbsLumpBox').style.display!=='none') $('btnAddTsLumpsum')?.click();
+  else $('btnAddBbs').click();
+ }
+});
 $('ewShape').onchange=()=>{$('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';updateEarthPreview();};
 ['ewMode','ewNos','ewWs','ewDepthAllow','ewRL','ewRW','ewRD','ewTLt','ewTWt','ewTLb','ewTWb','ewTD'].forEach(id=>{const el=$(id);if(el){el.oninput=updateEarthPreview;el.onchange=updateEarthPreview;}});
 $('ts-pane-earth').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddEarth').click();}});
@@ -564,19 +590,453 @@ function steelUnitLabel(u){
 }
 if($('btnToolBbs')) $('btnToolBbs').onclick=()=>switchView('bbs');
 if($('btnOpenFullBbsFromModal')) $('btnOpenFullBbsFromModal').onclick=()=>{$('toolsSuiteModal').classList.remove('open');switchView('bbs');};
+
+// Unified 3-Tier Steel & BBS Workspace (1. Lumpsum kg/Cum | 2. Basic BBS & Stirrups | 3. Blended Advanced CAD)
+let bbUnit='metric';
+window.getBbsScopes=function(p){
+ if(!p)return [{key:'estimate',label:'Detailed Estimate',kind:'estimate',billIdx:-1}];
+ const out=[{key:'estimate',label:'Detailed Estimate',kind:'estimate',billIdx:-1}];
+ const bills=typeof ensureBills==='function'?(ensureBills(p),p.bills):(Array.isArray(p.bills)&&p.bills.length?p.bills:(p.bill?[p.bill]:[]));
+ bills.forEach((bl,bi)=>{
+  if(!bl)return;
+  if(!bl.id) bl.id='b_'+(bi+1);
+  const lbl=bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`);
+  out.push({key:'bill_'+bl.id,label:lbl,kind:'bill',billIdx:bi,billObj:bl});
+ });
+ return out;
+};
+window.getActiveBbsScope=function(p){
+ const scopes=getBbsScopes(p);
+ const key=p?.estimate?.activeBbsScope||'estimate';
+ return scopes.find(s=>s.key===key)||scopes[0];
+};
+window.getBbsStore=function(p){
+ const sc=getActiveBbsScope(p);
+ if(sc.kind==='bill' && sc.billObj){
+  sc.billObj.bbs=sc.billObj.bbs||{steelMode:'basic',steelTargetId:'',steelSyncMode:'dia',steelIncludeWastage:false,steelLumpsum:[],steelBasic:[],bbsStudio:{}};
+  return sc.billObj.bbs;
+ }
+ return p.estimate;
+};
+window.getBbsScopeItems=function(p){
+ if(!p)return [];
+ const sc=getActiveBbsScope(p);
+ if(sc.kind==='bill' && sc.billObj){
+  return (sc.billObj.items||[]).map((bi,idx)=>{
+   if(!bi.id) bi.id='bi_'+(idx+1);
+   return {id:bi.id,sr:idx+1,code:bi.isNs?'NS':(bi.code||''),desc:bi.desc||'',unit:bi.unit||'',ref:bi,qty:itemQty(bi,null)};
+  });
+ }
+ const e=calcEst(p), out=[]; let sr=1;
+ (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc2=>(sc2.items||[]).forEach(it=>{
+  out.push({id:it.id,sr:sr++,code:it.isNs?'NS':(it.code||''),desc:it.desc||'',unit:it.unit||'',ref:it,qty:itemQty(it,e.qMap)});
+ })));
+ return out;
+};
+function getConcQtyForLsRow(p, row){
+ if(row.concItemId){
+  const items=getBbsScopeItems(p);
+  const found=items.find(x=>x.id===row.concItemId);
+  if(found) return {qty:found.qty, label:`#${found.code} — ${found.desc.slice(0,36)} (${found.unit||''})`};
+ }
+ return {qty:+row.concQty||0, label:'Manual Cum'};
+}
+function switchBbsMode(mode){
+ const p=curProj(); if(!p)return;
+ getBbsStore(p).steelMode=mode;
+ saveProjectsLocal();
+ renderBbsWorkspace();
+}
+function getActiveBbsTargetItem(p){
+ const store=getBbsStore(p);
+ const id=$('bbsWsTarget')?.value||store?.steelTargetId||'';
+ if(!p||!id) return null;
+ return getBbsScopeItems(p).find(x=>x.id===id)?.ref||null;
+}
+function updateBbsWsUnitBadge(){
+ const p=curProj(), tgt=getActiveBbsTargetItem(p), badge=$('bbsWsUnit');
+ if(!badge)return;
+ if(!tgt){badge.textContent='Unit: kg';return;}
+ const lbl=steelUnitLabel(tgt.unit), fac=steelUnitFactor(tgt.unit);
+ badge.textContent=`${tgt.unit||lbl}${fac!==1?` (×${fac})`:''}`;
+}
+function renderBbsLumpsumPane(p){
+ const store=getBbsStore(p);
+ store.steelLumpsum=store.steelLumpsum||[];
+ const items=getBbsScopeItems(p), concOpts=['<option value="">-- Manual Concrete Qty --</option>'];
+ items.forEach(it=>{
+  concOpts.push(`<option value="${esc(it.id)}">${esc(`#${it.sr} | ${it.code} (${it.qty.toFixed(2)} ${it.unit||''}) — ${it.desc.slice(0,36)}`)}</option>`);
+ });
+ if($('bbsLsConcItem')){
+  const prev=$('bbsLsConcItem').value;
+  $('bbsLsConcItem').innerHTML=concOpts.join('');
+  if(prev && items.some(x=>x.id===prev)) $('bbsLsConcItem').value=prev;
+ }
+ const rows=store.steelLumpsum;
+ let totKg=0;
+ $('bbsLsBody').innerHTML=rows.map((r,i)=>{
+  const src=getConcQtyForLsRow(p,r), wtKg=src.qty*(+r.rateKgPerCum||0);
+  totKg+=wtKg;
+  return `<tr>
+   <td class="c">${i+1}</td>
+   <td><b>${esc(r.member||'RCC Member')}</b></td>
+   <td class="mu" style="font-size:11.5px;">${esc(src.label)}</td>
+   <td class="r mono">${r.concItemId?f3(src.qty):`<input type="number" step="any" data-lsidx="${i}" data-lsf="concQty" value="${r.concQty}" style="width:76px;text-align:right;padding:2px 5px;font-size:12px;">`}</td>
+   <td class="r mono"><input type="number" step="any" data-lsidx="${i}" data-lsf="rateKgPerCum" value="${r.rateKgPerCum}" style="width:76px;text-align:right;padding:2px 5px;font-size:12px;"></td>
+   <td class="r mono"><b>${f2(wtKg)}</b></td>
+   <td class="r mono">${(wtKg/1000).toFixed(3)}</td>
+   <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="getBbsStore(curProj()).steelLumpsum.splice(${i},1);saveProjectsLocal();renderBbsWorkspace();">×</button></td>
+  </tr>`;
+ }).join('')||'<tr><td colspan="8" class="c mu">No lumpsum reinforcement entries yet. Pick a preset or link a Concrete item above.</td></tr>';
+ if($('bbsLsFoot')){
+  $('bbsLsFoot').innerHTML=rows.length?`<tr class="tot"><td colspan="5">GRAND TOTAL (LUMPSUM)</td><td class="r mono">${f2(totKg)} kg</td><td class="r mono">${(totKg/1000).toFixed(3)} MT</td><td></td></tr>`:'';
+ }
+ if($('bbsLsGrandPill')) $('bbsLsGrandPill').textContent=`Total: ${f2(totKg)} kg (${(totKg/1000).toFixed(3)} MT)`;
+}
+function calcBasicStirrup(){
+ const isImp=bbUnit==='imperial', tp=$('bsType')?.value||'2leg', dia=+$('bsDia')?.value||8;
+ const toMM=v=>isImp?v*304.8:v;
+ const b=toMM(+$('bsB')?.value||0), d=toMM(+$('bsD')?.value||0), cov=+$('bsCov')?.value||25;
+ const hookMult=+$('bsHook')?.value||10, span=toMM(+$('bsSpan')?.value||0), space=(+$('bsSpace')?.value||150)*(isImp?25.4:1);
+ const mem=Math.max(1,+$('bsMem')?.value||1);
+ let cutMM=0, bpm=1, roleLbl='Stirrups';
+ if(tp==='2leg'){
+  const a=Math.max(0,b-2*cov), h=Math.max(0,d-2*cov);
+  cutMM=Math.max(0, 2*(a+h) + 2*(hookMult*dia) - 10*dia);
+  bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
+  roleLbl=`2-Leg Stirrup @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
+ } else if(tp==='4leg'){
+  const a=Math.max(0,b-2*cov), h=Math.max(0,d-2*cov);
+  cutMM=Math.max(0, 2*(a+h) + 2*((a/3)+h) + 4*(hookMult*dia) - 16*dia);
+  bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
+  roleLbl=`4-Leg / Tie @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
+ } else if(tp==='circ'){
+  const coreD=Math.max(0,b-2*cov);
+  cutMM=Math.max(0, Math.PI*coreD + 2*(hookMult*dia));
+  bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
+  roleLbl=`Circular Ring @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
+ } else {
+  const coreD=Math.max(0,b-2*cov), pitch=Math.max(25,space), turns=span>0?(Math.ceil(span/pitch)+2):1;
+  cutMM=Math.max(0, turns*Math.sqrt(Math.pow(Math.PI*coreD,2)+pitch*pitch) + 2*(hookMult*dia));
+  bpm=1;
+  roleLbl=`Helical (${turns} turns @${$('bsSpace')?.value||150}${isImp?'"':'mm'})`;
+ }
+ const cutLenM=cutMM/1000, uw=(dia*dia)/162.2, bars=mem*bpm, totLenM=bars*cutLenM, wtKg=totLenM*uw;
+ return {tp,dia,mem,bpm,bars,cutLenM,totLenM,uw,wtKg,roleLbl};
+}
+function updateBasicBbsPreviews(){
+ if($('bbPreview')){
+  const isImp=bbUnit==='imperial', dia=+$('bbDia')?.value||12, uw=(dia*dia)/162.2, cut=+$('bbLen')?.value||0;
+  const cutM=isImp?cut*FT:cut/1000, mem=Math.max(1,+$('bbMem')?.value||1), man=+$('bbBpm')?.value||0;
+  const spanMM=isImp?(+$('bbSpan')?.value||0)*304.8:(+$('bbSpan')?.value||0), spaceMM=isImp?(+$('bbSpace')?.value||0)*25.4:(+$('bbSpace')?.value||0);
+  const bpm=man>0?man:(spanMM>0&&spaceMM>0?Math.ceil(Number((spanMM/spaceMM).toFixed(4)))+1:1);
+  const kg=cutM*uw*mem*bpm;
+  $('bbPreview').textContent=cut>0?`${dia}mm Ø (${uw.toFixed(3)} kg/m) • ${mem*bpm} bars (${(cutM*mem*bpm).toFixed(2)}m) → ${kg.toFixed(2)} kg`:`${dia}mm Ø = ${uw.toFixed(3)} kg/m`;
+ }
+ if($('bsPreview')){
+  const st=calcBasicStirrup();
+  $('bsPreview').textContent=st.cutLenM>0?`Cut Len: ${st.cutLenM.toFixed(3)} m • ${st.bars} bar(s) • Total: ${st.wtKg.toFixed(2)} kg`:'Enter dimensions to preview';
+ }
+}
+function syncBasicBbsUnitLabels(){
+ const isImp=bbUnit==='imperial';
+ $('bbsBasicUnitToggle')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bunit===bbUnit));
+ if($('lblBbLen')) $('lblBbLen').textContent=isImp?'Cut Len (ft)':'Cut Len (mm)';
+ if($('lblBbSpan')) $('lblBbSpan').textContent=isImp?'Span (ft)':'Span (mm)';
+ if($('lblBbSpace')) $('lblBbSpace').textContent=isImp?'C/C (in)':'C/C (mm)';
+ const tp=$('bsType')?.value||'2leg';
+ if($('lblBsB')) $('lblBsB').textContent=(tp==='circ'||tp==='helical')?(isImp?'Col Ø (ft)':'Col Ø (mm)'):(isImp?'Width b (ft)':'Width b (mm)');
+ if($('lblBsD')) $('lblBsD').textContent=isImp?'Depth d (ft)':'Depth d (mm)';
+ if($('bsD')?.closest('.fld')) $('bsD').closest('.fld').style.display=(tp==='circ'||tp==='helical')?'none':'flex';
+ if($('lblBsSpan')) $('lblBsSpan').textContent=(tp==='helical')?(isImp?'Height H (ft)':'Height H (mm)'):(isImp?'Span (ft)':'Span (mm)');
+ if($('lblBsSpace')) $('lblBsSpace').textContent=(tp==='helical')?(isImp?'Pitch (in)':'Pitch (mm)'):(isImp?'C/C (in)':'C/C (mm)');
+ updateBasicBbsPreviews();
+}
+function renderBbsBasicPane(p){
+ const store=getBbsStore(p);
+ store.steelBasic=store.steelBasic||[];
+ const rows=store.steelBasic;
+ const wastePct=store.steelIncludeWastage?3:0;
+ let totKg=0;
+ rows.forEach(r=>totKg+=(+r.wtKg||0));
+ $('bbsBasicTableBody').innerHTML=rows.map((r,i)=>`<tr>
+  <td class="c">${i+1}</td>
+  <td><b>${esc(r.member)}</b></td>
+  <td class="mu" style="font-size:11.5px;">${esc(r.role)}</td>
+  <td class="c mono">${r.dia} mm</td>
+  <td class="r mono">${r.mem}</td>
+  <td class="r mono">${r.bpm}</td>
+  <td class="r mono">${(+r.cutLenM||0).toFixed(3)}</td>
+  <td class="r mono"><b>${r.bars}</b></td>
+  <td class="r mono">${(+r.totLenM||0).toFixed(2)}</td>
+  <td class="r mono"><b>${f2(r.wtKg)}</b></td>
+  <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="getBbsStore(curProj()).steelBasic.splice(${i},1);saveProjectsLocal();renderBbsWorkspace();">×</button></td>
+ </tr>`).join('')||'<tr><td colspan="11" class="c mu">No Basic BBS entries yet. Add Straight Bars or Stirrups/Ties/Helical above.</td></tr>';
+ if($('bbsBasicGrandPill')) $('bbsBasicGrandPill').textContent=`${f2(totKg)} kg (${(totKg/1000).toFixed(3)} MT)`;
+ if($('btnBbsBasicClear')) $('btnBbsBasicClear').style.display=rows.length?'inline-flex':'none';
+ const normEntries=rows.map(r=>({mark:'',member:r.member,role:r.role,dia:+r.dia,mem:+r.mem,bpm:+r.bpm,cutLenM:+r.cutLenM,bars:+r.bars,totLenM:+r.totLenM,uw:+r.uw,wtKg:+r.wtKg}));
+ if($('bbsBasicMatrixWrap')) $('bbsBasicMatrixWrap').innerHTML=normEntries.length?buildMemberDiaMatrixHtml(normEntries):'<div class="mu" style="padding:10px;font-size:12px;">Add bar rows to view Member × Diameter summary.</div>';
+ if($('bbsBasicDiaWrap')) $('bbsBasicDiaWrap').innerHTML=normEntries.length?buildDiaSummaryTableHtml(normEntries,wastePct):'<div class="mu" style="padding:10px;font-size:12px;">Add bar rows to view Diameter-wise abstract.</div>';
+ syncBasicBbsUnitLabels();
+}
+function renderBbsWorkspace(){
+ const p=curProj(); if(!p)return;
+ const scopes=getBbsScopes(p), activeSc=getActiveBbsScope(p);
+ p.estimate.activeBbsScope=activeSc.key;
+ if($('bbsWsScope')){
+  $('bbsWsScope').innerHTML=scopes.map(s=>`<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
+  $('bbsWsScope').value=activeSc.key;
+ }
+ if($('btnBbsWsSync')) $('btnBbsWsSync').innerHTML=`<span class="material-icons" style="font-size:15px;">sync</span> Sync to ${esc(activeSc.kind==='bill'?activeSc.label:'Estimate')}`;
+ if($('bbsWsBackLbl')) $('bbsWsBackLbl').textContent=activeSc.kind==='bill'?activeSc.label:'Estimate';
+ if($('topStageLbl') && ACTIVE_VIEW==='bbs') $('topStageLbl').textContent=`Steel BBS Studio (${activeSc.label})`;
+
+ const store=getBbsStore(p);
+ store.steelMode=store.steelMode||'basic';
+ store.steelSyncMode=store.steelSyncMode||'dia';
+ const items=getBbsScopeItems(p);
+ if($('bbsWsTarget')){
+  $('bbsWsTarget').innerHTML=`<option value="">-- Select ${esc(activeSc.kind==='bill'?activeSc.label:'Estimate')} Item --</option>`+items.map(it=>`<option value="${esc(it.id)}">${esc(`#${it.sr} | ${it.code} — ${it.desc.slice(0,52)} (${it.unit})`)}</option>`).join('');
+  let tid=store.steelTargetId||store.bbsStudio?.targetItemId||'';
+  if(!tid||!items.some(x=>x.id===tid)){
+   const auto=items.find(it=>/steel|reinforce|tmt|tor|fe\s*500|bar|bbs/i.test(it.desc));
+   if(auto) tid=auto.id;
+  }
+  $('bbsWsTarget').value=tid;
+  store.steelTargetId=tid;
+ }
+ if($('bbsWsSyncMode')) $('bbsWsSyncMode').value=store.steelSyncMode;
+ if($('bbsWsWastage')) $('bbsWsWastage').checked=!!store.steelIncludeWastage;
+ updateBbsWsUnitBadge();
+
+ const mode=store.steelMode;
+ $('bbsModeTabs')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bbsmode===mode));
+ if($('bbs-pane-lumpsum')) $('bbs-pane-lumpsum').style.display=mode==='lumpsum'?'block':'none';
+ if($('bbs-pane-basic')) $('bbs-pane-basic').style.display=mode==='basic'?'block':'none';
+ if($('bbs-pane-advanced')) $('bbs-pane-advanced').style.display=mode==='advanced'?'block':'none';
+ if($('bbsWsSyncMode')) $('bbsWsSyncMode').style.display=mode==='lumpsum'?'none':'';
+
+ if(mode==='lumpsum') renderBbsLumpsumPane(p);
+ else if(mode==='basic') renderBbsBasicPane(p);
+ else pushProjectToBbsFrame();
+}
+
+// Unified #view-bbs Event Bindings
+$('bbsWsScope')?.addEventListener('change',()=>{
+ const p=curProj(); if(!p)return;
+ p.estimate.activeBbsScope=$('bbsWsScope').value||'estimate';
+ saveProjectsLocal(); renderBbsWorkspace();
+});
+$('btnBbsWsBack')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p){switchView('projects');return;}
+ const sc=getActiveBbsScope(p);
+ if(sc.kind==='bill' && sc.billObj){
+  p.activeBillIdx=sc.billIdx; p.bill=sc.billObj;
+  switchView('bill');
+ } else {
+  switchView('estimate');
+ }
+});
+$('bbsModeTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-bbsmode]');if(b)switchBbsMode(b.dataset.bbsmode);});
+$('bbsWsTarget')?.addEventListener('change',()=>{const p=curProj();if(!p)return;getBbsStore(p).steelTargetId=$('bbsWsTarget').value;updateBbsWsUnitBadge();saveProjectsLocal();});
+$('bbsWsSyncMode')?.addEventListener('change',()=>{const p=curProj();if(!p)return;getBbsStore(p).steelSyncMode=$('bbsWsSyncMode').value;saveProjectsLocal();});
+$('bbsWsWastage')?.addEventListener('change',()=>{const p=curProj();if(!p)return;const store=getBbsStore(p);store.steelIncludeWastage=$('bbsWsWastage').checked;saveProjectsLocal();if(store.steelMode==='basic')renderBbsBasicPane(p);});
+
+// Mode 1: Lumpsum listeners
+$('bbsLsPresets')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-lsrate]'); if(!b)return;
+ if($('bbsLsRate')) $('bbsLsRate').value=b.dataset.lsrate;
+ if($('bbsLsMember') && (!$('bbsLsMember').value||$('bbsLsPresets').querySelector(`[data-lsname="${$('bbsLsMember').value}"]`))) $('bbsLsMember').value=b.dataset.lsname||'RCC Member';
+ if(+$('bbsLsQty')?.value>0) $('btnBbsLsAdd')?.click();
+ else $('bbsLsQty')?.focus();
+});
+$('bbsLsConcItem')?.addEventListener('change',()=>{
+ const p=curProj(), id=$('bbsLsConcItem').value; if(!p||!id)return;
+ const src=getConcQtyForLsRow(p,{concItemId:id,concQty:0});
+ if($('bbsLsQty')) $('bbsLsQty').value=src.qty.toFixed(3);
+ if($('bbsLsMember')&&!$('bbsLsMember').value.trim()) $('bbsLsMember').value=src.label.replace(/^#\d+\s*\|\s*/,'').slice(0,42);
+});
+$('btnBbsLsAdd')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const store=getBbsStore(p), concItemId=$('bbsLsConcItem')?.value||'';
+ const src=getConcQtyForLsRow(p,{concItemId,concQty:+$('bbsLsQty')?.value||0});
+ const rate=+$('bbsLsRate')?.value||0;
+ if(src.qty<=0||rate<=0){toast('Enter Concrete Qty (> 0) and Rate (kg/Cum)');return;}
+ const member=($('bbsLsMember')?.value||'RCC Member').trim();
+ store.steelLumpsum=store.steelLumpsum||[];
+ store.steelLumpsum.push({id:'ls_'+Date.now(),member,concItemId,concQty:src.qty,rateKgPerCum:rate});
+ if($('bbsLsMember')) $('bbsLsMember').value='';
+ if($('bbsLsConcItem')) $('bbsLsConcItem').value='';
+ if($('bbsLsQty')) $('bbsLsQty').value='';
+ saveProjectsLocal(); renderBbsLumpsumPane(p);
+});
+$('bbsLsBody')?.addEventListener('input',e=>{
+ const idx=e.target.dataset.lsidx, f=e.target.dataset.lsf, p=curProj();
+ if(idx===undefined||!f||!p)return;
+ const store=getBbsStore(p), row=store.steelLumpsum?.[+idx]; if(!row)return;
+ row[f]=+e.target.value||0;
+ saveProjectsLocal();
+ const tr=e.target.closest('tr');
+ if(tr){
+  const src=getConcQtyForLsRow(p,row), wt=src.qty*(+row.rateKgPerCum||0);
+  tr.children[5].innerHTML=`<b>${f2(wt)}</b>`;
+  tr.children[6].textContent=(wt/1000).toFixed(3);
+ }
+ let totKg=0; (store.steelLumpsum||[]).forEach(r=>{totKg+=getConcQtyForLsRow(p,r).qty*(+r.rateKgPerCum||0);});
+ if($('bbsLsGrandPill')) $('bbsLsGrandPill').textContent=`Total: ${f2(totKg)} kg (${(totKg/1000).toFixed(3)} MT)`;
+ if($('bbsLsFoot')&&store.steelLumpsum.length) $('bbsLsFoot').innerHTML=`<tr class="tot"><td colspan="5">GRAND TOTAL (LUMPSUM)</td><td class="r mono">${f2(totKg)} kg</td><td class="r mono">${(totKg/1000).toFixed(3)} MT</td><td></td></tr>`;
+});
+
+// Mode 2: Basic BBS & Stirrups listeners
+$('bbsBasicKindTabs')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-bkind]'); if(!b)return;
+ $('bbsBasicKindTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ if($('bbsBasicBarForm')) $('bbsBasicBarForm').style.display=b.dataset.bkind==='bar'?'block':'none';
+ if($('bbsBasicStirForm')) $('bbsBasicStirForm').style.display=b.dataset.bkind==='stirrup'?'block':'none';
+ updateBasicBbsPreviews();
+});
+$('bbsBasicUnitToggle')?.addEventListener('click',e=>{const b=e.target.closest('[data-bunit]');if(b){bbUnit=b.dataset.bunit;syncBasicBbsUnitLabels();}});
+['bbMem','bbDia','bbLen','bbBpm','bbSpan','bbSpace'].forEach(id=>{if($(id))$(id).oninput=updateBasicBbsPreviews;});
+['bsType','bsMem','bsDia','bsB','bsD','bsCov','bsHook','bsSpan','bsSpace'].forEach(id=>{if($(id)){$(id).oninput=syncBasicBbsUnitLabels;$(id).onchange=syncBasicBbsUnitLabels;}});
+$('bbsBasicBarForm')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnBbAddBar')?.click();}});
+$('bbsBasicStirForm')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnBbAddStir')?.click();}});
+$('btnBbAddBar')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const store=getBbsStore(p), isImp=bbUnit==='imperial', member=($('bbName')?.value||'Member').trim()||'Member', mem=Math.max(1,+$('bbMem')?.value||1), role=$('bbRole')?.value||'Main Bars', dia=+$('bbDia')?.value||12;
+ const cut=+$('bbLen')?.value||0, cutLenM=isImp?cut*FT:cut/1000, man=+$('bbBpm')?.value||0;
+ if(cutLenM<=0){toast('Enter Cut Length');$('bbLen')?.focus();return;}
+ const spanMM=isImp?(+$('bbSpan')?.value||0)*304.8:(+$('bbSpan')?.value||0), spaceMM=isImp?(+$('bbSpace')?.value||0)*25.4:(+$('bbSpace')?.value||0);
+ let bpm=man, roleStr=role;
+ if(bpm<=0){if(spanMM>0&&spaceMM>0){bpm=Math.ceil(Number((spanMM/spaceMM).toFixed(4)))+1;roleStr+=` @${$('bbSpace').value}${isImp?'"':'mm'}`;}else bpm=1;}
+ const bars=mem*bpm, totLenM=bars*cutLenM, uw=(dia*dia)/162.2, wtKg=totLenM*uw;
+ store.steelBasic=store.steelBasic||[];
+ store.steelBasic.push({id:'bb_'+Date.now(),member,role:roleStr,dia,mem,bpm,cutLenM,bars,totLenM,uw,wtKg});
+ if($('bbLen')) $('bbLen').value='';
+ saveProjectsLocal(); renderBbsBasicPane(p);
+});
+$('btnBbAddStir')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const store=getBbsStore(p), member=($('bsName')?.value||'Member').trim()||'Member', st=calcBasicStirrup();
+ if(st.cutLenM<=0){toast('Enter valid stirrup / helical dimensions');return;}
+ store.steelBasic=store.steelBasic||[];
+ store.steelBasic.push({id:'bs_'+Date.now(),member,role:st.roleLbl,dia:st.dia,mem:st.mem,bpm:st.bpm,cutLenM:st.cutLenM,bars:st.bars,totLenM:st.totLenM,uw:st.uw,wtKg:st.wtKg});
+ saveProjectsLocal(); renderBbsBasicPane(p);
+});
+$('btnBbsBasicClear')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ getBbsStore(p).steelBasic=[]; saveProjectsLocal(); renderBbsBasicPane(p);
+});
+$('btnBbsPromoteAdv')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const store=getBbsStore(p);
+ if(!(store.steelBasic||[]).length){toast('Add at least 1 Basic BBS row first');return;}
+ const mapped=store.steelBasic.map((r,i)=>({mark:'B'+(i+1),loc:r.member,shape:'Straight',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLen:+((+r.cutLenM||1).toFixed(2))}));
+ store.steelMode='advanced';
+ saveProjectsLocal(); renderBbsWorkspace();
+ setTimeout(()=>{$('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:mapped},'*');},250);
+});
+
+// Mode 3: Advanced CAD sub-tab bar
+$('bbsAdvSubTabs')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-advpage]'); if(!b)return;
+ $('bbsAdvSubTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_PAGE',page:b.dataset.advpage},'*');
+});
+
+// Unified Sync to Estimate & Print
+$('btnBbsWsSync')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const sc=getActiveBbsScope(p), store=getBbsStore(p);
+ const tid=$('bbsWsTarget')?.value||store.steelTargetId||'';
+ if(!tid){toast(`Select a Target ${sc.kind==='bill'?sc.label:'Estimate'} Item first`);return;}
+ const mode=store.steelMode||'basic';
+ const syncMode=$('bbsWsSyncMode')?.value||'dia';
+ const incWaste=!!$('bbsWsWastage')?.checked;
+ if(mode==='advanced'){
+  $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_TRIGGER_SYNC',targetItemId:tid,syncMode,includeWastage:incWaste},'*');
+  return;
+ }
+ const targetIt=getActiveBbsTargetItem(p);
+ if(!targetIt){toast('Target item not found');return;}
+ const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
+ const newRows=[];
+ if(mode==='lumpsum'){
+  const lsRows=store.steelLumpsum||[];
+  if(!lsRows.length){toast('Add at least 1 Lumpsum row first');return;}
+  lsRows.forEach(r=>{
+   const src=getConcQtyForLsRow(p,r), wtKg=src.qty*(+r.rateKgPerCum||0);
+   const qtyOut=+((wtKg*fac).toFixed(4));
+   if(qtyOut>0) newRows.push({bbsLinked:true,desc:`[Steel Lumpsum] ${r.member} (${f3(src.qty)} Cum × ${r.rateKgPerCum} kg/Cum)`,no:1,l:'',b:'',h:'',direct:qtyOut});
+  });
+ } else {
+  const bRows=store.steelBasic||[];
+  if(!bRows.length){toast('Add at least 1 Basic BBS row first');return;}
+  const wMult=incWaste?1.03:1, wTxt=incWaste?' +3% waste':'';
+  if(syncMode==='rows'){
+   bRows.forEach(r=>{
+    const wt=+((+r.wtKg||0)*wMult*fac).toFixed(4);
+    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${r.member} (${r.role}) — ${r.dia}mm Ø (${r.bars} bars × ${(+r.cutLenM||0).toFixed(2)}m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  } else if(syncMode==='member'){
+   const mMap=new Map();
+   bRows.forEach(r=>{mMap.set(r.member,(mMap.get(r.member)||0)+(+r.wtKg||0));});
+   mMap.forEach((kg,mem)=>{
+    const wt=+((kg*wMult*fac).toFixed(4));
+    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${mem} — Total Steel${wTxt}`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  } else {
+   const dMap=new Map();
+   bRows.forEach(r=>{
+    if(!dMap.has(r.dia)) dMap.set(r.dia,{dia:r.dia,uw:r.uw,len:0,wt:0});
+    const d=dMap.get(r.dia); d.len+=(+r.totLenM||0); d.wt+=(+r.wtKg||0);
+   });
+   [...dMap.values()].sort((a,b)=>a.dia-b.dia).forEach(d=>{
+    const wt=+((d.wt*wMult*fac).toFixed(4));
+    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${d.dia}mm Ø TMT Bars (${d.len.toFixed(2)} m @ ${d.uw.toFixed(3)} kg/m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  }
+ }
+ getBbsScopeItems(p).forEach(x=>{x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);});
+ targetIt.meas=(targetIt.meas||[]).concat(newRows);
+ saveProjectsLocal(); renderAll();
+ toast(`Synced ${newRows.length} steel row(s) (${uLbl}) to ${sc.label}!`);
+});
+$('btnBbsWsPrint')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const sc=getActiveBbsScope(p), store=getBbsStore(p), mode=store.steelMode||'basic';
+ if(mode==='lumpsum'){
+  const ls=store.steelLumpsum||[];
+  if(!ls.length){toast('Add Lumpsum rows before printing');return;}
+  let tot=0;
+  const body=ls.map((r,i)=>{const s=getConcQtyForLsRow(p,r),wt=s.qty*(+r.rateKgPerCum||0);tot+=wt;return `<tr><td class="c">${i+1}</td><td><b>${esc(r.member)}</b></td><td>${esc(s.label)}</td><td class="r mono">${f3(s.qty)}</td><td class="r mono">${r.rateKgPerCum}</td><td class="r mono"><b>${f2(wt)}</b></td><td class="r mono">${(wt/1000).toFixed(3)}</td></tr>`;}).join('');
+  printDocument(`Reinforcement Steel Estimate (${sc.label})`,`<table class="std"><thead><tr><th>S.No</th><th>Member / Element</th><th>Concrete Source</th><th class="r">Qty (Cum)</th><th class="r">Rate (kg/m³)</th><th class="r">Steel (kg)</th><th class="r">Steel (MT)</th></tr></thead><tbody>${body}<tr class="tot"><td colspan="5">GRAND TOTAL</td><td class="r mono">${f2(tot)} kg</td><td class="r mono">${(tot/1000).toFixed(3)} MT</td></tr></tbody></table>`,'landscape');
+ } else if(mode==='basic'){
+  const bRows=store.steelBasic||[];
+  if(!bRows.length){toast('Add Basic BBS rows before printing');return;}
+  const norm=bRows.map(r=>({mark:'',member:r.member,role:r.role,dia:+r.dia,mem:+r.mem,bpm:+r.bpm,cutLenM:+r.cutLenM,bars:+r.bars,totLenM:+r.totLenM,uw:+r.uw,wtKg:+r.wtKg}));
+  printDocument(`Bar Bending Schedule — ${sc.label}`, buildFullBbsReportHtml(norm, store.steelIncludeWastage?3:0), 'landscape');
+ } else {
+  const studioRows=store.bbsStudio?.rows||[];
+  const norm=studioRows.map(r=>{const dia=+r.dia||12,uw=+r.uw||((dia*dia)/162.2),totLenM=+r.totLen||((+r.totBars||0)*(+r.cutLen||0));return {mark:r.mark||'',member:String(r.loc||r.mark||'BBS Studio').trim(),role:r.shape||'',dia,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLen||0,bars:+r.totBars||0,totLenM,uw,wtKg:+r.totWt||(totLenM*uw)};});
+  const html=norm.length?buildFullBbsReportHtml(norm, +store.bbsStudio?.wastagePct||0):(sc.kind==='estimate'?buildBbsAnnexureHtml(p):'');
+  if(!html){toast('Add BBS Studio rows before printing');return;}
+  printDocument(`IS 2502 Bar Bending Schedule — ${sc.label}`, html, 'landscape');
+ }
+});
+
 function pushProjectToBbsFrame(){
  const fr=$('bbsStudioFrame'), p=curProj();
  if(!fr||!fr.contentWindow||!p)return;
- const items=[]; let sr=1;
- (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>{
-  items.push({id:it.id,sr:sr++,code:it.isNs?'NS':(it.code||''),desc:(it.desc||'').slice(0,75),unit:it.unit||''});
- })));
+ const sc=getActiveBbsScope(p), store=getBbsStore(p);
+ const items=getBbsScopeItems(p).map(x=>({id:x.id,sr:x.sr,code:x.code,desc:x.desc.slice(0,75),unit:x.unit}));
  fr.contentWindow.postMessage({
   type:'CM_BBS_INIT',
+  scopeKey:sc.key,
+  scopeLabel:sc.label,
   projectMeta:p.meta||{},
   prefs:PREFS||{},
   estimateItems:items,
-  bbsData:p.estimate.bbsStudio||{}
+  bbsData:{...(store.bbsStudio||{}), targetItemId:store.steelTargetId||store.bbsStudio?.targetItemId||'', syncMode:store.steelSyncMode||store.bbsStudio?.syncMode||'dia', includeWastage:!!(store.steelIncludeWastage||store.bbsStudio?.includeWastage)}
  },'*');
 }
 window.addEventListener('message',e=>{
@@ -587,19 +1047,21 @@ window.addEventListener('message',e=>{
  if(msg.type==='CM_BBS_READY'){
   pushProjectToBbsFrame();
  } else if(msg.type==='CM_BBS_BACK'){
-  switchView('estimate');
+  $('btnBbsWsBack')?.click();
  } else if(msg.type==='CM_BBS_SAVE'&&p){
-  p.estimate.bbsStudio=msg.data||{};
+  getBbsStore(p).bbsStudio=msg.data||{};
   saveProjectsLocal();
  } else if(msg.type==='CM_BBS_SYNC'&&p){
-  const data=msg.data||{};
-  p.estimate.bbsStudio=data;
+  const sc=getActiveBbsScope(p), store=getBbsStore(p), data=msg.data||{};
+  store.bbsStudio=data;
+  store.steelTargetId=data.targetItemId||store.steelTargetId;
+  const items=getBbsScopeItems(p);
   let targetIt=null;
-  (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>{
-   it.meas=(it.meas||[]).filter(m=>!m.bbsLinked);
-   if(it.id===data.targetItemId) targetIt=it;
-  })));
-  if(!targetIt){saveProjectsLocal();toast('Target Estimate item not found');return;}
+  items.forEach(x=>{
+   x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);
+   if(x.id===data.targetItemId) targetIt=x.ref;
+  });
+  if(!targetIt){saveProjectsLocal();toast(`Target ${sc.label} item not found`);return;}
   const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
   const wPct=+data.wastagePct||0, wMult=data.includeWastage?(1+(wPct/100)):1;
   const rows=[];
@@ -608,6 +1070,13 @@ window.addEventListener('message',e=>{
     const wt=+((+r.totWt||0)*wMult*fac).toFixed(4);
     if(wt<=0)return;
     rows.push({bbsLinked:true,desc:`[BBS] ${r.mark?r.mark+': ':''}${r.loc||'Bar'} — ${r.dia}mm Ø (${r.totBars} bars × ${(+r.cutLen||0).toFixed(2)}m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+   });
+  } else if(data.syncMode==='member'){
+   const mMap=new Map();
+   (data.rows||[]).forEach(r=>{const k=(r.loc||r.mark||'Member').trim()||'Member';mMap.set(k,(mMap.get(k)||0)+(+r.totWt||0));});
+   mMap.forEach((kg,mem)=>{
+    const wt=+((kg*wMult*fac).toFixed(4));
+    if(wt>0) rows.push({bbsLinked:true,desc:`[BBS] ${mem} — Total Steel${data.includeWastage?' +'+wPct+'% waste':''}`,no:1,l:'',b:'',h:'',direct:wt});
    });
   } else if(data.syncMode==='total'){
    const rawKg=data.includeWastage?(+data.grossWt||(+data.totWt||0)*wMult):(+data.totWt||0);
@@ -622,11 +1091,14 @@ window.addEventListener('message',e=>{
   }
   targetIt.meas=(targetIt.meas||[]).concat(rows);
   saveProjectsLocal(); renderAll();
-  toast(`Synced ${rows.length} BBS row(s) (${uLbl}) to ${targetIt.isNs?'NS':targetIt.code||'item'}!`);
+  toast(`Synced ${rows.length} BBS row(s) (${uLbl}) to ${sc.label}!`);
  }
 });
 function collectProjectBbsEntries(p){
  const entries=[];
+ (p?.estimate?.steelBasic||[]).forEach(r=>{
+  entries.push({mark:'',member:r.member,role:r.role||'',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLenM||0,bars:+r.bars||0,totLenM:+r.totLenM||0,uw:+r.uw||((+r.dia||12)**2/162.2),wtKg:+r.wtKg||0});
+ });
  const studioRows=p?.estimate?.bbsStudio?.rows||[];
  studioRows.forEach(r=>{
   const dia=+r.dia||12, uw=+r.uw||((dia*dia)/162.2), totLenM=+r.totLen||((+r.totBars||0)*(+r.cutLen||0));
@@ -637,12 +1109,20 @@ function collectProjectBbsEntries(p){
  return entries.concat(normalizeQuickBbsEntries(qRows));
 }
 function hasBbsAnnexureData(p){
- return collectProjectBbsEntries(p).length>0;
+ return collectProjectBbsEntries(p).length>0 || (p?.estimate?.steelLumpsum?.length>0);
 }
 function buildBbsAnnexureHtml(p){
+ const lsRows=p?.estimate?.steelLumpsum||[];
+ let lsHtml='';
+ if(lsRows.length){
+  let lsKg=0;
+  const trs=lsRows.map((r,i)=>{const s=getConcQtyForLsRow(p,r),wt=s.qty*(+r.rateKgPerCum||0);lsKg+=wt;return `<tr><td class="c">${i+1}</td><td><b>${esc(r.member)}</b></td><td>${esc(s.label)}</td><td class="r mono">${f3(s.qty)}</td><td class="r mono">${r.rateKgPerCum}</td><td class="r mono"><b>${f2(wt)}</b></td><td class="r mono">${(wt/1000).toFixed(3)}</td></tr>`;}).join('');
+  lsHtml=`<h4 style="margin:6px 0;font-size:12.5px;color:var(--text);">Reinforcement Steel Lumpsum Summary (kg / Cum)</h4><table class="std" style="margin-bottom:14px;"><thead><tr><th style="width:36px;">S.No</th><th>Member / Element</th><th>Concrete Source</th><th class="r">Qty (Cum)</th><th class="r">Rate (kg/m³)</th><th class="r">Steel (kg)</th><th class="r">Steel (MT)</th></tr></thead><tbody>${trs}<tr class="tot"><td colspan="5">Lumpsum Sub-Total</td><td class="r mono">${f2(lsKg)} kg</td><td class="r mono">${(lsKg/1000).toFixed(3)} MT</td></tr></tbody></table>`;
+ }
  const entries=collectProjectBbsEntries(p);
- if(!entries.length) return '';
- return buildFullBbsReportHtml(entries, +p?.estimate?.bbsStudio?.wastagePct||0);
+ if(!entries.length && !lsHtml) return '';
+ const wastePct=p?.estimate?.bbsStudio?.rows?.length?(+p.estimate.bbsStudio.wastagePct||0):(p?.estimate?.steelIncludeWastage?3:0);
+ return lsHtml + (entries.length?buildFullBbsReportHtml(entries, wastePct):'');
 }
 
 // Electrical Installation (EI) Annexure Matrix (Sticky 50+ Fixtures, Fixture Manager, Searchable Comboboxes & Print Options)

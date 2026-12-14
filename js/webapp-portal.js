@@ -1,43 +1,96 @@
 // ============================================================
 // PORTAL MODULES (HEWP PDF EXTRACTOR, PDF TOOLS, HEWP QUEUE, ADD-ON, HSR LIB, DOCS, SUPPORT, ADMIN)
 // ============================================================
-let extParsedItems=[], extDocType='Detailed Estimate';
+let extParsedItems=[], extParsedResult=null, extDocType='Detailed Estimate';
+function pdfNumParse(str){
+ const s=String(str??'').replace(/[₹,\s]/g,'').trim();
+ if(!s||!/^-?\d+(?:\.\d+)?$/.test(s)) return NaN;
+ return parseFloat(s);
+}
+function cleanHewpCode(raw){
+ return String(raw||'').trim().replace(/^(?:1|2)\.([A-Za-z]\w*)$/,'$1').replace(/[-–—:]+$/,'').trim();
+}
+async function extractPdfPageRows(page,yTol=4.5){
+ const tc=await page.getTextContent();
+ const pts=tc.items.map(i=>({text:i.str,x:i.transform[4],y:i.transform[5],w:i.width||0})).filter(i=>i.text.trim().length>0);
+ pts.sort((a,b)=>(b.y-a.y)||(a.x-b.x));
+ const rows=[]; let r=[], cy=null;
+ for(const pt of pts){
+  if(cy===null||Math.abs(cy-pt.y)>yTol){if(r.length)rows.push(r);r=[pt];cy=pt.y;}
+  else r.push(pt);
+ }
+ if(r.length) rows.push(r);
+ rows.forEach(row=>row.sort((a,b)=>a.x-b.x));
+ return {rows,pts,rawText:tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()};
+}
+function bucketRowByBounds(rowItems,bounds){
+ const cols=new Array(bounds.length-1).fill('');
+ for(const pt of rowItems){
+  for(let i=0;i<bounds.length-1;i++){
+   if(pt.x>=bounds[i]&&pt.x<bounds[i+1]){cols[i]=(cols[i]+' '+pt.text.trim()).trim();break;}
+  }
+ }
+ return cols.map(c=>c.trim());
+}
+function calibrateHeaderBounds(rowItemsList,colPatterns,fallback,leftPads){
+ const xs=new Array(colPatterns.length).fill(null);
+ for(const row of rowItemsList){
+  for(const pt of row){
+   const t=pt.text.trim();
+   for(let idx=0;idx<colPatterns.length;idx++){
+    if(xs[idx]===null && colPatterns[idx].test(t)) xs[idx]=pt.x;
+   }
+  }
+ }
+ if(xs.some(v=>v===null)) return fallback;
+ for(let i=1;i<xs.length;i++){if(xs[i]<=xs[i-1]+4) return fallback;}
+ const bounds=[0];
+ for(let i=1;i<xs.length;i++){
+  const pad=Array.isArray(leftPads)&&leftPads[i]!==undefined?leftPads[i]:14;
+  const b=pad<0?Math.min(xs[i]-6,xs[i-1]+Math.abs(pad)):Math.max(bounds[i-1]+4,xs[i]-pad);
+  bounds.push(b);
+ }
+ bounds.push(Infinity);
+ return bounds;
+}
+function ordSuffix(n){
+ const k=+n; if(!k)return '';
+ const m100=k%100; if(m100>=11&&m100<=13) return k+'th';
+ return k+(k%10===1?'st':(k%10===2?'nd':(k%10===3?'rd':'th')));
+}
 async function parseHewpPdfBuffer(arrayBuffer, progressCb){
  if(!window.pdfjsLib) throw new Error('PDF.js library failed to load. Check internet connection.');
  const loadingTask=window.pdfjsLib.getDocument({data:arrayBuffer});
  const pdf=await loadingTask.promise, numPages=pdf.numPages;
- const p1=await pdf.getPage(1), p1Text=(await p1.getTextContent()).items.map(i=>i.str).join(' ');
+ const p1=await pdf.getPage(1), p1Text=(await p1.getTextContent()).items.map(i=>i.str).join(' ').replace(/\s+/g,' ');
  p1.cleanup();
  let docType='Detailed BoQ from HEWP Live Tenders';
- if(p1Text.includes('Detailed Estimate')) docType='Detailed Estimate';
- else if(p1Text.includes('DNIT details')||p1Text.includes('Abstract Cost of DNIT')) throw new Error('DNIT extraction is not supported. Please upload a Detailed Estimate or BoQ PDF.');
- const res=docType==='Detailed Estimate'
-  ? await parseHewpDetailedEstimate(pdf,numPages,progressCb,docType)
-  : await parseHewpDetailedBoQ(pdf,numPages,progressCb,docType);
+ if(/\b(?:\d+\s+Running\s+Bill|Final\s+Bill)\b/i.test(p1Text) && /Division Name and Bill Number|Agency Name-HEWP ID|Since Previous|payab/i.test(p1Text)) docType='Running / Final Bill';
+ else if(/DNIT\s+details|Abstract\s+Cost\s+of\s+DNIT|Rate\s+with\s+Premium\s+Amount/i.test(p1Text)) docType='DNIT Details';
+ else if(/Detailed\s+Estimate/i.test(p1Text)) docType='Detailed Estimate';
+ let res;
+ if(docType==='Running / Final Bill') res=await parseHewpRunningBill(pdf,numPages,progressCb,docType);
+ else if(docType==='DNIT Details') res=await parseHewpDnit(pdf,numPages,progressCb,docType);
+ else if(docType==='Detailed Estimate') res=await parseHewpDetailedEstimate(pdf,numPages,progressCb,docType);
+ else res=await parseHewpDetailedBoQ(pdf,numPages,progressCb,docType);
  await loadingTask.destroy();
- return {documentType:docType, workName:res.workName, items:res.items};
+ return {documentType:docType, workName:res.workName||'', meta:res.meta||{}, items:res.items||[], billSummary:res.billSummary||null};
 }
 async function parseHewpDetailedBoQ(pdf,numPages,progressCb,docType){
  let workName='', comp='', subComp='', lastSeen='', curItem=null;
  const bounds=[0,60,115,370,440,Infinity], out=[];
  for(let pg=1;pg<=numPages;pg++){
   if(progressCb) progressCb(pg,numPages,docType);
-  const page=await pdf.getPage(pg), tc=await page.getTextContent();
-  const pts=tc.items.map(i=>({text:i.str,x:i.transform[4],y:i.transform[5]})).sort((a,b)=>b.y-a.y);
-  const rows=[]; let r=[], cy=null;
-  for(const pt of pts){if(cy===null||Math.abs(cy-pt.y)>5){if(r.length)rows.push(r);r=[pt];cy=pt.y;}else r.push(pt);}
-  if(r.length) rows.push(r);
+  const page=await pdf.getPage(pg), {rows}=await extractPdfPageRows(page,5);
   for(const rowItems of rows){
-   rowItems.sort((a,b)=>a.x-b.x);
    const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
    if(!rowStr||/\d{1,2}\/\d{2}\/\d{4}/.test(rowStr)||/\d{2}\.\d{2}\.\d{4}/.test(rowStr)) continue;
    if(rowStr.toUpperCase().startsWith('WORK NAME')){workName=rowStr.replace(/^WORK NAME\s*:\s*/i,'').trim();lastSeen='workname';continue;}
    if(rowStr.includes('Item description')||(rowStr.includes('Unit')&&rowStr.includes('Qty'))||rowStr.includes('Sr.')||rowStr==='No') continue;
    if(rowStr.startsWith('Component Name :')){comp=rowStr.replace('Component Name :','').trim();lastSeen='component';continue;}
    if(rowStr.startsWith('Sub-Component Name:')){subComp=rowStr.replace('Sub-Component Name:','').trim();lastSeen='subcomponent';continue;}
-   const cols=new Array(bounds.length-1).fill('');
-   for(const pt of rowItems){for(let i=0;i<bounds.length-1;i++){if(pt.x>=bounds[i]&&pt.x<bounds[i+1]){cols[i]=(cols[i]+' '+pt.text).trim();break;}}}
-   let [rawSr,type,desc,unit,totQty]=cols.map(s=>s.trim());
+   const cols=bucketRowByBounds(rowItems,bounds);
+   let [rawSr,type,desc,unit,totQty]=cols;
    const srM=rawSr.match(/^(\d+)(?:\s+(.*))?$/);
    let validSr=false, srNo='';
    if(srM){const rem=(srM[2]||'').trim();if((rem===''||rem==='HSR'||rem==='NS')&&(type||desc||unit||totQty)){validSr=true;srNo=srM[1];if(rem)type=(rem+' '+type).trim();}}
@@ -46,9 +99,9 @@ async function parseHewpDetailedBoQ(pdf,numPages,progressCb,docType){
     if(curItem) out.push(curItem);
     let itemNo='', rateType='', cleanDesc=desc;
     const dm=desc.match(/^\[(.*?)\]\s*\[(.*?)\]\s*(.*)/);
-    if(dm){itemNo=dm[1].trim().replace(/^(1|2)\.([A-Za-z].*)$/,'$2');rateType=dm[2].trim();cleanDesc=dm[3].trim();}
-    else if(/^NS/i.test(type)){itemNo='NS';rateType='NS';cleanDesc=(type.replace(/^NS\s*/i,'')+' '+desc).trim();type='NS';}
-    curItem={documentType:docType,workName,component:comp,subComponent:subComp,srNo:+srNo,type:type||'HSR',itemNo:itemNo||'NS',rateType,description:cleanDesc,unit,totalQty:totQty,qty:parseFloat(String(totQty).replace(/,/g,''))||0,rate:0,isNs:type==='NS'||itemNo==='NS',children:[]};
+    if(dm){itemNo=cleanHewpCode(dm[1]);rateType=dm[2].trim();cleanDesc=dm[3].trim();}
+    else if(/^NS/i.test(type)){itemNo='NS';rateType='NS Rate';cleanDesc=(type.replace(/^NS\s*/i,'')+' '+desc).trim();type='NS';}
+    curItem={documentType:docType,workName,component:comp,subComponent:subComp,srNo:+srNo,type:type||'HSR',itemNo:itemNo||'NS',rateType,description:cleanDesc,unit,totalQty:totQty,qty:pdfNumParse(totQty)||0,rate:0,isNs:type==='NS'||itemNo==='NS',rateLocked:false,rateSource:'HEWP BoQ PDF',children:[]};
     lastSeen='item';
    } else if(lastSeen==='workname') workName+=' '+rowStr;
    else if(lastSeen==='component') comp+=' '+rowStr;
@@ -62,34 +115,59 @@ async function parseHewpDetailedBoQ(pdf,numPages,progressCb,docType){
  return {workName,items:out};
 }
 async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
- let workName='', comp='', subComp='', curParent=null, stop=false;
+ let workName='', comp='', subComp='', curParent=null, stop=false, inItemsTable=false, inChildBlock=false, pendingChildDesc='';
+ const meta={};
  const out=[];
+ let calPb=null, calCb=null;
  for(let pg=1;pg<=numPages&&!stop;pg++){
   if(progressCb) progressCb(pg,numPages,docType);
-  const page=await pdf.getPage(pg), tc=await page.getTextContent();
-  const pts=tc.items.map(i=>({text:i.str,x:i.transform[4],y:i.transform[5]})).filter(i=>i.text.trim().length>0);
+  const page=await pdf.getPage(pg), {rows,pts}=await extractPdfPageRows(page,4.5);
   if(!pts.length){page.cleanup();continue;}
-  pts.sort((a,b)=>b.y-a.y);
   const maxX=pts.reduce((m,i)=>Math.max(m,i.x),0);
-  const pB=maxX>650?[0,60,100,450,550,620,700,Infinity]:[0,45,75,320,380,430,480,Infinity];
-  const cB=maxX>650?[0,450,550,620,700,780,Infinity]:[0,320,380,430,480,530,Infinity];
-  const rows=[]; let r=[], cy=null;
-  for(const pt of pts){if(cy===null||Math.abs(cy-pt.y)>5){if(r.length)rows.push(r);r=[pt];cy=pt.y;}else r.push(pt);}
-  if(r.length) rows.push(r);
-  for(const rowItems of rows){
-   rowItems.sort((a,b)=>a.x-b.x);
+  let pB=calPb||(maxX>650?[0,55,95,435,515,585,660,740,Infinity]:[0,45,75,320,375,425,480,535,Infinity]);
+  let cB=calCb||(maxX>650?[0,435,515,585,660,735,Infinity]:[0,320,375,425,475,525,Infinity]);
+  let collectWorkLines=false;
+  for(let ri=0;ri<rows.length;ri++){
+   const rowItems=rows[ri];
    const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
-   if(!rowStr||rowStr==='Detailed Estimate'||rowStr.includes('Development and Panchayat,Haryana')) continue;
-   if(rowStr.includes('Final Work Cost Abstract')||rowStr.includes('Package-Wise Abstract Cost')){stop=true;break;}
-   if(rowStr.includes('Disclaimer')||rowStr.includes('Haryana Engineering Works Portal(HEWP)')) break;
-   if(/\d{1,2}\/\d{2}\/\d{4}/.test(rowStr)||/Page \d+ of \d+/.test(rowStr)) continue;
-   const wm=rowStr.match(/^(?:WORK NAME|Work Name|Name of Work)\s*:\s*(.*)/i); if(wm){workName=wm[1].trim();continue;}
-   const cm=rowStr.match(/^(?:Main-Component|Main Component|Component Name)\s*[:-]+\s*(.*)/i); if(cm){comp=cm[1].trim();continue;}
-   const sm=rowStr.match(/^(?:Sub-Component|Sub Component)\s*[:-]+\s*(.*)/i); if(sm){subComp=sm[1].trim();continue;}
-   if(rowStr.includes('Sr.')||rowStr==='No.'||rowStr.includes('Category/Description')||rowStr.includes('No./Qty')||rowStr.includes('Total Amount')||rowStr.includes('Grand Total')||rowStr.includes('Sub-Component Total')||rowStr.includes('Component Total')||rowStr.includes('ITEMS')) continue;
+   if(!rowStr||rowStr==='Detailed Estimate'||/Development and Panchayat,\s*Haryana/i.test(rowStr)) continue;
+   if(/Final Work Cost Abstract|Package-Wise Abstract Cost|Detailed Estimate Abstract Cost/i.test(rowStr)){stop=true;break;}
+   if(/Disclaimer|Haryana Engineering Works Portal|Harvana Engineering Works Portal/i.test(rowStr)) continue;
+   if(/^\d{1,2}[\/-]\d{2}[\/-]\d{4}/.test(rowStr)||/Page \d+ of \d+/i.test(rowStr)) continue;
+   if(pg===1 && !inItemsTable){
+    const nm=rowStr.match(/^Name of Work\s*(?:-\{Code\})?\s*:\s*(.*)/i);
+    if(nm){workName=nm[1].trim();collectWorkLines=true;continue;}
+    if(collectWorkLines){
+     if(/^(?:Estimate Cost|Technical Approval|Revised|Days in which|Location|Assembly|District|Work Category|Division|Circle|Item Type|Office Name)/i.test(rowStr)){collectWorkLines=false;}
+     else{workName=(workName+' '+rowStr).trim();continue;}
+    }
+    const dv=rowStr.match(/^Division\s*:\s*(.*)/i); if(dv){meta.division=dv[1].trim();continue;}
+    const cr=rowStr.match(/^Circle\s*:\s*(.*)/i); if(cr){meta.circle=cr[1].trim();continue;}
+    const lc=rowStr.match(/^Location of Estimate\s*:?\s*(.*)/i); if(lc){meta.loc=lc[1].trim();continue;}
+    const ds=rowStr.match(/^District\s*:\s*(.*)/i); if(ds){meta.district=ds[1].trim();continue;}
+   }
+   const wm=rowStr.match(/^(?:WORK NAME|Work Name)\s*:\s*(.*)/i); if(wm){workName=wm[1].trim();continue;}
+   const cm=rowStr.match(/^(?:Main-Component|Main Component|Component Name)\s*[:\-]+\s*(.*)/i); if(cm){inItemsTable=true;comp=cm[1].trim();continue;}
+   const sm=rowStr.match(/^(?:Sub-Component|Sub Component)\s*[:-]+\s*(.*)/i); if(sm){inItemsTable=true;subComp=sm[1].trim();continue;}
+   if(/Category\/Description/i.test(rowStr) && /Unit/i.test(rowStr)){
+    inItemsTable=true;
+    const nextRow=rows[ri+1]||[];
+    pB=calibrateHeaderBounds([rowItems,nextRow],[/^Sr\.?/i,/^Type$/i,/Category\/Description/i,/^Unit$/i,/^Quantity$/i,/^Unit/i,/^Total$/i],pB,[0,12,-24,14,14,14,12]);
+    calPb=pB;
+    continue;
+   }
+   if(/Description/i.test(rowStr) && /No\.\/Qty/i.test(rowStr) && /Total Qty/i.test(rowStr)){
+    inItemsTable=true; inChildBlock=true; pendingChildDesc='';
+    cB=calibrateHeaderBounds([rowItems],[/Description/i,/No\.\/Qty/i,/Length/i,/Breadth/i,/Depth/i,/Total/i],cB,[0,26,15,15,15,15]);
+    calCb=cB;
+    continue;
+   }
+   if(rowStr==='ITEMS'){inItemsTable=true;continue;}
+   if(pg===1 && !inItemsTable) continue;
+   if(rowStr==='No.'||/^(?:Sub-Component Total Amount|Component Total Amount|Grand Total)\b/i.test(rowStr)||/Total Amount\s*\(Rs\.?\)/i.test(rowStr)) continue;
    const f0=rowItems[0], t0=f0.text.trim();
    const srM=t0.match(/^(\d+)$/), mM=t0.match(/^(\d+)\s+(HSR|NS)$/), rsM=rowStr.match(/^(\d+)\s+(HSR|NS)\b/);
-   if((srM||mM||rsM)&&f0.x<150){
+   if((srM||mM||rsM)&&f0.x<120){
     const srNo=srM?srM[1]:(mM?mM[1]:rsM[1]);
     let type=mM?mM[2]:(rsM?rsM[2]:''), desc='', unit='', qty='', rate='', amt='';
     for(let i=1;i<rowItems.length;i++){
@@ -99,48 +177,292 @@ async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
      else if(it.x<pB[4]) unit=(unit+' '+it.text).trim();
      else if(it.x<pB[5]) qty=(qty+' '+it.text).trim();
      else if(it.x<pB[6]) rate=(rate+' '+it.text).trim();
-     else amt=(amt+' '+it.text).trim();
+     else if(it.x<pB[7]) amt=(amt+' '+it.text).trim();
     }
     type=(/HSR/i.test(type)||/HSR/i.test(t0))?'HSR':((/NS/i.test(type)||/NS/i.test(t0))?'NS':'HSR');
-    let itemNo=type==='NS'?'NS':'', rateType=type==='NS'?'NS':'';
+    let itemNo=type==='NS'?'NS':'', rateType=type==='NS'?'NS Rate':'';
     if(type==='HSR'){
      const im=desc.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);
-     if(im) itemNo=im[1].trim().replace(/^(1|2)\.([A-Za-z].*)$/,'$2');
+     if(im) itemNo=cleanHewpCode(im[1]);
     }
-    curParent={documentType:docType,workName,component:comp||workName||'Imported Estimate',subComponent:subComp||comp||workName||'General',srNo,type,itemNo,rateType,description:desc,unit,quantity:qty,rate:parseFloat(String(rate).replace(/,/g,''))||0,qty:parseFloat(String(qty).replace(/,/g,''))||0,amount:amt,isNs:type==='NS',children:[]};
+    const rNum=pdfNumParse(rate)||0, qNum=pdfNumParse(qty)||0;
+    inChildBlock=false; pendingChildDesc='';
+    curParent={documentType:docType,workName,component:comp||workName||'Imported Estimate',subComponent:subComp||comp||workName||'General',srNo:+srNo,type,itemNo,rateType,description:desc,unit:unit||'Unit',quantity:qty,rate:rNum,qty:qNum,amount:amt,isNs:type==='NS',rateLocked:true,rateSource:type==='NS'?'Finalised (Estimate NS)':'Finalised (Estimate PDF)',children:[]};
     out.push(curParent);
    } else if(curParent){
-    const cc=new Array(cB.length-1).fill('');
-    for(const it of rowItems){for(let i=0;i<cB.length-1;i++){if(it.x>=cB[i]&&it.x<cB[i+1]){cc[i]=(cc[i]+' '+it.text).trim();break;}}}
-    let [desc,noQty,len,br,dep,tQty]=cc.map(s=>s.trim());
-    if(desc&&!noQty&&!len&&!br&&!dep&&!tQty){if(curParent.children.length)curParent.children[curParent.children.length-1].description+=' '+desc;else curParent.description+=' '+desc;continue;}
+    if(!inChildBlock){
+     const cols=bucketRowByBounds(rowItems,pB);
+     if(cols[2]) curParent.description+=' '+cols[2];
+     continue;
+    }
+    const cc=bucketRowByBounds(rowItems,cB);
+    let [desc,noQty,len,br,dep,tQty]=cc;
+    if(desc==='`') desc='';
+    // Skip item total footer row where only Total Qty has a number and all dimensions are blank
+    if(!desc&&!noQty&&!len&&!br&&!dep&&tQty) continue;
+    if(desc&&!noQty&&!len&&!br&&!dep&&!tQty){
+     if(pendingChildDesc) pendingChildDesc+=' '+desc;
+     else if(curParent.children.length && /^=/.test(desc.trim())) curParent.children[curParent.children.length-1].description+=' '+desc;
+     else pendingChildDesc=desc;
+     continue;
+    }
     if(!desc&&!noQty&&!len&&!br&&!dep) continue;
     const cl=v=>(v==='0.000'||v==='0.00'||v==='0')?'':v;
     let num=cl(noQty), direct='';
-    if(noQty.includes('/')){const ps=noQty.split('/');num=cl(ps[0].trim());direct=cl(ps.slice(1).join('/').trim());}
-    curParent.children.push({description:desc,no:num,qty:direct,length:cl(len),breadth:cl(br),depth:cl(dep),totalQty:cl(tQty)});
+    if(noQty.includes('/')){const ps=noQty.split('/');num=cl(ps[0].trim());direct=cl(ps.slice(1).join('/').trim());if(!num&&direct)num='1';}
+    const tqNum=pdfNumParse(tQty);
+    const isNeg=!isNaN(tqNum)&&tqNum<0;
+    const fullDesc=((pendingChildDesc?pendingChildDesc+' ':'')+desc).replace(/^\s*`\s*$/,'').replace(/\s+/g,' ').trim();
+    pendingChildDesc='';
+    curParent.children.push({description:fullDesc,no:num,qty:direct,length:cl(len),breadth:cl(br),depth:cl(dep),totalQty:cl(tQty),deduct:isNeg});
    }
   }
   page.cleanup();
  }
+ const cleanWork=workName.replace(/\s*\[[A-Z0-9\/-]+\]\s*$/i,'').trim();
  out.forEach(it=>{
   if(it.type==='HSR'){
-   if(!it.itemNo){const im=it.description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);if(im)it.itemNo=im[1].trim().replace(/^(1|2)\.([A-Za-z].*)$/,'$2');}
+   if(!it.itemNo){const im=it.description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);if(im)it.itemNo=cleanHewpCode(im[1]);}
    const rm=it.description.match(/HSR\s*Rate\s*\(\s*Rs\.?\s*\)\s*[\d\.,]+\s+([\s\S]*)/i);
    if(rm) it.rateType=rm[1].trim().replace(/\s+/g,' ');
    it.description=it.description.replace(/^(?:HSR Item\s*)?[A-Za-z0-9\._]+\s*[-–—:]\s*/i,'').replace(/\s*HSR\s*Rate\s*\(\s*Rs\.?\s*\)\s*[\d\.,]+\s+[\s\S]*$/i,'');
   }
   it.description=(it.description||'').replace(/\s+/g,' ').trim();
   it.code=it.itemNo||'NS'; it.desc=it.description;
+  it.workName=cleanWork||it.workName;
  });
- return {workName,items:out};
+ return {workName:cleanWork,meta,items:out};
+}
+async function parseHewpDnit(pdf,numPages,progressCb,docType){
+ let workName='', comp='', subComp='', section='NONE', curItem=null;
+ const meta={}, out=[];
+ // Calibrated fallbacks for landscape/portrait DNIT
+ let hsrBounds=[0,42,88,200,268,318,358,415,475,525,585,Infinity];
+ let nsBounds=[0,42,108,355,410,465,525,Infinity];
+ for(let pg=1;pg<=numPages;pg++){
+  if(progressCb) progressCb(pg,numPages,docType);
+  const page=await pdf.getPage(pg), {rows}=await extractPdfPageRows(page,4.5);
+  for(let ri=0;ri<rows.length;ri++){
+   const rowItems=rows[ri];
+   const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
+   if(!rowStr||rowStr==='DNIT details'||/Development and Panchayat,\s*Haryana/i.test(rowStr)) continue;
+   if(/Disclaimer|Page \d+ of \d+/i.test(rowStr)||/^\d{1,2}[\/-]\d{2}[\/-]\d{4}$/.test(rowStr)) continue;
+   const nm=rowStr.match(/^(?:Name of Estimate|Name of Work|Work Name)\s*:?\s*(.*)/i);
+   if(nm&&section==='NONE'){if(!workName)workName=nm[1].trim();continue;}
+   if(!workName&&/^(?:Name of Estimate|Name of Work)\b/i.test(rowStr)){workName=rowStr.replace(/^(?:Name of Estimate|Name of Work)\s*:?\s*/i,'').trim();continue;}
+   const et=rowStr.match(/^E-Tender ID\s*:?\s*(\S+)/i); if(et){meta.tenderId=et[1].trim();continue;}
+   if(rowStr==='HSR ITEMS'){section='HSR';continue;}
+   if(rowStr==='NS ITEMS'){if(curItem){out.push(curItem);curItem=null;}section='NS';continue;}
+   if(/Rate with Premium/i.test(rowStr)&&(/HSR Item/i.test(rowStr)||/Rate Type/i.test(rowStr)||/Sr\.?/i.test(rowStr))){
+    section='HSR';
+    const hdrRows=rows.slice(ri,Math.min(rows.length,ri+4));
+    hsrBounds=calibrateHeaderBounds(hdrRows,[/^Sr\.?$/i,/HSR/i,/Description/i,/^Rate$/i,/^Quantity$/i,/^Unit$/i,/HSR Rate$/i,/Applic/i,/Premium/i,/with/i,/Net/i],hsrBounds);
+    continue;
+   }
+   if(/Category\/Description/i.test(rowStr)&&/Rate\s*\(Rs\.?\)/i.test(rowStr)&&section==='NS'){
+    nsBounds=calibrateHeaderBounds([rowItems],[/^Sr\.?$/i,/^Type$/i,/Category\/Description/i,/^Unit$/i,/^Quantity$/i,/^Rate/i,/^Amount$/i],nsBounds);
+    continue;
+   }
+   if(section==='NONE') continue;
+   if(!/\d/.test(rowStr) && /^(?:HSR Description|No\.|Type|Amount\s*\(Rs\.?\)|Net Amount|\(Note\)|\(Inc\. Prem\.\)|%age|\(Rs\.\))/i.test(rowStr)) continue;
+   const mcM=rowStr.match(/^Main\s*Component\s*[-–—:]\s*(.*)/i);
+   if(mcM){
+    const tailAmt=mcM[1].match(/\s+[\d,]+\.\d{2}$/);
+    if(!tailAmt) comp=mcM[1].trim();
+    continue;
+   }
+   const scM=rowStr.match(/^Sub\s*Component\s*[-–—:]\s*(.*)/i);
+   if(scM){
+    const tailAmt=scM[1].match(/\s+[\d,]+\.\d{2}$/);
+    if(!tailAmt) subComp=scM[1].trim();
+    continue;
+   }
+   if(/^Grand Total\b/i.test(rowStr)) continue;
+
+   const f0=rowItems[0], t0=f0.text.trim();
+   const srM=t0.match(/^(\d+)$/);
+   if(srM && f0.x<hsrBounds[1]+8){
+    if(curItem) out.push(curItem);
+    if(section==='HSR'){
+     const cols=bucketRowByBounds(rowItems,hsrBounds);
+     let itemNo=cleanHewpCode(cols[1]);
+     const desc=[cols[2],cols[3],cols[4],cols[5],cols[6],cols[7],cols[8],cols[9],cols[10]].filter(Boolean).join(' ').trim();
+     curItem={documentType:docType,workName,component:comp||'DNIT Civil Works',subComponent:subComp||comp||'HSR Items',srNo:+srM[1],type:'HSR',itemNo:itemNo||'HSR',rateType:'Through Rate',description:desc,unit:'Unit',qty:0,rate:0,baseHsrRate:0,premPct:0,isNs:false,rateLocked:true,rateSource:'Finalised (DNIT)',children:[]};
+    } else {
+     const cols=bucketRowByBounds(rowItems,nsBounds);
+     const nsType=cols[1]||'NS', desc=[cols[2],cols[3],cols[4],cols[5],cols[6]].filter(Boolean).join(' ').trim();
+     curItem={documentType:docType,workName,component:comp||'DNIT Works',subComponent:subComp||comp||'NS Items',srNo:+srM[1],type:'NS',nsCategory:nsType,itemNo:'NS-'+srM[1],rateType:'NS Rate',description:desc,unit:'Each',qty:0,rate:0,isNs:true,rateLocked:true,rateSource:'Finalised (DNIT NS)',children:[]};
+    }
+    continue;
+   }
+   if(curItem && section==='HSR'){
+    // Check if this is Row 2 (numeric tail with 5 trailing numbers: HSR Rate, Applic Rate, Prem %, Rate with Prem, Net Amt)
+    const toks=rowItems.map(pt=>pt.text.trim()).filter(Boolean);
+    const tailNums=[]; let ti=toks.length-1;
+    while(ti>=0 && tailNums.length<5){const v=pdfNumParse(toks[ti]); if(!isNaN(v)){tailNums.unshift(v);ti--;} else break;}
+    let qVal=NaN, unitToks=[];
+    if(tailNums.length===5){
+     // Walk backwards past Unit token(s) to find Quantity
+     for(let j=ti;j>=0;j--){
+      const qv=pdfNumParse(toks[j]);
+      if(!isNaN(qv)){qVal=qv;unitToks=toks.slice(j+1,ti+1);ti=j-1;break;}
+     }
+    }
+    if(tailNums.length===5 && !isNaN(qVal) && unitToks.length){
+     curItem.rateType=toks.slice(0,ti+1).join(' ').trim()||'Through Rate';
+     curItem.qty=qVal;
+     curItem.unit=unitToks.join(' ').trim()||'Unit';
+     curItem.baseHsrRate=tailNums[0];
+     curItem.premPct=tailNums[2];
+     curItem.rate=tailNums[3]>0?tailNums[3]:(tailNums[1]>0?tailNums[1]:tailNums[0]);
+     curItem.amount=tailNums[4];
+     out.push(curItem); curItem=null;
+    } else {
+     curItem.description+=' '+rowStr;
+    }
+   } else if(curItem && section==='NS'){
+    const toks=rowItems.map(pt=>pt.text.trim()).filter(Boolean);
+    const tailNums=[]; let ti=toks.length-1;
+    while(ti>=0 && tailNums.length<3){const v=pdfNumParse(toks[ti]); if(!isNaN(v)){tailNums.unshift(v);ti--;} else break;}
+    if(tailNums.length===3 && ti>=0){
+     curItem.unit=toks.slice(0,ti+1).join(' ').trim()||'Each';
+     curItem.qty=tailNums[0];
+     curItem.rate=tailNums[1];
+     curItem.amount=tailNums[2];
+     out.push(curItem); curItem=null;
+    } else {
+     curItem.description+=' '+rowStr;
+    }
+   }
+  }
+  page.cleanup();
+ }
+ if(curItem) out.push(curItem);
+ out.forEach(it=>{
+  it.description=(it.description||'').replace(/\s+/g,' ').trim();
+  if(!it.isNs && (it.itemNo==='2'||it.itemNo==='1')){
+   const cm=it.description.match(/^([A-Z]{1,3}\d+)\.\s*([\s\S]*)/);
+   if(cm){it.itemNo=cm[1];it.description=cm[2].trim();}
+  }
+  it.code=it.itemNo||'NS'; it.desc=it.description; it.workName=workName;
+ });
+ return {workName,meta,items:out};
+}
+async function parseHewpRunningBill(pdf,numPages,progressCb,docType){
+ let workName='', curWork='CIVIL WORKS', curSubWork='CIVIL WORKS', curItem=null;
+ let inItemTable=false, inSummary=false, collectingWork=false;
+ const meta={billType:'running',billTitle:'R.A. Bill'}, out=[];
+ const billSummary={tenderPct:0,sdPct:5,itPct:1,lcPct:1,tdsGstPct:2,coopPct:0,escAmt:0,prevSecAdv:0,newSecAdv:0,alreadyPaid:0,secAdvRec:0,recAmt:0,ldAmt:0,grossAmt:0,totAmt:0,totalGrossAmt:0,taxDed:0,netPayable:0};
+ let rbBounds=[0,44,217,263,312,363,417,472,506,Infinity];
+ for(let pg=1;pg<=numPages;pg++){
+  if(progressCb) progressCb(pg,numPages,docType);
+  const page=await pdf.getPage(pg), {rows}=await extractPdfPageRows(page,4.5);
+  for(let ri=0;ri<rows.length;ri++){
+   const rowItems=rows[ri];
+   const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
+   if(!rowStr||/^All amount in Rs\.?$/i.test(rowStr)) continue;
+   if(/^\d+\s+\d{1,2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}/.test(rowStr)||/^\d{1,2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}/.test(rowStr)||/^\d+$/.test(rowStr)) continue;
+   const btM=rowStr.match(/^(\d+\s+Running\s+Bill|Final\s+Bill)\b/i);
+   if(btM){
+    const rawT=btM[1].trim();
+    if(/final/i.test(rawT)){meta.billType='final';meta.billTitle='Final Bill';}
+    else{const n=parseInt(rawT,10);meta.billType='running';meta.billTitle=`${ordSuffix(n)} R.A. Bill`;}
+    continue;
+   }
+   if(pg===1 && !inItemTable){
+    const wnM=rowStr.match(/^Work Name-\[Cost\(Rs\)\]\s*(.*)/i);
+    if(wnM){workName=wnM[1].trim();collectingWork=true;continue;}
+    if(collectingWork){
+     if(/^(?:Allotment Number|Agreement Start Date|Approved by|Item\b)/i.test(rowStr)) collectingWork=false;
+     else{workName=(workName+' '+rowStr).trim();continue;}
+    }
+    const agM=rowStr.match(/^Agency Name-HEWP ID(?:-GST No)?\s+(.*)/i); if(agM){meta.agency=agM[1].trim();continue;}
+    const dvM=rowStr.match(/^Division Name and Bill Number\s+(.*)/i); if(dvM){meta.division=dvM[1].trim();continue;}
+    const tdM=rowStr.match(/^Tender Number and Name\s+(\S+)/i); if(tdM){meta.tenderId=tdM[1].split('-')[0].trim();continue;}
+    const mdM=rowStr.match(/Measurement Date:\s*(\d{2}\/\d{2}\/\d{4})/i); if(mdM){const [dd,mm,yy]=mdM[1].split('/');meta.date=`${yy}-${mm}-${dd}`;continue;}
+   }
+   if((/^Item\b/i.test(rowStr)&&/Description/i.test(rowStr)&&/Unit/i.test(rowStr)&&/Qty/i.test(rowStr))||/Item\s*Type/i.test(rowStr)){
+    inItemTable=true; inSummary=false;
+    const hdrRows=rows.slice(ri,Math.min(rows.length,ri+4));
+    rbBounds=calibrateHeaderBounds(hdrRows,[/^Item|^Type$/i,/Description/i,/^Unit$/i,/^Qty$/i,/^Rate$/i,/Since/i,/^Amount$/i,/%/i,/Net/i],rbBounds,[0,-24,14,14,14,16,14,14,8]);
+    continue;
+   }
+   if(/^(?:Type|Previous|payab|le)(?:\s+(?:Previous|payab|le))*$/i.test(rowStr)) continue;
+   if(/^Sr\.?$/i.test(rowStr)||(/^Deduction$/i.test(rowStr)&&/Percentage of/i.test(rowStr))||/^Bill Number-Tender ID\b/i.test(rowStr)){
+    if(curItem){out.push(curItem);curItem=null;}
+    inSummary=true; continue;
+   }
+   if(/^Gross\s+Amount\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}inSummary=true;}
+   if(inSummary){
+    if(/^(?:\d+\s+)?Security\b/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.sdPct=parseFloat(pm[1]);continue;}
+    if(/Taxes on Income|Income Tax/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.itPct=parseFloat(pm[1]);continue;}
+    if(/Labour\s*Cess/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.lcPct=parseFloat(pm[1]);continue;}
+    if(/TDS on GST/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.tdsGstPct=parseFloat(pm[1]);continue;}
+    if(/Co-?Op|Society/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.coopPct=parseFloat(pm[1]);continue;}
+    const lastTok=rowItems[rowItems.length-1]?.text?.trim()||'', lastNum=pdfNumParse(lastTok);
+    const tM=rowStr.match(/^@\s*(-?[\d.]+)\s*%\s*on\s*HSR/i);
+    if(tM){billSummary.tenderPct=parseFloat(tM[1])||0;continue;}
+    if(!isNaN(lastNum)){
+     if(/^Gross\s+Amount\b/i.test(rowStr)) billSummary.grossAmt=lastNum;
+     else if(/^Total\s+Gross\s+Amount\b/i.test(rowStr)) billSummary.totalGrossAmt=lastNum;
+     else if(/^Total\b/i.test(rowStr)&&!/Bill|Tax/i.test(rowStr)) billSummary.totAmt=lastNum;
+     else if(/^Escl?ation\s+Amount|^Escalation\s+Amount/i.test(rowStr)) billSummary.escAmt=lastNum;
+     else if(/^Previous\s+Secure\s+Advance/i.test(rowStr)) billSummary.prevSecAdv=lastNum;
+     else if(/^New\s+Secure\s+Advance/i.test(rowStr)) billSummary.newSecAdv=lastNum;
+     else if(/^Already\s+Paid\s+Amount/i.test(rowStr)) billSummary.alreadyPaid=lastNum;
+     else if(/^Tax\s+Deduction\b/i.test(rowStr)) billSummary.taxDed=lastNum;
+     else if(/^Secure\s+Advance\s+Recover/i.test(rowStr)) billSummary.secAdvRec=lastNum;
+     else if(/^Recovery\s+Amount/i.test(rowStr)) billSummary.recAmt=lastNum;
+     else if(/^Liquidated\s+Damages/i.test(rowStr)) billSummary.ldAmt=lastNum;
+     else if(/^Net\s+Payable\s+Amount/i.test(rowStr)) billSummary.netPayable=lastNum;
+    }
+    continue;
+   }
+   if(!inItemTable) continue;
+   const wkM=rowStr.match(/^Work\s*:\s*(.*)/i); if(wkM){if(curItem){out.push(curItem);curItem=null;}curWork=wkM[1].trim();continue;}
+   const swM=rowStr.match(/^Sub-Work\s*:\s*(.*)/i); if(swM){if(curItem){out.push(curItem);curItem=null;}curSubWork=swM[1].trim();continue;}
+   if(/^(?:Sub-Work Amount|Work Amount|Total Bill Amount)\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}continue;}
+   const cols=bucketRowByBounds(rowItems,rbBounds);
+   const colType=cols[0].trim();
+   if(/^(HSR|NS)$/i.test(colType)){
+    if(curItem) out.push(curItem);
+    const isNs=/^NS$/i.test(colType);
+    const q=pdfNumParse(cols[3])||0, r=pdfNumParse(cols[4])||0, sp=pdfNumParse(cols[5])||0, am=pdfNumParse(cols[6])||0;
+    const pctPay=isNaN(pdfNumParse(cols[7]))?100:pdfNumParse(cols[7]);
+    const net=pdfNumParse(cols[8])||0;
+    curItem={documentType:docType,workName,component:curWork||'CIVIL WORKS',subComponent:curSubWork||'CIVIL WORKS',subWork:curSubWork||'',srNo:out.length+1,type:isNs?'NS':'HSR',itemNo:isNs?'NS':'',description:cols[1]||'',unit:cols[2]||'',qty:q,rate:r,sincePrevAmt:sp,amount:am,pctPayable:pctPay,netAmount:net,isNs,rateLocked:true,rateSource:'Finalised (HEWP Bill)',children:[]};
+   } else if(curItem){
+    if(cols[1]) curItem.description=(curItem.description+' '+cols[1]).trim();
+    if(cols[2]) curItem.unit=(curItem.unit+' '+cols[2]).trim();
+   }
+  }
+  page.cleanup();
+ }
+ if(curItem) out.push(curItem);
+ const cleanWork=workName.replace(/\[[\d.,]+\]\s*$/,'').replace(/\s+/g,' ').trim();
+ out.forEach(it=>{
+  it.description=(it.description||'').replace(/\s+/g,' ').trim();
+  it.unit=(it.unit||'Unit').replace(/\s+/g,' ').trim();
+  if(!it.isNs){
+   const cm=it.description.match(/^(\d+(?:\.[A-Za-z0-9]+)*|[A-Z]{1,3}\d+)\s+([\s\S]*)/);
+   if(cm){
+    it.itemNo=cleanHewpCode(cm[1]);
+    let d=cm[2].trim();
+    if(it.itemNo && d.toUpperCase().startsWith(it.itemNo.toUpperCase()+'.')) d=d.slice(it.itemNo.length+1).trim();
+    it.description=d;
+   }
+  }
+  it.code=it.itemNo||'NS'; it.desc=it.description; it.workName=cleanWork;
+ });
+ return {workName:cleanWork,meta,items:out,billSummary};
 }
 function renderExtPreview(){
  if(!extParsedItems.length){$('extParsedWrap').style.display='none';return;}
  $('extParsedWrap').style.display='block';
  $('extDocTypeBadge').textContent=extDocType;
+ const isBill=extDocType==='Running / Final Bill';
  $('extParsedCount').textContent=`${extParsedItems.length} item(s) extracted`;
- $('extParsedPreview').innerHTML=`<table class="std"><thead><tr><th style="width:42px;">#</th><th style="width:88px;">Code</th><th>Component / Description</th><th style="width:58px;">Unit</th><th class="r" style="width:80px;">Qty</th><th class="r" style="width:86px;">Rate</th></tr></thead><tbody>${extParsedItems.slice(0,120).map((it,i)=>`<tr><td class="c mu">${i+1}</td><td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}" style="font-size:10.5px;">${esc(it.code||it.itemNo||'NS')}</span></td><td><div style="font-size:12px;">${esc((it.desc||it.description||'').slice(0,130))}</div>${it.component?`<div class="mu" style="font-size:10.5px;">${esc(it.component)}${it.subComponent&&it.subComponent!==it.component?' › '+esc(it.subComponent):''}${it.children?.length?` • ${it.children.length} meas. rows`:''}</div>`:''}</td><td>${esc(it.unit||'Unit')}</td><td class="r mono">${f2(it.qty||0)}</td><td class="r mono">${it.rate?'₹'+f2(it.rate):'—'}</td></tr>`).join('')}</tbody></table>`;
+ $('extParsedPreview').innerHTML=`<table class="std"><thead><tr><th style="width:42px;">#</th><th style="width:88px;">Code</th><th>Component / Description</th><th style="width:58px;">Unit</th><th class="r" style="width:80px;">Qty</th><th class="r" style="width:86px;">Rate</th>${isBill?'<th class="r" style="width:58px;">% Pay</th>':''}</tr></thead><tbody>${extParsedItems.slice(0,120).map((it,i)=>`<tr><td class="c mu">${i+1}</td><td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}" style="font-size:10.5px;">${esc(it.code||it.itemNo||'NS')}</span></td><td><div style="font-size:12px;">${esc((it.desc||it.description||'').slice(0,130))}</div>${(it.component||it.subWork)?`<div class="mu" style="font-size:10.5px;">${esc(it.component||'')}${(it.subComponent||it.subWork)&&it.subComponent!==it.component?' › '+esc(it.subComponent||it.subWork):''}${it.children?.length?` • ${it.children.length} meas. rows`:''}</div>`:''}</td><td>${esc(it.unit||'Unit')}</td><td class="r mono">${f2(it.qty||0)}</td><td class="r mono">${it.rate?'₹'+f2(it.rate):'—'}</td>${isBill?`<td class="r mono">${it.pctPayable??100}%</td>`:''}</tr>`).join('')}</tbody></table>`;
 }
 async function processExtPdfFile(file){
  if(!file)return;
@@ -154,11 +476,12 @@ async function processExtPdfFile(file){
    $('extProgressLbl').textContent=`Parsing ${dt} — Page ${pg} of ${tot}`;
    $('extProgressPct').textContent=pct+'%'; $('extProgressBar').style.width=pct+'%';
   });
+  extParsedResult=res;
   extParsedItems=res.items||[]; extDocType=res.documentType||'Detailed Estimate';
   $('extPkgName').value=res.workName||file.name.replace(/\.pdf$/i,'');
   $('extProgressWrap').style.display='none';
   renderExtPreview();
-  toast(`Extracted ${extParsedItems.length} item(s) from ${file.name}!`);
+  toast(`Extracted ${extParsedItems.length} item(s) from ${file.name} (${extDocType})!`);
  }catch(err){
   $('extProgressWrap').style.display='none';
   toast('PDF Extraction failed: '+(err.message||'Invalid PDF'));
@@ -168,12 +491,12 @@ $('extPdfDropzone')?.addEventListener('click',()=>$('extPdfFile')?.click());
 $('extPdfDropzone')?.addEventListener('dragover',e=>{e.preventDefault();$('extPdfDropzone').classList.add('over');});
 $('extPdfDropzone')?.addEventListener('dragleave',()=>$('extPdfDropzone').classList.remove('over'));
 $('extPdfDropzone')?.addEventListener('drop',e=>{e.preventDefault();$('extPdfDropzone').classList.remove('over');const f=e.dataTransfer?.files?.[0];if(f)processExtPdfFile(f);});
-$('extPdfFile')?.addEventListener('change',e=>{const f=e.target.files[0];if(f)processExtPdfFile(f);e.target.value='';});
-$('btnExtReset')?.addEventListener('click',()=>{extParsedItems=[];$('extParsedWrap').style.display='none';$('extPkgName').value='';});
+$('extPdfFile')?.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)processExtPdfFile(f);});
+$('btnExtReset')?.addEventListener('click',()=>{extParsedItems=[];extParsedResult=null;$('extParsedWrap').style.display='none';$('extPkgName').value='';});
 $('btnExtParseManual')?.addEventListener('click',()=>{
  const rows=parseBoqTextLines($('extRawText').value);
  if(!rows.length){toast('Paste at least one line first');return;}
- extParsedItems=rows; extDocType='Manual BoQ Lines'; renderExtPreview();
+ extParsedItems=rows; extParsedResult={documentType:'Manual BoQ Lines',workName:$('extPkgName').value||'',items:rows}; extDocType='Manual BoQ Lines'; renderExtPreview();
 });
 function parseBoqTextLines(raw){
  return String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
@@ -185,28 +508,231 @@ function parseBoqTextLines(raw){
   return m?{code:m[1],desc:m[2],unit:'Unit',qty:0,rate:0,isNs:false}:{code:'NS',desc:l,unit:'Unit',qty:0,rate:0,isNs:true};
  });
 }
-function importItemsIntoActiveEstimate(items,pkgName){
- const p=curProj(); if(!p){toast('Create or select a Project first');return;}
+function ensureActiveProjectFromParsed(parsed,fallbackName){
+ let p=curProj();
+ if(!p){
+  const m=parsed?.meta||{};
+  const np={id:'proj_'+Date.now(),meta:{...PREFS,work:parsed?.workName||fallbackName||'Imported HEWP Work',loc:m.loc||'',tehsil:'',district:m.district||'',dept:m.division||PREFS.dept||'',circle:m.circle||'',division:m.division||'',subdiv:'',office:'',area:PREFS.area||'rural',date:m.date||new Date().toISOString().slice(0,10)},rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},bill:defBillState(false)};
+  PROJECTS.unshift(np); ACTIVE_ID=np.id; p=np;
+ }
+ return p;
+}
+function importItemsIntoActiveEstimate(items,pkgName,opts={}){
+ const p=ensureActiveProjectFromParsed({workName:pkgName},pkgName);
+ if(opts.replace) p.estimate.components=[];
  items.forEach(x=>{
   const mcName=x.component||'1.0 Imported BoQ';
-  const scName=x.subComponent||pkgName||'Extracted Items';
+  const scName=x.subComponent||x.subWork||pkgName||'Extracted Items';
   let mc=p.estimate.components.find(c=>c.name.toLowerCase()===mcName.toLowerCase());
   if(!mc){mc={id:'mc_'+Date.now()+'_'+Math.random(),name:mcName,subs:[]};p.estimate.components.push(mc);}
   let sc=mc.subs.find(s=>s.name.toLowerCase()===scName.toLowerCase());
   if(!sc){sc={id:'sc_'+Date.now()+'_'+Math.random(),name:scName,items:[]};mc.subs.push(sc);}
   const rt=+(x.rate||0), isNs=!!(x.isNs||x.type==='NS'||/^ns$/i.test(x.code||x.itemNo||''));
+  const rtName=isNs?'NS Rate':(x.rateType||'Through Rate');
   const measRows=Array.isArray(x.children)&&x.children.length
-   ? x.children.map(ch=>({desc:ch.description||'',no:ch.no||1,l:ch.length||'',b:ch.breadth||'',h:ch.depth||'',direct:ch.qty||''}))
-   : (x.qty?[{desc:'Imported Qty',no:1,l:'',b:'',h:'',direct:+x.qty}]:[]);
-  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:isNs?'Local Market':'HSR 2021',isNs,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[isNs?'NS Rate':(x.rateType||'Through Rate')]:rt},rateType:isNs?'NS Rate':(x.rateType||'Through Rate'),baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:PREFS.deUnit||'metric',meas:measRows});
+   ? x.children.map(ch=>({desc:ch.description||'',no:ch.no||1,l:ch.length||'',b:ch.breadth||'',h:ch.depth||'',direct:ch.qty||'',deduct:!!ch.deduct}))
+   : (x.qty?[{desc:'Imported Qty',no:1,l:'',b:'',h:'',direct:+x.qty,deduct:(+x.qty)<0}]:[]);
+  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:x.rateSource||(isNs?'Finalised (PDF NS)':'HSR (PDF)'),isNs,rateLocked:x.rateLocked!==false,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[rtName]:rt},rateType:rtName,baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:PREFS.deUnit||'metric',meas:measRows});
  });
- renderAll(); switchView('estimate'); toast(`Imported ${items.length} item(s) into Detailed Estimate!`);
+ saveProjectsLocal(); renderAll(); switchView('estimate'); toast(`Imported ${items.length} item(s) into Detailed Estimate!`);
 }
+function normBillMatchKey(x){
+ const c=String(x.code||x.itemNo||'').trim().toUpperCase();
+ const d=String(x.desc||x.description||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,48);
+ return `${c}|${d}`;
+}
+function findExistingDnitQty(p,x){
+ const k=normBillMatchKey(x), cUp=String(x.code||x.itemNo||'').trim().toUpperCase();
+ const dMatch=(p.dnit?.items||[]).find(di=>(normBillMatchKey(di)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(di.code||'').toUpperCase()===cUp)));
+ if(dMatch){const dq=dnitRowQty(dMatch);if(dq>0)return dq;}
+ for(const bl of (p.bills||[p.bill])){
+  const m=(bl?.items||[]).find(bi=>(bi.dnitQty>0)&&(normBillMatchKey(bi)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp)));
+  if(m) return +m.dnitQty||0;
+ }
+ for(const mc of (p.estimate?.components||[])){
+  for(const sc of (mc.subs||[])){
+   const m=(sc.items||[]).find(ei=>normBillMatchKey(ei)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(ei.code||'').toUpperCase()===cUp));
+   if(m) return itemQty(m,null)||0;
+  }
+ }
+ return 0;
+}
+function importParsedIntoBill(parsed,mode){
+ const items=parsed?.items||[]; if(!items.length){toast('No items found to import');return;}
+ const p=ensureActiveProjectFromParsed(parsed,parsed.workName||'Imported Bill');
+ ensureBills(p);
+ const meta=parsed.meta||{}, bs=parsed.billSummary||null;
+ const toBillItem=(x,{dnitQty=0,prevQty=0,presentQty=0})=>({
+  id:'bi_'+Date.now()+'_'+Math.random(),
+  code:x.code||x.itemNo||'NS',
+  isNs:!!(x.isNs||x.type==='NS'||/^ns/i.test(x.code||x.itemNo||'')),
+  desc:x.desc||x.description||'',
+  unit:x.unit||'Unit',
+  dnitQty:+dnitQty||0,
+  prevQty:+prevQty||0,
+  rate:+x.rate||0,
+  rateLocked:true,
+  rateSource:x.rateSource||`Finalised (${parsed.documentType||'PDF'})`,
+  pctPayable:x.pctPayable??100,
+  subWork:x.subWork||x.subComponent||'',
+  meas:presentQty?[{desc:'Imported Bill Qty',no:1,l:'',b:'',h:'',direct:+presentQty}]:[]
+ });
+ if(mode==='bill_dnit_only'||mode==='bill_dnit_and_sync'){
+  p.dnit.tenderId=meta.tenderId||p.dnit.tenderId||'';
+  p.dnit.items=items.map(x=>({
+   id:'di_'+Date.now()+'_'+Math.random(),
+   code:x.code||x.itemNo||'NS',
+   isNs:!!(x.isNs||x.type==='NS'||/^ns/i.test(x.code||x.itemNo||'')),
+   desc:x.desc||x.description||'',
+   unit:x.unit||'Unit',
+   dnitQty:+x.qty||0,
+   rate:+x.rate||0,
+   rateLocked:true,
+   rateSource:x.rateSource||`Finalised (${parsed.documentType||'PDF'})`,
+   subWork:x.subWork||x.subComponent||'',
+   meas:[]
+  }));
+  if(mode==='bill_dnit_and_sync'){
+   syncDnitToActiveBill(false);
+   switchView('bill');
+   return;
+  }
+  p.activeBillTab='dnit';
+  saveProjectsLocal(); renderAll(); switchView('bill');
+  toast(`Loaded ${items.length} items into DNIT Abstract (Finalised PDF rates locked)!`);
+  return;
+ }
+ if(mode==='bill_boq_merge'){
+  let upd=0, added=0;
+  items.forEach(x=>{
+   const k=normBillMatchKey(x), cUp=String(x.code||x.itemNo||'').trim().toUpperCase();
+   const ex=p.bill.items.find(bi=>normBillMatchKey(bi)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp));
+   if(ex){ex.dnitQty=+x.qty||0;ex.rate=+x.rate||0;ex.rateLocked=true;ex.rateSource=`Finalised (${parsed.documentType||'PDF'})`;upd++;}
+   else{p.bill.items.push(toBillItem(x,{dnitQty:+x.qty||0,prevQty:0,presentQty:0}));added++;}
+  });
+  p.activeBillTab='bill';
+  saveProjectsLocal(); renderAll(); switchView('bill');
+  toast(`Smart-merged into active bill (${upd} updated, ${added} added) with Finalised PDF rates!`);
+  return;
+ }
+ if(mode==='bill_boq_replace'){
+  p.bill.items=items.map(x=>toBillItem(x,{dnitQty:+x.qty||0,prevQty:0,presentQty:0}));
+  p.bill.rateLockedFrom=parsed.documentType||'HEWP PDF';
+  p.activeBillTab='bill';
+  saveProjectsLocal(); renderAll(); switchView('bill');
+  toast(`Loaded ${items.length} items into Bill (DNIT Qty & Finalised PDF rates locked)!`);
+  return;
+ }
+ if(mode==='bill_seed_next'){
+  const raCount=p.bills.filter(x=>x.billType!=='final').length;
+  const srcNum=parseInt((meta.billTitle||'').match(/^(\d+)/)?.[1]||'0',10)||0;
+  const nextNo=Math.max(raCount+1,srcNum+1);
+  const nb=defBillState(false);
+  nb.billType='running';
+  nb.title=`${ordSuffix(nextNo)} R.A. Bill`;
+  nb.tenderPct=bs?(+bs.tenderPct||0):(p.bill.tenderPct||0);
+  if(bs){nb.sdPct=bs.sdPct??5;nb.itPct=bs.itPct??1;nb.lcPct=bs.lcPct??1;nb.tdsGstPct=bs.tdsGstPct??2;nb.coopPct=bs.coopPct??0;}
+  nb.alreadyPaid=0; nb.billMode='incremental';
+  nb.items=items.map(x=>toBillItem(x,{dnitQty:findExistingDnitQty(p,x),prevQty:+x.qty||0,presentQty:0}));
+  p.bills.push(nb); p.activeBillIdx=p.bills.length-1; p.bill=nb; p.activeBillTab='bill';
+  saveProjectsLocal(); renderAll(); switchView('bill');
+  toast(`Created ${nb.title} seeded with Prev Qty from ${meta.billTitle||'HEWP Bill'} & Finalised Rates!`);
+  return;
+ }
+ // bill_exact_record
+ const nb=defBillState(false);
+ nb.billType=meta.billType||'running';
+ nb.title=meta.billTitle||`${ordSuffix(p.bills.length+1)} R.A. Bill`;
+ nb.date=meta.date||nb.date;
+ nb.billMode='cumulative';
+ if(bs){
+  nb.tenderPct=bs.tenderPct??0; nb.sdPct=bs.sdPct??5; nb.itPct=bs.itPct??1; nb.lcPct=bs.lcPct??1; nb.tdsGstPct=bs.tdsGstPct??2; nb.coopPct=bs.coopPct??0;
+  nb.escAmt=bs.escAmt||0; nb.prevSecAdv=bs.prevSecAdv||0; nb.newSecAdv=bs.newSecAdv||0;
+  nb.alreadyPaid=bs.alreadyPaid||0; nb.secAdvRec=bs.secAdvRec||0; nb.recAmt=bs.recAmt||0; nb.ldAmt=bs.ldAmt||0;
+ }
+ nb.items=items.map(x=>toBillItem(x,{dnitQty:findExistingDnitQty(p,x),prevQty:0,presentQty:+x.qty||0}));
+ if(p.bills.length===1 && !(p.bills[0].items||[]).length){p.bills[0]=nb;p.activeBillIdx=0;p.bill=nb;}
+ else{p.bills.push(nb);p.activeBillIdx=p.bills.length-1;p.bill=nb;}
+ p.activeBillTab='bill';
+ saveProjectsLocal(); renderAll(); switchView('bill');
+ toast(`Imported ${nb.title} (${items.length} items) with Finalised Agreement Rates!`);
+}
+let hpiContext=null;
+function openHewpImportModal(parsed,targetStage){
+ if(!parsed||!(parsed.items||[]).length){toast('No items extracted from PDF');return;}
+ hpiContext={parsed,targetStage};
+ const dt=parsed.documentType||'Detailed Estimate', items=parsed.items||[], bs=parsed.billSummary;
+ $('hpiModalTitle').textContent=targetStage==='bill'?'Import HEWP PDF into Running / Final Bill':'Import HEWP PDF into Detailed Estimate';
+ $('hpiDocTypePill').textContent=dt;
+ const nsCount=items.filter(x=>x.isNs).length, hsrCount=items.length-nsCount;
+ $('hpiCountsPill').textContent=`${items.length} items (${hsrCount} HSR, ${nsCount} NS)`;
+ $('hpiRateLockPill').style.display=targetStage==='bill'?'inline-flex':'none';
+ $('hpiWorkName').textContent=parsed.workName||'HEWP PDF Import';
+ const m=parsed.meta||{};
+ $('hpiMetaLine').textContent=[m.billTitle,m.division,m.tenderId,m.agency,m.district].filter(Boolean).join(' • ')||'Parsed locally in browser';
+ if(bs && targetStage==='bill'){
+  $('hpiBillFinBadges').style.display='flex';
+  $('hpiBillFinBadges').innerHTML=`<span class="pill pill-blue">Tender: ${bs.tenderPct}%</span><span class="pill pill-gray">Gross: ₹${f2(bs.totalGrossAmt||bs.grossAmt||0)}</span><span class="pill pill-green">Net Payable: ₹${f2(bs.netPayable||0)}</span>`;
+ } else {
+  $('hpiBillFinBadges').style.display='none';
+ }
+ let modes=[];
+ if(targetStage==='estimate'){
+  modes=[
+   {id:'append',title:'Append to Current Estimate',desc:'Adds extracted components & items to your open Detailed Estimate.'},
+   {id:'replace',title:'Replace Current Estimate',desc:'Clears existing estimate items and loads this PDF cleanly.'}
+  ];
+ } else if(dt==='Running / Final Bill'){
+  modes=[
+   {id:'bill_seed_next',title:`Create Next Bill Seeded from ${m.billTitle||'This Bill'} (Recommended)`,desc:'Sets Prev Qty = PDF Qty, Present Qty = 0 (ready for new measurements), Finalised Rates locked, Tender % & Taxes copied.'},
+   {id:'bill_exact_record',title:`Import ${m.billTitle||'This Bill'} as Recorded Bill Tab`,desc:'Imports cumulative PDF Qty, % Payable, Finalised Rates, Tender %, Already Paid & Taxes to mirror the HEWP bill.'}
+  ];
+ } else {
+  modes=[
+   {id:'bill_dnit_and_sync',title:'Load into DNIT Abstract & Sync to Active Bill (Recommended)',desc:'Populates sanctioned DNIT Abstract with Qty & Finalised PDF rates, then syncs items into your active Bill.'},
+   {id:'bill_dnit_only',title:'Load into DNIT Abstract Only',desc:'Stores BOQ items in the DNIT Abstract tab with Finalised PDF rates without modifying existing Bills.'},
+   {id:'bill_boq_merge',title:'Smart-Merge DNIT Qty & Finalised Rates into Active Bill',desc:'Updates matching items by Code/Description and appends new items without wiping existing bill measurements.'}
+  ];
+ }
+ $('hpiModeWrap').innerHTML=modes.map((md,i)=>`<label class="ck" style="width:100%;align-items:flex-start;gap:8px;padding:8px 11px;background:#fff;"><input type="radio" name="hpiMode" value="${md.id}" ${i===0?'checked':''} style="margin-top:3px;"><div><div style="font-weight:700;font-size:12.5px;color:#0f172a;">${esc(md.title)}</div><div class="mu" style="font-size:11.5px;">${esc(md.desc)}</div></div></label>`).join('');
+ const isBillPdf=dt==='Running / Final Bill', dedCount=items.reduce((s,it)=>s+(it.children||[]).filter(c=>c.deduct).length,0);
+ $('hpiFootHint').textContent=dedCount?`Detected ${dedCount} deduction measurement row(s) with negative Total Qty — automatically marked as Deduct (−).`:(targetStage==='bill'?'Rates are strictly locked to PDF values and will never use live HSR/NS database rates.':'Exact PDF unit rates & measurement rows preserved.');
+ $('hpiPreviewWrap').innerHTML=`<table class="std"><thead><tr><th style="width:40px;">#</th><th style="width:86px;">Code</th><th>Description</th><th style="width:60px;">Unit</th><th class="r" style="width:80px;">Qty</th><th class="r" style="width:88px;">Final Rate</th>${isBillPdf?'<th class="r" style="width:56px;">% Pay</th>':''}</tr></thead><tbody>${items.slice(0,80).map((it,i)=>`<tr><td class="c mu">${i+1}</td><td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}" style="font-size:10.5px;">${esc(it.code||it.itemNo||'NS')}</span></td><td><div style="font-size:11.5px;">${esc((it.desc||it.description||'').slice(0,120))}</div>${(it.subWork||it.subComponent)?`<div class="mu" style="font-size:10px;">${esc(it.subWork||it.subComponent)}${it.children?.length?` • ${it.children.length} meas. rows`:''}</div>`:''}</td><td>${esc(it.unit||'Unit')}</td><td class="r mono">${f2(it.qty||0)}</td><td class="r mono"><b>₹${f2(it.rate||0)}</b></td>${isBillPdf?`<td class="r mono">${it.pctPayable??100}%</td>`:''}</tr>`).join('')}</tbody></table>`;
+ $('hewpPdfImportModal').classList.add('open');
+}
+$('btnHpiConfirm')?.addEventListener('click',()=>{
+ if(!hpiContext)return;
+ const mode=document.querySelector('input[name="hpiMode"]:checked')?.value;
+ const {parsed,targetStage}=hpiContext;
+ $('hewpPdfImportModal').classList.remove('open');
+ hpiContext=null;
+ if(targetStage==='estimate') importItemsIntoActiveEstimate(parsed.items,parsed.workName||'HEWP PDF',{replace:mode==='replace'});
+ else importParsedIntoBill(parsed,mode);
+});
+async function handleDirectPdfFile(file,targetStage){
+ if(!file)return;
+ toast(`Parsing ${file.name}...`);
+ try{
+  const buf=await file.arrayBuffer();
+  const res=await parseHewpPdfBuffer(buf);
+  openHewpImportModal(res,targetStage);
+ }catch(err){toast('PDF Import failed: '+(err.message||'Invalid PDF'));}
+}
+$('btnEstImportPdf')?.addEventListener('click',()=>$('estPdfInput')?.click());
+$('estPdfInput')?.addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';if(f)handleDirectPdfFile(f,'estimate');});
+$('btnBillImportPdf')?.addEventListener('click',()=>$('billPdfInput')?.click());
+$('billPdfInput')?.addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';if(f)handleDirectPdfFile(f,'bill');});
 $('btnExtImportActive').onclick=()=>{
  const items=extParsedItems.length?extParsedItems:parseBoqTextLines($('extRawText')?.value||'');
  if(!items.length){toast('Upload a PDF or parse BoQ lines first');return;}
  importItemsIntoActiveEstimate(items,$('extPkgName').value.trim()||'PDF Extract');
 };
+$('btnExtImportBill')?.addEventListener('click',()=>{
+ const items=extParsedItems.length?extParsedItems:parseBoqTextLines($('extRawText')?.value||'');
+ if(!items.length){toast('Upload a PDF or parse BoQ lines first');return;}
+ const parsed=extParsedResult?{...extParsedResult,items,workName:$('extPkgName').value.trim()||extParsedResult.workName}:{documentType:extDocType||'BoQ Extract',workName:$('extPkgName').value.trim()||'PDF Extract',items,meta:{},billSummary:null};
+ openHewpImportModal(parsed,'bill');
+});
 $('btnExtStageCloud').onclick=async()=>{
  if(!sbClient||!sbSession?.user){toast('Sign in to save extracted packages to Cloud');return;}
  const items=extParsedItems.length?extParsedItems:parseBoqTextLines($('extRawText')?.value||'');
@@ -227,7 +753,7 @@ window.loadStagedImports=async()=>{
   const {data,error}=await sbClient.from('staged_imports').select('*').eq('user_email',sbSession.user.email).order('created_at',{ascending:false}).limit(30);
   if(error) throw error;
   window._stagedImportsCache=data||[];
-  el.innerHTML=(data&&data.length)?`<table class="std"><thead><tr><th>Package Name</th><th style="width:140px;">Type</th><th class="r" style="width:68px;">Items</th><th style="width:165px;">Extracted (IST)</th><th style="width:180px;">Actions</th></tr></thead><tbody>${data.map((r,idx)=>`<tr><td><b>${esc(r.file_name||r.title||'PDF Package')}</b></td><td><span class="pill pill-blue" style="font-size:10.5px;">${esc(r.document_type||'BoQ / Estimate')}</span></td><td class="r mono">${r.items_count||(Array.isArray(r.payload)?r.payload.length:0)}</td><td class="mu" style="font-size:11.5px;">${r.created_at?new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'}</td><td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="const d=window._stagedImportsCache[${idx}];importItemsIntoActiveEstimate(Array.isArray(d.payload)?d.payload:[],d.file_name);">Import to Estimate</button> <button class="btn btn-danger btn-sm" onclick="deleteStagedImport('${esc(r.id)}')">×</button></td></tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'document_scanner',title:'No Saved PDF Extractions Yet',subtitle:'Upload any HEWP BoQ or Detailed Estimate PDF above to parse items and save them to cloud for 15 days.'});
+  el.innerHTML=(data&&data.length)?`<table class="std"><thead><tr><th>Package Name</th><th style="width:140px;">Type</th><th class="r" style="width:68px;">Items</th><th style="width:165px;">Extracted (IST)</th><th style="width:230px;">Actions</th></tr></thead><tbody>${data.map((r,idx)=>`<tr><td><b>${esc(r.file_name||r.title||'PDF Package')}</b></td><td><span class="pill pill-blue" style="font-size:10.5px;">${esc(r.document_type||'BoQ / Estimate')}</span></td><td class="r mono">${r.items_count||(Array.isArray(r.payload)?r.payload.length:0)}</td><td class="mu" style="font-size:11.5px;">${r.created_at?new Date(r.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'}</td><td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="const d=window._stagedImportsCache[${idx}];importItemsIntoActiveEstimate(Array.isArray(d.payload)?d.payload:[],d.file_name);">→ Estimate</button> <button class="btn btn-soft btn-sm" onclick="const d=window._stagedImportsCache[${idx}];openHewpImportModal({documentType:d.document_type||'BoQ',workName:d.file_name||'PDF Extract',items:Array.isArray(d.payload)?d.payload:[],meta:{},billSummary:null},'bill');">→ Bill</button> <button class="btn btn-danger btn-sm" onclick="deleteStagedImport('${esc(r.id)}')">×</button></td></tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'document_scanner',title:'No Saved PDF Extractions Yet',subtitle:'Upload any HEWP Detailed Estimate, DNIT, Running Bill or BoQ PDF above to parse items and save them to cloud for 15 days.'});
  }catch(_){el.innerHTML='<p class="mu">Could not load saved PDF extractions.</p>';}
 };
 window.deleteStagedImport=async id=>{if(!sbClient)return;try{await sbClient.from('staged_imports').delete().eq('id',id);loadStagedImports();toast('Removed saved extraction');}catch(_){}};
@@ -354,7 +880,7 @@ window.updateAddonStatus=async newSt=>{
 };
 
 // HSR 2021, Resources (MCD/LCD) & NS Library View with Right-Hand Count Rail
-let libMode='hsr', libSubFilter='all';
+let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDist='', libNsBlock='', libNsBrand='';
 $('dashGlobalSearch')?.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
  e.preventDefault();
@@ -363,10 +889,20 @@ $('dashGlobalSearch')?.addEventListener('keydown',e=>{
 });
 $('libDbToggle').onclick=e=>{
  const b=e.target.closest('[data-ldb]'); if(!b)return;
- libMode=b.dataset.ldb; libSubFilter='all';
+ libMode=b.dataset.ldb; libSubFilter='all'; libNsScope='all'; libNsDist=''; libNsBlock=''; libNsBrand='';
  $('libDbToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
  renderLibView();
 };
+$('libNsFilters')?.addEventListener('click',e=>{
+ const sc=e.target.closest('[data-lnsscope]');
+ if(sc){libNsScope=sc.dataset.lnsscope;libSubFilter='all';renderLibView();return;}
+ if(e.target.closest('#btnLibNsReset')){libNsScope='all';libNsDist='';libNsBlock='';libNsBrand='';libSubFilter='all';renderLibView();}
+});
+$('libNsFilters')?.addEventListener('change',e=>{
+ if(e.target.id==='libNsDistSel'){libNsDist=e.target.value;libNsBlock='';libSubFilter='all';renderLibView();}
+ else if(e.target.id==='libNsBlockSel'){libNsBlock=e.target.value;libSubFilter='all';renderLibView();}
+ else if(e.target.id==='libNsBrandSel'){libNsBrand=e.target.value;libSubFilter='all';renderLibView();}
+});
 $('btnLibSearch').onclick=()=>{libSubFilter='all';renderLibView();};
 $('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){libSubFilter='all';renderLibView();}});
 window.addLibItemToActiveEstimate=async(code,source)=>{
@@ -389,6 +925,7 @@ function renderLibRail(title, buckets, totalCnt){
 window.renderLibView=async()=>{
  const el=$('libResultsWrap'), q=$('libQuery').value.trim(); if(!el)return;
  const hasProj=!!curProj();
+ if($('libNsFilters')) $('libNsFilters').style.display=(libMode==='ns')?'flex':'none';
  el.innerHTML=renderSkeletonRows(5,'list');
  if(libMode==='res'){
   if(!window._resLibCache && sbClient&&sbSession){
@@ -412,19 +949,41 @@ window.renderLibView=async()=>{
  window.deleteNsLibItem=code=>{
   const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(code):[];
   if(used.length){toast(`Cannot delete ${code}: in use in ${used[0]}`);return;}
-  const lib=getLocalNsLib().filter(x=>x.item_no!==code);
-  localStorage.setItem('cm_ns_library',JSON.stringify(lib));
+  if(typeof deleteLocalNsLib==='function') deleteLocalNsLib(code);
   renderLibView();
   toast(`Removed ${code} from NS Library`);
  };
  if(libMode==='ns'){
-  const rows=await searchNsDatabase(q);
-  window._libNsRowsCache=rows;
-  const catCounts={}; rows.forEach(r=>{const c=r.category||'Uncategorized';catCounts[c]=(catCounts[c]||0)+1;});
+  const allRows=await searchNsDatabase(q);
+  window._libNsRowsCache=allRows;
+  const fBar=$('libNsFilters');
+  if(fBar){
+   const myEmail=(sbSession?.user?.email||'').toLowerCase();
+   const cntAll=allRows.length;
+   const cntMine=allRows.filter(x=>x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail)).length;
+   const cntCloud=allRows.filter(x=>!!x.fromCloud).length;
+   const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+   const dists=uniq(allRows.map(x=>x.district));
+   const blocks=uniq(allRows.filter(x=>!libNsDist||(x.district||'').toLowerCase()===libNsDist.toLowerCase()).map(x=>x.block));
+   const brands=uniq(allRows.map(x=>x.brand));
+   const chip=(k,l,c)=>`<button type="button" class="f-chip ${libNsScope===k?'on':''}" data-lnsscope="${k}">${l} (${c})</button>`;
+   const opts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${v.toLowerCase()===cur.toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
+   const hasActive=libNsScope!=='all'||libNsDist||libNsBlock||libNsBrand;
+   fBar.innerHTML=`<div class="bar" style="gap:6px;flex-wrap:wrap;flex:1;">
+    ${chip('all','All',cntAll)}${chip('mine','My Items',cntMine)}${chip('cloud','Cloud NS_DB',cntCloud)}
+    <select data-native="1" id="libNsDistSel" style="width:auto;min-width:136px;padding:4px 8px;font-size:12px;">${opts(dists,libNsDist,'All Districts')}</select>
+    <select data-native="1" id="libNsBlockSel" style="width:auto;min-width:142px;padding:4px 8px;font-size:12px;">${opts(blocks,libNsBlock,'All Blocks / Tehsils')}</select>
+    <select data-native="1" id="libNsBrandSel" style="width:auto;min-width:128px;padding:4px 8px;font-size:12px;">${opts(brands,libNsBrand,'All Brands')}</select>
+    ${hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnLibNsReset" style="padding:3px 8px;font-size:11.5px;">Reset</button>`:''}
+   </div>
+   <button type="button" class="btn btn-primary btn-sm" onclick="openNsCreateModal(undefined,undefined)"><span class="material-icons" style="font-size:15px;">add_circle</span> Create NS Item</button>`;
+  }
+  const filteredRows=await searchNsDatabase(q,[],{scope:libNsScope,district:libNsDist,block:libNsBlock,brand:libNsBrand});
+  const catCounts={}; filteredRows.forEach(r=>{const c=r.category||'Uncategorized';catCounts[c]=(catCounts[c]||0)+1;});
   const buckets=Object.entries(catCounts).map(([k,c])=>({k,l:k,c}));
-  renderLibRail('NS Categories',buckets,rows.length);
-  const shown=libSubFilter==='all'?rows:rows.filter(r=>(r.category||'Uncategorized')===libSubFilter);
-  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Category / Source</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th><th style="width:160px;"></th></tr></thead><tbody>${shown.map(r=>{const idx=rows.indexOf(r);const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(r.item_no):[];return `<tr><td><b>${esc(r.item_no)}</b></td><td class="mu" style="font-size:11.5px;">${esc(r.category||'NS')} • ${esc(r.source||'Local')}</td><td>${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td><td class="r" style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])">Edit / DAR</button>${hasProj?` <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addLibItemToActiveEstimate('${esc(r.item_no)}')">+ Add</button>`:''} <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" ${used.length?`disabled title="In use in ${esc(used[0])}"`:`title="Delete from NS Library"`} onclick="deleteNsLibItem('${esc(r.item_no)}')">×</button></td></tr>`;}).join('')}</tbody></table>`:renderEmptyState({icon:'add_box',title:'No NS Items Found',subtitle:'Create Non-Schedule items using the DAR Builder or Direct Rate mode.',ctaLabel:'+ Create NS Item',ctaOnclick:'openNsCreateModal(null,null)'});
+  renderLibRail('NS Categories',buckets,filteredRows.length);
+  const shown=libSubFilter==='all'?filteredRows:filteredRows.filter(r=>(r.category||'Uncategorized')===libSubFilter);
+  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Category / Location / Brand</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th><th style="width:168px;"></th></tr></thead><tbody>${shown.map(r=>{const idx=allRows.indexOf(r);const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(r.item_no):[];const isPersonal=r.scope==='personal'||!r.fromCloud;const srcBadge=isPersonal?`<span class="pill pill-green" style="font-size:9.5px;padding:0 5px;">Personal</span>`:`<span class="pill pill-blue" style="font-size:9.5px;padding:0 5px;">NS_DB</span>`;const metaPills=[r.district?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.district)}</span>`:'',r.block?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.block)}</span>`:'',r.brand?`<span class="pill pill-amber" style="font-size:9.5px;padding:0 5px;">${esc(r.brand)}</span>`:'',r.dept?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.dept)}</span>`:''].filter(Boolean).join(' ');const delDisabled=used.length||!isPersonal;const delTitle=used.length?`In use in ${used[0]}`:(!isPersonal?'Shared Cloud NS_DB entry':'Delete from Personal NS Library');return `<tr><td><b>${esc(r.item_no)}</b></td><td class="mu" style="font-size:11.5px;line-height:1.45;"><div>${srcBadge} <b>${esc(r.category||'NS')}</b> • ${esc(r.source||'Local')}</div>${metaPills?`<div style="margin-top:3px;display:flex;gap:3px;flex-wrap:wrap;">${metaPills}</div>`:''}</td><td>${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td><td class="r" style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])">Edit / DAR</button>${hasProj?` <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addLibItemToActiveEstimate('${esc(r.item_no)}')">+ Add</button>`:''} <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" ${delDisabled?`disabled title="${esc(delTitle)}"`:`title="${esc(delTitle)}"`} onclick="deleteNsLibItem('${esc(r.item_no)}')">×</button></td></tr>`;}).join('')}</tbody></table>`:renderEmptyState({icon:'add_box',title:'No Matching NS Items Found',subtitle:'Adjust your Scope / District / Block / Brand filters or create a new Personal or Shared NS item.',ctaLabel:'+ Create NS Item',ctaOnclick:'openNsCreateModal(undefined,undefined)'});
   return;
  }
  let rows=[];
