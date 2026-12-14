@@ -98,7 +98,9 @@ document.querySelectorAll('.nav-item, .nav-sub-item').forEach(b=>b.onclick=e=>{
 });
 $('activeProjBadge').onclick=()=>{const cp=curProj();if(cp)openProjModal(cp.id);else switchView('projects');};
 
-// Compact Currency & Dual-Precision Helpers
+// Compact Currency & HEWP Rounding Helpers
+const r2=v=>Math.round(((+v||0)+Number.EPSILON)*100)/100;
+const r3=v=>Math.round(((+v||0)+Number.EPSILON)*1000)/1000;
 const fmtCompactRs=n=>{
  const v=+n||0;
  if(v>=1e7) return `₹${(v/1e7).toFixed(2)} Cr`;
@@ -599,7 +601,10 @@ function normalizeRestoredProject(raw){
  np.bill=np.bill&&typeof np.bill==='object'?np.bill:defBillState(false);
  if(!Array.isArray(np.bill.items)) np.bill.items=[];
  np.dnit=np.dnit&&typeof np.dnit==='object'?{...defDnitState(),...np.dnit,items:Array.isArray(np.dnit.items)?np.dnit.items:[]}:defDnitState();
- if(np.activeBillTab!=='dnit'&&np.activeBillTab!=='bill') np.activeBillTab=(np.dnit.items.length||!np.bill.items.length)?'dnit':'bill';
+ np.variations=Array.isArray(np.variations)?np.variations.map((v,vi)=>({...defVariationState(vi+1),...v,items:Array.isArray(v?.items)?v.items:[]})):[];
+ np.activeVarIdx=Math.max(0,Math.min(np.activeVarIdx||0,Math.max(0,np.variations.length-1)));
+ if(np.activeBillTab!=='dnit'&&np.activeBillTab!=='variation'&&np.activeBillTab!=='bill') np.activeBillTab=(np.dnit.items.length||!np.bill.items.length)?'dnit':'bill';
+ if(np.activeBillTab==='variation'&&!np.variations.length) np.activeBillTab='dnit';
  if(Array.isArray(np.bills)&&np.bills.length){
   np.bills=np.bills.map(b=>({...defBillState(false),...b,items:Array.isArray(b?.items)?b.items:[]}));
   const bi=Math.max(0,Math.min(np.activeBillIdx||0,np.bills.length-1));
@@ -752,7 +757,7 @@ function saveProjModal(targetView){
  const meta={};['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>meta[k]=$('pm'+k[0].toUpperCase()+k.slice(1)).value.trim());
  meta.work=meta.work||'Untitled Work';
  if(editProjId) PROJECTS.find(x=>x.id===editProjId).meta=meta;
- else{const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},dnit:defDnitState(),bill:defBillState(),activeBillTab:'dnit'};PROJECTS.unshift(np);ACTIVE_ID=np.id;}
+ else{const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},dnit:defDnitState(),variations:[],activeVarIdx:0,bill:defBillState(),activeBillTab:'dnit'};PROJECTS.unshift(np);ACTIVE_ID=np.id;}
  $('projModal').classList.remove('open');
  if(targetView==='rce'){switchView('rce');toast('Project saved — ready for Rough Cost (PAR)!');}
  else if(targetView==='estimate'){switchView('estimate');toast('Project saved — ready to add items!');}
@@ -1454,30 +1459,30 @@ function rowMeasQty(m, unitSys, qMap){
  return q;
 }
 function itemQty(it, estItemsMap){
- if(it.linkId && estItemsMap && estItemsMap[it.linkId]!=null) return estItemsMap[it.linkId];
- return (it.meas||[]).reduce((s,m)=>s+rowMeasQty(m,it.unitSys||'metric',estItemsMap),0);
+ if(it.linkId && estItemsMap && estItemsMap[it.linkId]!=null) return r3(estItemsMap[it.linkId]);
+ return r3((it.meas||[]).reduce((s,m)=>s+r3(rowMeasQty(m,it.unitSys||'metric',estItemsMap)),0));
 }
 function calcEstSection(baseAmt, baseKey, charges, rowsOut, labelPrefix){
- let run=baseAmt, code=66;
- const vals={[baseKey]:baseAmt, A:baseAmt}, letters=[baseKey], taxInfo=[];
+ let run=r2(baseAmt), code=66;
+ const vals={[baseKey]:run, A:run}, letters=[baseKey], taxInfo=[];
  (charges||[]).forEach((ch,idx)=>{
   if(!ch.on){taxInfo[idx]={letter:'',amt:0,expr:''};return;}
   const letter=String.fromCharCode(code++), sign=ch.op==='-'?-1:1, verb=ch.op==='-'?'Less':'Add';
   if(ch.mode==='ls'){
-   const amt=(+ch.pct||0)*sign; run+=amt; vals[letter]=amt; letters.push(letter);
+   const amt=r2((+ch.pct||0)*sign); run=r2(run+amt); vals[letter]=amt; letters.push(letter);
    rowsOut.push([`${labelPrefix}${letter}. ${verb} ${ch.name} (Lump Sum)`,amt]);
    taxInfo[idx]={letter,amt,expr:'Lump Sum'}; return;
   }
   const rawExpr=ch.autoRunning?letters.join(' + '):(ch.expr||baseKey), bAmt=evalExpr(rawExpr,vals), exprTxt=/[+\-*/]/.test(rawExpr)?`(${rawExpr})`:rawExpr;
-  const pc=+ch.pct||0, amt=(bAmt*pc/100)*sign;
-  run+=amt; vals[letter]=amt; letters.push(letter);
+  const pc=+ch.pct||0, amt=r2((bAmt*pc/100)*sign);
+  run=r2(run+amt); vals[letter]=amt; letters.push(letter);
   rowsOut.push([`${labelPrefix}${letter}. ${verb} ${ch.name} @ ${pc}% on ${exprTxt}`,amt]);
   taxInfo[idx]={letter,amt,expr:`${pc}% of ${exprTxt}`};
  });
  return {total:run, taxInfo, vals, letters};
 }
 function calcEst(p){
- if(!p)return{hsr:0,ns:0,grand:0,T:[],hsrTaxInfo:[],nsTaxInfo:[],hsrVals:{A1:0},nsVals:{A2:0},qMap:{}};
+ if(!p)return{hsr:0,ns:0,sub:0,hsrTotal:0,nsTotal:0,hsrRaw:0,nsRaw:0,grandRaw:0,grand:0,T:[],hsrTaxInfo:[],nsTaxInfo:[],hsrVals:{A1:0},nsVals:{A2:0},qMap:{}};
  if(!p.estimate.hsrCharges){p.estimate.hsrCharges=p.estimate.charges?p.estimate.charges.filter(c=>!(c.expr||'').includes('A2')):defDeHsrCharges();}
  if(!p.estimate.nsCharges){p.estimate.nsCharges=defDeNsCharges();}
  const qMap={};
@@ -1485,19 +1490,21 @@ function calcEst(p){
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{ if(qMap[it.id]==null) qMap[it.id]=itemQty(it,qMap); })));
  let hsr=0, ns=0;
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
-  const qty=itemQty(it,qMap), amt=Math.round(qty*calcFinalRate(it));
-  if(it.isNs)ns+=amt; else hsr+=amt;
+  const qty=itemQty(it,qMap), amt=r2(qty*calcFinalRate(it));
+  if(it.isNs)ns=r2(ns+amt); else hsr=r2(hsr+amt);
  })));
  const T=[];
  T.push(['HSR Items Amount (A1)',hsr]);
  const hSec=calcEstSection(hsr,'A1',p.estimate.hsrCharges,T,'HSR ');
- T.push([`Total HSR Amount (${hSec.letters.join(' + ')})`,hSec.total,'tot']);
+ const hsrTotal=Math.round(hSec.total);
+ T.push([`Total HSR Amount (${hSec.letters.join(' + ')})`,hsrTotal,'tot']);
  T.push(['NS Items Amount (A2)',ns]);
  const nSec=calcEstSection(ns,'A2',p.estimate.nsCharges,T,'NS ');
- T.push([`Total NS Amount (${nSec.letters.join(' + ')})`,nSec.total,'tot']);
- const grand=hSec.total+nSec.total;
+ const nsTotal=Math.round(nSec.total);
+ T.push([`Total NS Amount (${nSec.letters.join(' + ')})`,nsTotal,'tot']);
+ const grandRaw=r2(hSec.total+nSec.total), grand=Math.round(grandRaw);
  T.push(['Grand Total (HSR + NS)',grand,'gt']);
- return{hsr,ns,sub:hsr+ns,hsrTotal:hSec.total,nsTotal:nSec.total,grand,T,hsrTaxInfo:hSec.taxInfo,nsTaxInfo:nSec.taxInfo,hsrVals:hSec.vals,nsVals:nSec.vals,qMap};
+ return{hsr,ns,sub:r2(hsr+ns),hsrRaw:hSec.total,nsRaw:nSec.total,hsrTotal,nsTotal,grandRaw,grand,T,hsrTaxInfo:hSec.taxInfo,nsTaxInfo:nSec.taxInfo,hsrVals:hSec.vals,nsVals:nSec.vals,qMap};
 }
 let reCtx=null;
 window.openRateEditModal=async(mi,si,ii)=>{
@@ -1629,7 +1636,7 @@ function renderEstimate(){
       const qty=itemQty(it,e.qMap);
       if(qFilter && !((it.code||'')+' '+(it.desc||'')).toLowerCase().includes(qFilter)) return '';
       if(estZeroOnly && Math.abs(qty)>=1e-9) return '';
-      const rtType=getItemRateType(it), fRate=calcFinalRate(it), amt=Math.round(qty*fRate);
+      const rtType=getItemRateType(it), fRate=calcFinalRate(it), amt2=r2(qty*fRate), amt=Math.round(amt2);
       const availRtNames=HSR_RATE_KEYS.map(x=>x[0]).filter(k=>(it.rates&&+it.rates[k]>0)||k===rtType||(!it.isNs&&!it._breakupLoaded&&(it.rates&&+it.rates['Through Rate']>0)&&['Labour Rate','Material Rate','Machinery Rate'].includes(k)));
       const ms=it.meas||[], canQuickQty=ms.length===0||(ms.length===1&&!ms[0].linkId&&!ms[0].desc&&(+ms[0].no===1)&&ms[0].l===''&&ms[0].b===''&&ms[0].h===''&&ms[0].direct!=='');
       const isZero=Math.abs(qty)<1e-9, qtyCls=isZero?'qty-zero':(!canQuickQty?'qty-meas':''), rulerCls=(!canQuickQty&&!isZero)?'meas-on':'';
@@ -1652,7 +1659,7 @@ function renderEstimate(){
         ${!it.isNs&&(Math.abs((+(it.factor??1))-1)>1e-4||Math.abs(+(it.premPct??0))>1e-4)?`<div style="margin-top:2px;text-align:right;"><button type="button" class="pill pill-gray" style="font-size:9.5px;padding:1px 5px;" onclick="openRateEditModal(${mi},${si},${ii})" title="Base ₹${f2(getItemBaseRate(it))} × ${+(it.factor??1)} factor${+(it.premPct??0)?' + '+(+(it.premPct??0))+'% prem':''} = ₹${f2(fRate)}">Base ₹${f2(getItemBaseRate(it))} ×${+(it.factor??1)}${Math.abs((+(it.factor??1))-0.893)<0.005?' (pre-GST)':''}</button></div>`:''}
         <div style="margin-top:3px; display:flex; justify-content:flex-end;">${rtCtrl}</div>
        </td>
-       <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
+       <td class="r mono" style="color:var(--primary);font-weight:700;" title="Exact: ₹${f2(amt2)}">₹${f2(amt)}</td>
        <td class="r" style="white-space:nowrap;">
         <button class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupItem(${mi},${si},${ii})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
         <button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="curProj().estimate.components[${mi}].subs[${si}].items.splice(${ii},1);renderAll();">×</button>
@@ -2166,7 +2173,7 @@ function buildAocData(p, hideZ=false){
   mc.subs.forEach(sc=>{
    const scRows=[];
    sc.items.forEach(it=>{
-    const q=itemQty(it,e.qMap), rt=getItemRateType(it), br=getItemBaseRate(it), fac=+(it.factor??1), prem=Math.round(+(it.premPct??0)), fr=calcFinalRate(it), amt=Math.round(q*fr);
+    const q=itemQty(it,e.qMap), rt=getItemRateType(it), br=getItemBaseRate(it), fac=+(it.factor??1), prem=Math.round(+(it.premPct??0)), fr=calcFinalRate(it), amt=Math.round(r2(q*fr));
     if(hideZ && Math.abs(q)<1e-9){sr++;return;}
     const rateBreak=it.isNs?'':`<div class="mu mono" style="font-size:10px;white-space:nowrap;">₹${f2(br)} × ${fac.toFixed(3)} + ${prem}%</div>`;
     scRows.push(`<tr><td class="c">${sr++}</td><td><b>${esc(it.code)}</b></td><td class="mu" style="font-size:11px;">${esc(it.source||'HSR')}</td><td style="line-height:1.38;">${esc(it.desc)}</td><td class="r mono">${f3(q)}</td><td>${esc(it.unit)}</td><td style="font-size:11.5px;">${esc(rt)}</td><td class="r mono"><b>₹${f2(fr)}</b>${rateBreak}</td><td class="r mono"><b>₹${f2(amt)}</b></td></tr>`);
@@ -2178,14 +2185,14 @@ function buildAocData(p, hideZ=false){
  const absHtml=`<table class="std" style="margin-top:14px;"><tbody>${e.T.map(t=>`<tr class="${t[2]||''}"><td>${esc(t[0])}</td><td class="r mono">₹ ${f2(t[1])}</td></tr>`).join('')}</tbody></table>`;
  const tableHtml=`<table class="std"><thead><tr><th style="width:40px;">S.No</th><th style="width:64px;">Item No.</th><th style="width:70px;">Source</th><th style="min-width:300px;">Description</th><th class="r" style="width:68px;">Qty</th><th style="width:46px;">Unit</th><th style="width:84px;">Rate Type</th><th class="r" style="width:108px;">Final Rate</th><th class="r" style="width:92px;">Amount</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="9" class="c mu">No items</td></tr>'}</tbody></table>${absHtml}`;
  const compBreakup=p.estimate.components.map(mc=>{
-  let amt=0; mc.subs.forEach(sc=>sc.items.forEach(it=>{amt+=Math.round(itemQty(it,e.qMap)*calcFinalRate(it));}));
-  return {name:mc.name,amt};
+  let amt=0; mc.subs.forEach(sc=>sc.items.forEach(it=>{amt=r2(amt+r2(itemQty(it,e.qMap)*calcFinalRate(it)));}));
+  return {name:mc.name,amt:Math.round(amt)};
  }).filter(x=>x.amt>0);
  const maxComp=Math.max(0,...compBreakup.map(x=>x.amt)), minComp=Math.min(...compBreakup.map(x=>x.amt));
  const allItems=[]; let aSr=1, measuredCnt=0, totalCnt=0;
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
   totalCnt++;
-  const q=itemQty(it,e.qMap), amt=Math.round(q*calcFinalRate(it));
+  const q=itemQty(it,e.qMap), amt=Math.round(r2(q*calcFinalRate(it)));
   if(Math.abs(q)>1e-9) measuredCnt++;
   if(amt>0) allItems.push({sr:aSr,code:it.code||'NS',desc:it.desc,qty:q,unit:it.unit,amt});
   aSr++;
@@ -2459,53 +2466,62 @@ $('rptIncEi')?.addEventListener('change',()=>{if(rptRenderFn)rptRenderFn();});
 $('rptIncBbs')?.addEventListener('change',()=>{if(rptRenderFn)rptRenderFn();});
 $('btnRptAoc').onclick=()=>openReportsView('aoc');
 $('btnRptRes').onclick=()=>openReportsView('resources');
-$('btnExportHewp').onclick=async()=>{
- const p=curProj(); if(!p)return;
- const e=calcEst(p);
- const hewpData=[]; let itemCount=0;
- const r3=v=>Math.round((+v||0)*1000)/1000;
- p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>{
-  const items=[];
-  sc.items.forEach(it=>{
-   const child_rows=(it.meas||[]).map(m=>{
-    const mDesc=m.linkId?(`${m.desc||'Linked Qty'}${m.note?' — '+m.note:''}`):(m.desc||'.');
-    const isImp=(it.unitSys||'metric')==='imperial'&&!m.linkId;
-    let rawNo=m.linkId?((m.linkPct??100)/100):(evalMeasNum(m.no)||1);
-    const cv=v=>(v!==''&&v!==0&&!isNaN(v))?(isImp?v*FT:v):'';
-    const rawL=m.linkId?((e.qMap[m.linkId]!=null)?e.qMap[m.linkId]:(evalMeasNum(m.l)||1)):cv(evalMeasNum(m.l));
-    const rawB=cv(evalMeasNum(m.b)), rawH=cv(evalMeasNum(m.h));
-    const rawD=evalMeasNum(m.direct);
-    const lVal=rawL!==''?r3(rawL):1, bVal=rawB!==''?r3(rawB):1, dVal=rawH!==''?r3(rawH):1, qtyVal=(rawD!==''&&!isNaN(rawD))?r3(rawD):1;
-    if((m.deduct||isDeductDesc(mDesc)) && (rawNo*lVal*bVal*dVal*qtyVal)>0) rawNo=-Math.abs(rawNo);
-    return {desc:mDesc||'.',no:r3(rawNo)||1,l:lVal,b:bVal,d:dVal,qty:qtyVal};
-   });
-   if(child_rows.length){items.push({type:it.isNs?'NS':'HSR',hsr_no:it.code||'NS',desc:it.desc,rate_type:getItemRateType(it),child_rows});itemCount++;}
-  });
-  if(items.length) hewpData.push({main_comp:mc.name,sub_comp:sc.name,items});
- }));
- if(!itemCount){toast('Add measurements to at least one item before exporting for HEWP');return;}
- if(navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(hewpData,null,2)).catch(()=>{});
+function buildHewpChildRows(meas,unitSys='metric',qMap=null){
+ return (meas||[]).map(m=>{
+  const mDesc=m.linkId?(`${m.desc||'Linked Qty'}${m.note?' — '+m.note:''}`):(m.desc||'.');
+  const isImp=(unitSys||'metric')==='imperial'&&!m.linkId;
+  let rawNo=m.linkId?((m.linkPct??100)/100):(evalMeasNum(m.no)||1);
+  const cv=v=>(v!==''&&v!==0&&!isNaN(v))?(isImp?v*FT:v):'';
+  const rawL=m.linkId?((qMap&&qMap[m.linkId]!=null)?qMap[m.linkId]:(evalMeasNum(m.l)||1)):cv(evalMeasNum(m.l));
+  const rawB=cv(evalMeasNum(m.b)), rawH=cv(evalMeasNum(m.h)), rawD=evalMeasNum(m.direct);
+  const isDirectOnly=(rawL===''&&rawB===''&&rawH===''&&rawD!==''&&!isNaN(rawD));
+  const isNeg=!!(m.deduct||isDeductDesc(mDesc)||(+rawNo||0)<0||(rawD!==''&&+rawD<0));
+  const lVal=isDirectOnly?r3(Math.abs(rawD)):(rawL!==''?r3(Math.abs(rawL)):1);
+  const bVal=isDirectOnly?1:(rawB!==''?r3(Math.abs(rawB)):1);
+  const dVal=isDirectOnly?1:(rawH!==''?r3(Math.abs(rawH)):1);
+  const qtyVal=(rawD!==''&&!isNaN(rawD))?r3(Math.abs(rawD)):1;
+  const noVal=isNeg?-Math.abs(r3(rawNo)||1):Math.abs(r3(rawNo)||1);
+  return {desc:mDesc||'.',no:noVal,l:lVal,b:bVal,d:dVal,qty:qtyVal,is_negative:isNeg};
+ });
+}
+async function stageHewpExportPackage({docType,workName,payload,itemCount,btn,emptyMsg}){
+ if(!itemCount){toast(emptyMsg||'Add items before exporting for HEWP');return;}
+ if(navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(payload,null,2)).catch(()=>{});
  if(!sbClient||!sbSession?.user){
   setAuthGateView('login');
   toast('Sign in to send Export HEWP to Cloud Upload Queue (JSON copied to clipboard)');
   return;
  }
- const btn=$('btnExportHewp'), oldTxt=btn.innerHTML;
- btn.disabled=true; btn.innerHTML='<span class="material-icons" style="font-size:15px;">sync</span> Staging...';
+ const oldTxt=btn?btn.innerHTML:'';
+ if(btn){btn.disabled=true;btn.innerHTML='<span class="material-icons" style="font-size:15px;">sync</span> Staging...';}
  try{
-  const row={user_email:sbSession.user.email,work_name:p.meta.work||'Untitled Estimate',doc_type:'Estimate',payload:hewpData,status:'Ready'};
+  const row={user_email:sbSession.user.email.toLowerCase().trim(),work_name:workName||'Untitled Work',doc_type:docType||'Estimate',payload,status:'Ready'};
   let {error}=await sbClient.from('staged_exports').insert([row]);
-  if(error && (error.code==='42703'||error.code==='PGRST204')){
+  if(error&&(error.code==='42703'||error.code==='PGRST204')){
    delete row.status;
    ({error}=await sbClient.from('staged_exports').insert([row]));
   }
   if(error) throw error;
-  toast(`Staged ${itemCount} item(s) to Cloud Staged Exports for HEWP Extension!`);
+  if(typeof refreshHewpBadge==='function') refreshHewpBadge();
+  toast(`Staged ${itemCount} ${docType} item(s) to Cloud Upload Queue for HEWP Extension!`);
  }catch(err){
   toast('Staged Export failed: '+(err.message||'Check Supabase permissions'));
  }finally{
-  btn.disabled=false; btn.innerHTML=oldTxt;
+  if(btn){btn.disabled=false;btn.innerHTML=oldTxt;}
  }
+}
+$('btnExportHewp').onclick=async()=>{
+ const p=curProj(); if(!p)return;
+ const e=calcEst(p), hewpData=[]; let itemCount=0;
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>{
+  const items=[];
+  sc.items.forEach(it=>{
+   const child_rows=buildHewpChildRows(it.meas,it.unitSys,e.qMap);
+   if(child_rows.length){items.push({type:it.isNs?'NS':'HSR',hsr_no:it.code||'NS',desc:it.desc,rate_type:getItemRateType(it),child_rows});itemCount++;}
+  });
+  if(items.length) hewpData.push({main_comp:mc.name,sub_comp:sc.name,items});
+ }));
+ await stageHewpExportPackage({docType:'Estimate',workName:p.meta.work||'Untitled Estimate',payload:hewpData,itemCount,btn:$('btnExportHewp'),emptyMsg:'Add measurements to at least one item before exporting for HEWP'});
 };
 $('btnAddMainComp').onclick=()=>{const p=curProj();p.estimate.components.push({id:'mc_'+Date.now(),name:`${p.estimate.components.length+1}.0 Main Component`,subs:[{id:'sc_'+Date.now(),name:'Sub-Component',items:[]}]});renderEstimate();};
 $('btnDeAddHsrCharge').onclick=()=>openTaxModal('de_hsr',-1);
@@ -2519,42 +2535,97 @@ $('btnDeSaveDefault').onclick=async()=>{
  toast('Saved HSR & NS charges as default for all new Detailed Estimates!');
 };
 
-// DNIT Abstract + Running / Final Bill (Detailed Estimate-style Single-Row UI + Reorder + Bulk Select)
+// DNIT Abstract + Variations + Running / Final Bill (Detailed Estimate-style Single-Row UI + Reorder + Bulk Select)
 function dnitRowQty(it){
  const ms=it?.meas||[];
  if(ms.length) return itemQty(it,null);
  return +it?.dnitQty||0;
 }
+function varRowPropQty(it){
+ const ms=it?.meas||[];
+ if(ms.length) return itemQty(it,null);
+ return +it?.propQty||0;
+}
 function calcDnit(p){
- const d=p?.dnit; if(!d)return{hsr:0,ns:0,tend:0,total:0,count:0};
+ const d=p?.dnit; if(!d)return{hsr:0,ns:0,tend:0,exactTotal:0,total:0,count:0};
  let hsr=0,ns=0;
  (d.items||[]).forEach(it=>{
-  const a=dnitRowQty(it)*(+it.rate||0);
-  if(it.isNs)ns+=a;else hsr+=a;
+  const a=r2(dnitRowQty(it)*(+it.rate||0));
+  if(it.isNs)ns=r2(ns+a); else hsr=r2(hsr+a);
  });
- const tend=hsr*(+d.tenderPct||0)/100;
- return{hsr,ns,tend,total:hsr+tend+ns,count:(d.items||[]).length};
+ const tend=r2(hsr*(+d.tenderPct||0)/100);
+ const exactTotal=r2(hsr+tend+ns), total=Math.round(exactTotal);
+ return{hsr,ns,tend,exactTotal,total,count:(d.items||[]).length};
+}
+function calcVariation(v){
+ if(!v) return {prevHsr:0,prevNs:0,propHsr:0,propNs:0,prevTend:0,propTend:0,prevTotal:0,propTotal:0,diffAmt:0,diffPct:0,incCount:0,decCount:0,omitCount:0,newCount:0,unchangedCount:0,count:0};
+ let prevHsr=0, prevNs=0, propHsr=0, propNs=0, incCount=0, decCount=0, omitCount=0, newCount=0, unchangedCount=0;
+ const tp=+v.tenderPct||0;
+ (v.items||[]).forEach(it=>{
+  const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0;
+  const pa=r3(pv*rt), ra=r3(pr*rt), dq=r3(pr-pv);
+  if(it.isNs){prevNs=r3(prevNs+pa);propNs=r3(propNs+ra);} else {prevHsr=r3(prevHsr+pa);propHsr=r3(propHsr+ra);}
+  if(pv<=1e-9 && pr>1e-9) newCount++;
+  else if(pv>1e-9 && pr<=1e-9) omitCount++;
+  else if(dq>1e-6) incCount++;
+  else if(dq<-1e-6) decCount++;
+  else unchangedCount++;
+ });
+ const prevTend=r3(prevHsr*tp/100), propTend=r3(propHsr*tp/100);
+ const prevTotal=r3(prevHsr+prevTend+prevNs), propTotal=r3(propHsr+propTend+propNs);
+ const diffAmt=r3(propTotal-prevTotal), diffPct=prevTotal>0?(diffAmt/prevTotal*100):0;
+ return {prevHsr,prevNs,propHsr,propNs,prevTend,propTend,prevTotal,propTotal,diffAmt,diffPct,incCount,decCount,omitCount,newCount,unchangedCount,count:(v.items||[]).length};
+}
+function getBillTabArray(p){
+ if(!p) return [];
+ if(p.activeBillTab==='dnit') return p.dnit?.items||[];
+ if(p.activeBillTab==='variation'){
+  const v=(p.variations||[])[p.activeVarIdx||0];
+  return v?.items||[];
+ }
+ return p.bill?.items||[];
+}
+function billRateTypeSelectHtml(it,i){
+ const cur=it.isNs?'NS Rate':(it.rateType||'Through Rate');
+ const baseOpts=HSR_RATE_KEYS.map(x=>x[0]);
+ const opts=it.isNs?['NS Rate']:[...new Set([cur,...baseOpts])];
+ return `<select data-native="1" onchange="editBillRateType(${i},this.value)" title="Rate Type" style="width:auto;max-width:96px;padding:1px 4px;font-size:10px;border-radius:5px;background:#f8fafc;color:#475569;font-weight:600;margin-top:2px;">${opts.map(o=>`<option value="${esc(o)}" ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+}
+window.editBillRateType=(i,val)=>{
+ const p=curProj(), arr=getBillTabArray(p);
+ if(!arr||!arr[i])return;
+ arr[i].rateType=val||'Through Rate';
+ saveProjectsLocal(); renderBill();
+};
+function billRowAmounts(it){
+ const q=itemQty(it,null);
+ const pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0);
+ const rawAmt=Math.floor(q*(+it.rate||0)+1e-9);
+ const netAmt=Math.floor((rawAmt*pctPay/100)+1e-9);
+ return {q,pctPay,rawAmt,netAmt};
 }
 function calcBill(p){
- if(!p)return{hsr:0,ns:0,tend:0,totAmt:0,gross:0,taxDed:0,otherDed:0,net:0};
+ if(!p)return{hsr:0,ns:0,tend:0,totAmt:0,gross:0,taxBase:0,sd:0,it:0,lc:0,tds:0,coop:0,taxDed:0,otherDed:0,net:0};
  const b=p.bill; let hsr=0,ns=0;
- b.items.forEach(it=>{
-  const q=itemQty(it,null);
-  const pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0);
-  const a=q*(+it.rate||0)*(pctPay/100);
-  if(it.isNs)ns+=a;else hsr+=a;
+ (b.items||[]).forEach(it=>{
+  const {netAmt}=billRowAmounts(it);
+  if(it.isNs)ns+=netAmt;else hsr+=netAmt;
  });
- const tend=hsr*(+b.tenderPct||0)/100, totAmt=hsr+tend+ns;
- const gross=totAmt+(+b.escAmt||0)+(+b.prevSecAdv||0)+(+b.newSecAdv||0);
+ const tend=Math.floor((hsr*(+b.tenderPct||0)/100)+1e-9), totAmt=hsr+tend+ns;
+ const gross=Math.round(totAmt+(+b.escAmt||0)+(+b.prevSecAdv||0)+(+b.newSecAdv||0));
+ const hasPrevTax=b.billMode==='cumulative'&&((+b.prevSd||0)>0||(+b.prevIt||0)>0||(+b.prevLc||0)>0||(+b.prevTds||0)>0||(+b.prevCoop||0)>0);
  const taxBase=Math.max(0,gross-(+b.alreadyPaid||0));
- const sd=taxBase*(+b.sdPct||0)/100, it=taxBase*(+b.itPct||0)/100, lc=taxBase*(+b.lcPct||0)/100, tds=taxBase*(+b.tdsGstPct||0)/100, coop=taxBase*(+b.coopPct||0)/100;
+ const calcTax=(pct,prevVal)=>{
+  const pc=+pct||0; if(pc<=0)return 0;
+  return hasPrevTax?Math.max(0,Math.ceil((gross*pc/100)-1e-9)-Math.round(+prevVal||0)):Math.ceil((taxBase*pc/100)-1e-9);
+ };
+ const sd=calcTax(b.sdPct,b.prevSd), it=calcTax(b.itPct,b.prevIt), lc=calcTax(b.lcPct,b.prevLc), tds=calcTax(b.tdsGstPct,b.prevTds), coop=calcTax(b.coopPct,b.prevCoop);
  const taxDed=sd+it+lc+tds+coop;
- const otherDed=(+b.alreadyPaid||0)+(+b.secAdvRec||0)+(+b.recAmt||0)+(+b.ldAmt||0);
+ const otherDed=Math.round((+b.alreadyPaid||0)+(+b.secAdvRec||0)+(+b.recAmt||0)+(+b.ldAmt||0));
  return{hsr,ns,tend,totAmt,gross,taxBase,sd,it,lc,tds,coop,taxDed,otherDed,net:gross-taxDed-otherDed};
 }
 window.editBillRate=i=>{
- const p=curProj(), isDnit=(p?.activeBillTab==='dnit');
- const arr=isDnit?p?.dnit?.items:p?.bill?.items;
+ const p=curProj(), arr=getBillTabArray(p);
  if(!arr||!arr[i])return;
  const it=arr[i];
  const raw=prompt(`Finalised Rate (₹) for "${it.isNs?'NS':it.code}" (PDF / Agreement rate — never overwritten by live HSR/NS):`,it.rate??0);
@@ -2565,17 +2636,16 @@ window.editBillRate=i=>{
  saveProjectsLocal(); renderBill(); toast('Updated rate');
 };
 window.dupBillItem=i=>{
- const p=curProj(); if(!p)return;
- const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
- if(!arr[i])return;
+ const p=curProj(), arr=getBillTabArray(p);
+ if(!arr||!arr[i])return;
  const cp=JSON.parse(JSON.stringify(arr[i]));
- cp.id=(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random();
+ cp.id=(p.activeBillTab==='dnit'?'di_':(p.activeBillTab==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random();
  arr.splice(i+1,0,cp);
  saveProjectsLocal(); renderAll(); toast('Item duplicated!');
 };
 window.delBillRow=i=>{
- const p=curProj(); if(!p)return;
- const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
+ const p=curProj(), arr=getBillTabArray(p);
+ if(!arr)return;
  arr.splice(i,1); saveProjectsLocal(); renderAll();
 };
 window.syncDnitToActiveBill=(replace=false)=>{
@@ -2593,9 +2663,11 @@ window.syncDnitToActiveBill=(replace=false)=>{
   dnitQty:dnitRowQty(dIt),
   prevQty:0,
   rate:+dIt.rate||0,
+  rateType:dIt.isNs?'NS Rate':(dIt.rateType||'Through Rate'),
   rateLocked:!!dIt.rateLocked,
   rateSource:dIt.rateSource||'DNIT Abstract',
   pctPayable:100,
+  component:dIt.component||'',
   subWork:dIt.subWork||'',
   meas:[]
  });
@@ -2605,7 +2677,7 @@ window.syncDnitToActiveBill=(replace=false)=>{
   dItems.forEach(dIt=>{
    const k=normK(dIt), cUp=String(dIt.code||'').trim().toUpperCase(), dq=dnitRowQty(dIt);
    const ex=p.bill.items.find(bi=>normK(bi)===k||(!dIt.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp));
-   if(ex){ex.dnitQty=dq;ex.rate=+dIt.rate||0;ex.rateLocked=!!dIt.rateLocked;ex.rateSource=dIt.rateSource||'DNIT Abstract';if(dIt.subWork&&!ex.subWork)ex.subWork=dIt.subWork;}
+   if(ex){ex.dnitQty=dq;ex.rate=+dIt.rate||0;ex.rateType=dIt.isNs?'NS Rate':(dIt.rateType||ex.rateType||'Through Rate');ex.rateLocked=!!dIt.rateLocked;ex.rateSource=dIt.rateSource||'DNIT Abstract';if(dIt.component&&!ex.component)ex.component=dIt.component;if(dIt.subWork&&!ex.subWork)ex.subWork=dIt.subWork;}
    else p.bill.items.push(toBill(dIt));
   });
  }
@@ -2614,11 +2686,115 @@ window.syncDnitToActiveBill=(replace=false)=>{
  saveProjectsLocal(); renderAll();
  toast(`Synced ${dItems.length} DNIT item(s) to ${p.bill.title||'R.A. Bill'}!`);
 };
+window.applyVariationToDnit=()=>{
+ const p=curProj(); if(!p)return;
+ ensureBills(p);
+ const v=p.variations?.[p.activeVarIdx||0];
+ if(!v||!(v.items||[]).length){toast('This Variation has no items yet');return;}
+ const normK=x=>`${String(x.code||'').trim().toUpperCase()}|${String(x.desc||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,48)}`;
+ let upd=0, add=0;
+ v.items.forEach(vIt=>{
+  const pq=varRowPropQty(vIt), k=normK(vIt), cUp=String(vIt.code||'').trim().toUpperCase();
+  const rtType=vIt.isNs?'NS Rate':(vIt.rateType||'Through Rate');
+  const exD=p.dnit.items.find(di=>normK(di)===k||(!vIt.isNs&&cUp&&cUp!=='NS'&&String(di.code||'').toUpperCase()===cUp));
+  if(exD){
+   exD.dnitQty=pq; exD.meas=[];
+   exD.rate=+vIt.rate||0; exD.rateType=rtType; exD.rateLocked=!!vIt.rateLocked; exD.rateSource=v.title||'Approved Variation';
+   if(vIt.component&&!exD.component) exD.component=vIt.component;
+   if(vIt.subWork&&!exD.subWork) exD.subWork=vIt.subWork;
+   upd++;
+  } else if(pq>0){
+   p.dnit.items.push({id:'di_'+Date.now()+'_'+Math.random(),code:vIt.code||'NS',isNs:!!vIt.isNs,desc:vIt.desc||'',unit:vIt.unit||'Unit',dnitQty:pq,rate:+vIt.rate||0,rateType:rtType,rateLocked:!!vIt.rateLocked,rateSource:v.title||'Variation Extra Item',component:vIt.component||'',subWork:vIt.subWork||'',meas:[]});
+   add++;
+  }
+  const exB=p.bill.items.find(bi=>normK(bi)===k||(!vIt.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp));
+  if(exB){
+   exB.dnitQty=pq;
+   if(!exB.rateLocked && +vIt.rate>0){exB.rate=+vIt.rate;exB.rateType=rtType;}
+  } else if(pq>0){
+   p.bill.items.push({id:'bi_'+Date.now()+'_'+Math.random(),code:vIt.code||'NS',isNs:!!vIt.isNs,desc:vIt.desc||'',unit:vIt.unit||'Unit',dnitQty:pq,prevQty:0,rate:+vIt.rate||0,rateType:rtType,rateLocked:!!vIt.rateLocked,rateSource:v.title||'Variation Extra Item',pctPayable:100,component:vIt.component||'',subWork:vIt.subWork||'',meas:[]});
+  }
+ });
+ v.appliedToDnit=true;
+ p.activeBillTab='dnit';
+ saveProjectsLocal(); renderAll();
+ toast(`Applied ${v.title} to DNIT Abstract & ${p.bill.title||'Bill'} (${upd} revised, ${add} extra added)!`);
+};
 let billFilter='all', billClipLines=true, billSelectMode=false, billDragSrcIdx=null, pendingBillNewItemFocus=false;
+let billTargetComp={mc:'',sc:''};
+function resolveBillFallbackComp(p){
+ const w=(p?.meta?.work||'').trim();
+ return w||'CIVIL WORKS';
+}
+function getBillDefaultTarget(p, arr){
+ const fbMc=resolveBillFallbackComp(p);
+ if(billTargetComp.mc) return {mc:billTargetComp.mc,sc:billTargetComp.sc||billTargetComp.mc};
+ const last=(arr||[])[(arr||[]).length-1];
+ if(last && (last.component||last.subWork)) return {mc:last.component||fbMc,sc:last.subWork||last.component||fbMc};
+ return {mc:fbMc,sc:fbMc};
+}
+function groupBillEntries(visEntries, fallbackMc='CIVIL WORKS'){
+ const mcList=[], mcMap=new Map();
+ (visEntries||[]).forEach(entry=>{
+  const mcName=String(entry.it?.component||'').trim()||fallbackMc;
+  const scName=String(entry.it?.subWork||'').trim()||mcName;
+  if(!mcMap.has(mcName)){const g={mc:mcName,subs:[],scMap:new Map()};mcMap.set(mcName,g);mcList.push(g);}
+  const mcGrp=mcMap.get(mcName);
+  if(!mcGrp.scMap.has(scName)){const sg={sc:scName,entries:[]};mcGrp.scMap.set(scName,sg);mcGrp.subs.push(sg);}
+  mcGrp.scMap.get(scName).entries.push(entry);
+ });
+ return mcList;
+}
+window.renameBillComp=(oldMc, newMc)=>{
+ const p=curProj(), arr=getBillTabArray(p), nw=String(newMc||'').trim();
+ if(!arr||!nw||nw===oldMc)return;
+ const fb=resolveBillFallbackComp(p);
+ arr.forEach(it=>{
+  const cur=String(it.component||'').trim()||fb;
+  if(cur===oldMc){
+   if(!it.subWork||it.subWork===oldMc) it.subWork=nw;
+   it.component=nw;
+  }
+ });
+ if(billTargetComp.mc===oldMc) billTargetComp.mc=nw;
+ saveProjectsLocal(); renderAll(); toast(`Renamed Main Component to "${nw}"`);
+};
+window.renameBillSubComp=(mcName, oldSc, newSc)=>{
+ const p=curProj(), arr=getBillTabArray(p), nw=String(newSc||'').trim();
+ if(!arr||!nw||nw===oldSc)return;
+ const fb=resolveBillFallbackComp(p);
+ arr.forEach(it=>{
+  const cMc=String(it.component||'').trim()||fb, cSc=String(it.subWork||'').trim()||cMc;
+  if(cMc===mcName && cSc===oldSc) it.subWork=nw;
+ });
+ if(billTargetComp.mc===mcName && billTargetComp.sc===oldSc) billTargetComp.sc=nw;
+ saveProjectsLocal(); renderAll(); toast(`Renamed Sub-Component to "${nw}"`);
+};
+window.addBillTargetItem=(mcName, scName)=>{
+ billTargetComp={mc:mcName||'',sc:scName||mcName||''};
+ openHsrPicker(-1,-1);
+};
+window.promptBillNewComponent=()=>{
+ const p=curProj(); if(!p)return;
+ const fb=resolveBillFallbackComp(p);
+ const mc=prompt('Enter Main Component name (e.g. CIVIL WORKS / PH WORKS):', billTargetComp.mc||fb);
+ if(mc===null)return;
+ const mcClean=mc.trim()||fb;
+ const sc=prompt('Enter Sub-Component name (e.g. BOUNDARY WALL / DRAIN 1):', mcClean);
+ if(sc===null)return;
+ const scClean=sc.trim()||mcClean;
+ billTargetComp={mc:mcClean,sc:scClean};
+ renderBill();
+ toast(`Next item will be added under "${mcClean} › ${scClean}" — pick or type item code`);
+ openHsrPicker(-1,-1);
+};
 function ensureBills(p){
  if(!p)return null;
  if(!p.dnit||typeof p.dnit!=='object') p.dnit=defDnitState();
  else p.dnit={...defDnitState(),...p.dnit,items:Array.isArray(p.dnit.items)?p.dnit.items:[]};
+ if(!Array.isArray(p.variations)) p.variations=[];
+ p.variations=p.variations.map((v,vi)=>({...defVariationState(vi+1),...v,items:Array.isArray(v?.items)?v.items:[]}));
+ p.activeVarIdx=Math.max(0,Math.min(p.activeVarIdx||0,Math.max(0,p.variations.length-1)));
  if(!Array.isArray(p.bills)||!p.bills.length){
   p.bills=[p.bill||defBillState(false)];
   p.activeBillIdx=0;
@@ -2626,9 +2802,10 @@ function ensureBills(p){
  const idx=Math.max(0,Math.min(p.activeBillIdx||0,p.bills.length-1));
  p.activeBillIdx=idx;
  p.bill=p.bills[idx];
- if(p.activeBillTab!=='dnit'&&p.activeBillTab!=='bill'){
+ if(p.activeBillTab!=='dnit'&&p.activeBillTab!=='variation'&&p.activeBillTab!=='bill'){
   p.activeBillTab=(p.dnit.items.length||!(p.bill.items||[]).length)?'dnit':'bill';
  }
+ if(p.activeBillTab==='variation'&&!p.variations.length) p.activeBillTab='dnit';
  return p.bill;
 }
 function syncBillToolbarState(){
@@ -2645,11 +2822,12 @@ function syncBillToolbarState(){
  if(bs) bs.className=billSelectMode?'btn btn-primary btn-sm':'btn btn-ghost btn-sm';
 }
 function syncBillBulkBar(){
- const p=curProj(), isDnit=(p?.activeBillTab==='dnit');
+ const p=curProj(), tab=p?.activeBillTab;
  const cks=[...document.querySelectorAll('.bill-item-ck:checked')];
  if($('billBulkBar')) $('billBulkBar').style.display=cks.length?'flex':'none';
  if($('billBulkCount')) $('billBulkCount').textContent=`${cks.length} selected`;
- if($('billBulkPctWrap')) $('billBulkPctWrap').style.display=isDnit?'none':'inline-flex';
+ if($('billBulkPctWrap')) $('billBulkPctWrap').style.display=tab==='bill'?'inline-flex':'none';
+ if($('varBulkActionsWrap')) $('varBulkActionsWrap').style.display=tab==='variation'?'inline-flex':'none';
 }
 function renderBillAttn(p){
  const w=$('billAttnWrap'); if(!w||!p)return;
@@ -2667,31 +2845,55 @@ function renderBillAttn(p){
 }
 function renderBill(){
  const p=curProj();if(!p)return;
- const b=ensureBills(p), d=p.dnit, isDnit=(p.activeBillTab==='dnit');
- const c=calcBill(p), dc=calcDnit(p);
- if($('billKpiLbl1')) $('billKpiLbl1').textContent=isDnit?'HSR DNIT Cost':'Total Gross Amount';
- if($('billKpiLbl2')) $('billKpiLbl2').textContent=isDnit?'NS DNIT Cost':'Total Deductions';
- if($('billKpiLbl3')) $('billKpiLbl3').textContent=isDnit?'Total DNIT / Agreement Cost':'Net Payable Amount';
- if($('billKpiDed')) $('billKpiDed').className=isDnit?'kpi-val':'kpi-val is-danger';
+ const b=ensureBills(p), d=p.dnit, v=(p.variations||[])[p.activeVarIdx||0]||null;
+ const tab=p.activeBillTab, isDnit=(tab==='dnit'), isVar=(tab==='variation'&&!!v);
+ const c=calcBill(p), dc=calcDnit(p), vc=isVar?calcVariation(v):null;
  if(isDnit){
+  if($('billKpiLbl1')) $('billKpiLbl1').textContent='HSR DNIT Cost';
+  if($('billKpiLbl2')) $('billKpiLbl2').textContent='NS DNIT Cost';
+  if($('billKpiLbl3')) $('billKpiLbl3').textContent='Total DNIT / Agreement Cost';
+  if($('billKpiDed')) $('billKpiDed').className='kpi-val';
   setKpiAmt('billKpiGross',dc.hsr);
   setKpiAmt('billKpiDed',dc.ns);
   setKpiAmt('billKpiNet',dc.total);
+ } else if(isVar){
+  if($('billKpiLbl1')) $('billKpiLbl1').textContent='As Per Previous Approval';
+  if($('billKpiLbl2')) $('billKpiLbl2').textContent='Proposed Site Variation';
+  if($('billKpiLbl3')) $('billKpiLbl3').textContent='Net Variation Difference';
+  if($('billKpiDed')) $('billKpiDed').className='kpi-val';
+  setKpiAmt('billKpiGross',vc.prevTotal);
+  setKpiAmt('billKpiDed',vc.propTotal);
+  if($('billKpiNet')){
+   $('billKpiNet').className='kpi-val '+(vc.diffAmt>=0?'is-success':'is-danger');
+   setKpiAmt('billKpiNet',Math.abs(vc.diffAmt),vc.diffAmt>=0?'+ ':'- ');
+  }
  } else {
+  if($('billKpiLbl1')) $('billKpiLbl1').textContent='Total Gross Amount';
+  if($('billKpiLbl2')) $('billKpiLbl2').textContent='Total Deductions';
+  if($('billKpiLbl3')) $('billKpiLbl3').textContent='Net Payable Amount';
+  if($('billKpiDed')) $('billKpiDed').className='kpi-val is-danger';
+  if($('billKpiNet')) $('billKpiNet').className='kpi-val is-success';
   setKpiAmt('billKpiGross',c.gross);
   setKpiAmt('billKpiDed',c.taxDed+c.otherDed,'- ');
   setKpiAmt('billKpiNet',c.net);
  }
  renderBillAttn(p);
  if($('btnDnitSyncToBill')) $('btnDnitSyncToBill').style.display=(isDnit&&d.items.length)?'inline-flex':'none';
+ if($('btnVarApplyDnit')) $('btnVarApplyDnit').style.display=(isVar&&v.items.length)?'inline-flex':'none';
+ if($('btnBillExportHewp')){
+  $('btnBillExportHewp').style.display=(isDnit)?'none':'inline-flex';
+  if($('btnBillExportHewpLbl')) $('btnBillExportHewpLbl').textContent=isVar?'Export Variation HEWP':'Export Bill HEWP';
+ }
  if($('dnitMetaFields')) $('dnitMetaFields').style.display=isDnit?'grid':'none';
- if($('billMetaFields')) $('billMetaFields').style.display=isDnit?'none':'grid';
- if($('billRegTitle')) $('billRegTitle').textContent=isDnit?'DNIT Abstract — Sanctioned Agreement BOQ':'Bill Measurement & Variation Register';
- if($('billSummaryTitle')) $('billSummaryTitle').textContent=isDnit?'DNIT Abstract Cost Summary':'Bill Calculations (Add-On Standard Bill)';
+ if($('varMetaFields')) $('varMetaFields').style.display=isVar?'grid':'none';
+ if($('billMetaFields')) $('billMetaFields').style.display=(!isDnit&&!isVar)?'grid':'none';
+ if($('billRegTitle')) $('billRegTitle').textContent=isDnit?'DNIT Abstract — Sanctioned Agreement BOQ':(isVar?`${v.title||'Variation'} — Previous Approval vs Site Conditions`:'Bill Measurement & Variation Register');
+ if($('billSummaryTitle')) $('billSummaryTitle').textContent=isDnit?'DNIT Abstract Cost Summary':(isVar?'Variation Summary Abstract (Previous vs Proposed)':'Bill Calculations (Add-On Standard Bill)');
  if($('billTabsBar')){
   const dTab=`<button type="button" class="${isDnit?'on':''}" data-btab="dnit" title="Sanctioned Agreement / DNIT Schedule"><span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:3px;">assignment</span>DNIT Abstract</button>`;
-  const rTabs=p.bills.map((bl,bi)=>`<button type="button" class="${(!isDnit&&bi===p.activeBillIdx)?'on':''}" data-bidx="${bi}">${esc(bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`))}</button>`).join('');
-  $('billTabsBar').innerHTML=dTab+rTabs;
+  const vTabs=(p.variations||[]).map((vr,vi)=>`<button type="button" class="${(isVar&&vi===p.activeVarIdx)?'on':''}" data-vidx="${vi}" title="Site Variation"><span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:3px;">compare_arrows</span>${esc(vr.title||`Variation ${vi+1}`)}${vr.appliedToDnit?' ✓':''}</button>`).join('');
+  const rTabs=p.bills.map((bl,bi)=>`<button type="button" class="${(!isDnit&&!isVar&&bi===p.activeBillIdx)?'on':''}" data-bidx="${bi}">${esc(bl.title||(bl.billType==='final'?'Final Bill':`R.A. Bill ${bi+1}`))}</button>`).join('');
+  $('billTabsBar').innerHTML=dTab+vTabs+rTabs;
  }
  if($('btnAddFinalBill')) $('btnAddFinalBill').style.display=p.bills.some(x=>x.billType==='final')?'none':'inline-flex';
  $('billTypeToggle').querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.btype===b.billType));
@@ -2699,23 +2901,59 @@ function renderBill(){
  if($('dnitAgency')) $('dnitAgency').value=d.agency||'';
  if($('dnitTenderPct')) $('dnitTenderPct').value=d.tenderPct??0;
  if($('dnitDateInput')) $('dnitDateInput').value=d.date||'';
+ if(isVar){
+  if($('varTitleInput')) $('varTitleInput').value=v.title||'';
+  if($('varAllotmentInput')) $('varAllotmentInput').value=v.allotmentNo||'';
+  if($('varTenderPct')) $('varTenderPct').value=v.tenderPct??0;
+  if($('varDateInput')) $('varDateInput').value=v.date||'';
+ }
  $('billTitleInput').value=b.title||''; $('billTenderPct').value=b.tenderPct??0; $('billDateInput').value=b.date||'';
 
  if($('billFilterToggle')){
-  const fOpts=isDnit?[['all','All'],['hsr','HSR'],['ns','NS']]:[['all','All'],['pos','Measured'],['zero','Zero'],['over','Over-DNIT']];
+  const fOpts=isDnit?[['all','All'],['hsr','HSR'],['ns','NS']]:(isVar?[['all','All'],['changed','Changed'],['inc','Increase (+)'],['dec','Decrease/Omit (−)'],['new','New Items']]:[['all','All'],['pos','Measured'],['zero','Zero'],['over','Over-DNIT']]);
   if(!fOpts.some(x=>x[0]===billFilter)) billFilter='all';
   $('billFilterToggle').innerHTML=fOpts.map(([k,lbl])=>`<button type="button" class="${billFilter===k?'on':''}" data-bfilt="${k}">${lbl}</button>`).join('');
  }
  syncBillToolbarState();
 
  const bq=($('billSearchInput')?.value||'').trim().toLowerCase();
+ const fbComp=resolveBillFallbackComp(p);
+ const activeTarget=getBillDefaultTarget(p, isDnit?d.items:(isVar?v.items:b.items));
  if(isDnit){
   const visDnit=d.items.map((it,i)=>({it,i})).filter(({it})=>{
-   if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.subWork||'')).toLowerCase().includes(bq)) return false;
+   if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.component||'')+' '+String(it.subWork||'')+' '+String(it.rateType||'')).toLowerCase().includes(bq)) return false;
    if(billFilter==='hsr' && it.isNs) return false;
    if(billFilter==='ns' && !it.isNs) return false;
    return true;
   });
+  const dnitGroups=groupBillEntries(visDnit,fbComp);
+  const renderDnitRow=({it,i})=>{
+   const dq=dnitRowQty(it), amt=r2(dq*(+it.rate||0)), mLen=(it.meas||[]).length;
+   const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9px;padding:0 5px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:10px;">lock</span> Finalised</span>`:'';
+   return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true">
+    <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
+    <td><span class="sr-badge">#${i+1}</span></td>
+    <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?(it.code||'NS'):it.code)}</span></td>
+    <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
+    <td><b>${esc(it.unit||'Unit')}</b></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:26px;height:26px;" onclick="openMeasModal('dnit',0,0,${i})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="0.001" data-di="${i}" value="${dq||''}" placeholder="0.000" ${mLen?'readonly title="Controlled by Measurement Sheet"':''} style="width:82px;text-align:right;font-weight:700;"></div></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;border:none;" onclick="editBillRate(${i})" title="Edit Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap;">${billRateTypeSelectHtml(it,i)}${lockPill}</div></td>
+    <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
+    <td class="r" style="white-space:nowrap;">
+     <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
+     <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
+    </td>
+   </tr>`;
+  };
+  const dnitBody=dnitGroups.map(mcGrp=>{
+   let mcSum=0;
+   const scHtml=mcGrp.subs.map(scGrp=>{
+    const scSum=r2(scGrp.entries.reduce((s,{it})=>s+r2(dnitRowQty(it)*(+it.rate||0)),0));
+    mcSum=r2(mcSum+scSum);
+    return `<tr class="bill-sc-row"><td colspan="7"><span class="material-icons" style="font-size:14px;vertical-align:-2px;margin-right:4px;color:var(--subtext);">subdirectory_arrow_right</span>Sub-Component: <input class="bill-comp-inp" value="${esc(scGrp.sc)}" data-scmc="${esc(mcGrp.mc)}" data-scold="${esc(scGrp.sc)}" onchange="renameBillSubComp(this.dataset.scmc,this.dataset.scold,this.value)" title="Click to rename Sub-Component"> <span class="pill pill-gray" style="font-size:10px;margin-left:4px;">${scGrp.entries.length}</span></td><td class="r mono" style="font-size:11.5px;">₹${f2(scSum)}</td><td class="r"><button type="button" class="btn btn-soft btn-sm" style="padding:1px 6px;font-size:10.5px;" data-addmc="${esc(mcGrp.mc)}" data-addsc="${esc(scGrp.sc)}" onclick="addBillTargetItem(this.dataset.addmc,this.dataset.addsc)" title="Add HSR/NS item to this Sub-Component">+ Item</button></td></tr>`+scGrp.entries.map(renderDnitRow).join('');
+   }).join('');
+   return `<tr class="bill-mc-row"><td colspan="7"><span class="material-icons" style="font-size:15px;vertical-align:-3px;margin-right:5px;color:var(--primary);">layers</span>Main Component: <input class="bill-comp-inp" value="${esc(mcGrp.mc)}" data-mcold="${esc(mcGrp.mc)}" onchange="renameBillComp(this.dataset.mcold,this.value)" title="Click to rename Main Component"></td><td class="r mono" style="font-size:12px;">₹${f2(mcSum)}</td><td class="r"><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" onclick="promptBillNewComponent()" title="Add new Main / Sub-Component">+ Group</button></td></tr>`+scHtml;
+  }).join('');
   $('billListWrap').innerHTML=`<div style="overflow-x:auto;"><table class="std est-tbl">
    <thead><tr>
     <th class="c" style="width:${billSelectMode?'42px':'24px'};">${billSelectMode?'<input type="checkbox" class="bill-all-ck" title="Select all rows">':''}</th>
@@ -2724,39 +2962,121 @@ function renderBill(){
     <th style="min-width:210px;">Description</th>
     <th style="width:62px;">Unit</th>
     <th class="r" style="width:136px;">DNIT Qty</th>
-    <th class="r" style="width:118px;">Final Rate</th>
+    <th class="r" style="width:126px;">Final Rate &amp; Type</th>
     <th class="r" style="width:105px;">Amount</th>
     <th style="width:54px;"></th>
    </tr></thead>
-   <tbody>${visDnit.map(({it,i})=>{
-    const dq=dnitRowQty(it), amt=dq*(+it.rate||0), mLen=(it.meas||[]).length;
-    const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9.5px;padding:1px 5px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:11px;">lock</span> Finalised</span>`:'';
-    const swPill=it.subWork?`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;margin-right:6px;">${esc(it.subWork)}</span>`:'';
-    return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true">
-     <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
-     <td><span class="sr-badge">#${i+1}</span></td>
-     <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?(it.code||'NS'):it.code)}</span></td>
-     <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${swPill}${esc(it.desc)}</span></td>
-     <td><b>${esc(it.unit||'Unit')}</b></td>
-     <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:26px;height:26px;" onclick="openMeasModal('dnit',0,0,${i})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="0.001" data-di="${i}" value="${dq||''}" placeholder="0.000" ${mLen?'readonly title="Controlled by Measurement Sheet"':''} style="width:82px;text-align:right;font-weight:700;"></div></td>
-     <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;border:none;" onclick="editBillRate(${i})" title="Edit Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div>${lockPill?`<div style="margin-top:2px;text-align:right;">${lockPill}</div>`:''}</td>
-     <td class="r mono" style="color:var(--primary);font-weight:700;">₹${f2(amt)}</td>
-     <td class="r" style="white-space:nowrap;">
-      <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
-      <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
-     </td>
-    </tr>`;
-   }).join('')}
+   <tbody>${dnitBody}
    ${!d.items.length?`<tr><td colspan="9" style="padding:14px;">${renderEmptyState({icon:'assignment',title:'No Items in DNIT Abstract Yet',subtitle:'Pull items from your Detailed Estimate, import a DNIT / Detailed Estimate PDF from HEWP, or quick-type an HSR Item No. below.',ctaLabel:'Pull from Estimate',ctaOnclick:"$('btnBillImportEst').click()",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visDnit.length?`<tr><td colspan="9" class="c mu" style="padding:14px;">No DNIT items match the active search or filter.</td></tr>`:'')}
-   <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="dnit" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly to DNIT Abstract...</td></tr>
+   <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="dnit" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add under <b>${esc(activeTarget.sc)}</b>...</td></tr>
    </tbody></table></div>`;
   $('billCalcRows').innerHTML=`<table class="std"><tbody>
    <tr class="tot"><td colspan="2">DNIT / AGREEMENT COST ABSTRACT</td></tr>
    <tr><td>HSR Items Total</td><td class="r mono">₹ ${f2(dc.hsr)}</td></tr>
    <tr><td>@ ${d.tenderPct||0}% Tender Premium / Rebate on HSR</td><td class="r mono">₹ ${f2(dc.tend)}</td></tr>
    <tr><td>NS Items Total</td><td class="r mono">₹ ${f2(dc.ns)}</td></tr>
-   <tr class="gt"><td>TOTAL SANCTIONED DNIT / AGREEMENT COST (${dc.count} items)</td><td class="r mono">₹ ${f2(dc.total)}</td></tr>
+   ${Math.abs(dc.exactTotal-dc.total)>0.001?`<tr><td class="mu">Exact Sub-Total (Before Rounding)</td><td class="r mono mu">₹ ${f2(dc.exactTotal)}</td></tr>`:''}
+   <tr class="gt"><td>TOTAL SANCTIONED DNIT / AGREEMENT COST (${dc.count} items • HEWP Rounded)</td><td class="r mono">₹ ${f2(dc.total)}</td></tr>
   </tbody></table>`;
+  syncBillBulkBar();
+  if(pendingBillNewItemFocus){const ni=document.querySelector('[data-billnewitem]');if(ni){ni.focus();ni.scrollIntoView({block:'nearest'});}pendingBillNewItemFocus=false;}
+  return;
+ }
+
+ if(isVar){
+  const visVar=v.items.map((it,i)=>({it,i})).filter(({it})=>{
+   const pv=+it.prevQty||0, pr=varRowPropQty(it), dq=r3(pr-pv);
+   if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.component||'')+' '+String(it.subWork||'')+' '+String(it.rateType||'')+' '+String(it.remarks||'')).toLowerCase().includes(bq)) return false;
+   if(billFilter==='changed' && Math.abs(dq)<1e-6) return false;
+   if(billFilter==='inc' && dq<=1e-6) return false;
+   if(billFilter==='dec' && dq>=-1e-6) return false;
+   if(billFilter==='new' && !(pv<=1e-9 && pr>0)) return false;
+   return true;
+  });
+  const varGroups=groupBillEntries(visVar,fbComp);
+  const renderVarRow=({it,i})=>{
+   const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0;
+   const pa=r3(pv*rt), ra=r3(pr*rt), dq=r3(pr-pv), da=r3(ra-pa);
+   const mLen=(it.meas||[]).length;
+   const canDirect=mLen===0||(mLen===1&&!it.meas[0].linkId&&(+it.meas[0].no||1)===1&&it.meas[0].l===''&&it.meas[0].b===''&&it.meas[0].h==='');
+   const rowSt=dq>1e-6?'background:#f0fdf4;':(dq<-1e-6?'background:#fef2f2;':'');
+   const diffCol=da>0.0005?'color:var(--success);':(da<-0.0005?'color:var(--danger);':'color:var(--subtext);');
+   const tagBadge=(pv<=1e-9&&pr>1e-9)?'<span class="pill pill-green" style="font-size:9px;padding:0 5px;margin-right:4px;">NEW</span>':((pv>1e-9&&pr<=1e-9)?'<span class="pill pill-gray" style="font-size:9px;padding:0 5px;background:var(--danger-bg);color:var(--danger);margin-right:4px;">OMIT</span>':'');
+   const propCell=canDirect
+    ?`<input type="number" step="0.001" data-vari="${i}" data-varf="propQty" value="${pr||''}" placeholder="0.000" style="width:74px;text-align:right;font-weight:700;">`
+    :`<b style="${diffCol}">${f3(pr)}</b>`;
+   return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true" style="${rowSt}">
+    <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
+    <td><span class="sr-badge">#${i+1}</span></td>
+    <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?(it.code||'NS'):it.code)}</span></td>
+    <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${tagBadge}${esc(it.desc)}</span></td>
+    <td><b>${esc(it.unit||'Unit')}</b></td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;"><span>₹${f2(rt)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 3px;border:none;" onclick="editBillRate(${i})" title="Edit Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div><div>${billRateTypeSelectHtml(it,i)}</div></td>
+    <td class="r"><input type="number" step="0.001" data-vari="${i}" data-varf="prevQty" value="${pv}" style="width:74px;text-align:right;"></td>
+    <td class="r mono">₹${f2(pa)}</td>
+    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;">${propCell}<button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:24px;height:24px;" onclick="openMeasModal('var',0,0,${i})" title="Site Variation Measurements"><span class="material-icons" style="font-size:14px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
+    <td class="r mono" style="font-weight:700;color:var(--primary);">₹${f2(ra)}</td>
+    <td class="r mono" style="font-weight:700;${diffCol}">${da>=0?'+':''}₹${f2(da)}<div class="mu" style="font-size:9.5px;font-weight:600;">${dq>=0?'+':''}${f3(dq)} ${esc(it.unit||'')}</div></td>
+    <td><input data-vari="${i}" data-varf="remarks" value="${esc(it.remarks||'')}" placeholder="Site reason..." style="padding:3px 6px;font-size:11.5px;"></td>
+    <td class="r" style="white-space:nowrap;">
+     <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
+     <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
+    </td>
+   </tr>`;
+  };
+  const varBody=varGroups.map(mcGrp=>{
+   let mcPrev=0, mcProp=0;
+   const scHtml=mcGrp.subs.map(scGrp=>{
+    let scPrev=0, scProp=0;
+    scGrp.entries.forEach(({it})=>{
+     const rt=+it.rate||0;
+     scPrev=r3(scPrev+r3((+it.prevQty||0)*rt));
+     scProp=r3(scProp+r3(varRowPropQty(it)*rt));
+    });
+    const scDiff=r3(scProp-scPrev);
+    mcPrev=r3(mcPrev+scPrev); mcProp=r3(mcProp+scProp);
+    return `<tr class="bill-sc-row"><td colspan="7"><span class="material-icons" style="font-size:14px;vertical-align:-2px;margin-right:4px;color:var(--subtext);">subdirectory_arrow_right</span>Sub-Component: <input class="bill-comp-inp" value="${esc(scGrp.sc)}" data-scmc="${esc(mcGrp.mc)}" data-scold="${esc(scGrp.sc)}" onchange="renameBillSubComp(this.dataset.scmc,this.dataset.scold,this.value)" title="Click to rename Sub-Component"> <span class="pill pill-gray" style="font-size:10px;margin-left:4px;">${scGrp.entries.length}</span></td><td class="r mono" style="font-size:11px;">₹${f2(scPrev)}</td><td></td><td class="r mono" style="font-size:11px;">₹${f2(scProp)}</td><td class="r mono" style="font-size:11px;color:${scDiff>=0?'var(--success)':'var(--danger)'};">${scDiff>=0?'+':''}₹${f2(scDiff)}</td><td></td><td class="r"><button type="button" class="btn btn-soft btn-sm" style="padding:1px 6px;font-size:10.5px;" data-addmc="${esc(mcGrp.mc)}" data-addsc="${esc(scGrp.sc)}" onclick="addBillTargetItem(this.dataset.addmc,this.dataset.addsc)" title="Add extra item to this Sub-Component">+ Item</button></td></tr>`+scGrp.entries.map(renderVarRow).join('');
+   }).join('');
+   const mcDiff=r3(mcProp-mcPrev);
+   return `<tr class="bill-mc-row"><td colspan="7"><span class="material-icons" style="font-size:15px;vertical-align:-3px;margin-right:5px;color:var(--primary);">layers</span>Main Component: <input class="bill-comp-inp" value="${esc(mcGrp.mc)}" data-mcold="${esc(mcGrp.mc)}" onchange="renameBillComp(this.dataset.mcold,this.value)" title="Click to rename Main Component"></td><td class="r mono" style="font-size:11.5px;">₹${f2(mcPrev)}</td><td></td><td class="r mono" style="font-size:11.5px;">₹${f2(mcProp)}</td><td class="r mono" style="font-size:11.5px;color:${mcDiff>=0?'var(--success)':'var(--danger)'};">${mcDiff>=0?'+':''}₹${f2(mcDiff)}</td><td></td><td class="r"><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" onclick="promptBillNewComponent()" title="Add new Main / Sub-Component">+ Group</button></td></tr>`+scHtml;
+  }).join('');
+  $('billListWrap').innerHTML=`<div style="overflow-x:auto;"><table class="std est-tbl">
+   <thead><tr>
+    <th class="c" style="width:${billSelectMode?'42px':'24px'};">${billSelectMode?'<input type="checkbox" class="bill-all-ck" title="Select all rows">':''}</th>
+    <th style="width:42px;">Sr.</th>
+    <th style="width:86px;">Item No.</th>
+    <th style="min-width:190px;">Description</th>
+    <th style="width:56px;">Unit</th>
+    <th class="r" style="width:120px;">Rate &amp; Type</th>
+    <th class="r" style="width:86px;">Prev Qty</th>
+    <th class="r" style="width:94px;">Prev Amt</th>
+    <th class="r" style="width:126px;">Proposed Qty</th>
+    <th class="r" style="width:96px;">Prop. Amt</th>
+    <th class="r" style="width:100px;">Diff (Rs.)</th>
+    <th style="width:120px;">Remarks</th>
+    <th style="width:54px;"></th>
+   </tr></thead>
+   <tbody>${varBody}
+   ${!v.items.length?`<tr><td colspan="13" style="padding:14px;">${renderEmptyState({icon:'compare_arrows',title:'No Items in This Variation Yet',subtitle:'Import an Approved Variation PDF from HEWP, pull from DNIT Abstract / Estimate, or quick-add extra HSR/NS items below.',ctaLabel:'Import HEWP PDF',ctaOnclick:"$('btnBillImportPdf').click()",secondaryLabel:'Pull from Estimate',secondaryOnclick:"$('btnBillImportEst').click()"})}</td></tr>`:(!visVar.length?`<tr><td colspan="13" class="c mu" style="padding:14px;">No variation items match the active search or filter.</td></tr>`:'')}
+   <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Extra HSR / NS" data-billnewitem="variation" title="Type extra HSR Item No. (e.g. 6.1.8) or NS and press Enter (Prev Qty = 0)"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an extra HSR Item No. or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b> (Prev Qty = 0)...</td></tr>
+   </tbody></table></div>`;
+  $('billCalcRows').innerHTML=`<div class="bar" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+   <span class="pill pill-green">+${vc.incCount} Increased</span>
+   <span class="pill pill-amber" style="background:var(--danger-bg);color:var(--danger);">−${vc.decCount} Decreased</span>
+   <span class="pill pill-gray" style="${vc.omitCount?'color:var(--danger);':''}">${vc.omitCount} Omitted (0)</span>
+   <span class="pill pill-blue">${vc.newCount} Extra / New</span>
+   <span class="pill pill-gray">${vc.unchangedCount} Unchanged</span>
+   ${v.appliedToDnit?'<span class="pill pill-green"><span class="material-icons" style="font-size:13px;">check_circle</span> Applied to DNIT</span>':''}
+  </div>
+  <table class="std">
+   <thead><tr><th>Category</th><th class="r">As Per Previous Approval</th><th class="r">Proposed Variation (Site)</th><th class="r">Difference (₹)</th></tr></thead>
+   <tbody>
+    <tr><td>HSR Items Total</td><td class="r mono">₹ ${f2(vc.prevHsr)}</td><td class="r mono">₹ ${f2(vc.propHsr)}</td><td class="r mono" style="${vc.propHsr-vc.prevHsr>=0?'color:var(--success);':'color:var(--danger);'}font-weight:700;">${vc.propHsr-vc.prevHsr>=0?'+':''}₹ ${f2(vc.propHsr-vc.prevHsr)}</td></tr>
+    <tr><td>@ ${v.tenderPct||0}% Tender Premium / Rebate on HSR</td><td class="r mono">₹ ${f2(vc.prevTend)}</td><td class="r mono">₹ ${f2(vc.propTend)}</td><td class="r mono">${vc.propTend-vc.prevTend>=0?'+':''}₹ ${f2(vc.propTend-vc.prevTend)}</td></tr>
+    <tr><td>NS Items Total</td><td class="r mono">₹ ${f2(vc.prevNs)}</td><td class="r mono">₹ ${f2(vc.propNs)}</td><td class="r mono" style="${vc.propNs-vc.prevNs>=0?'color:var(--success);':'color:var(--danger);'}font-weight:700;">${vc.propNs-vc.prevNs>=0?'+':''}₹ ${f2(vc.propNs-vc.prevNs)}</td></tr>
+    <tr class="gt"><td>GRAND TOTAL (${vc.count} items • ${vc.diffPct>=0?'+':''}${vc.diffPct.toFixed(2)}%)</td><td class="r mono">₹ ${f2(vc.prevTotal)}</td><td class="r mono">₹ ${f2(vc.propTotal)}</td><td class="r mono" style="color:${vc.diffAmt>=0?'var(--success)':'var(--danger)'};">${vc.diffAmt>=0?'+':''}₹ ${f2(vc.diffAmt)}</td></tr>
+   </tbody>
+  </table>`;
   syncBillBulkBar();
   if(pendingBillNewItemFocus){const ni=document.querySelector('[data-billnewitem]');if(ni){ni.focus();ni.scrollIntoView({block:'nearest'});}pendingBillNewItemFocus=false;}
   return;
@@ -2764,12 +3084,51 @@ function renderBill(){
 
  const visItems=b.items.map((it,i)=>({it,i})).filter(({it})=>{
   const pq=itemQty(it,null), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-  if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.subWork||'')).toLowerCase().includes(bq)) return false;
+  if(bq && !(String(it.code||'')+' '+String(it.desc||'')+' '+String(it.component||'')+' '+String(it.subWork||'')+' '+String(it.rateType||'')).toLowerCase().includes(bq)) return false;
   if(billFilter==='pos' && pq<=0) return false;
   if(billFilter==='zero' && Math.abs(pq)>1e-9) return false;
   if(billFilter==='over' && vari>=0) return false;
   return true;
  });
+ const billGroups=groupBillEntries(visItems,fbComp);
+ const renderBillRow=({it,i})=>{
+  const {q:pq,pctPay,netAmt:amt}=billRowAmounts(it);
+  const vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+  const mLen=(it.meas||[]).length;
+  const canDirect=mLen===0||(mLen===1&&!it.meas[0].linkId&&(+it.meas[0].no||1)===1&&it.meas[0].l===''&&it.meas[0].b===''&&it.meas[0].h==='');
+  const rowSt=(pq<0||vari<0)?'background:#fef2f2;color:#b91c1c;':(Math.abs(pq)<1e-9?'opacity:0.72;':'');
+  const qtyCell=canDirect
+   ?`<input type="number" step="0.001" value="${pq||''}" placeholder="0.000" data-bdirect="${i}" style="width:70px;text-align:right;padding:2px 4px;font-weight:700;">`
+   :`<b style="${pq<0?'color:#b91c1c;':''}">${f3(pq)}</b>`;
+  const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9px;padding:0 4px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:10px;">lock</span> Finalised</span>`:'';
+  return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true" style="${rowSt}">
+   <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
+   <td><span class="sr-badge">#${i+1}</span></td>
+   <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?'NS':it.code)}</span></td>
+   <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
+   <td><b>${esc(it.unit)}</b></td>
+   <td class="r mono">${f3(it.dnitQty)}</td>
+   <td class="r"><input type="number" step="0.001" data-bi="${i}" data-bf="prevQty" value="${it.prevQty}" style="width:74px;text-align:right;"></td>
+   <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;">${qtyCell}<button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:24px;height:24px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:14px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
+   <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 3px;border:none;" onclick="editBillRate(${i})" title="Edit Finalised Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:3px;flex-wrap:wrap;">${billRateTypeSelectHtml(it,i)}${lockPill}</div></td>
+   <td class="r"><input type="number" step="0.01" min="0" max="100" data-bi="${i}" data-bf="pctPayable" value="${pctPay}" style="width:54px;text-align:right;" title="% Payable"></td>
+   <td class="r mono" style="color:${pq<0?'#b91c1c':'var(--primary)'};font-weight:700;">₹${f2(amt)}</td>
+   <td class="r"><span class="pill ${vari>=0?'pill-green':'pill-amber'}" style="${vari<0?'background:var(--danger-bg);color:var(--danger);':''}">${f3(vari)}</span></td>
+   <td class="r" style="white-space:nowrap;">
+    <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
+    <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
+   </td>
+  </tr>`;
+ };
+ const billBody=billGroups.map(mcGrp=>{
+  let mcSum=0;
+  const scHtml=mcGrp.subs.map(scGrp=>{
+   const scSum=scGrp.entries.reduce((s,{it})=>s+billRowAmounts(it).netAmt,0);
+   mcSum+=scSum;
+   return `<tr class="bill-sc-row"><td colspan="10"><span class="material-icons" style="font-size:14px;vertical-align:-2px;margin-right:4px;color:var(--subtext);">subdirectory_arrow_right</span>Sub-Component: <input class="bill-comp-inp" value="${esc(scGrp.sc)}" data-scmc="${esc(mcGrp.mc)}" data-scold="${esc(scGrp.sc)}" onchange="renameBillSubComp(this.dataset.scmc,this.dataset.scold,this.value)" title="Click to rename Sub-Component"> <span class="pill pill-gray" style="font-size:10px;margin-left:4px;">${scGrp.entries.length}</span></td><td class="r mono" style="font-size:11.5px;">₹${f2(scSum)}</td><td></td><td class="r"><button type="button" class="btn btn-soft btn-sm" style="padding:1px 6px;font-size:10.5px;" data-addmc="${esc(mcGrp.mc)}" data-addsc="${esc(scGrp.sc)}" onclick="addBillTargetItem(this.dataset.addmc,this.dataset.addsc)" title="Add item to this Sub-Component">+ Item</button></td></tr>`+scGrp.entries.map(renderBillRow).join('');
+  }).join('');
+  return `<tr class="bill-mc-row"><td colspan="10"><span class="material-icons" style="font-size:15px;vertical-align:-3px;margin-right:5px;color:var(--primary);">layers</span>Main Component: <input class="bill-comp-inp" value="${esc(mcGrp.mc)}" data-mcold="${esc(mcGrp.mc)}" onchange="renameBillComp(this.dataset.mcold,this.value)" title="Click to rename Main Component"></td><td class="r mono" style="font-size:12px;">₹${f2(mcSum)}</td><td></td><td class="r"><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" onclick="promptBillNewComponent()" title="Add new Main / Sub-Component">+ Group</button></td></tr>`+scHtml;
+ }).join('');
 
  $('billListWrap').innerHTML=`<div style="overflow-x:auto;"><table class="std est-tbl">
   <thead><tr>
@@ -2781,45 +3140,15 @@ function renderBill(){
    <th class="r" style="width:82px;">DNIT Qty</th>
    <th class="r" style="width:84px;">Prev Qty</th>
    <th class="r" style="width:124px;">Present Qty</th>
-   <th class="r" style="width:98px;">Rate</th>
+   <th class="r" style="width:118px;">Rate &amp; Type</th>
    <th class="r" style="width:62px;">% Pay</th>
    <th class="r" style="width:98px;">Amount</th>
    <th class="r" style="width:82px;">Var.</th>
    <th style="width:54px;"></th>
   </tr></thead>
-  <tbody>${visItems.map(({it,i})=>{
-   const pq=itemQty(it,null);
-   const pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0);
-   const amt=pq*(+it.rate||0)*(pctPay/100), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-   const mLen=(it.meas||[]).length;
-   const canDirect=mLen===0||(mLen===1&&!it.meas[0].linkId&&(+it.meas[0].no||1)===1&&it.meas[0].l===''&&it.meas[0].b===''&&it.meas[0].h==='');
-   const rowSt=(pq<0||vari<0)?'background:#fef2f2;color:#b91c1c;':(Math.abs(pq)<1e-9?'opacity:0.72;':'');
-   const qtyCell=canDirect
-    ?`<input type="number" step="0.001" value="${pq||''}" placeholder="0.000" data-bdirect="${i}" style="width:70px;text-align:right;padding:2px 4px;font-weight:700;">`
-    :`<b style="${pq<0?'color:#b91c1c;':''}">${f3(pq)}</b>`;
-   const lockPill=it.rateLocked?`<span class="pill pill-green" style="font-size:9px;padding:0 4px;" title="${esc(it.rateSource||'Finalised Rate from PDF')}"><span class="material-icons" style="font-size:10px;">lock</span> Finalised</span>`:'';
-   const swPill=it.subWork?`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;margin-right:5px;">${esc(it.subWork)}</span>`:'';
-   return `<tr class="est-single-row" data-bdragidx="${i}" draggable="true" style="${rowSt}">
-    <td class="c" style="white-space:nowrap;"><span class="material-icons drag-handle" title="Drag to reorder">drag_indicator</span>${billSelectMode?`<input type="checkbox" class="bill-item-ck" data-bck="${i}">`:''}</td>
-    <td><span class="sr-badge">#${i+1}</span></td>
-    <td><span class="pill ${it.isNs?'pill-amber':'pill-blue'}">${esc(it.isNs?'NS':it.code)}</span></td>
-    <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${swPill}${esc(it.desc)}</span></td>
-    <td><b>${esc(it.unit)}</b></td>
-    <td class="r mono">${f3(it.dnitQty)}</td>
-    <td class="r"><input type="number" step="0.001" data-bi="${i}" data-bf="prevQty" value="${it.prevQty}" style="width:74px;text-align:right;"></td>
-    <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;">${qtyCell}<button type="button" class="btn-icon ${mLen?'meas-on':''}" style="width:24px;height:24px;" onclick="openMeasModal('bill',0,0,${i})" title="Present Qty Measurements"><span class="material-icons" style="font-size:14px;">straighten</span><span class="cnt-dot">${mLen}</span></button></div></td>
-    <td class="r mono"><div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;"><span>₹${f2(it.rate)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 3px;border:none;" onclick="editBillRate(${i})" title="Edit Finalised Rate"><span class="material-icons" style="font-size:13px;">edit</span></button></div>${lockPill?`<div style="margin-top:2px;text-align:right;">${lockPill}</div>`:''}</td>
-    <td class="r"><input type="number" step="0.01" min="0" max="100" data-bi="${i}" data-bf="pctPayable" value="${pctPay}" style="width:54px;text-align:right;" title="% Payable"></td>
-    <td class="r mono" style="color:${pq<0?'#b91c1c':'var(--primary)'};font-weight:700;">₹${f2(amt)}</td>
-    <td class="r"><span class="pill ${vari>=0?'pill-green':'pill-amber'}" style="${vari<0?'background:var(--danger-bg);color:var(--danger);':''}">${f3(vari)}</span></td>
-    <td class="r" style="white-space:nowrap;">
-     <button type="button" class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupBillItem(${i})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
-     <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delBillRow(${i})" title="Delete">×</button>
-    </td>
-   </tr>`;
-  }).join('')}
+  <tbody>${billBody}
   ${!b.items.length?`<tr><td colspan="13" style="padding:14px;">${d.items.length?renderEmptyState({icon:'sync_alt',title:'No Items in This Bill Tab Yet',subtitle:`Your DNIT Abstract has ${d.items.length} sanctioned item(s) ready to load with finalised rates.`,ctaLabel:'Load from DNIT Abstract',ctaOnclick:'syncDnitToActiveBill()',secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"}):renderEmptyState({icon:'receipt_long',title:'No Running / Final Bill Items Yet',subtitle:'Start with DNIT Abstract, pull items from your Detailed Estimate, import a HEWP PDF, or type an HSR code below.',ctaLabel:'Open DNIT Abstract',ctaOnclick:"curProj().activeBillTab='dnit';renderBill();",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visItems.length?`<tr><td colspan="13" class="c mu" style="padding:14px;">No bill items match this filter.</td></tr>`:'')}
-  <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="bill" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add quickly...</td></tr>
+  <tr class="est-single-row"><td></td><td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="bill" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b>...</td></tr>
   </tbody></table></div>`;
 
  const inp=(k,v)=>`<input type="number" step="0.01" data-billf="${k}" value="${v}" style="width:110px; text-align:right; padding:4px 8px;">`;
@@ -2834,18 +3163,18 @@ function renderBill(){
   <tr><td>New Secure Advance (₹)</td><td class="r">${inp('newSecAdv',b.newSecAdv)}</td></tr>
   <tr class="tot"><td>Total Gross Amount</td><td class="r mono">₹ ${f2(c.gross)}</td></tr>
   <tr class="tot"><td colspan="2">DEDUCTIONS</td></tr>
-  <tr><td>Deduct Security (%) ${inp('sdPct',b.sdPct)}</td><td class="r mono">- ₹ ${f2(c.sd)}</td></tr>
-  <tr><td>Deduct Income Tax (%) ${inp('itPct',b.itPct)}</td><td class="r mono">- ₹ ${f2(c.it)}</td></tr>
-  <tr><td>Deduct Labour Cess (%) ${inp('lcPct',b.lcPct)}</td><td class="r mono">- ₹ ${f2(c.lc)}</td></tr>
-  <tr><td>Deduct TDS on GST (%) ${inp('tdsGstPct',b.tdsGstPct)}</td><td class="r mono">- ₹ ${f2(c.tds)}</td></tr>
-  <tr><td>Deduct Co-Op Society Tax (%) ${inp('coopPct',b.coopPct)}</td><td class="r mono">- ₹ ${f2(c.coop)}</td></tr>
+  <tr><td>Deduct Security (%) ${inp('sdPct',b.sdPct)}${b.prevSd?` <span class="mu" style="font-size:10.5px;">(Prev Tax: ₹${f2(b.prevSd)})</span>`:''}</td><td class="r mono">- ₹ ${f2(c.sd)}</td></tr>
+  <tr><td>Deduct Income Tax (%) ${inp('itPct',b.itPct)}${b.prevIt?` <span class="mu" style="font-size:10.5px;">(Prev Tax: ₹${f2(b.prevIt)})</span>`:''}</td><td class="r mono">- ₹ ${f2(c.it)}</td></tr>
+  <tr><td>Deduct Labour Cess (%) ${inp('lcPct',b.lcPct)}${b.prevLc?` <span class="mu" style="font-size:10.5px;">(Prev Tax: ₹${f2(b.prevLc)})</span>`:''}</td><td class="r mono">- ₹ ${f2(c.lc)}</td></tr>
+  <tr><td>Deduct TDS on GST (%) ${inp('tdsGstPct',b.tdsGstPct)}${b.prevTds?` <span class="mu" style="font-size:10.5px;">(Prev Tax: ₹${f2(b.prevTds)})</span>`:''}</td><td class="r mono">- ₹ ${f2(c.tds)}</td></tr>
+  <tr><td>Deduct Co-Op Society Tax (%) ${inp('coopPct',b.coopPct)}${b.prevCoop?` <span class="mu" style="font-size:10.5px;">(Prev Tax: ₹${f2(b.prevCoop)})</span>`:''}</td><td class="r mono">- ₹ ${f2(c.coop)}</td></tr>
   <tr class="tot"><td>Total Tax Deductions</td><td class="r mono" style="color:var(--danger);">- ₹ ${f2(c.taxDed)}</td></tr>
   <tr><td>Already Paid Amount (₹)</td><td class="r">${inp('alreadyPaid',b.alreadyPaid)}</td></tr>
   <tr><td>Secure Advance Recover in this Bill (₹)</td><td class="r">${inp('secAdvRec',b.secAdvRec)}</td></tr>
   <tr><td>Recovery Amount (₹)</td><td class="r">${inp('recAmt',b.recAmt)}</td></tr>
   <tr><td>Liquidated Damages (LD) Amount (₹)</td><td class="r">${inp('ldAmt',b.ldAmt)}</td></tr>
   <tr class="gt"><td>Net Payable Amount (${b.billType==='final'?'FINAL SETTLEMENT':'R.A. BILL'})</td><td class="r mono">₹ ${f2(c.net)}</td></tr>
- </tbody></table>`;
+ </tbody></table><div class="mu" style="font-size:11px;margin-top:6px;">HEWP Rounding Applied: Item amounts &amp; Tender % floored to ₹1; Statutory taxes rounded up (ceil) to ₹1.</div>`;
  syncBillBulkBar();
  if(pendingBillNewItemFocus){const ni=document.querySelector('[data-billnewitem]');if(ni){ni.focus();ni.scrollIntoView({block:'nearest'});}pendingBillNewItemFocus=false;}
 }
@@ -2853,12 +3182,83 @@ $('billTabsBar').onclick=e=>{
  const p=curProj(); if(!p)return;
  const dbtn=e.target.closest('[data-btab="dnit"]');
  if(dbtn){p.activeBillTab='dnit';billFilter='all';renderBill();return;}
+ const vbtn=e.target.closest('[data-vidx]');
+ if(vbtn){p.activeBillTab='variation';p.activeVarIdx=+vbtn.dataset.vidx;billFilter='all';renderBill();return;}
  const btn=e.target.closest('[data-bidx]');
  if(!btn)return;
  p.activeBillTab='bill'; p.activeBillIdx=+btn.dataset.bidx; p.bill=p.bills[p.activeBillIdx]; billFilter='all';
  renderBill();
 };
 $('btnDnitSyncToBill')?.addEventListener('click',()=>syncDnitToActiveBill(false));
+$('btnVarApplyDnit')?.addEventListener('click',()=>applyVariationToDnit());
+function addProjectVariation(){
+ const p=curProj(); if(!p)return;
+ ensureBills(p);
+ const nextNo=p.variations.length+1;
+ const nv=defVariationState(nextNo);
+ const prevVar=p.variations.length?p.variations[p.variations.length-1]:null;
+ if(prevVar&&(prevVar.items||[]).length){
+  nv.tenderPct=+prevVar.tenderPct||0;
+  nv.items=prevVar.items.map(it=>{
+   const q=varRowPropQty(it);
+   return {id:'vi_'+Date.now()+'_'+Math.random(),code:it.code||'NS',isNs:!!it.isNs,desc:it.desc||'',unit:it.unit||'Unit',rate:+it.rate||0,rateType:it.isNs?'NS Rate':(it.rateType||'Through Rate'),rateLocked:!!it.rateLocked,rateSource:it.rateSource||prevVar.title,prevQty:q,propQty:q,component:it.component||'',subWork:it.subWork||'',remarks:'',meas:[]};
+  });
+ } else if((p.dnit?.items||[]).length){
+  nv.tenderPct=+p.dnit.tenderPct||0;
+  nv.items=p.dnit.items.map(dIt=>{
+   const q=dnitRowQty(dIt);
+   return {id:'vi_'+Date.now()+'_'+Math.random(),code:dIt.code||'NS',isNs:!!dIt.isNs,desc:dIt.desc||'',unit:dIt.unit||'Unit',rate:+dIt.rate||0,rateType:dIt.isNs?'NS Rate':(dIt.rateType||'Through Rate'),rateLocked:!!dIt.rateLocked,rateSource:dIt.rateSource||'DNIT Abstract',prevQty:q,propQty:q,component:dIt.component||'',subWork:dIt.subWork||'',remarks:'',meas:[]};
+  });
+ } else {
+  const fromEst=[];
+  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
+   const q=itemQty(it,null);
+   fromEst.push({id:'vi_'+Date.now()+'_'+Math.random(),code:it.code||'NS',isNs:!!it.isNs,desc:it.desc||'',unit:it.unit||'Unit',rate:calcFinalRate(it),rateType:getItemRateType(it),rateLocked:!!it.rateLocked,rateSource:it.rateSource||'Detailed Estimate',prevQty:q,propQty:q,component:mc.name||'',subWork:sc.name||'',remarks:'',meas:[]});
+  })));
+  nv.items=fromEst;
+ }
+ p.variations.push(nv); p.activeVarIdx=p.variations.length-1; p.activeBillTab='variation';
+ saveProjectsLocal(); renderAll(); toast(`Created ${nv.title}!`);
+}
+$('btnAddVariation')?.addEventListener('click',addProjectVariation);
+$('btnBillExportHewp')?.addEventListener('click',async()=>{
+ const p=curProj(); if(!p)return;
+ ensureBills(p);
+ const {mc,sc}=getBillDefaultTarget(p,p.activeBillTab==='variation'?p.variations?.[p.activeVarIdx||0]?.items:(p.activeBillTab==='dnit'?p.dnit?.items:p.bill?.items));
+ if(p.activeBillTab==='variation'){
+  const v=p.variations[p.activeVarIdx||0]; if(!v)return;
+  const grpMap=new Map(); let itemCount=0;
+  v.items.forEach(it=>{
+   const itMc=it.component||mc, itSc=it.subWork||itMc;
+   const gk=itMc+'||'+itSc;
+   if(!grpMap.has(gk)) grpMap.set(gk,{main_comp:itMc,sub_comp:itSc,variation_no:v.varNo,variation_title:v.title,tender_pct:+v.tenderPct||0,items:[]});
+   const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0, dq=r3(pr-pv), pa=r3(pv*rt), ra=r3(pr*rt), da=r3(ra-pa);
+   const action=(pv<=1e-9&&pr>1e-9)?'NEW':((pv>1e-9&&pr<=1e-9)?'OMIT':(dq>1e-6?'INCREASE':(dq<-1e-6?'DECREASE':'UNCHANGED')));
+   const child_rows=buildHewpChildRows(it.meas,it.unitSys||'metric',null);
+   grpMap.get(gk).items.push({type:it.isNs?'NS':'HSR',hsr_no:it.isNs?'NS':(it.code||'NS'),desc:it.desc||'',rate_type:it.isNs?'NS Rate':(it.rateType||'Through Rate'),unit:it.unit||'Unit',rate:rt,prev_qty:r3(pv),proposed_qty:r3(pr),diff_qty:dq,prev_amount:pa,proposed_amount:ra,diff_amount:da,action,remarks:it.remarks||'',child_rows});
+   itemCount++;
+  });
+  const payload=Array.from(grpMap.values());
+  await stageHewpExportPackage({docType:'Variation',workName:`${p.meta?.work||'Untitled Work'} — ${v.title||'Variation'}`,payload,itemCount,btn:$('btnBillExportHewp'),emptyMsg:'Add items to this Variation before exporting for HEWP'});
+  return;
+ }
+ const b=p.bill, grpMap=new Map(); let itemCount=0;
+ b.items.forEach(it=>{
+  const pq=itemQty(it,null), hasMeas=(it.meas||[]).length>0;
+  if(!hasMeas && Math.abs(pq)<1e-9) return;
+  const mc=it.component||'', sc=it.subWork||'';
+  const gk=mc+'||'+sc;
+  if(!grpMap.has(gk)) grpMap.set(gk,{main_comp:mc,sub_comp:sc,items:[]});
+  const child_rows=hasMeas
+   ? buildHewpChildRows(it.meas,it.unitSys||'metric',null)
+   : [{desc:b.title||'Bill Qty',no:pq<0?-1:1,l:r3(Math.abs(pq)),b:1,d:1,qty:r3(Math.abs(pq)),is_negative:pq<0}];
+  grpMap.get(gk).items.push({type:it.isNs?'NS':'HSR',hsr_no:it.isNs?'NS':(it.code||'NS'),desc:it.desc||'',rate_type:it.isNs?'NS Rate':(it.rateType||'Through Rate'),total_qty:r3(pq),child_rows});
+  itemCount++;
+ });
+ const payload=Array.from(grpMap.values());
+ const docType=(b.billType==='final')?'Final Bill':'Running Bill';
+ await stageHewpExportPackage({docType,workName:`${p.meta?.work||'Untitled Work'} — ${b.title||docType}`,payload,itemCount,btn:$('btnBillExportHewp'),emptyMsg:'Enter Present Qty or Measurements on at least one bill item before exporting for HEWP'});
+});
 function addProjectBill(isFinal){
  const p=curProj(); if(!p)return;
  const prev=ensureBills(p), raCount=p.bills.filter(x=>x.billType!=='final').length;
@@ -2870,10 +3270,10 @@ function addProjectBill(isFinal){
  if((prev.items||[]).length){
   nb.tenderPct=prev.tenderPct||0;
   nb.sdPct=prev.sdPct??5; nb.itPct=prev.itPct??2; nb.lcPct=prev.lcPct??1; nb.tdsGstPct=prev.tdsGstPct??2; nb.coopPct=prev.coopPct??1;
-  nb.items=prev.items.map(it=>({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:+it.dnitQty||0,prevQty:isCumPrev?itemQty(it,null):((+it.prevQty||0)+itemQty(it,null)),rate:+it.rate||0,rateLocked:!!it.rateLocked,rateSource:it.rateSource||'',pctPayable:it.pctPayable??100,subWork:it.subWork||'',meas:[]}));
+  nb.items=prev.items.map(it=>({id:'bi_'+Date.now()+'_'+Math.random(),code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:+it.dnitQty||0,prevQty:isCumPrev?itemQty(it,null):((+it.prevQty||0)+itemQty(it,null)),rate:+it.rate||0,rateType:it.isNs?'NS Rate':(it.rateType||'Through Rate'),rateLocked:!!it.rateLocked,rateSource:it.rateSource||'',pctPayable:it.pctPayable??100,component:it.component||'',subWork:it.subWork||'',meas:[]}));
  } else if((p.dnit?.items||[]).length){
   nb.tenderPct=+p.dnit.tenderPct||0;
-  nb.items=p.dnit.items.map(dIt=>({id:'bi_'+Date.now()+'_'+Math.random(),code:dIt.code,isNs:!!dIt.isNs,desc:dIt.desc,unit:dIt.unit,dnitQty:dnitRowQty(dIt),prevQty:0,rate:+dIt.rate||0,rateLocked:!!dIt.rateLocked,rateSource:dIt.rateSource||'DNIT Abstract',pctPayable:100,subWork:dIt.subWork||'',meas:[]}));
+  nb.items=p.dnit.items.map(dIt=>({id:'bi_'+Date.now()+'_'+Math.random(),code:dIt.code,isNs:!!dIt.isNs,desc:dIt.desc,unit:dIt.unit,dnitQty:dnitRowQty(dIt),prevQty:0,rate:+dIt.rate||0,rateType:dIt.isNs?'NS Rate':(dIt.rateType||'Through Rate'),rateLocked:!!dIt.rateLocked,rateSource:dIt.rateSource||'DNIT Abstract',pctPayable:100,component:dIt.component||'',subWork:dIt.subWork||'',meas:[]}));
  }
  nb.alreadyPaid=0; nb.billMode='incremental';
  p.bills.push(nb); p.activeBillIdx=p.bills.length-1; p.bill=nb; p.activeBillTab='bill';
@@ -2886,11 +3286,15 @@ $('btnBillImportEst').onclick=()=>{
  const p=curProj(); if(!p)return;
  ensureBills(p);
  const fromEst=[];
- p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>fromEst.push({code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:itemQty(it,null),rate:calcFinalRate(it),rateLocked:!!it.rateLocked,rateSource:it.rateSource||'Detailed Estimate',subWork:sc.name||''}))));
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>fromEst.push({code:it.code,isNs:it.isNs,desc:it.desc,unit:it.unit,dnitQty:itemQty(it,null),rate:calcFinalRate(it),rateType:getItemRateType(it),rateLocked:!!it.rateLocked,rateSource:it.rateSource||'Detailed Estimate',component:mc.name||'',subWork:sc.name||''}))));
  if(!fromEst.length){toast('No items in Detailed Estimate yet');return;}
  if(p.activeBillTab==='dnit'){
   p.dnit.items=fromEst.map(x=>({id:'di_'+Date.now()+'_'+Math.random(),...x,meas:[]}));
   saveProjectsLocal(); renderBill(); toast(`Loaded ${fromEst.length} items from Detailed Estimate into DNIT Abstract`);
+ } else if(p.activeBillTab==='variation'){
+  const v=p.variations[p.activeVarIdx||0]; if(!v)return;
+  v.items=fromEst.map(x=>({id:'vi_'+Date.now()+'_'+Math.random(),code:x.code,isNs:x.isNs,desc:x.desc,unit:x.unit,rate:x.rate,rateType:x.rateType,rateLocked:x.rateLocked,rateSource:x.rateSource,prevQty:x.dnitQty,propQty:x.dnitQty,component:x.component,subWork:x.subWork,remarks:'',meas:[]}));
+  saveProjectsLocal(); renderBill(); toast(`Loaded ${fromEst.length} items from Detailed Estimate into ${v.title}`);
  } else {
   p.bill.items=fromEst.map(x=>({id:'bi_'+Date.now()+'_'+Math.random(),...x,prevQty:0,pctPayable:100,meas:[]}));
   if(!p.dnit.items.length) p.dnit.items=fromEst.map(x=>({id:'di_'+Date.now()+'_'+Math.random(),...x,meas:[]}));
@@ -2937,10 +3341,22 @@ $('billBulkZeroQty')?.addEventListener('click',()=>{
  cks.forEach(c=>{const it=p.bill.items[+c.dataset.bck];if(it)it.meas=[];});
  saveProjectsLocal(); renderAll(); toast(`Cleared present qty on ${cks.length} item(s)`);
 });
+$('varBulkOmit')?.addEventListener('click',()=>{
+ const p=curProj(), cks=[...document.querySelectorAll('.bill-item-ck:checked')], arr=getBillTabArray(p);
+ if(!p||p.activeBillTab!=='variation'||!cks.length)return;
+ cks.forEach(c=>{const it=arr[+c.dataset.bck];if(it){it.propQty=0;it.meas=[];}});
+ saveProjectsLocal(); renderAll(); toast(`Omitted ${cks.length} item(s) (Proposed Qty = 0)`);
+});
+$('varBulkReset')?.addEventListener('click',()=>{
+ const p=curProj(), cks=[...document.querySelectorAll('.bill-item-ck:checked')], arr=getBillTabArray(p);
+ if(!p||p.activeBillTab!=='variation'||!cks.length)return;
+ cks.forEach(c=>{const it=arr[+c.dataset.bck];if(it){it.propQty=+it.prevQty||0;it.meas=[];}});
+ saveProjectsLocal(); renderAll(); toast(`Reset Proposed Qty to Previous Approval on ${cks.length} item(s)`);
+});
 $('billBulkDel')?.addEventListener('click',()=>{
  const p=curProj(), cks=[...document.querySelectorAll('.bill-item-ck:checked')];
  if(!p||!cks.length)return;
- const arr=(p.activeBillTab==='dnit')?p.dnit.items:p.bill.items;
+ const arr=getBillTabArray(p);
  cks.map(c=>+c.dataset.bck).sort((a,b)=>b-a).forEach(idx=>arr.splice(idx,1));
  saveProjectsLocal(); renderAll(); toast(`Deleted ${cks.length} item(s)`);
 });
@@ -2962,9 +3378,14 @@ $('billListWrap').addEventListener('drop',e=>{
  if(!tr||billDragSrcIdx===null)return;
  e.preventDefault();
  const dstIdx=+tr.dataset.bdragidx, p=curProj();
- const arr=(p?.activeBillTab==='dnit')?p.dnit.items:p?.bill?.items;
+ const arr=getBillTabArray(p);
  if(arr&&billDragSrcIdx!==dstIdx){
+  const dstItem=arr[dstIdx];
   const [mv]=arr.splice(billDragSrcIdx,1);
+  if(dstItem){
+   if(dstItem.component) mv.component=dstItem.component;
+   if(dstItem.subWork) mv.subWork=dstItem.subWork;
+  }
   arr.splice(dstIdx,0,mv);
   saveProjectsLocal(); renderAll();
  }
@@ -2983,25 +3404,45 @@ $('billListWrap').onchange=e=>{
   const val=+t.value||0;
   it.dnitQty=val; it.meas=[];
   saveProjectsLocal(); renderAll();
+ } else if(t.dataset.vari!==undefined){
+  const v=p.variations?.[p.activeVarIdx||0], it=v?.items?.[+t.dataset.vari]; if(!it)return;
+  const f=t.dataset.varf;
+  if(f==='propQty'){it.propQty=+t.value||0;it.meas=[];}
+  else if(f==='prevQty'){it.prevQty=+t.value||0;}
+  else if(f==='remarks'){it.remarks=t.value;}
+  saveProjectsLocal(); renderAll();
  }
 };
 $('btnBillCsv').onclick=()=>{
  const p=curProj(); if(!p)return;
- const isDnit=(p.activeBillTab==='dnit');
- if(isDnit){
-  const d=p.dnit, dc=calcDnit(p);
-  const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Final Rate","Amount"'];
-  (d.items||[]).forEach((it,i)=>{const dq=dnitRowQty(it);lines.push([i+1,it.isNs?(it.code||'NS'):it.code,it.desc,it.unit,f3(dq),f2(it.rate),f2(dq*(+it.rate||0))].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));});
-  lines.push(''); lines.push(`"Total DNIT / Agreement Cost","${f2(dc.total)}"`);
+ const tab=p.activeBillTab;
+ if(tab==='dnit'){
+  const d=p.dnit, dc=calcDnit(p), fb=resolveBillFallbackComp(p);
+  const lines=['"Sr.","Main Component","Sub-Component","Item No.","Rate Type","Description","Unit","DNIT Qty","Final Rate","Amount"'];
+  (d.items||[]).forEach((it,i)=>{const dq=dnitRowQty(it), amt=r2(dq*(+it.rate||0));lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(dq),f2(it.rate),f2(amt)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));});
+  lines.push(''); lines.push(`"Total DNIT / Agreement Cost (HEWP Rounded)","${f2(dc.total)}"`);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
   a.download=('DNIT_Abstract_'+(p.meta?.work||'Project')).replace(/[^a-z0-9]+/gi,'_')+'.csv'; a.click(); toast('Exported DNIT Abstract CSV!');
   return;
  }
- const b=p.bill, c=calcBill(p);
- const lines=['"Sr.","Item No.","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","% Pay","Amount","Variation"'];
+ if(tab==='variation'){
+  const v=p.variations?.[p.activeVarIdx||0]; if(!v)return;
+  const vc=calcVariation(v), fb=resolveBillFallbackComp(p);
+  const lines=['"Sr.","Item No.","Rate Type","Main Component","Sub-Component","Description","Unit","Rate","Prev Qty","Prev Amount","Proposed Qty","Proposed Amount","Diff Qty","Diff Amount","Remarks"'];
+  v.items.forEach((it,i)=>{
+   const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0, pa=r3(pv*rt), ra=r3(pr*rt), dq=r3(pr-pv), da=r3(ra-pa);
+   lines.push([i+1,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.component||fb,it.subWork||it.component||fb,it.desc,it.unit,f2(rt),f3(pv),f3(pa),f3(pr),f3(ra),f3(dq),f3(da),it.remarks||''].map(val=>'"'+String(val||'').replace(/"/g,'""')+'"').join(','));
+  });
+  lines.push(''); lines.push(`"Previous Approval Total","${f3(vc.prevTotal)}"`); lines.push(`"Proposed Variation Total","${f3(vc.propTotal)}"`); lines.push(`"Net Difference","${f3(vc.diffAmt)}"`);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+  a.download=((v.title||'Variation')+'_'+(p.meta?.work||'Project')).replace(/[^a-z0-9]+/gi,'_')+'.csv'; a.click(); toast('Exported Variation CSV!');
+  return;
+ }
+ const b=p.bill, c=calcBill(p), fb=resolveBillFallbackComp(p);
+ const lines=['"Sr.","Main Component","Sub-Component","Item No.","Rate Type","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","% Pay","Amount","Variation"'];
  b.items.forEach((it,i)=>{
-  const pq=itemQty(it,null), pctPay=(it.pctPayable===undefined||it.pctPayable==='')?100:(+it.pctPayable||0), amt=pq*(+it.rate||0)*(pctPay/100), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-  lines.push([i+1,it.isNs?'NS':it.code,it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(pctPay),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+  const {q:pq,pctPay,netAmt:amt}=billRowAmounts(it), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
+  lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?'NS':it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(pctPay),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
  });
  lines.push('');
  lines.push(`"Total Gross Amount","${f2(c.gross)}"`);
@@ -3014,7 +3455,32 @@ $('btnBillCsv').onclick=()=>{
 };
 $('btnBillPrint').onclick=()=>{
  const p=curProj(); if(!p)return;
- const isDnit=(p.activeBillTab==='dnit'), b=p.bill;
+ const tab=p.activeBillTab, b=p.bill;
+ if(tab==='variation'){
+  const v=p.variations?.[p.activeVarIdx||0]; if(!v)return;
+  const vc=calcVariation(v);
+  const hdr=`<div style="font-size:11.5px;margin-bottom:8px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;"><b>Work:</b> ${esc(p.meta?.work||'Project')} &nbsp;|&nbsp; <b>Variation:</b> ${esc(v.title||'Variation 1')} &nbsp;|&nbsp; <b>Date:</b> ${esc(v.date||'—')}${v.allotmentNo?` &nbsp;|&nbsp; <b>Allotment:</b> ${esc(v.allotmentNo)}`:''}${p.dnit?.tenderId?` &nbsp;|&nbsp; <b>Tender ID:</b> ${esc(p.dnit.tenderId)}`:''}${p.dnit?.agency?` &nbsp;|&nbsp; <b>Agency:</b> ${esc(p.dnit.agency)}`:''}</div>`;
+  const rows=groupBillEntries(v.items.map((it,i)=>({it,i})),resolveBillFallbackComp(p)).map(mcGrp=>{
+   let mcPrev=0, mcProp=0;
+   const scHtml=mcGrp.subs.map(scGrp=>{
+    let scPrev=0, scProp=0;
+    const itemRows=scGrp.entries.map(({it,i})=>{
+     const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0, pa=r3(pv*rt), ra=r3(pr*rt), dq=r3(pr-pv), da=r3(ra-pa);
+     scPrev=r3(scPrev+pa); scProp=r3(scProp+ra);
+     const st=dq>1e-6?'color:#15803d;':(dq<-1e-6?'color:#b91c1c;':'');
+     return `<tr style="${st}"><td>${i+1}</td><td>[${esc(it.isNs?(it.code||'NS'):it.code)}] ${esc(it.desc)}</td><td>${esc(it.unit||'')}</td><td class="r">${f2(rt)}<div style="font-size:9px;color:#64748b;">${esc(it.isNs?'NS Rate':(it.rateType||'Through Rate'))}</div></td><td class="r">${f3(pv)}</td><td class="r">${f3(pa)}</td><td class="r">${f2(rt)}</td><td class="r">${f3(pr)}</td><td class="r">${f3(ra)}</td><td class="r"><b>${da>=0?'+':''}${f3(da)}</b></td><td>${esc(it.remarks||'')}</td></tr>`;
+    }).join('');
+    mcPrev=r3(mcPrev+scPrev); mcProp=r3(mcProp+scProp);
+    return `<tr class="tot"><td colspan="5">Sub-Component: ${esc(scGrp.sc)}</td><td class="r">${f3(scPrev)}</td><td colspan="2"></td><td class="r">${f3(scProp)}</td><td class="r">${scProp-scPrev>=0?'+':''}${f3(scProp-scPrev)}</td><td></td></tr>`+itemRows;
+   }).join('');
+   return `<tr class="tot" style="background:#e8f0fe;"><td colspan="5">Main Component: ${esc(mcGrp.mc)}</td><td class="r">${f3(mcPrev)}</td><td colspan="2"></td><td class="r">${f3(mcProp)}</td><td class="r">${mcProp-mcPrev>=0?'+':''}${f3(mcProp-mcPrev)}</td><td></td></tr>`+scHtml;
+  }).join('');
+  const tbl=`<table class="std" style="font-size:10.5px;"><thead><tr><th rowspan="2" style="width:28px;">Sr.</th><th rowspan="2">Component / Item Description</th><th rowspan="2" style="width:48px;">Unit</th><th colspan="3" class="c">As Per Previous Approval</th><th colspan="3" class="c">Proposed Variation as per Site Conditions</th><th rowspan="2" class="r" style="width:82px;">Difference Amount (Rs.)</th><th rowspan="2" style="width:90px;">Remarks</th></tr><tr><th class="r">Rate</th><th class="r">Quantity</th><th class="r">Amount (Rs)</th><th class="r">Rate</th><th class="r">Quantity</th><th class="r">Amount (Rs)</th></tr></thead><tbody>${rows}<tr class="gt"><td colspan="5">GRAND TOTAL</td><td class="r">${f3(vc.prevTotal)}</td><td colspan="2"></td><td class="r">${f3(vc.propTotal)}</td><td class="r">${vc.diffAmt>=0?'+':''}${f3(vc.diffAmt)}</td><td></td></tr></tbody></table>`;
+  const sig=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:26px;font-size:11px;text-align:center;"><div><b>Checked by JE</b><br><br>_________________</div><div><b>Checked by SDO/SDE</b><br><br>_________________</div><div><b>Checked by XEN</b><br><br>_________________</div><div><b>Approved By</b><br><br>_________________</div></div>`;
+  printDocument(`${v.title||'Approved Variation'} — ${p.meta?.work||'Project'}`, hdr+tbl+sig, {landscape:true});
+  return;
+ }
+ const isDnit=(tab==='dnit');
  const ttl=isDnit?`DNIT Abstract — ${p.meta?.work||'Project'}`:`${b.title||'Running / Final Bill'} — ${p.meta?.work||'Project'}`;
  printDocument(ttl, ($('billListWrap').innerHTML||'')+`<h3 style="margin-top:14px;">${isDnit?'DNIT Abstract Cost Summary':'Bill Summary'}</h3>`+($('billCalcRows').innerHTML||''));
 };
@@ -3033,7 +3499,7 @@ window.openMeasModal=(kind,mi,si,ii)=>{
   const line=[...(pkg?.lines||[]),...PAR_EI_CM].find(x=>x.c===ii);
   lbl=`E.I. Area — ${line?.l||ii} (Sqm.)`;
  } else {
-  it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:(kind==='rce'?p.rce.items[ii]:(kind==='dnit'?p.dnit.items[ii]:p.bill.items[ii]));
+  it=kind==='est'?p.estimate.components[mi].subs[si].items[ii]:(kind==='rce'?p.rce.items[ii]:(kind==='dnit'?p.dnit.items[ii]:(kind==='var'?p.variations[p.activeVarIdx||0].items[ii]:p.bill.items[ii])));
   lbl=kind==='rce'?(it.d||(PAR_CIVIL.find(x=>x.id===it.cat)?.n)||'RCE Item'):`${it.code||'NS'} (${it.unit})`;
  }
  mmUnitSys=it.unitSys||'metric';
@@ -3070,7 +3536,7 @@ function getMmTargetItem(){
   rceIt.el=rceIt.el||{}; rceIt.el[mmTarget.ii]=rceIt.el[mmTarget.ii]||{on:true,q:'',r:''};
   return rceIt.el[mmTarget.ii];
  }
- return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:(mmTarget.kind==='rce'?p.rce.items[mmTarget.ii]:(mmTarget.kind==='dnit'?p.dnit.items[mmTarget.ii]:p.bill.items[mmTarget.ii]));
+ return mmTarget.kind==='est'?p.estimate.components[mmTarget.mi].subs[mmTarget.si].items[mmTarget.ii]:(mmTarget.kind==='rce'?p.rce.items[mmTarget.ii]:(mmTarget.kind==='dnit'?p.dnit.items[mmTarget.ii]:(mmTarget.kind==='var'?p.variations[p.activeVarIdx||0].items[mmTarget.ii]:p.bill.items[mmTarget.ii])));
 }
 function syncRceMeasQty(it, kind='rce'){
  if(!it)return;
@@ -3089,6 +3555,7 @@ function autoSaveMeas(){
  it.meas=mmRows.filter(m=>m.linkId||m.tsMeta||m.eiSync||m.eiLinked||m.bbsLinked||m.desc||m.l!==''||m.b!==''||m.h!==''||m.direct!=='');
  if(mmTarget.kind==='rce'||mmTarget.kind==='rce_ei'){syncRceMeasQty(it,mmTarget.kind);renderRce();saveProjectsLocal();}
  else if(mmTarget.kind==='dnit'){if(it.meas.length)it.dnitQty=itemQty(it,null);renderBill();saveProjectsLocal();}
+ else if(mmTarget.kind==='var'){if(it.meas.length)it.propQty=itemQty(it,null);renderBill();saveProjectsLocal();}
  else if(mmTarget.kind==='est') renderEstimate();
  else renderBill();
 }
@@ -3885,8 +4352,13 @@ $('btnAddTrayToEst').onclick=()=>{
   const fac=isNs?1:(+(r.factor_instr??1)||1), prm=isNs?0:(+(r.premium_pct??0)||0);
   const fRate=isNs?rt:calcFinalRate({baseRate:rt,factor:fac,premPct:prm});
   if(hsrCtx.mi<0){
-   const targetObj={id:(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,rate:fRate,rateLocked:false,rateSource:isNs?(r.source||'NS'):(r.source||'HSR 2021'),pctPayable:100,subWork:'',meas:[]};
-   if(p.activeBillTab==='dnit') p.dnit.items.push(targetObj); else p.bill.items.push(targetObj);
+   const tab=p.activeBillTab;
+   const arr=tab==='dnit'?p.dnit.items:(tab==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
+   const tgt=getBillDefaultTarget(p,arr);
+   const targetObj={id:(tab==='dnit'?'di_':(tab==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,propQty:0,rate:fRate,rateType:rtType,rateLocked:false,rateSource:isNs?(r.source||'NS'):(r.source||'HSR 2021'),pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
+   if(tab==='dnit') p.dnit.items.push(targetObj);
+   else if(tab==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(targetObj);
+   else p.bill.items.push(targetObj);
   }
   else{
    const newIt={id:'it_'+Date.now()+'_'+Math.random(),code:r.item_no||'NS',source:isNs?(r.source||'NS Rate'):(r.source||'HSR 2021'),isNs,desc:r.description,unit:r.unit,rates,rateType:rtType,baseRate:rt,factor:fac,premPct:prm,rate:fRate,date:r.date||'',unitSys:PREFS.deUnit||'metric',meas:[]};
@@ -3928,8 +4400,13 @@ $('btnAddNsItem').onclick=async()=>{
  if(hsrCtx && hsrCtx.mi!=null && p){
   const addedNs={id:'it_'+Date.now(),code,source,dept,district,block,brand,scope,isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date,unitSys:PREFS.deUnit||'metric',meas:[],analysis};
   if(hsrCtx.mi<0){
-   const nsTarget={id:(p.activeBillTab==='dnit'?'di_':'bi_')+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,rate,rateLocked:false,rateSource:source||'NS',pctPayable:100,subWork:'',meas:[],analysis};
-   if(p.activeBillTab==='dnit') p.dnit.items.push(nsTarget); else p.bill.items.push(nsTarget);
+   const tab=p.activeBillTab;
+   const arr=tab==='dnit'?p.dnit.items:(tab==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
+   const tgt=getBillDefaultTarget(p,arr);
+   const nsTarget={id:(tab==='dnit'?'di_':(tab==='variation'?'vi_':'bi_'))+Date.now(),code,isNs:true,desc,unit,dnitQty:0,prevQty:0,propQty:0,rate,rateType:'NS Rate',rateLocked:false,rateSource:source||'NS',pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[],analysis};
+   if(tab==='dnit') p.dnit.items.push(nsTarget);
+   else if(tab==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(nsTarget);
+   else p.bill.items.push(nsTarget);
   }
   else if(p.estimate.components[hsrCtx.mi]?.subs?.[hsrCtx.si]) p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push(addedNs);
   toast(`Saved & added ${code}!`);
@@ -4185,8 +4662,12 @@ document.addEventListener('keydown',async e=>{
   try{item=await quickLookupItem(t.value);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
   if(item==='OPEN_NS_PICKER'){openNsCreateModal(-1,-1);return;}
   if(!item){toast('Item not found. Try + Add Item');t.focus();return;}
-  const newRow={id:(mode==='dnit'?'di_':'bi_')+Date.now()+'_'+Math.random(),code:item.code||'NS',isNs:!!item.isNs,desc:item.desc,unit:item.unit,dnitQty:0,prevQty:0,rate:item.rate||0,rateLocked:false,rateSource:item.source||'HSR 2021',pctPayable:100,subWork:'',meas:[]};
-  if(mode==='dnit') p.dnit.items.push(newRow); else p.bill.items.push(newRow);
+  const arr=mode==='dnit'?p.dnit.items:(mode==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
+  const tgt=getBillDefaultTarget(p,arr);
+  const newRow={id:(mode==='dnit'?'di_':(mode==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:item.code||'NS',isNs:!!item.isNs,desc:item.desc,unit:item.unit,dnitQty:0,prevQty:0,propQty:0,rate:item.rate||0,rateType:item.isNs?'NS Rate':(item.rateType||'Through Rate'),rateLocked:false,rateSource:item.source||'HSR 2021',pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
+  if(mode==='dnit') p.dnit.items.push(newRow);
+  else if(mode==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(newRow);
+  else p.bill.items.push(newRow);
   pendingBillNewItemFocus=true;
   saveProjectsLocal(); renderAll(); toast(`Added ${newRow.code}`);
  }
@@ -4199,6 +4680,10 @@ $('dnitTenderId')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p
 $('dnitAgency')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.agency=$('dnitAgency').value;saveProjectsLocal();}});
 $('dnitTenderPct')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.tenderPct=+$('dnitTenderPct').value||0;renderBill();saveProjectsLocal();}});
 $('dnitDateInput')?.addEventListener('input',()=>{const p=curProj();if(p?.dnit){p.dnit.date=$('dnitDateInput').value;saveProjectsLocal();}});
+$('varTitleInput')?.addEventListener('input',()=>{const p=curProj(),v=p?.variations?.[p.activeVarIdx||0];if(v){v.title=$('varTitleInput').value;const ab=$('billTabsBar')?.querySelector('button.on[data-vidx]');if(ab)ab.textContent=(v.title||'Variation')+(v.appliedToDnit?' ✓':'');saveProjectsLocal();}});
+$('varAllotmentInput')?.addEventListener('input',()=>{const p=curProj(),v=p?.variations?.[p.activeVarIdx||0];if(v){v.allotmentNo=$('varAllotmentInput').value;saveProjectsLocal();}});
+$('varTenderPct')?.addEventListener('input',()=>{const p=curProj(),v=p?.variations?.[p.activeVarIdx||0];if(v){v.tenderPct=+$('varTenderPct').value||0;renderBill();saveProjectsLocal();}});
+$('varDateInput')?.addEventListener('input',()=>{const p=curProj(),v=p?.variations?.[p.activeVarIdx||0];if(v){v.date=$('varDateInput').value;saveProjectsLocal();}});
 
 // Cloud & Unified Auth Gate Init
 let sbClient=null, sbSession=null, sbUserProfile=null;
@@ -4531,7 +5016,7 @@ async function syncProjectsToCloud(manual=false){
    // 1. Upsert project headers (meta) in user_projects (keeps full data only if child tables aren't created yet)
    const rceRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.rce||{},grand_total:+(calcRce(p).grand||0),updated_at:nowIso}));
    const estRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.estimate||{},grand_total:+(calcEst(p).grand||0),updated_at:nowIso}));
-   const billRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0,dnit:p.dnit||null,activeBillTab:p.activeBillTab||'dnit'},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
+   const billRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0,dnit:p.dnit||null,variations:p.variations||[],activeVarIdx:p.activeVarIdx||0,activeBillTab:p.activeBillTab||'dnit'},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
    // Ensure parent rows exist first for FK integrity
    const metaOnlyRows=PROJECTS.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:{id:p.id,meta:p.meta},updated_at:nowIso}));
    const {error:tblErr}=await sbClient.from('user_projects').upsert(metaOnlyRows,{onConflict:'user_id,id'});
@@ -4606,6 +5091,8 @@ async function loadUserCloudData(user){
      if(bd.bills) base.bills=bd.bills;
      if(bd.activeBillIdx!=null) base.activeBillIdx=bd.activeBillIdx;
      if(bd.dnit) base.dnit=bd.dnit;
+     if(Array.isArray(bd.variations)) base.variations=bd.variations;
+     if(bd.activeVarIdx!=null) base.activeVarIdx=bd.activeVarIdx;
      if(bd.activeBillTab) base.activeBillTab=bd.activeBillTab;
     }
     base.rce=base.rce||{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:[]};

@@ -376,3 +376,9 @@ const defDnitState=()=>({
  date:new Date().toISOString().slice(0,10),
  items:[]
 });
+const defVariationState=(num=1)=>({
+ id:'var_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+ varNo:num,title:`Variation ${num}`,date:new Date().toISOString().slice(0,10),
+ tenderPct:PREFS.billTend||0,allotmentNo:'',remarks:'',appliedToDnit:false,
+ items:[]
+});
