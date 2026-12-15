@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Electrical &amp; ELV QS Studio — HSR Ch. 23, Ch. 38, CPWD E&amp;M &amp; IS 732</title>
+<title>Electrical &amp; ELV QS Studio — Haryana HSR Ch. 23, Ch. 24, Ch. 38 &amp; IS 732</title>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -520,7 +520,7 @@
       <div class="logo-icon">ELC</div>
       <div class="logo-text">
         <h1>Electrical &amp; ELV QS Studio (Civil + Electrical)</h1>
-        <p>HSR Ch. 23 (E.I.) &bull; HSR Ch. 38 (Fire Alarm, PA, LAN, CCTV, Access) &bull; Ch. 36/37/39 &bull; CPWD E&amp;M &bull; IS 732 / 3043</p>
+        <p>HSR Ch. 23 (E.I.) &bull; HSR Ch. 24 (Cables, Earthing, Street Lights) &bull; HSR Ch. 38 (Fire Alarm, PA, LAN, CCTV, Access) &bull; Ch. 36/37/39 &bull; IS 732 / 3043</p>
       </div>
     </div>
     <div class="header-right">
@@ -529,7 +529,7 @@
         <button class="nav-tab" data-page="room" onclick="showPage('room')"><span class="material-icons">meeting_room</span> Room Point Estimator</button>
         <button class="nav-tab" data-page="cable" onclick="showPage('cable')"><span class="material-icons">cable</span> Cables, Conduit &amp; Earthing</button>
         <button class="nav-tab" data-page="calc" onclick="showPage('calc')"><span class="material-icons">calculate</span> Load, Voltage Drop &amp; Lux</button>
-        <button class="nav-tab" data-page="ref" onclick="showPage('ref')"><span class="material-icons">menu_book</span> IS / CPWD Reference</button>
+        <button class="nav-tab" data-page="ref" onclick="showPage('ref')"><span class="material-icons">menu_book</span> IS / HSR Reference</button>
       </nav>
       <a href="webapp.html" class="back-link cm-hide-embedded" title="Return to CivilMate Portal"><span class="material-icons" style="font-size:15px;">arrow_back</span> CivilMate</a>
       <button class="theme-btn cm-hide-embedded" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Theme"><span class="material-icons" style="font-size:18px;">dark_mode</span></button>
@@ -738,6 +738,11 @@
           <div class="card-hdr">
             <div class="card-title"><span class="material-icons">architecture</span> 3D Room Geometry &amp; Point Wiring Takeoff</div>
             <div class="bar">
+              <select id="rmWiringMode" style="width:205px;" onchange="updateRoomCalc()" title="Select Haryana HSR Ch. 23 Conduit / Rewiring System">
+                <option value="pvc" selected>New PVC Conduit (HSR 23.3.x)</option>
+                <option value="rewire">Special Repair Rewiring (HSR 23.5.x)</option>
+                <option value="ms">Heavy MS Conduit (HSR 23.1.x)</option>
+              </select>
               <select id="rmUnit" style="width:115px;" onchange="onRoomUnitChange()">
                 <option value="m" selected>Meters (m)</option>
                 <option value="ft">Feet (ft)</option>
@@ -842,7 +847,7 @@
       <div class="card">
         <div class="card-hdr">
           <div class="card-title"><span class="material-icons">tune</span> <span id="asmTitle">Assembly Parameters</span></div>
-          <span class="badge-pill" id="asmStd">IS 732 / CPWD E&amp;M</span>
+          <span class="badge-pill" id="asmStd">IS 732 / Haryana HSR</span>
         </div>
         <p id="asmDesc" style="font-size:12px;color:var(--text3);margin-bottom:12px;"></p>
 
@@ -1051,12 +1056,12 @@
   <section class="page" id="page-ref">
     <div class="card">
       <div class="card-hdr">
-        <div class="card-title"><span class="material-icons">menu_book</span> Quick Reference: IS Codes, CPWD DSR (E&amp;M) &amp; Haryana HSR Ch. 23 / 38</div>
+        <div class="card-title"><span class="material-icons">menu_book</span> Quick Reference: IS Codes &amp; Haryana HSR Ch. 23 / 24 / 38</div>
         <input id="refFilter" placeholder="Filter reference tables..." style="width:240px;" oninput="filterReferenceCards()">
       </div>
       <div class="grid-2-eq" id="refGrid">
         <div class="card ref-card">
-          <h3 style="font-size:13.5px;margin-bottom:8px;color:var(--accent);">1. CPWD / HSR Point Wiring Measurement Rules (IS 732)</h3>
+          <h3 style="font-size:13.5px;margin-bottom:8px;color:var(--accent);">1. Haryana HSR Ch. 23 &amp; IS 732 Point Wiring Measurement Rules</h3>
           <table class="std">
             <thead><tr><th>Point / Circuit Type</th><th>Max Run / Limit</th><th>Standard Wire &amp; Conduit</th></tr></thead>
             <tbody>
@@ -1156,51 +1161,50 @@
   </div>
 </div>
 
-<!-- 2. QUICK RATE CATALOG & LIVE HSR CH.23/38 SEARCH MODAL -->
+<!-- 2. LIVE HARYANA HSR + CIVILMATE NS RATE CATALOG MODAL -->
 <div class="modal-backdrop" id="libModal" onclick="if(event.target===this) closeModal('libModal')">
-  <div class="modal-window" style="max-width:960px;">
+  <div class="modal-window" style="max-width:980px;">
     <div class="modal-hdr">
-      <h3><span class="material-icons">library_add</span> Electrical &amp; ELV Rate Catalog (HSR Ch. 23, Ch. 38 &amp; CPWD E&amp;M)</h3>
+      <h3><span class="material-icons">library_add</span> Electrical &amp; ELV Rate Catalog (Haryana HSR DB &amp; CivilMate NS)</h3>
       <button class="btn-icon" onclick="closeModal('libModal')"><span class="material-icons">close</span></button>
     </div>
-    <div class="filter-bar" style="margin-bottom:10px;">
-      <button class="filter-pill active" id="tabLibLocal" onclick="switchLibMode('local')">Offline Presets (Ch.23, Ch.38 &amp; CPWD)</button>
-      <button class="filter-pill" id="tabLibHsr" onclick="switchLibMode('hsr')">Live HSR 2021 + 2026 Amendments Search</button>
+    <div class="bar" style="justify-content:space-between;margin-bottom:10px;gap:8px;">
+      <div class="filter-bar" style="margin-bottom:0;">
+        <button class="filter-pill active" id="tabLibHsr" onclick="switchLibMode('hsr')">HSR 2021 + Amendments (Live DB)</button>
+        <button class="filter-pill" id="tabLibNs" onclick="switchLibMode('ns')">NS Rate Library (CivilMate DB)</button>
+      </div>
+      <div class="bar" style="gap:6px;">
+        <span style="font-size:11.5px;color:var(--text3);font-weight:600;">Target Zone / DB:</span>
+        <input id="libTargetZone" value="General / Main DB" placeholder="e.g. Ground Floor DB" style="width:175px;">
+      </div>
     </div>
     <div class="bar" style="margin-bottom:10px;justify-content:space-between;">
-      <input id="libSearch" placeholder="Search items (e.g., wiring, MCB, smoke detector, CCTV, LAN, transformer, 38.1)..." style="flex:1;" onkeydown="if(event.key==='Enter' && LIB_MODE==='hsr') searchLiveHsr()" oninput="if(LIB_MODE==='local') renderCatalogList()">
-      <select id="libCat" style="width:210px;" onchange="if(LIB_MODE==='local') renderCatalogList(); else searchLiveHsr();">
-        <option value="">All Categories</option>
-        <option value="Point Wiring">Point Wiring</option>
-        <option value="Sub-Main &amp; Circuit">Sub-Main &amp; Circuit</option>
-        <option value="Switchgear &amp; DB">Switchgear &amp; DB</option>
-        <option value="Luminaires &amp; Fans">Luminaires &amp; Fans</option>
-        <option value="Armoured Cables &amp; Tray">Armoured Cables &amp; Tray</option>
-        <option value="Earthing &amp; LPS">Earthing &amp; LPS</option>
-        <option value="External &amp; Street Light">External &amp; Street Light</option>
-        <option value="Fire Alarm, PA &amp; ELV (Ch.38)">Fire Alarm, PA &amp; ELV (Ch.38)</option>
-        <option value="Equipment &amp; Misc">Equipment &amp; Misc</option>
-      </select>
-      <select id="libHsrChap" style="width:220px;display:none;" onchange="searchLiveHsr()">
+      <input id="libSearch" placeholder="Search HSR code or keyword (e.g., 23.5, 24.1, LED, fan, smoke detector)..." style="flex:1;" onkeydown="if(event.key==='Enter'){ if(LIB_MODE==='hsr') searchLiveHsr(1); else renderNsLibraryList(); }" oninput="if(LIB_MODE==='ns') renderNsLibraryList();">
+      <select id="libHsrChap" style="width:240px;" onchange="searchLiveHsr(1)">
         <option value="23">HSR Ch. 23 — Electrical Installations</option>
+        <option value="24">HSR Ch. 24 — Cables, Earthing &amp; Street Lights</option>
         <option value="38">HSR Ch. 38 — Fire Alarm, PA, LAN, CCTV</option>
         <option value="36">HSR Ch. 36 — Fire Fighting Pumps</option>
         <option value="37">HSR Ch. 37 — Lifts &amp; Elevators</option>
         <option value="39">HSR Ch. 39 — BMS &amp; Control Server</option>
         <option value="20">HSR Ch. 20 — DG Sets &amp; Pump Panels</option>
         <option value="25">HSR Ch. 25 — HVAC Low Side</option>
-        <option value="all">All E&amp;M Chapters (20,23,25,36-39)</option>
+        <option value="all">All E&amp;M Chapters (20,23,24,25,36-39)</option>
       </select>
-      <button class="btn btn-primary btn-sm" id="btnLibHsrSearch" style="display:none;" onclick="searchLiveHsr()"><span class="material-icons">search</span> Search HSR</button>
+      <button class="btn btn-primary btn-sm" id="btnLibHsrSearch" onclick="searchLiveHsr(1)"><span class="material-icons">search</span> Search HSR</button>
+      <button class="btn btn-primary btn-sm" id="btnLibCreateNs" style="display:none;" onclick="requestCreateNsItem()"><span class="material-icons">add_box</span> + Create New NS Item</button>
     </div>
-    <div id="libHsrStatus" style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px;"></div>
-    <div class="table-wrap" style="max-height:55vh;">
+    <div id="libHsrStatus" style="font-size:12px;color:var(--text3);margin-bottom:8px;"></div>
+    <div class="table-wrap" style="max-height:52vh;">
       <table class="std">
         <thead>
-          <tr><th>Code / Source</th><th>Category / Ch.</th><th>Standard Item Specification</th><th>Unit</th><th class="r">Load (W)</th><th class="r">Rate (&#8377;)</th><th class="c">Add</th></tr>
+          <tr><th>Code / Source</th><th>Category / Ch.</th><th>Standard Item Specification</th><th>Unit</th><th class="r">Factor</th><th class="r">Rate (&#8377;)</th><th class="c">Add</th></tr>
         </thead>
         <tbody id="libBody"></tbody>
       </table>
+    </div>
+    <div id="libLoadMoreWrap" style="display:none;text-align:center;margin-top:8px;">
+      <button class="btn btn-soft btn-sm" onclick="loadMoreLiveHsr()"><span class="material-icons">expand_more</span> Load More HSR Items</button>
     </div>
   </div>
 </div>
@@ -1234,10 +1238,11 @@
       </div>
       <div class="fld"><label>Number of Storeys / Floors</label><input type="number" id="cwFloors" value="2" min="1" max="15" oninput="previewCivilWizard()"></div>
       <div class="fld"><label>Approx. Rooms / Zones</label><input type="number" id="cwRooms" value="12" min="1" oninput="previewCivilWizard()"></div>
-      <div class="fld"><label>Conduit System (HSR Ch. 23)</label>
-        <select id="cwConduit" onchange="previewCivilWizard()">
-          <option value="pvc" selected>PVC Conduit (Concealed / Surface)</option>
-          <option value="ms">Heavy MS Conduit (HSR 23.1/23.2)</option>
+      <div class="fld"><label>Wiring Mode / Work Scope</label>
+        <select id="cwConduit" onchange="onWizConduitChange()">
+          <option value="pvc" selected>New PVC Conduit (HSR 23.3.x)</option>
+          <option value="rewire">Special Repair / Rewiring (HSR 23.5.x)</option>
+          <option value="ms">Heavy MS Conduit (HSR 23.1.x)</option>
         </select>
       </div>
       <div class="fld"><label>Street / Campus Perimeter (m)</label><input type="number" id="cwRoad" value="120" min="0" step="10" oninput="previewCivilWizard()"></div>
@@ -1260,14 +1265,14 @@
 <div class="modal-backdrop" id="pdfModal" onclick="if(event.target===this) closeModal('pdfModal')">
   <div class="modal-window" style="max-width:560px;">
     <div class="modal-hdr">
-      <h3><span class="material-icons">picture_as_pdf</span> Official PWD / CPWD Schedule Export</h3>
+      <h3><span class="material-icons">picture_as_pdf</span> Official Haryana PWD Schedule Export</h3>
       <button class="btn-icon" onclick="closeModal('pdfModal')"><span class="material-icons">close</span></button>
     </div>
     <div class="grid-2-eq">
       <div class="fld"><label>Paper Size</label><select id="pdfSize"><option value="a4" selected>A4</option><option value="legal">Legal</option></select></div>
       <div class="fld"><label>Orientation</label><select id="pdfOrient"><option value="landscape" selected>Landscape</option><option value="portrait">Portrait</option></select></div>
       <div class="fld"><label>Report Heading</label><input id="pdfHeading" value="DETAILED ELECTRICAL ESTIMATE &amp; QUANTITY SCHEDULE"></div>
-      <div class="fld"><label>Sub-Heading</label><input id="pdfSub" value="Prepared as per IS 732, IS 3043, CPWD DSR (E&amp;M) &amp; Haryana HSR Ch. 23 &amp; 38"></div>
+      <div class="fld"><label>Sub-Heading</label><input id="pdfSub" value="Prepared as per IS 732, IS 3043 &amp; Haryana HSR Ch. 23, 24 &amp; 38"></div>
     </div>
     <div class="bar" style="margin-top:12px;">
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;"><input type="checkbox" id="pdfIncMto" checked> Include Material Take-Off (Coils/Pipes)</label>
@@ -1322,57 +1327,25 @@ const HSR_PUBLIC_CFG = {
   url: 'https://qizuppfogzugazpvvaxg.supabase.co',
   anonKey: 'sb_publishable_rWs1g0hoacGIjeorJCfNqw__B_ztAUG'
 };
-let LIB_MODE = 'local';
+let LIB_MODE = 'hsr';
 let LIVE_HSR_RESULTS = [];
-
-const QUICK_CATALOG = [
-  { code: 'HSR-23.3.1', cat: 'Point Wiring', desc: 'HSR Ch.23: Copper wiring in PVC conduit (surface/recessed) for light/fan/call bell point incl. modular switch & GI box', unit: 'Point', loadW: 40, rate: 895, mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } },
-  { code: 'HSR-23.2.1.1', cat: 'Point Wiring', desc: 'HSR Ch.23: Copper wiring with modular switches in MS conduit (surface/recessed) for light/fan point', unit: 'Point', loadW: 40, rate: 985, mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } },
-  { code: 'CPWD-1.10', cat: 'Point Wiring', desc: 'CPWD E&M: Light/fan/exhaust fan/call bell point with 1.5 sq.mm FRLS PVC Cu wire in 20/25mm concealed PVC conduit incl. modular switch', unit: 'Point', loadW: 40, rate: 1180, mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } },
-  { code: 'CPWD-1.8', cat: 'Point Wiring', desc: 'Wiring for 6A 3-pin socket outlet on separate board with 2x1.5 + 1x1.5 sq.mm ECC FRLS Cu wire in PVC conduit', unit: 'Point', loadW: 100, rate: 980, mto: { condMm: 20, condPerUnit: 4.0, wires: [{ sq: 1.5, mPerUnit: 12.0 }] } },
-  { code: 'CPWD-1.12', cat: 'Point Wiring', desc: 'Wiring for 16A 6-pin power plug point with 2x4.0 + 1x2.5 sq.mm ECC FRLS Cu wire in 25mm PVC conduit incl. 16A modular switch & socket', unit: 'Point', loadW: 1000, rate: 1650, mto: { condMm: 25, condPerUnit: 8.0, wires: [{ sq: 4.0, mPerUnit: 16.0 }, { sq: 2.5, mPerUnit: 8.0 }] } },
-  { code: 'HSR-23.1.6', cat: 'Sub-Main & Circuit', desc: 'HSR Ch.23: Circuit / Sub-main wiring with 2 x 2.5 sq.mm + 1 x 1.5 sq.mm ECC FRLS Cu wire in 20/25mm PVC/MS conduit', unit: 'rmt', loadW: 0, rate: 265, mto: { condMm: 25, condPerUnit: 1.0, wires: [{ sq: 2.5, mPerUnit: 2.0 }, { sq: 1.5, mPerUnit: 1.0 }] } },
-  { code: 'CPWD-1.15', cat: 'Sub-Main & Circuit', desc: 'Circuit / Sub-main wiring with 2 x 4.0 sq.mm + 1 x 2.5 sq.mm ECC FRLS Cu wire in 25mm PVC conduit (AC / Power)', unit: 'rmt', loadW: 0, rate: 345, mto: { condMm: 25, condPerUnit: 1.0, wires: [{ sq: 4.0, mPerUnit: 2.0 }, { sq: 2.5, mPerUnit: 1.0 }] } },
-  { code: 'CPWD-1.17', cat: 'Sub-Main & Circuit', desc: 'Sub-main wiring with 4 x 10.0 sq.mm + 2 x 6.0 sq.mm ECC FRLS Cu wire in 32mm heavy PVC/GI conduit', unit: 'rmt', loadW: 0, rate: 1120, mto: { condMm: 32, condPerUnit: 1.0, wires: [{ sq: 10, mPerUnit: 4.0 }, { sq: 6.0, mPerUnit: 2.0 }] } },
-  { code: 'HSR-23.22.1', cat: 'Switchgear & DB', desc: 'HSR Ch.23: 8-Way TPN Double Door Distribution Board (IP43) incl. 63A FP MCB + 3x40A RCCB 30mA + 18xSP MCB', unit: 'Nos.', loadW: 0, rate: 16500 },
-  { code: 'CPWD-2.10', cat: 'Switchgear & DB', desc: 'Supply & fixing 20A/25A SPN Metal Clad Socket Outlet with 25A SP MCB in sheet steel enclosure for Split AC', unit: 'Nos.', loadW: 2200, rate: 1850 },
-  { code: 'HSR-23.28.1', cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): Supply, installation & testing of LED Downlighter / 2x2 Panel (efficacy >= 105 lm/W)', unit: 'Nos.', loadW: 24, rate: 550 },
-  { code: 'CPWD-1.41', cat: 'Luminaires & Fans', desc: 'Supply, installation, testing & commissioning of 36W 2x2 ft LED Recessed/Surface Panel Light (110 lm/W, IP20)', unit: 'Nos.', loadW: 36, rate: 2150 },
-  { code: 'HSR-23.29', cat: 'Luminaires & Fans', desc: 'HSR Ch.23: Supply, installation & commissioning of 1200mm BLDC Energy-Saving Ceiling Fan (35W) with regulator', unit: 'Nos.', loadW: 35, rate: 3250 },
-  { code: 'CPWD-7.1', cat: 'Armoured Cables & Tray', desc: 'Supply & laying 4 Core x 25 sq.mm XLPE Insulated Armoured Aluminium 1.1kV Cable (IS 7098 Pt-1) in trench/tray', unit: 'rmt', loadW: 0, rate: 485, mto: { cableSpec: '4C x 25 sq.mm Al XLPE Armoured', perUnit: 1.0 } },
-  { code: 'CPWD-7.5', cat: 'Armoured Cables & Tray', desc: 'Supply & laying 3.5 Core x 50 sq.mm XLPE Insulated Armoured Aluminium 1.1kV Cable in trench/tray', unit: 'rmt', loadW: 0, rate: 760, mto: { cableSpec: '3.5C x 50 sq.mm Al XLPE Armoured', perUnit: 1.0 } },
-  { code: 'CPWD-5.2', cat: 'Earthing & LPS', desc: 'Earthing with Copper Earth Plate 600x600x3.15mm i/c accessories, masonry chamber, CI cover, watering pipe, salt & charcoal (IS 3043)', unit: 'Set', loadW: 0, rate: 14500 },
-  { code: 'CPWD-5.4', cat: 'Earthing & LPS', desc: 'Chemical Gel Earthing Pit with 3.0m Copper-Bonded Rod (17.2mm) & 2x25kg conductive backfill compound + chamber', unit: 'Set', loadW: 0, rate: 9800 },
-  { code: 'CPWD-5.10', cat: 'Earthing & LPS', desc: 'Providing & fixing 25 x 5 mm GI Earthing Strip on surface/trench with saddles & bolted joints', unit: 'rmt', loadW: 0, rate: 185 },
-  { code: 'HSR-23.28.12', cat: 'External & Street Light', desc: 'HSR Ch.23: 9.0m Octagonal Hot-Dip GI Street Light Pole with single arm, PCC foundation & 90W LED Street Light Fixture', unit: 'Set', loadW: 90, rate: 26500 },
-  { code: 'HSR-38.1.2', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Conventional Optical Smoke Detector with mounting base, testing & commissioning', unit: 'Nos.', loadW: 2, rate: 1153 },
-  { code: 'HSR-38.1.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Conventional Rate-of-Rise / Fixed Temperature Heat Detector with base', unit: 'Nos.', loadW: 2, rate: 1071 },
-  { code: 'HSR-38.1.3', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Manual Call Box / Point (MCP) surface/recessed mounted with break-glass', unit: 'Nos.', loadW: 1, rate: 474 },
-  { code: 'HSR-38.1.5', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Response Indicator for closed rooms / above false ceiling', unit: 'Nos.', loadW: 1, rate: 196 },
-  { code: 'HSR-38.1.6', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Fire Alarm Sounder / Hooter cum Strobe', unit: 'Nos.', loadW: 5, rate: 557 },
-  { code: 'HSR-38.1.11', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Main Fire Alarm Control & Indicating Panel (Conventional, 8/16-Zone) with battery backup', unit: 'Nos.', loadW: 50, rate: 70389 },
-  { code: 'HSR-38.2.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Intelligent Addressable Microprocessor Fire Alarm Control Panel (1-2 Loop) with battery', unit: 'Nos.', loadW: 80, rate: 459207 },
-  { code: 'HSR-38.3.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Public Address (PA) 6-Zone Voice Alarm Controller & Amplifier System', unit: 'Set', loadW: 150, rate: 95000 },
-  { code: 'HSR-38.4.4.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): 24-Port Layer-2 Indoor PoE Network Switch for LAN / CCTV', unit: 'Nos.', loadW: 120, rate: 92000 },
-  { code: 'HSR-38.4.9', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Indoor Wireless Access Point (Wi-Fi AP) for office/campus LAN', unit: 'Nos.', loadW: 15, rate: 33800 },
-  { code: 'HSR-38.6.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): 5MP IP Network Low-Light IR Rugged Bullet CCTV Camera', unit: 'Nos.', loadW: 12, rate: 29692 },
-  { code: 'HSR-38.6.2', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): 5MP IP Network Low-Light IR Rugged Dome CCTV Camera', unit: 'Nos.', loadW: 12, rate: 29692 },
-  { code: 'HSR-38.6.4', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): 32-Channel Embedded Network Video Recorder (NVR) with storage', unit: 'Nos.', loadW: 60, rate: 125000 },
-  { code: 'HSR-38.7.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38 (2026 Amend): Biometric / Face Recognition Access Control System', unit: 'Nos.', loadW: 15, rate: 58306 },
-  { code: 'NS-SOLAR', cat: 'Equipment & Misc', desc: 'Grid-Connected Rooftop Solar PV Plant complete with Mono-PERC 550Wp modules, GI MMS, Inverter, ACDB/DCDB & Net Metering', unit: 'kWp', loadW: 0, rate: 48000 }
-];
+let LIVE_HSR_PAGE = 1;
+let LAST_HSR_HAS_MORE = false;
+let HOST_NS_LIBRARY = [];
 
 const POINT_TYPES = [
-  { id: 'light', name: 'Light Point (Ceiling/Wall)', spec: '1.5 sq.mm Cu | 36W LED', watt: 36, condFactor: 1.0, unit: 'Point', rate: 1180 },
-  { id: 'fan', name: 'Ceiling Fan Point + Box', spec: '1.5 sq.mm Cu | 35W BLDC', watt: 35, condFactor: 1.05, unit: 'Point', rate: 1290 },
-  { id: 'exh', name: 'Exhaust Fan Point', spec: '1.5 sq.mm Cu | 45W', watt: 45, condFactor: 1.0, unit: 'Point', rate: 1150 },
-  { id: 'sock6_same', name: '6A Socket (On Same Board)', spec: 'Looping on SB | 100W', watt: 100, condFactor: 0.15, unit: 'Point', rate: 460 },
-  { id: 'sock6_sep', name: '6A Socket (Separate Point)', spec: '2x1.5+1x1.5 Cu | 100W', watt: 100, condFactor: 1.0, unit: 'Point', rate: 980 },
-  { id: 'sock16', name: '16A Power Plug Point', spec: '2x4.0+1x2.5 Cu | 1000W', watt: 1000, condFactor: 1.15, unit: 'Point', rate: 1650 },
-  { id: 'ac20', name: '20A/25A Split AC Point', spec: '2x4.0+1x2.5 Cu + MC | 2200W', watt: 2200, condFactor: 1.25, unit: 'Point', rate: 2450 },
-  { id: 'bell', name: 'Call Bell Point', spec: '1.5 sq.mm Cu | 15W', watt: 15, condFactor: 0.9, unit: 'Point', rate: 950 },
-  { id: 'lan', name: 'Data / RJ45 LAN Point', spec: 'Cat6 UTP in 20mm PVC', watt: 0, condFactor: 1.0, unit: 'Point', rate: 1120 },
-  { id: 'cctv', name: 'CCTV Camera Point', spec: 'CAT6/RG59+Power Conduit', watt: 12, condFactor: 1.1, unit: 'Point', rate: 1250 },
+  { id: 'light', name: 'Light Point (Ceiling/Wall)', spec: '1.5 sq.mm Cu | 18-36W LED', watt: 36, condFactor: 1.0, unit: 'Point', rate: 573 },
+  { id: 'light2w', name: 'Two-Way Light Point', spec: '1.5 sq.mm Cu + 2W Switch', watt: 36, condFactor: 1.25, unit: 'Point', rate: 808 },
+  { id: 'fan', name: 'Ceiling Fan Point + Box', spec: '1.5 sq.mm Cu | 35W BLDC', watt: 35, condFactor: 1.05, unit: 'Point', rate: 691 },
+  { id: 'reg', name: 'Stepped Fan Regulator', spec: 'Electronic Modular Reg.', watt: 0, condFactor: 0, unit: 'Nos.', rate: 285 },
+  { id: 'exh', name: 'Exhaust Fan Point', spec: '1.5 sq.mm Cu | 45W', watt: 45, condFactor: 1.0, unit: 'Point', rate: 573 },
+  { id: 'sock6_same', name: '6A Socket (On Same Board)', spec: 'HSR 23.3.3.2 / 23.5.4.1', watt: 100, condFactor: 0.15, unit: 'Point', rate: 313 },
+  { id: 'sock6_sep', name: '6A Socket (Separate Point)', spec: 'HSR 23.3.4.2 / 23.5.4.2', watt: 100, condFactor: 1.0, unit: 'Point', rate: 808 },
+  { id: 'sock16', name: '16A Power Plug Point', spec: 'HSR 23.3.2.1 / 23.5.2.1', watt: 1000, condFactor: 1.15, unit: 'Point', rate: 1187 },
+  { id: 'ac20', name: '20A/25A Split AC Point', spec: 'HSR 23.3.2.1 + MC Starter', watt: 2200, condFactor: 1.25, unit: 'Point', rate: 1550 },
+  { id: 'bell', name: 'Call Bell Point', spec: '1.5 sq.mm Cu | 15W', watt: 15, condFactor: 0.9, unit: 'Point', rate: 515 },
+  { id: 'lan', name: 'Data / RJ45 LAN Point', spec: 'Cat6 UTP in 20mm PVC', watt: 0, condFactor: 1.0, unit: 'Point', rate: 950 },
+  { id: 'cctv', name: 'CCTV Camera Point', spec: 'CAT6 / Power Conduit', watt: 12, condFactor: 1.1, unit: 'Point', rate: 1150 },
   { id: 'smoke', name: 'Fire / Smoke Detector Pt', spec: '2x1.5 sq.mm FRLS Armoured', watt: 2, condFactor: 1.0, unit: 'Point', rate: 1080 }
 ];
 
@@ -1388,8 +1361,8 @@ let STATE = {
 };
 
 let ROOM_COUNTS = {
-  light: 4, fan: 2, exh: 0, sock6_same: 2, sock6_sep: 2,
-  sock16: 1, ac20: 1, bell: 0, lan: 2, cctv: 0, smoke: 1
+  light: 4, light2w: 0, fan: 2, reg: 2, exh: 0, sock6_same: 2, sock6_sep: 2,
+  sock16: 1, ac20: 1, bell: 0, lan: 0, cctv: 0, smoke: 0
 };
 
 let ACTIVE_ASM = 'feeder';
@@ -1397,7 +1370,7 @@ let ASM_STATE = {
   feeder: { len: 42, risers: 2, riserHt: 3.3, loops: 2, cableType: '4C x 25 sq.mm Al XLPE', cores: 4, sq: 25, rate: 485, trench: 'surface' },
   conduit: { w15: 4, w25: 4, w40: 2, w60: 0, w100: 0, runs: 1, len: 30, condType: 'Heavy PVC' },
   tray: { c4x16: 2, c4x35: 2, c35x70: 1, c35x150: 0, sparePct: 25, len: 45, trayType: 'Perforated GI' },
-  earthing: { kind: 'copper_plate', pits: 2, stripRun: 24, stripSpec: '25x5 mm GI Strip', soilNote: 'Normal Clay/Loam' },
+  earthing: { kind: 'gi_pipe', pits: 2, stripRun: 24, stripSpec: '25x3 mm GI Strip (Surface) — HSR-24.1.8', soilNote: 'Normal Clay/Loam' },
   street: { roadLen: 300, spacing: 30, poleHt: 9, watt: 90, armType: 'Single Arm', cableLenExtra: 15, roadCrossings: 3 },
   lps: { roofL: 32, roofW: 18, bldgH: 12, meshStep: 10, downConductors: 4, rods: 2 },
   ch38: { areaSqm: 600, rooms: 10, exits: 4, floors: 2, mode: 'conventional', cctvCams: 8, wifiAps: 4, paSpeakers: 10 }
@@ -1613,71 +1586,26 @@ function updateBoqField(idx, field, val) {
   const r = STATE.rows[idx];
   if (!r) return;
   r[field] = ['loadW', 'rate'].includes(field) ? (parseFloat(val) || 0) : val;
-  recalcAll(false);
+  const qty = computeRowQty(r);
+  const amt = qty * (Number(r.rate) || 0);
+  const qEl = document.querySelector(`[data-rowqty="${idx}"]`);
+  const aEl = document.querySelector(`[data-rowamt="${idx}"]`);
+  if (qEl) qEl.textContent = f2(qty);
+  if (aEl) aEl.innerHTML = `&#8377; ${f2(amt)}`;
+  recalcAll(true, true);
 }
 
-function renderBoqTable() {
+function renderBoqFoot() {
+  const foot = $('boqFoot');
+  if (!foot || !STATE.rows.length) { if (foot) foot.innerHTML = ''; return; }
   const q = ($('boqSearch')?.value || '').trim().toLowerCase();
   const catF = $('boqCatFilter')?.value || '';
-  const body = $('boqBody');
-  const foot = $('boqFoot');
-
-  const filtered = STATE.rows.map((r, idx) => ({ r, idx })).filter(({ r }) => {
-    if (catF && r.cat !== catF) return false;
-    if (q) {
-      const hay = `${r.code} ${r.zone} ${r.cat} ${r.desc} ${r.unit}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    body.innerHTML = `<tr><td colspan="15" class="c" style="padding:26px;color:var(--text3);">No electrical BOQ items yet. Click <strong>Add Item</strong>, <strong>Quick Rate Catalog</strong>, <strong>Load Sample Building</strong>, or push directly from <strong>Room Point Estimator</strong>.</td></tr>`;
-    foot.innerHTML = '';
-    return;
-  }
-
   let netAmt = 0;
-  body.innerHTML = filtered.map(({ r, idx }, dispIdx) => {
-    const qty = computeRowQty(r);
-    const amt = qty * (Number(r.rate) || 0);
-    netAmt += amt;
-    const hasMb = Array.isArray(r.meas) && r.meas.length > 0;
-    return `
-      <tr>
-        <td class="c mono">${dispIdx + 1}</td>
-        <td><input value="${esc(r.code)}" onchange="updateBoqField(${idx},'code',this.value)"></td>
-        <td><input value="${esc(r.zone)}" onchange="updateBoqField(${idx},'zone',this.value)"></td>
-        <td>
-          <select onchange="updateBoqField(${idx},'cat',this.value)">
-            ${['Point Wiring','Sub-Main & Circuit','Switchgear & DB','Luminaires & Fans','Armoured Cables & Tray','Earthing & LPS','External & Street Light','Fire Alarm, PA & ELV (Ch.38)','Equipment & Misc'].map(c => `<option value="${c}" ${r.cat===c?'selected':''}>${c}</option>`).join('')}
-          </select>
-        </td>
-        <td><input value="${esc(r.desc)}" onchange="updateBoqField(${idx},'desc',this.value)"></td>
-        <td><input class="num" value="${esc(r.no)}" ${hasMb?'readonly title="Controlled by MB Sub-Rows"':''} onchange="updateBoqField(${idx},'no',this.value)"></td>
-        <td><input class="num" value="${esc(r.l)}" ${hasMb?'readonly':''} placeholder="-" onchange="updateBoqField(${idx},'l',this.value)"></td>
-        <td><input class="num" value="${esc(r.b)}" ${hasMb?'readonly':''} placeholder="-" onchange="updateBoqField(${idx},'b',this.value)"></td>
-        <td><input class="num" value="${esc(r.h)}" ${hasMb?'readonly':''} placeholder="-" onchange="updateBoqField(${idx},'h',this.value)"></td>
-        <td class="r mono" style="font-weight:700;${hasMb?'color:var(--accent);':''}">${f2(qty)}</td>
-        <td>
-          <select onchange="updateBoqField(${idx},'unit',this.value)">
-            ${['Point','rmt','Nos.','Set','Lot','kW','kVA','kWp','kg','sqm'].map(u => `<option value="${u}" ${r.unit===u?'selected':''}>${u}</option>`).join('')}
-          </select>
-        </td>
-        <td><input type="number" class="num" value="${r.loadW||0}" min="0" step="5" onchange="updateBoqField(${idx},'loadW',this.value)"></td>
-        <td><input type="number" class="num" value="${r.rate||0}" min="0" step="10" onchange="updateBoqField(${idx},'rate',this.value)"></td>
-        <td class="r mono" style="font-weight:700;">&#8377; ${f2(amt)}</td>
-        <td class="c">
-          <div class="bar" style="gap:3px;justify-content:center;flex-wrap:nowrap;">
-            <button class="btn-icon" style="${hasMb?'background:var(--accent-badge-bg);color:var(--accent);border-color:var(--accent);':''}" title="Measurement Book (MB) Sub-Rows (${r.meas?.length||0})" onclick="openMbModal('${r.id}')"><span class="material-icons" style="font-size:15px;">straighten</span></button>
-            <button class="btn-icon" title="Duplicate Row" onclick="duplicateBoqRow(${idx})"><span class="material-icons" style="font-size:15px;">content_copy</span></button>
-            <button class="btn-icon del" title="Delete Row" onclick="deleteBoqRow(${idx})"><span class="material-icons" style="font-size:15px;">delete</span></button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join('');
-
+  STATE.rows.forEach(r => {
+    if (catF && r.cat !== catF) return;
+    if (q && !`${r.code} ${r.zone} ${r.cat} ${r.desc} ${r.unit}`.toLowerCase().includes(q)) return;
+    netAmt += computeRowQty(r) * (Number(r.rate) || 0);
+  });
   const gst = STATE.gstPct || 0;
   const gstAmt = netAmt * (gst / 100);
   foot.innerHTML = `
@@ -1697,6 +1625,69 @@ function renderBoqTable() {
       <td></td>
     </tr>
   `;
+}
+
+function renderBoqTable() {
+  const q = ($('boqSearch')?.value || '').trim().toLowerCase();
+  const catF = $('boqCatFilter')?.value || '';
+  const body = $('boqBody');
+  const foot = $('boqFoot');
+
+  const filtered = STATE.rows.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+    if (catF && r.cat !== catF) return false;
+    if (q) {
+      const hay = `${r.code} ${r.zone} ${r.cat} ${r.desc} ${r.unit}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    body.innerHTML = `<tr><td colspan="15" class="c" style="padding:26px;color:var(--text3);">No electrical BOQ items yet. Click <strong>Add Item</strong>, <strong>HSR Ch.23 &amp; 38 Catalog</strong>, <strong>Building Wizard</strong>, or push from <strong>Room Point Estimator</strong>.</td></tr>`;
+    foot.innerHTML = '';
+    return;
+  }
+
+  body.innerHTML = filtered.map(({ r, idx }, dispIdx) => {
+    const qty = computeRowQty(r);
+    const amt = qty * (Number(r.rate) || 0);
+    const hasMb = Array.isArray(r.meas) && r.meas.length > 0;
+    return `
+      <tr data-rowidx="${idx}">
+        <td class="c mono">${dispIdx + 1}</td>
+        <td><input value="${esc(r.code)}" oninput="updateBoqField(${idx},'code',this.value)"></td>
+        <td><input value="${esc(r.zone)}" oninput="updateBoqField(${idx},'zone',this.value)"></td>
+        <td>
+          <select onchange="updateBoqField(${idx},'cat',this.value)">
+            ${['Point Wiring','Sub-Main & Circuit','Switchgear & DB','Luminaires & Fans','Armoured Cables & Tray','Earthing & LPS','External & Street Light','Fire Alarm, PA & ELV (Ch.38)','Equipment & Misc'].map(c => `<option value="${c}" ${r.cat===c?'selected':''}>${c}</option>`).join('')}
+          </select>
+        </td>
+        <td><input value="${esc(r.desc)}" oninput="updateBoqField(${idx},'desc',this.value)"></td>
+        <td><input class="num" value="${esc(r.no)}" ${hasMb?'readonly title="Controlled by MB Sub-Rows"':''} oninput="updateBoqField(${idx},'no',this.value)"></td>
+        <td><input class="num" value="${esc(r.l)}" ${hasMb?'readonly':''} placeholder="-" oninput="updateBoqField(${idx},'l',this.value)"></td>
+        <td><input class="num" value="${esc(r.b)}" ${hasMb?'readonly':''} placeholder="-" oninput="updateBoqField(${idx},'b',this.value)"></td>
+        <td><input class="num" value="${esc(r.h)}" ${hasMb?'readonly':''} placeholder="-" oninput="updateBoqField(${idx},'h',this.value)"></td>
+        <td class="r mono" data-rowqty="${idx}" style="font-weight:700;${hasMb?'color:var(--accent);':''}">${f2(qty)}</td>
+        <td>
+          <select onchange="updateBoqField(${idx},'unit',this.value)">
+            ${['Point','rmt','Nos.','Set','Lot','kW','kVA','kWp','kg','sqm'].map(u => `<option value="${u}" ${r.unit===u?'selected':''}>${u}</option>`).join('')}
+          </select>
+        </td>
+        <td><input type="number" class="num" value="${r.loadW||0}" min="0" step="5" oninput="updateBoqField(${idx},'loadW',this.value)"></td>
+        <td><input type="number" class="num" value="${r.rate||0}" min="0" step="10" oninput="updateBoqField(${idx},'rate',this.value)"></td>
+        <td class="r mono" data-rowamt="${idx}" style="font-weight:700;">&#8377; ${f2(amt)}</td>
+        <td class="c">
+          <div class="bar" style="gap:3px;justify-content:center;flex-wrap:nowrap;">
+            <button class="btn-icon" style="${hasMb?'background:var(--accent-badge-bg);color:var(--accent);border-color:var(--accent);':''}" title="Measurement Book (MB) Sub-Rows (${r.meas?.length||0})" onclick="openMbModal('${r.id}')"><span class="material-icons" style="font-size:15px;">straighten</span></button>
+            <button class="btn-icon" title="Duplicate Row" onclick="duplicateBoqRow(${idx})"><span class="material-icons" style="font-size:15px;">content_copy</span></button>
+            <button class="btn-icon del" title="Delete Row" onclick="deleteBoqRow(${idx})"><span class="material-icons" style="font-size:15px;">delete</span></button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  renderBoqFoot();
 }
 
 // Parse wire/conduit/cable material specs from either structured mto or description text
@@ -1766,7 +1757,7 @@ function computeMto() {
       totalConduitM += qty;
       addMat(`${condMatch[1]} mm Heavy FRLS PVC/GI Conduit`, 'Conduit & Piping', qty, 'm', g => `${Math.ceil(g / 3)} pipes (3m)`);
     } else if (r.cat === 'Point Wiring' && unitLow === 'point') {
-      // Standard CPWD point heuristic if manually entered without mto object
+      // Standard Haryana HSR point heuristic if manually entered without mto object
       const isPwr = /16\s*a|20\s*a|25\s*a|power|ac\b/i.test(desc);
       const condM = qty * (isPwr ? 8.0 : 5.0);
       totalConduitM += condM;
@@ -1788,9 +1779,10 @@ function computeMto() {
   return { items: [...matMap.values()], totalConduitM, totalWireM };
 }
 
-function recalcAll(shouldSave = true) {
+function recalcAll(shouldSave = true, skipTableRebuild = false) {
   readMetaFromDom();
-  renderBoqTable();
+  if (skipTableRebuild) renderBoqFoot();
+  else renderBoqTable();
 
   let totalPts = 0;
   let totalRunM = 0;
@@ -1943,61 +1935,120 @@ function saveMbRows() {
 }
 
 // ============================================================================
-// 5. QUICK RATE CATALOG, LIVE HSR CH.23/38 SEARCH & CIVIL ENGINEER WIZARD
+// 5. LIVE HARYANA HSR + CIVILMATE NS DATABASE CATALOG & BUILDING WIZARD
 // ============================================================================
+function getLibTargetZone() {
+  return ($('libTargetZone')?.value || '').trim() || 'General / Main DB';
+}
+
 function openQuickLibraryModal() {
-  switchLibMode(LIB_MODE || 'local');
+  switchLibMode(LIB_MODE === 'ns' ? 'ns' : 'hsr');
   openModal('libModal');
 }
 
 function switchLibMode(mode) {
-  LIB_MODE = mode === 'hsr' ? 'hsr' : 'local';
-  $('tabLibLocal')?.classList.toggle('active', LIB_MODE === 'local');
+  LIB_MODE = mode === 'ns' ? 'ns' : 'hsr';
   $('tabLibHsr')?.classList.toggle('active', LIB_MODE === 'hsr');
-  if ($('libCat')) $('libCat').style.display = LIB_MODE === 'local' ? '' : 'none';
+  $('tabLibNs')?.classList.toggle('active', LIB_MODE === 'ns');
   if ($('libHsrChap')) $('libHsrChap').style.display = LIB_MODE === 'hsr' ? '' : 'none';
   if ($('btnLibHsrSearch')) $('btnLibHsrSearch').style.display = LIB_MODE === 'hsr' ? '' : 'none';
-  if ($('libHsrStatus')) $('libHsrStatus').style.display = LIB_MODE === 'hsr' ? 'block' : 'none';
-  if (LIB_MODE === 'local') {
-    renderCatalogList();
+  if ($('btnLibCreateNs')) $('btnLibCreateNs').style.display = LIB_MODE === 'ns' ? '' : 'none';
+  if ($('libSearch')) {
+    $('libSearch').placeholder = LIB_MODE === 'hsr'
+      ? 'Search HSR code or keyword (e.g., 23.5, 24.1, LED, fan, smoke detector)...'
+      : 'Filter CivilMate NS items by code, description, category or district...';
+  }
+  if (LIB_MODE === 'ns') {
+    if ($('libLoadMoreWrap')) $('libLoadMoreWrap').style.display = 'none';
+    renderNsLibraryList();
   } else if (LIVE_HSR_RESULTS.length === 0) {
-    searchLiveHsr();
+    searchLiveHsr(1);
   } else {
     renderLiveHsrResults();
   }
 }
 
-async function searchLiveHsr() {
+function sortStudioHsr(list, q) {
+  const ql = (q || '').trim().toLowerCase();
+  return [...list].sort((a, b) => {
+    const ca = String(a.item_no || '').toLowerCase();
+    const cb = String(b.item_no || '').toLowerCase();
+    if (ql) {
+      const sa = ca === ql ? 3 : (ca.startsWith(ql) ? 2 : (ca.includes(ql) ? 1 : 0));
+      const sb = cb === ql ? 3 : (cb.startsWith(ql) ? 2 : (cb.includes(ql) ? 1 : 0));
+      if (sa !== sb) return sb - sa;
+    }
+    return ca.localeCompare(cb, undefined, { numeric: true });
+  });
+}
+
+async function searchLiveHsr(page = 1) {
   const q = ($('libSearch')?.value || '').trim();
   const ch = $('libHsrChap')?.value || '23';
-  const chapters = ch === 'all' ? ['20','23','25','36','37','38','39'] : [ch];
+  const chapters = ch === 'all' ? ['20','23','24','25','36','37','38','39'] : [ch];
   const st = $('libHsrStatus');
-  if (st) st.textContent = `Fetching live HSR 2021 & 2026 Amendments for Chapter(s) ${chapters.join(', ')}...`;
-  $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--text3);">Loading official Haryana HSR schedule...</td></tr>`;
+  LIVE_HSR_PAGE = Math.max(1, page || 1);
+  if (st) st.textContent = `Fetching live HSR 2021 & Amendments for Chapter(s) ${chapters.join(', ')}...`;
+  if (LIVE_HSR_PAGE === 1) {
+    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--text3);">Loading official Haryana HSR schedule...</td></tr>`;
+  }
   try {
     const resp = await fetch(`${HSR_PUBLIC_CFG.url}/rest/v1/rpc/search_hsr_public_v2`, {
       method: 'POST',
       headers: { apikey: HSR_PUBLIC_CFG.anonKey, Authorization: `Bearer ${HSR_PUBLIC_CFG.anonKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_query: q, p_chapters: chapters, p_sources: null, p_page: 1 })
+      body: JSON.stringify({ p_query: q, p_chapters: chapters, p_sources: null, p_page: LIVE_HSR_PAGE })
     });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const data = await resp.json();
-    LIVE_HSR_RESULTS = Array.isArray(data) ? data : [];
-    if (st) st.textContent = `Loaded ${LIVE_HSR_RESULTS.length} official HSR item(s) (latest Amendment shown first).`;
+    const batch = Array.isArray(data) ? data : [];
+    LAST_HSR_HAS_MORE = batch.length >= 25;
+    if (LIVE_HSR_PAGE === 1) {
+      LIVE_HSR_RESULTS = sortStudioHsr(batch, q);
+    } else {
+      const seen = new Set(LIVE_HSR_RESULTS.map(x => `${x.item_no}|${x.source}`));
+      batch.forEach(x => {
+        const k = `${x.item_no}|${x.source}`;
+        if (!seen.has(k)) { seen.add(k); LIVE_HSR_RESULTS.push(x); }
+      });
+      LIVE_HSR_RESULTS = sortStudioHsr(LIVE_HSR_RESULTS, q);
+    }
+    if ($('libLoadMoreWrap')) $('libLoadMoreWrap').style.display = (LIB_MODE === 'hsr' && LAST_HSR_HAS_MORE) ? 'block' : 'none';
+    if (st) st.textContent = `Loaded ${LIVE_HSR_RESULTS.length} official Haryana HSR item(s) — sorted by exact code match first.`;
     renderLiveHsrResults();
   } catch (err) {
-    if (st) st.textContent = `Live HSR unreachable (${err.message}). Switch to Offline Presets tab for built-in Ch.23 & Ch.38 rates.`;
-    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--danger);">Could not connect to live HSR catalog. Use <strong>Offline Presets</strong> tab.</td></tr>`;
+    if ($('libLoadMoreWrap')) $('libLoadMoreWrap').style.display = 'none';
+    if (st) st.textContent = `Live HSR unreachable (${err.message}). Check connection or use CivilMate NS tab.`;
+    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--danger);">Could not connect to live HSR database.</td></tr>`;
   }
+}
+
+function loadMoreLiveHsr() {
+  searchLiveHsr((LIVE_HSR_PAGE || 1) + 1);
+}
+
+function classifyHsrItem(x) {
+  const ch = String(x.chapter || '').trim();
+  const code = String(x.item_no || '').trim();
+  const d = String(x.description || '').toLowerCase();
+  if (ch === '38' || code.startsWith('38.')) return { cat: 'Fire Alarm, PA & ELV (Ch.38)', unitFix: null };
+  if (code.startsWith('24.1') || /earth|lightning/i.test(d)) return { cat: 'Earthing & LPS', unitFix: null };
+  if (code.startsWith('24.4') || code.startsWith('23.28.12') || /street\s*light|pole\b/i.test(d)) return { cat: 'External & Street Light', unitFix: null };
+  if (code.startsWith('24.2') || code.startsWith('24.3') || /cable|xlpe/i.test(d)) return { cat: 'Armoured Cables & Tray', unitFix: null };
+  if (ch === '25' || /air\s*condition|split\s*ac|chiller|ahu/i.test(d)) return { cat: 'Equipment & Misc', unitFix: /each/i.test(x.unit || '') ? 'Nos.' : null };
+  if (/mcb|mccb|board|panel|switchgear|rccb/i.test(d)) return { cat: 'Switchgear & DB', unitFix: null };
+  if (/led|fan|luminaire|downlight|batten|flood/i.test(d)) return { cat: 'Luminaires & Fans', unitFix: null };
+  if (/circuit|sub-main|sub main|conduit pipe only/i.test(d)) return { cat: 'Sub-Main & Circuit', unitFix: null };
+  return { cat: 'Point Wiring', unitFix: code.startsWith('23.25') ? 'Nos.' : null };
 }
 
 function renderLiveHsrResults() {
   if (!LIVE_HSR_RESULTS.length) {
-    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--text3);">No matching HSR items found. Try another keyword or chapter.</td></tr>`;
+    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--text3);">No matching HSR items found. Try another code (e.g. 23.5, 24.1) or keyword.</td></tr>`;
     return;
   }
   $('libBody').innerHTML = LIVE_HSR_RESULTS.map((x, idx) => {
-    const rateNum = Number(String(x.rate || x.through_rate || 0).replace(/,/g, '')) || 0;
+    const rateNum = Number(String(x.through_rate || x.rate || 0).replace(/,/g, '')) || 0;
+    const fac = Number(x.factor_instr ?? 1) || 1;
     const chLabel = `Ch.${x.chapter || '-'} (${x.source || 'HSR'})`;
     return `
       <tr>
@@ -2005,7 +2056,7 @@ function renderLiveHsrResults() {
         <td><span class="badge-pill">${esc(chLabel)}</span></td>
         <td>${esc(x.description)}</td>
         <td>${esc(x.unit || 'Each')}</td>
-        <td class="r mono">-</td>
+        <td class="r mono">${fac !== 1 ? `×${fac}` : '1.00'}</td>
         <td class="r mono">&#8377; ${f2(rateNum)}</td>
         <td class="c"><button class="btn btn-soft btn-sm" onclick="addHsrLiveItem(${idx})">Add</button></td>
       </tr>
@@ -2016,57 +2067,134 @@ function renderLiveHsrResults() {
 function addHsrLiveItem(idx) {
   const x = LIVE_HSR_RESULTS[idx];
   if (!x) return;
-  const rateNum = Number(String(x.rate || x.through_rate || 0).replace(/,/g, '')) || 0;
-  const ch = String(x.chapter || '');
-  const cat = ch === '38' ? 'Fire Alarm, PA & ELV (Ch.38)' : (/street|pole/i.test(x.description) ? 'External & Street Light' : (/mcb|mccb|board|panel/i.test(x.description) ? 'Switchgear & DB' : (/led|fan/i.test(x.description) ? 'Luminaires & Fans' : (/cable|xlpe/i.test(x.description) ? 'Armoured Cables & Tray' : 'Point Wiring'))));
-  const unitMap = { Each: 'Nos.', each: 'Nos.', Metre: 'rmt', metre: 'rmt', Job: 'Set', Kg: 'kg', 'Kg.': 'kg' };
+  const rateNum = Number(String(x.through_rate || x.rate || 0).replace(/,/g, '')) || 0;
+  const { cat, unitFix } = classifyHsrItem(x);
+  const unitMap = { Each: 'Nos.', each: 'Nos.', Metre: 'rmt', metre: 'rmt', 'Per Metre': 'rmt', Job: 'Set', Kg: 'kg', 'Kg.': 'kg' };
   addBoqRow({
     code: `HSR-${x.item_no}`,
-    zone: `HSR Ch.${ch} (${x.source || '2021'})`,
+    zone: getLibTargetZone(),
     cat,
     desc: String(x.description || '').replace(/\s+/g, ' ').trim(),
     no: 1,
-    unit: unitMap[x.unit] || x.unit || 'Nos.',
+    unit: unitFix || unitMap[x.unit] || x.unit || 'Nos.',
     loadW: 0,
     rate: rateNum
   });
-  toast(`Added HSR-${x.item_no} to BOQ`);
+  toast(`Added HSR-${x.item_no} to "${getLibTargetZone()}"`);
 }
 
-function renderCatalogList() {
-  const q = ($('libSearch')?.value || '').toLowerCase();
-  const c = $('libCat')?.value || '';
-  const list = QUICK_CATALOG.filter(it => (!c || it.cat === c) && (!q || `${it.code} ${it.cat} ${it.desc}`.toLowerCase().includes(q)));
+function renderNsLibraryList() {
+  const q = ($('libSearch')?.value || '').trim().toLowerCase();
+  const st = $('libHsrStatus');
+  const list = (Array.isArray(HOST_NS_LIBRARY) ? HOST_NS_LIBRARY : []).filter(it => {
+    if (!q) return true;
+    return `${it.item_no || ''} ${it.category || ''} ${it.description || ''} ${it.district || ''} ${it.brand || ''}`.toLowerCase().includes(q);
+  });
+  if (st) {
+    st.textContent = list.length
+      ? `Showing ${list.length} NS item(s) from your CivilMate Personal & Shared Cloud NS_DB.`
+      : (IS_EMBEDDED ? 'No matching NS items found in CivilMate NS_DB — click "+ Create New NS Item" to add one.' : 'Open Electrical Studio inside CivilMate Web App to browse/create Cloud NS_DB items.');
+  }
+  if (!list.length) {
+    $('libBody').innerHTML = `<tr><td colspan="7" class="c" style="padding:20px;color:var(--text3);">No matching CivilMate NS items. Use <strong>+ Create New NS Item</strong> to add via Direct Rate or Rate Analysis (DAR).</td></tr>`;
+    return;
+  }
   $('libBody').innerHTML = list.map(it => {
-    const idx = QUICK_CATALOG.indexOf(it);
+    const idx = HOST_NS_LIBRARY.indexOf(it);
+    const metaTag = [it.category || 'NS', it.district || '', it.brand || ''].filter(Boolean).join(' • ');
     return `
       <tr>
-        <td class="mono" style="font-weight:700;">${esc(it.code)}</td>
-        <td><span class="badge-pill">${esc(it.cat)}</span></td>
-        <td>${esc(it.desc)}</td>
-        <td>${esc(it.unit)}</td>
-        <td class="r mono">${it.loadW}</td>
-        <td class="r mono">&#8377; ${f2(it.rate)}</td>
-        <td class="c"><button class="btn btn-soft btn-sm" onclick="addCatalogItem(${idx})">Add</button></td>
+        <td class="mono" style="font-weight:700;">${esc(it.item_no || 'NS')}</td>
+        <td><span class="badge-pill">${esc(metaTag || 'NS_DB')}</span></td>
+        <td>${esc(it.description || '')}</td>
+        <td>${esc(it.unit || 'Each')}</td>
+        <td class="r mono">NS</td>
+        <td class="r mono">&#8377; ${f2(+it.rate || 0)}</td>
+        <td class="c"><button class="btn btn-soft btn-sm" onclick="addHostNsItem(${idx})">Add</button></td>
       </tr>
     `;
   }).join('');
 }
 
-function addCatalogItem(idx) {
-  const it = QUICK_CATALOG[idx];
+function addHostNsItem(idx) {
+  const it = HOST_NS_LIBRARY[idx];
   if (!it) return;
   addBoqRow({
-    code: it.code, zone: 'General / Main DB', cat: it.cat, desc: it.desc,
-    no: 1, unit: it.unit, loadW: it.loadW, rate: it.rate,
-    mto: it.mto ? JSON.parse(JSON.stringify(it.mto)) : null
+    code: it.item_no || 'NS',
+    zone: getLibTargetZone(),
+    cat: /earth|lightning/i.test(it.description || '') ? 'Earthing & LPS' : (/cable|xlpe/i.test(it.description || '') ? 'Armoured Cables & Tray' : (/led|fan/i.test(it.description || '') ? 'Luminaires & Fans' : 'Equipment & Misc')),
+    desc: String(it.description || '').trim(),
+    no: 1,
+    unit: it.unit || 'Nos.',
+    loadW: 0,
+    rate: +it.rate || 0
   });
-  toast(`Added ${it.code} to BOQ`);
+  toast(`Added ${it.item_no || 'NS'} to "${getLibTargetZone()}"`);
+}
+
+function requestCreateNsItem() {
+  if (!IS_EMBEDDED) {
+    toast('Open Electrical Studio inside CivilMate Workspace to create a Cloud/Personal NS item.');
+    return;
+  }
+  try {
+    window.parent.postMessage({
+      type: 'CM_STUDIO_CREATE_NS',
+      category: 'Electrical',
+      unit: 'Each',
+      zone: getLibTargetZone(),
+      description: ($('libSearch')?.value || '').trim()
+    }, '*');
+  } catch (_) {}
+}
+
+async function hydrateStudioHsrRows(targetRows) {
+  const codes = new Map();
+  targetRows.forEach(r => {
+    const m = String(r.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
+    if (m) codes.set(m[1], m[1].split('.')[0]);
+  });
+  if (!codes.size) return;
+  try {
+    const foundMap = new Map();
+    await Promise.all([...codes.entries()].map(async ([code, chap]) => {
+      try {
+        const resp = await fetch(`${HSR_PUBLIC_CFG.url}/rest/v1/rpc/search_hsr_public_v2`, {
+          method: 'POST',
+          headers: { apikey: HSR_PUBLIC_CFG.anonKey, Authorization: `Bearer ${HSR_PUBLIC_CFG.anonKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_query: code, p_chapters: chap ? [chap] : null, p_sources: null, p_page: 1 })
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const exact = Array.isArray(data) ? data.find(x => String(x.item_no || '').trim().toLowerCase() === code.toLowerCase()) : null;
+        if (exact) foundMap.set(code.toLowerCase(), exact);
+      } catch (_) {}
+    }));
+    if (!foundMap.size) return;
+    let updated = 0;
+    targetRows.forEach(r => {
+      const m = String(r.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
+      const hit = m ? foundMap.get(m[1].toLowerCase()) : null;
+      if (!hit) return;
+      const rt = Number(String(hit.through_rate || hit.rate || 0).replace(/,/g, '')) || 0;
+      if (rt > 0) { r.rate = rt; updated++; }
+    });
+    if (updated > 0) recalcAll();
+  } catch (_) {}
 }
 
 function openCivilWizard() {
   previewCivilWizard();
   openModal('civilWizModal');
+}
+
+function onWizConduitChange() {
+  const mode = $('cwConduit')?.value || 'pvc';
+  if (mode === 'rewire') {
+    if ($('cwIncFa')) $('cwIncFa').checked = false;
+    if ($('cwIncIt')) $('cwIncIt').checked = false;
+  }
+  previewCivilWizard();
 }
 
 function computeCivilWizardPlan() {
@@ -2083,7 +2211,6 @@ function computeCivilWizardPlan() {
   const incIt = $('cwIncIt')?.checked ?? true;
   const incAc = $('cwIncAc')?.checked ?? true;
 
-  // Practical Civil-to-Electrical thumb rules (per sqm & per room)
   const ptsPerSqm = { office: 0.14, school: 0.11, hospital: 0.18, residence: 0.13, hall: 0.10 }[type] || 0.13;
   const ltgPts = Math.max(rooms * 3, Math.round(areaSqm * ptsPerSqm * 0.65));
   const sock6Pts = Math.max(rooms * 2, Math.round(areaSqm * ptsPerSqm * 0.35));
@@ -2102,20 +2229,31 @@ function computeCivilWizardPlan() {
   const wifiAps = Math.max(1, floors * 2);
   const paSpk = Math.max(4, Math.ceil(areaSqm / 65));
 
+  const ptCode = conduit === 'rewire' ? 'HSR-23.5.1.2' : (conduit === 'ms' ? 'HSR-23.1.1.2' : 'HSR-23.3.1.2');
+  const ptRate = conduit === 'rewire' ? 327 : (conduit === 'ms' ? 769 : 573);
+  const sock6Code = conduit === 'rewire' ? 'HSR-23.5.4.1' : (conduit === 'ms' ? 'HSR-23.1.3.2' : 'HSR-23.3.3.2');
+  const sock6Rate = conduit === 'rewire' ? 351 : (conduit === 'ms' ? 453 : 313);
+  const pwrCode = conduit === 'rewire' ? 'HSR-23.5.2.1' : (conduit === 'ms' ? 'HSR-23.1.2.1' : 'HSR-23.3.2.1');
+  const pwrRate = conduit === 'rewire' ? 877 : (conduit === 'ms' ? 858 : 1187);
+  const subCode = conduit === 'rewire' ? 'HSR-23.5.6.3' : 'HSR-23.3.6.3';
+  const subRate = conduit === 'rewire' ? 122 : 161;
+
   const items = [];
   if (incEi) {
-    items.push({ code: conduit === 'ms' ? 'HSR-23.2.1.1' : 'HSR-23.3.1', zone: 'All Floors (Ch.23)', cat: 'Point Wiring', desc: `HSR Ch.23: Copper wiring for light/fan/6A points in ${conduit==='ms'?'MS':'PVC'} conduit incl. modular switches`, no: ltgPts + sock6Pts, unit: 'Point', loadW: 55, rate: conduit === 'ms' ? 985 : 895, mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } });
-    items.push({ code: 'CPWD-1.12', zone: 'All Floors (Ch.23)', cat: 'Point Wiring', desc: '16A Power plug wiring with 2x4.0+1x2.5 sq.mm Cu wire in 25mm PVC conduit', no: pwr16Pts, unit: 'Point', loadW: 1000, rate: 1650, mto: { condMm: 25, condPerUnit: 8.0, wires: [{ sq: 4.0, mPerUnit: 16 }, { sq: 2.5, mPerUnit: 8 }] } });
-    if (acPts > 0) items.push({ code: 'CPWD-2.10', zone: 'All Floors (Ch.23)', cat: 'Switchgear & DB', desc: 'Split AC 20/25A Metal-Clad Socket + 25A SP MCB with dedicated 4.0 sq.mm wiring', no: acPts, unit: 'Point', loadW: 2200, rate: 2450, mto: { condMm: 25, condPerUnit: 12, wires: [{ sq: 4.0, mPerUnit: 24 }, { sq: 2.5, mPerUnit: 12 }] } });
-    items.push({ code: 'HSR-23.1.6', zone: 'Floor DBs (Ch.23)', cat: 'Sub-Main & Circuit', desc: 'Circuit / Sub-main wiring with 2x2.5 + 1x1.5 sq.mm Cu in 25mm conduit', no: 1, l: subMainM, unit: 'rmt', loadW: 0, rate: 265, mto: { condMm: 25, condPerUnit: 1, wires: [{ sq: 2.5, mPerUnit: 2 }, { sq: 1.5, mPerUnit: 1 }] } });
-    items.push({ code: 'HSR-23.22.1', zone: 'Main & Floor DBs', cat: 'Switchgear & DB', desc: '8-Way TPN Double Door DB (IP43) with MCCB/MCB & 30mA RCCB protection', no: floors + 1, unit: 'Nos.', loadW: 0, rate: 16500 });
-    items.push({ code: 'CPWD-1.41', zone: 'All Rooms', cat: 'Luminaires & Fans', desc: '36W 2x2 ft LED Panel / Batten Luminaire (110 lm/W)', no: ledCount, unit: 'Nos.', loadW: 36, rate: 2150 });
-    items.push({ code: 'HSR-23.29', zone: 'All Rooms', cat: 'Luminaires & Fans', desc: '1200mm BLDC Ceiling Fan (35W) with stepped regulator', no: fanCount, unit: 'Nos.', loadW: 35, rate: 3250 });
-    items.push({ code: 'CPWD-7.1', zone: 'Main Rising Shaft', cat: 'Armoured Cables & Tray', desc: '4C x 25 sq.mm XLPE Armoured Al Cable from Main Panel to Floor DBs', no: 1, l: riserCableM, unit: 'rmt', loadW: 0, rate: 485, mto: { cableSpec: '4C x 25 sq.mm Al XLPE Armoured', perUnit: 1, terminations: floors + 1 } });
-    items.push({ code: 'CPWD-5.2', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'Copper Plate Earthing (600x600x3.15mm) complete with chamber & CI cover (IS 3043)', no: 2, unit: 'Set', loadW: 0, rate: 14500 });
+    items.push({ code: ptCode, zone: 'All Floors (HSR Ch.23)', cat: 'Point Wiring', desc: `HSR Ch.23: Copper wiring (${conduit==='rewire'?'existing conduit rewiring':(conduit==='ms'?'MS conduit':'PVC conduit')}) for light/fan/exhaust points`, no: ltgPts, unit: 'Point', loadW: 40, rate: ptRate, mto: { condMm: 20, condPerUnit: conduit === 'rewire' ? 0 : 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } });
+    items.push({ code: sock6Code, zone: 'All Floors (HSR Ch.23)', cat: 'Point Wiring', desc: `HSR Ch.23: 6A Modular socket point wiring`, no: sock6Pts, unit: 'Point', loadW: 100, rate: sock6Rate });
+    items.push({ code: pwrCode, zone: 'All Floors (HSR Ch.23)', cat: 'Point Wiring', desc: 'HSR Ch.23: 16A Power plug wiring with 2x4.0+1x2.5 sq.mm Cu wire in 25mm conduit', no: pwr16Pts, unit: 'Point', loadW: 1000, rate: pwrRate, mto: { condMm: 25, condPerUnit: conduit === 'rewire' ? 0 : 8.0, wires: [{ sq: 4.0, mPerUnit: 16 }, { sq: 2.5, mPerUnit: 8 }] } });
+    if (acPts > 0) items.push({ code: pwrCode, zone: 'All Floors (HSR Ch.23)', cat: 'Switchgear & DB', desc: 'HSR Ch.23: Split AC 20/25A power point + 25A SP MCB radial wiring (4.0 sq.mm Cu)', no: acPts, unit: 'Point', loadW: 2200, rate: pwrRate, mto: { condMm: 25, condPerUnit: conduit === 'rewire' ? 0 : 12, wires: [{ sq: 4.0, mPerUnit: 24 }, { sq: 2.5, mPerUnit: 12 }] } });
+    items.push({ code: subCode, zone: 'Floor DBs (HSR Ch.23)', cat: 'Sub-Main & Circuit', desc: 'HSR Ch.23: Circuit / Sub-main wiring with 2x2.5 + 1x1.5 sq.mm Cu', no: 1, l: subMainM, unit: 'rmt', loadW: 0, rate: subRate, mto: { condMm: 25, condPerUnit: conduit === 'rewire' ? 0 : 1, wires: [{ sq: 2.5, mPerUnit: 2 }, { sq: 1.5, mPerUnit: 1 }] } });
+    items.push({ code: 'HSR-23.22.8.2', zone: 'Main & Floor DBs', cat: 'Switchgear & DB', desc: 'HSR Ch.23: TPN Double Door Distribution Board (IP43) with MCCB/MCB & RCCB', no: floors + 1, unit: 'Nos.', loadW: 0, rate: 9039 });
+    items.push({ code: 'HSR-23.28.8.11', zone: 'All Rooms', cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 36W 2x2 ft LED Panel Luminaire (>135 lm/W)', no: ledCount, unit: 'Nos.', loadW: 36, rate: 2065 });
+    items.push({ code: 'HSR-23.29.2.1', zone: 'All Rooms', cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 1200mm BLDC Ceiling Fan with regulator', no: fanCount, unit: 'Nos.', loadW: 35, rate: 2840 });
+    items.push({ code: 'HSR-24.2.2.2', zone: 'Main Rising Shaft', cat: 'Armoured Cables & Tray', desc: 'HSR Ch.24: Laying 1.1kV LT XLPE Armoured Al Cable (up to 4C x 25/35 sq.mm)', no: 1, l: riserCableM, unit: 'rmt', loadW: 0, rate: 180, mto: { cableSpec: '4C x 25 sq.mm Al XLPE Armoured', perUnit: 1, terminations: floors + 1 } });
+    items.push({ code: 'HSR-24.1.1', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'HSR Ch.24: GI Earth Pipe 4.5m x 40mm dia with masonry chamber & CI cover (IS 3043)', no: 2, unit: 'Nos.', loadW: 0, rate: 3047 });
+    items.push({ code: 'HSR-24.1.8', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'HSR Ch.24: Providing & fixing 25mm x 3mm GI earth strip on surface/wall', no: 1, l: 24, unit: 'rmt', loadW: 0, rate: 108, mto: { extras: [{ name: '25x3 mm GI Strip', group: 'Earthing & LPS', perUnit: 1, unit: 'm' }] } });
     if (roadM >= 20) {
       const poles = Math.floor(roadM / 30) + 1;
-      items.push({ code: 'HSR-23.28.12', zone: 'Campus Perimeter', cat: 'External & Street Light', desc: '9.0m Octagonal GI Street Light Pole with PCC foundation & 90W LED fixture', no: poles, unit: 'Set', loadW: 90, rate: 26500 });
+      items.push({ code: 'HSR-23.28.12.14', zone: 'Campus Perimeter', cat: 'External & Street Light', desc: 'HSR Ch.23 (2026 Amend): LED Street Light Fixture (die-cast Al body)', no: poles, unit: 'Nos.', loadW: 90, rate: 2900 });
     }
   }
   if (incFa) {
@@ -2124,7 +2262,7 @@ function computeCivilWizardPlan() {
     items.push({ code: 'HSR-38.1.3', zone: 'Fire Alarm (Ch.38)', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Manual Call Box (MCP) at staircase / exits', no: mcps, unit: 'Nos.', loadW: 1, rate: 474 });
     items.push({ code: 'HSR-38.1.6', zone: 'Fire Alarm (Ch.38)', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Fire Alarm Sounder / Hooter', no: hooters, unit: 'Nos.', loadW: 5, rate: 557 });
     items.push({ code: 'HSR-38.1.11', zone: 'Security / GF', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Main Conventional Fire Alarm Control Panel with battery', no: 1, unit: 'Nos.', loadW: 50, rate: 70389 });
-    items.push({ code: 'CPWD-FA-CAB', zone: 'Fire Alarm (Ch.38)', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: '2C x 1.5 sq.mm FRLS Fire Survival Armoured Cable in 20mm MS/PVC conduit', no: 1, l: faCableM, unit: 'rmt', loadW: 0, rate: 195 });
+    items.push({ code: 'HSR-23.23.5.3', zone: 'Fire Alarm (Ch.38)', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.23: Fire Alarm Conduit / U-PVC Trunking & Fire Survival Cable Loop', no: 1, l: faCableM, unit: 'rmt', loadW: 0, rate: 195 });
   }
   if (incIt) {
     items.push({ code: 'HSR-38.6.1', zone: 'Security / Perimeter', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: 5MP IP Network IR Bullet/Dome CCTV Camera', no: cctvCount, unit: 'Nos.', loadW: 12, rate: 29692 });
@@ -2139,19 +2277,21 @@ function computeCivilWizardPlan() {
 function previewCivilWizard() {
   const p = computeCivilWizardPlan();
   const estNet = p.items.reduce((s, it) => s + (Number(it.no) || 1) * (Number(it.l) || 1) * (Number(it.rate) || 0), 0);
-  $('cwPreviewBox').innerHTML = `Converted Plinth Area: <strong>${p.areaSqm.toFixed(1)} sq.m</strong> (${(p.areaSqm/0.09290304).toFixed(0)} sq.ft) across ${p.floors} floor(s), ${p.rooms} room(s)<br>Will generate <strong>${p.items.length} itemized BOQ lines</strong> (HSR Ch.23 + Ch.38) &nbsp;|&nbsp; Approx. Net Cost: <strong>&#8377; ${f2(estNet)}</strong>`;
+  $('cwPreviewBox').innerHTML = `Converted Plinth Area: <strong>${p.areaSqm.toFixed(1)} sq.m</strong> (${(p.areaSqm/0.09290304).toFixed(0)} sq.ft) across ${p.floors} floor(s), ${p.rooms} room(s)<br>Will generate <strong>${p.items.length} Haryana HSR BOQ lines</strong> (Ch.23 + Ch.24 + Ch.38) &nbsp;|&nbsp; Est. Base Net Cost: <strong>&#8377; ${f2(estNet)}</strong>`;
 }
 
 function applyCivilWizard() {
   const p = computeCivilWizardPlan();
   if (STATE.rows.length > 0 && !confirm('Append generated items to existing BOQ? (Click Cancel to keep current BOQ untouched)')) return;
   if (!STATE.meta.work) {
-    STATE.meta.work = `Electrical (Ch.23) & ELV/Fire Alarm (Ch.38) for ${$('cwType').options[$('cwType').selectedIndex].text} (${p.areaSqm.toFixed(0)} sqm)`;
+    STATE.meta.work = `Electrical (HSR Ch.23/24) & ELV (Ch.38) for ${$('cwType').options[$('cwType').selectedIndex].text} (${p.areaSqm.toFixed(0)} sqm)`;
     writeMetaToDom();
   }
+  const prevLen = STATE.rows.length;
   p.items.forEach(it => addBoqRow(it));
+  hydrateStudioHsrRows(STATE.rows.slice(prevLen));
   closeModal('civilWizModal');
-  toast(`Generated ${p.items.length} Civil+Electrical BOQ items`);
+  toast(`Generated ${p.items.length} Haryana HSR Electrical BOQ items (hydrating live DB rates...)`);
 }
 
 function loadSampleProject() {
@@ -2165,23 +2305,24 @@ function loadSampleProject() {
     sys: '415V 3-Ph TN-S',
     wiring: 'Concealed FRLS PVC Conduit',
     date: new Date().toISOString().slice(0, 10),
-    prep: 'Er. R. Sharma (JE-E)', chk: 'Er. A. Verma (SDE-E)', app: 'Er. S. Malik (XEN-E)', df: 0.75
+    prep: 'JE (Elect.)', chk: 'SDE (Elect.)', app: 'EE (Elect.)', df: 0.75
   };
   STATE.rows = [
-    { id: uid('s'), code: 'CPWD-1.10', zone: 'Ground Floor - Offices', cat: 'Point Wiring', desc: 'Light/Fan point wiring with 1.5 sq.mm FRLS Cu wire in 20mm concealed PVC conduit incl. modular switch', no: 36, l: '', b: '', h: '', unit: 'Point', loadW: 40, rate: 1180, meas: [{ desc: '4 Office Rooms x 6 pts', no: 4, l: 6, b: '', h: '', direct: '', deduct: false }, { desc: 'Corridor & Waiting Lobby', no: 12, l: '', b: '', h: '', direct: '', deduct: false }], mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } },
-    { id: uid('s'), code: 'CPWD-1.12', zone: 'Ground Floor - Offices', cat: 'Point Wiring', desc: '16A Power plug wiring with 2x4.0 + 1x2.5 sq.mm ECC FRLS Cu wire in 25mm PVC conduit', no: 10, l: '', b: '', h: '', unit: 'Point', loadW: 1000, rate: 1650, meas: [], mto: { condMm: 25, condPerUnit: 8.0, wires: [{ sq: 4.0, mPerUnit: 16.0 }, { sq: 2.5, mPerUnit: 8.0 }] } },
-    { id: uid('s'), code: 'CPWD-1.14', zone: 'First Floor - DB-FF', cat: 'Sub-Main & Circuit', desc: 'Circuit mains with 2x2.5 + 1x1.5 sq.mm ECC FRLS Cu wire in 25mm PVC conduit', no: 6, l: 18, b: 1, h: 1, unit: 'rmt', loadW: 0, rate: 265, meas: [], mto: { condMm: 25, condPerUnit: 1.0, wires: [{ sq: 2.5, mPerUnit: 2.0 }, { sq: 1.5, mPerUnit: 1.0 }] } },
-    { id: uid('s'), code: 'CPWD-2.4', zone: 'Main Electrical Room', cat: 'Switchgear & DB', desc: '8-Way TPN Double Door DB (IP43) with 63A FP MCB + 3x40A RCCB 30mA + 18xSP MCB', no: 2, l: '', b: '', h: '', unit: 'Nos.', loadW: 0, rate: 16500, meas: [] },
-    { id: uid('s'), code: 'CPWD-1.41', zone: 'All Floors', cat: 'Luminaires & Fans', desc: '36W 2x2 ft LED Recessed/Surface Panel Luminaire (110 lm/W)', no: 24, l: '', b: '', h: '', unit: 'Nos.', loadW: 36, rate: 2150, meas: [] },
-    { id: uid('s'), code: 'CPWD-1.43', zone: 'All Floors', cat: 'Luminaires & Fans', desc: '1200mm BLDC Ceiling Fan (35W) with regulator', no: 12, l: '', b: '', h: '', unit: 'Nos.', loadW: 35, rate: 3250, meas: [] },
-    { id: uid('s'), code: 'CPWD-7.1', zone: 'Main Panel to FF DB', cat: 'Armoured Cables & Tray', desc: '4C x 25 sq.mm XLPE Armoured Al 1.1kV Cable in GI tray/shaft', no: 1, l: 48, b: '', h: '', unit: 'rmt', loadW: 0, rate: 485, meas: [], mto: { cableSpec: '4C x 25 sq.mm Al XLPE Armoured', perUnit: 1.0, terminations: 2 } },
-    { id: uid('s'), code: 'CPWD-5.2', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'Copper Plate Earthing (600x600x3.15mm) complete with chamber & CI cover (IS 3043)', no: 2, l: '', b: '', h: '', unit: 'Set', loadW: 0, rate: 14500, meas: [] },
-    { id: uid('s'), code: 'HSR-23.28.12', zone: 'Campus Perimeter', cat: 'External & Street Light', desc: '9.0m GI Octagonal Street Light Pole with PCC foundation & 90W LED Fixture', no: 6, l: '', b: '', h: '', unit: 'Set', loadW: 90, rate: 26500, meas: [] },
+    { id: uid('s'), code: 'HSR-23.3.1.2', zone: 'Ground Floor - Offices', cat: 'Point Wiring', desc: 'HSR Ch.23: Light/Fan point wiring with 1.5 sq.mm FRLS Cu wire in PVC conduit incl. modular switch', no: 36, l: '', b: '', h: '', unit: 'Point', loadW: 40, rate: 573, meas: [{ desc: '4 Office Rooms x 6 pts', no: 4, l: '', b: '', h: '', direct: 6, deduct: false }, { desc: 'Corridor & Waiting Lobby', no: 12, l: '', b: '', h: '', direct: '', deduct: false }], mto: { condMm: 20, condPerUnit: 5.5, wires: [{ sq: 1.5, mPerUnit: 13.5 }] } },
+    { id: uid('s'), code: 'HSR-23.3.2.1', zone: 'Ground Floor - Offices', cat: 'Point Wiring', desc: 'HSR Ch.23: 16A Power plug wiring with 2x4.0 + 1x2.5 sq.mm Cu wire in PVC conduit', no: 10, l: '', b: '', h: '', unit: 'Point', loadW: 1000, rate: 1187, meas: [], mto: { condMm: 25, condPerUnit: 8.0, wires: [{ sq: 4.0, mPerUnit: 16.0 }, { sq: 2.5, mPerUnit: 8.0 }] } },
+    { id: uid('s'), code: 'HSR-23.3.6.3', zone: 'First Floor - DB-FF', cat: 'Sub-Main & Circuit', desc: 'HSR Ch.23: Circuit mains with 2x2.5 + 1x1.5 sq.mm Cu wire in PVC conduit', no: 6, l: 18, b: 1, h: 1, unit: 'rmt', loadW: 0, rate: 161, meas: [], mto: { condMm: 25, condPerUnit: 1.0, wires: [{ sq: 2.5, mPerUnit: 2.0 }, { sq: 1.5, mPerUnit: 1.0 }] } },
+    { id: uid('s'), code: 'HSR-23.22.8.2', zone: 'Main Electrical Room', cat: 'Switchgear & DB', desc: 'HSR Ch.23: 8-Way TPN Double Door DB (IP43) with MCCB/MCB & RCCB', no: 2, l: '', b: '', h: '', unit: 'Nos.', loadW: 0, rate: 9039, meas: [] },
+    { id: uid('s'), code: 'HSR-23.28.8.11', zone: 'All Floors', cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 36W 2x2 ft LED Recessed/Surface Panel Luminaire', no: 24, l: '', b: '', h: '', unit: 'Nos.', loadW: 36, rate: 2065, meas: [] },
+    { id: uid('s'), code: 'HSR-23.29.2.1', zone: 'All Floors', cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 1200mm BLDC Ceiling Fan with regulator', no: 12, l: '', b: '', h: '', unit: 'Nos.', loadW: 35, rate: 2840, meas: [] },
+    { id: uid('s'), code: 'HSR-24.2.2.2', zone: 'Main Panel to FF DB', cat: 'Armoured Cables & Tray', desc: 'HSR Ch.24: Laying 4C x 25 sq.mm XLPE Armoured Al 1.1kV Cable', no: 1, l: 48, b: '', h: '', unit: 'rmt', loadW: 0, rate: 180, meas: [], mto: { cableSpec: '4C x 25 sq.mm Al XLPE Armoured', perUnit: 1.0, terminations: 2 } },
+    { id: uid('s'), code: 'HSR-24.1.1', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'HSR Ch.24: GI Earth Pipe 4.5m x 40mm dia with masonry chamber & CI cover', no: 2, l: '', b: '', h: '', unit: 'Nos.', loadW: 0, rate: 3047, meas: [] },
+    { id: uid('s'), code: 'HSR-24.1.8', zone: 'External Earthing', cat: 'Earthing & LPS', desc: 'HSR Ch.24: Providing & fixing 25mm x 3mm GI earth strip on surface', no: 1, l: 24, b: '', h: '', unit: 'rmt', loadW: 0, rate: 108, meas: [], mto: { extras: [{ name: '25x3 mm GI Strip', group: 'Earthing & LPS', perUnit: 1, unit: 'm' }] } },
     { id: uid('s'), code: 'HSR-38.1.2', zone: 'Fire Alarm (Ch.38)', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Conventional Optical Smoke Detector with base', no: 10, l: '', b: '', h: '', unit: 'Nos.', loadW: 2, rate: 1153, meas: [] }
   ];
   writeMetaToDom();
   recalcAll();
-  toast('Loaded sample 2-Storey Electrical Estimate');
+  hydrateStudioHsrRows(STATE.rows);
+  toast('Loaded sample 2-Storey Haryana HSR Electrical Estimate');
 }
 
 function clearSchedule() {
@@ -2330,12 +2471,12 @@ function applyRoomPreset() {
   const p = $('rmPreset').value;
   if (!p) return;
   const presets = {
-    office:   { name: 'Office Cabin', L: 4.5, W: 3.6, H: 3.3, drop: 0.3, sb: 1.25, lead: 8, pts: { light: 4, fan: 2, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 1, bell: 1, lan: 2, cctv: 0, smoke: 1 } },
-    classroom:{ name: 'Classroom / Lecture', L: 8.0, W: 6.0, H: 3.6, drop: 0.0, sb: 1.25, lead: 12, pts: { light: 8, fan: 4, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 2, bell: 0, lan: 1, cctv: 1, smoke: 1 } },
-    ward:     { name: 'Hospital Ward (6-Bed)', L: 9.0, W: 6.5, H: 3.4, drop: 0.3, sb: 1.25, lead: 14, pts: { light: 10, fan: 4, exh: 2, sock6_same: 2, sock6_sep: 6, sock16: 2, ac20: 2, bell: 2, lan: 1, cctv: 1, smoke: 2 } },
-    bedroom:  { name: 'Residential Bedroom', L: 4.2, W: 3.6, H: 3.1, drop: 0.0, sb: 1.25, lead: 7, pts: { light: 4, fan: 1, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 1, bell: 0, lan: 1, cctv: 0, smoke: 0 } },
-    corridor: { name: 'Corridor / Lobby', L: 12.0, W: 2.4, H: 3.3, drop: 0.3, sb: 1.25, lead: 10, pts: { light: 6, fan: 0, exh: 0, sock6_same: 1, sock6_sep: 1, sock16: 1, ac20: 0, bell: 0, lan: 0, cctv: 2, smoke: 2 } },
-    hall:     { name: 'Multipurpose Hall', L: 15.0, W: 10.0, H: 4.2, drop: 0.4, sb: 1.25, lead: 18, pts: { light: 16, fan: 8, exh: 2, sock6_same: 2, sock6_sep: 4, sock16: 2, ac20: 4, bell: 0, lan: 2, cctv: 2, smoke: 4 } }
+    office:   { name: 'Office Cabin', L: 4.5, W: 3.6, H: 3.3, drop: 0.3, sb: 1.25, lead: 8, pts: { light: 4, light2w: 0, fan: 2, reg: 2, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 1, bell: 1, lan: 0, cctv: 0, smoke: 0 } },
+    classroom:{ name: 'Classroom / Lecture', L: 8.0, W: 6.0, H: 3.6, drop: 0.0, sb: 1.25, lead: 12, pts: { light: 8, light2w: 0, fan: 4, reg: 4, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 2, bell: 0, lan: 0, cctv: 0, smoke: 0 } },
+    ward:     { name: 'Hospital Ward (6-Bed)', L: 9.0, W: 6.5, H: 3.4, drop: 0.3, sb: 1.25, lead: 14, pts: { light: 10, light2w: 2, fan: 4, reg: 4, exh: 2, sock6_same: 2, sock6_sep: 6, sock16: 2, ac20: 2, bell: 2, lan: 0, cctv: 0, smoke: 0 } },
+    bedroom:  { name: 'Residential Bedroom', L: 4.2, W: 3.6, H: 3.1, drop: 0.0, sb: 1.25, lead: 7, pts: { light: 4, light2w: 1, fan: 1, reg: 1, exh: 0, sock6_same: 2, sock6_sep: 2, sock16: 1, ac20: 1, bell: 0, lan: 0, cctv: 0, smoke: 0 } },
+    corridor: { name: 'Corridor / Lobby', L: 12.0, W: 2.4, H: 3.3, drop: 0.3, sb: 1.25, lead: 10, pts: { light: 6, light2w: 2, fan: 0, reg: 0, exh: 0, sock6_same: 1, sock6_sep: 1, sock16: 1, ac20: 0, bell: 0, lan: 0, cctv: 0, smoke: 0 } },
+    hall:     { name: 'Multipurpose Hall', L: 15.0, W: 10.0, H: 4.2, drop: 0.4, sb: 1.25, lead: 18, pts: { light: 16, light2w: 2, fan: 8, reg: 8, exh: 2, sock6_same: 2, sock6_sep: 4, sock16: 2, ac20: 4, bell: 0, lan: 0, cctv: 0, smoke: 0 } }
   };
   const cfg = presets[p];
   if (!cfg) return;
@@ -2376,10 +2517,12 @@ function calcRoomTakeoff() {
     ptsTotal += c;
     wattPerRoom += c * pt.watt;
     const run = c * meanPtRun * pt.condFactor;
-    if (['light', 'fan', 'exh', 'bell'].includes(pt.id)) {
+    if (['light', 'light2w', 'fan', 'exh', 'bell'].includes(pt.id)) {
       ltgPts += c;
       cond20PerRoom += run;
       w15PerRoom += run * 2.3; // Phase + Switched Return + partial ECC loop
+    } else if (pt.id === 'reg') {
+      return;
     } else if (pt.id === 'sock6_same') {
       ltgPts += c;
       cond20PerRoom += c * 0.4;
@@ -2591,68 +2734,121 @@ function drawRoomCanvas() {
 function pushRoomToBoq() {
   const t = calcRoomTakeoff();
   const n = t.nRooms;
+  const mode = $('rmWiringMode')?.value || 'pvc';
   const incFix = $('rmIncludeFixtures')?.checked;
   const zone = n > 1 ? `${t.name} (x${n} Nos.)` : t.name;
+  const isRewire = mode === 'rewire';
+  const prevLen = STATE.rows.length;
 
-  // 1. Point Wiring rows (grouped neatly by Light/Fan/Bell, 6A, 16A/AC, ELV)
-  const ltgGroup = (ROOM_COUNTS.light || 0) + (ROOM_COUNTS.fan || 0) + (ROOM_COUNTS.exh || 0) + (ROOM_COUNTS.bell || 0);
+  const ptCode = isRewire ? 'HSR-23.5.1.2' : (mode === 'ms' ? 'HSR-23.1.1.2' : 'HSR-23.3.1.2');
+  const ptRate = isRewire ? 327 : (mode === 'ms' ? 769 : 573);
+  const s6Code = isRewire ? 'HSR-23.5.4.1' : (mode === 'ms' ? 'HSR-23.1.3.2' : 'HSR-23.3.3.2');
+  const s6Rate = isRewire ? 351 : (mode === 'ms' ? 453 : 313);
+  const pwrCode = isRewire ? 'HSR-23.5.2.1' : (mode === 'ms' ? 'HSR-23.1.2.1' : 'HSR-23.3.2.1');
+  const pwrRate = isRewire ? 877 : (mode === 'ms' ? 858 : 1187);
+  const subCode = isRewire ? 'HSR-23.5.6.3' : 'HSR-23.3.6.3';
+  const subRate = isRewire ? 122 : 161;
+
+  const mkCountMeas = (label, cntPerRoom) => ([{
+    desc: `${t.name}: ${label}`,
+    no: n > 1 ? n : cntPerRoom,
+    l: '', b: '', h: '',
+    direct: n > 1 ? cntPerRoom : '',
+    deduct: false
+  }]);
+
+  const ltgGroup = (ROOM_COUNTS.light || 0) + (ROOM_COUNTS.light2w || 0) + (ROOM_COUNTS.fan || 0) + (ROOM_COUNTS.exh || 0) + (ROOM_COUNTS.bell || 0);
   if (ltgGroup > 0) {
-    const wPerRm = (ROOM_COUNTS.light||0)*36 + (ROOM_COUNTS.fan||0)*35 + (ROOM_COUNTS.exh||0)*45 + (ROOM_COUNTS.bell||0)*15;
+    const wPerRm = ((ROOM_COUNTS.light||0)+(ROOM_COUNTS.light2w||0))*36 + (ROOM_COUNTS.fan||0)*35 + (ROOM_COUNTS.exh||0)*45 + (ROOM_COUNTS.bell||0)*15;
     addBoqRow({
-      code: 'CPWD-1.10', zone, cat: 'Point Wiring',
-      desc: `Light/Fan/Exhaust point wiring (1.5 sq.mm FRLS Cu in 20mm PVC conduit) incl. modular switches [${t.L}x${t.W}x${t.H}m]`,
-      no: n, l: ltgGroup, b: '', h: '', unit: 'Point',
-      loadW: Math.round(wPerRm / ltgGroup), rate: 1180,
-      meas: [{ desc: `${t.name}: ${ltgGroup} pts/room (Avg ${t.meanPtRun.toFixed(2)}m/pt)`, no: n, l: ltgGroup, b: '', h: '', direct: '', deduct: false }],
-      mto: { condMm: 20, condPerUnit: t.cond20PerRoom / Math.max(1, ltgGroup + (ROOM_COUNTS.sock6_sep||0)), wires: [{ sq: 1.5, mPerUnit: t.w15PerRoom / Math.max(1, ltgGroup) }] }
+      code: ptCode, zone, cat: 'Point Wiring',
+      desc: `HSR Ch.23: Light/Fan/Exhaust point wiring (${isRewire?'existing conduit rewiring':(mode==='ms'?'MS conduit':'PVC conduit')}) [${t.L}x${t.W}x${t.H}m]`,
+      no: n * ltgGroup, l: '', b: '', h: '', unit: 'Point',
+      loadW: Math.round(wPerRm / ltgGroup), rate: ptRate,
+      meas: mkCountMeas(`${ltgGroup} pts/room (Avg ${t.meanPtRun.toFixed(2)}m/pt)`, ltgGroup),
+      mto: { condMm: 20, condPerUnit: isRewire ? 0 : (t.cond20PerRoom / Math.max(1, ltgGroup + (ROOM_COUNTS.sock6_sep||0))), wires: [{ sq: 1.5, mPerUnit: t.w15PerRoom / Math.max(1, ltgGroup) }] }
     });
   }
   if ((ROOM_COUNTS.sock6_same || 0) + (ROOM_COUNTS.sock6_sep || 0) > 0) {
     const cnt = (ROOM_COUNTS.sock6_same || 0) + (ROOM_COUNTS.sock6_sep || 0);
     addBoqRow({
-      code: 'CPWD-1.8', zone, cat: 'Point Wiring',
-      desc: `6A Modular Socket points (${ROOM_COUNTS.sock6_same||0} same board, ${ROOM_COUNTS.sock6_sep||0} separate board)`,
-      no: n, l: cnt, b: '', h: '', unit: 'Point', loadW: 100, rate: 720
+      code: s6Code, zone, cat: 'Point Wiring',
+      desc: `HSR Ch.23: 6A Modular Socket points (${ROOM_COUNTS.sock6_same||0} same board, ${ROOM_COUNTS.sock6_sep||0} separate board)`,
+      no: n * cnt, l: '', b: '', h: '', unit: 'Point', loadW: 100, rate: s6Rate,
+      meas: mkCountMeas(`${cnt} x 6A socket pts/room`, cnt)
+    });
+  }
+  if ((ROOM_COUNTS.reg || 0) > 0) {
+    addBoqRow({
+      code: 'HSR-23.23.3.1', zone, cat: 'Point Wiring',
+      desc: 'HSR Ch.23: Supply & fixing electronic stepped fan regulator (modular)',
+      no: n * ROOM_COUNTS.reg, l: '', b: '', h: '', unit: 'Nos.', loadW: 0, rate: 285,
+      meas: mkCountMeas(`${ROOM_COUNTS.reg} regulator(s)/room`, ROOM_COUNTS.reg)
     });
   }
   if ((ROOM_COUNTS.sock16 || 0) > 0) {
+    const c = ROOM_COUNTS.sock16;
     addBoqRow({
-      code: 'CPWD-1.12', zone, cat: 'Point Wiring',
-      desc: `16A Power socket point wiring with 2x4.0+1x2.5 sq.mm Cu in 25mm PVC conduit`,
-      no: n, l: ROOM_COUNTS.sock16, b: '', h: '', unit: 'Point', loadW: 1000, rate: 1650,
-      mto: { condMm: 25, condPerUnit: 8.0, wires: [{ sq: 4.0, mPerUnit: 16.0 }, { sq: 2.5, mPerUnit: 8.0 }] }
+      code: pwrCode, zone, cat: 'Point Wiring',
+      desc: 'HSR Ch.23: 16A Power socket point wiring with 2x4.0+1x2.5 sq.mm Cu wire',
+      no: n * c, l: '', b: '', h: '', unit: 'Point', loadW: 1000, rate: pwrRate,
+      meas: mkCountMeas(`${c} x 16A plug(s)/room`, c),
+      mto: { condMm: 25, condPerUnit: isRewire ? 0 : 8.0, wires: [{ sq: 4.0, mPerUnit: 16.0 }, { sq: 2.5, mPerUnit: 8.0 }] }
     });
   }
   if ((ROOM_COUNTS.ac20 || 0) > 0) {
+    const c = ROOM_COUNTS.ac20;
     addBoqRow({
-      code: 'CPWD-2.10', zone, cat: 'Point Wiring',
-      desc: `Split AC 20A/25A dedicated radial wiring (2x4.0+1x2.5 sq.mm Cu in 25mm PVC) incl. Metal-Clad socket & 25A MCB`,
-      no: n, l: ROOM_COUNTS.ac20, b: '', h: '', unit: 'Point', loadW: 2200, rate: 2450,
-      mto: { condMm: 25, condPerUnit: t.dbLead + 4, wires: [{ sq: 4.0, mPerUnit: (t.dbLead + 4) * 2 }, { sq: 2.5, mPerUnit: t.dbLead + 4 }] }
+      code: pwrCode, zone, cat: 'Point Wiring',
+      desc: 'HSR Ch.23: Split AC 20A/25A dedicated radial wiring (2x4.0+1x2.5 sq.mm Cu)',
+      no: n * c, l: '', b: '', h: '', unit: 'Point', loadW: 2200, rate: pwrRate,
+      meas: mkCountMeas(`${c} x AC radial(s)/room`, c),
+      mto: { condMm: 25, condPerUnit: isRewire ? 0 : (t.dbLead + 4), wires: [{ sq: 4.0, mPerUnit: (t.dbLead + 4) * 2 }, { sq: 2.5, mPerUnit: t.dbLead + 4 }] }
     });
   }
   if (t.subMainPerRoom > 0) {
     addBoqRow({
-      code: 'CPWD-1.14', zone, cat: 'Sub-Main & Circuit',
-      desc: `DB-to-Switchboard circuit mains (2x2.5 + 1x1.5 sq.mm ECC FRLS Cu in 25mm PVC conduit)`,
-      no: n, l: t.subMainPerRoom.toFixed(2), b: '', h: '', unit: 'rmt', loadW: 0, rate: 265,
-      mto: { condMm: 25, condPerUnit: 1.0, wires: [{ sq: 2.5, mPerUnit: 2.0 }, { sq: 1.5, mPerUnit: 1.0 }] }
+      code: subCode, zone, cat: 'Sub-Main & Circuit',
+      desc: 'HSR Ch.23: DB-to-Switchboard circuit mains (2x2.5 + 1x1.5 sq.mm Cu)',
+      no: n, l: t.subMainPerRoom.toFixed(2), b: '', h: '', unit: 'rmt', loadW: 0, rate: subRate,
+      mto: { condMm: 25, condPerUnit: isRewire ? 0 : 1.0, wires: [{ sq: 2.5, mPerUnit: 2.0 }, { sq: 1.5, mPerUnit: 1.0 }] }
     });
   }
-  if (t.elvPts > 0) {
+  if ((ROOM_COUNTS.smoke || 0) > 0) {
+    const c = ROOM_COUNTS.smoke;
     addBoqRow({
-      code: 'NS-ELV', zone, cat: 'Point Wiring',
-      desc: `ELV Conduit & Point wiring (Data Cat6: ${ROOM_COUNTS.lan||0}, CCTV: ${ROOM_COUNTS.cctv||0}, Smoke: ${ROOM_COUNTS.smoke||0})`,
-      no: n, l: t.elvPts, b: '', h: '', unit: 'Point', loadW: 5, rate: 1120
+      code: 'HSR-38.1.2', zone, cat: 'Fire Alarm, PA & ELV (Ch.38)',
+      desc: 'HSR Ch.38: Conventional Optical Smoke Detector with mounting base',
+      no: n * c, l: '', b: '', h: '', unit: 'Nos.', loadW: 2, rate: 1153,
+      meas: mkCountMeas(`${c} detector(s)/room`, c)
+    });
+  }
+  if ((ROOM_COUNTS.cctv || 0) > 0) {
+    const c = ROOM_COUNTS.cctv;
+    addBoqRow({
+      code: 'HSR-38.6.1', zone, cat: 'Fire Alarm, PA & ELV (Ch.38)',
+      desc: 'HSR Ch.38: 5MP IP Network IR Bullet/Dome CCTV Camera',
+      no: n * c, l: '', b: '', h: '', unit: 'Nos.', loadW: 12, rate: 29692,
+      meas: mkCountMeas(`${c} CCTV camera(s)/room`, c)
+    });
+  }
+  if ((ROOM_COUNTS.lan || 0) > 0) {
+    const c = ROOM_COUNTS.lan;
+    addBoqRow({
+      code: 'NS', zone, cat: 'Fire Alarm, PA & ELV (Ch.38)',
+      desc: 'Data / RJ45 LAN Point (Cat6 UTP in 20mm PVC conduit incl. modular I/O)',
+      no: n * c, l: '', b: '', h: '', unit: 'Point', loadW: 0, rate: 950,
+      meas: mkCountMeas(`${c} LAN point(s)/room`, c)
     });
   }
   if (incFix) {
-    if ((ROOM_COUNTS.light || 0) > 0) addBoqRow({ code: 'CPWD-1.41', zone, cat: 'Luminaires & Fans', desc: '36W LED Panel / Batten Luminaire supply & installation', no: n, l: ROOM_COUNTS.light, b: '', h: '', unit: 'Nos.', loadW: 36, rate: 2150 });
-    if ((ROOM_COUNTS.fan || 0) > 0) addBoqRow({ code: 'CPWD-1.43', zone, cat: 'Luminaires & Fans', desc: '1200mm BLDC Ceiling Fan (35W) with stepped regulator', no: n, l: ROOM_COUNTS.fan, b: '', h: '', unit: 'Nos.', loadW: 35, rate: 3250 });
+    const totL = (ROOM_COUNTS.light || 0) + (ROOM_COUNTS.light2w || 0);
+    if (totL > 0) addBoqRow({ code: 'HSR-23.28.8.11', zone, cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 36W 2x2 ft LED Panel Luminaire (>135 lm/W)', no: n * totL, l: '', b: '', h: '', unit: 'Nos.', loadW: 36, rate: 2065, meas: mkCountMeas(`${totL} LED light(s)/room`, totL) });
+    if ((ROOM_COUNTS.fan || 0) > 0) addBoqRow({ code: 'HSR-23.29.2.1', zone, cat: 'Luminaires & Fans', desc: 'HSR Ch.23 (2026 Amend): 1200mm BLDC Ceiling Fan with regulator', no: n * ROOM_COUNTS.fan, l: '', b: '', h: '', unit: 'Nos.', loadW: 35, rate: 2840, meas: mkCountMeas(`${ROOM_COUNTS.fan} ceiling fan(s)/room`, ROOM_COUNTS.fan) });
   }
 
-  toast(`Added ${t.name} (x${n}) BOQ & MB items to Schedule`);
-  showPage('boq');
+  hydrateStudioHsrRows(STATE.rows.slice(prevLen));
+  toast(`Added ${t.name} (x${n}) to BOQ — switch to BOQ & Schedule tab when ready`);
 }
 
 // ============================================================================
@@ -2660,7 +2856,7 @@ function pushRoomToBoq() {
 // ============================================================================
 const ASM_META = {
   feeder: {
-    title: 'Feeder & Sub-Main Cable Run Builder', std: 'IS 1554 / IS 7098 / CPWD E&M',
+    title: 'Feeder & Sub-Main Cable Run Builder', std: 'IS 1554 / IS 7098 / Haryana HSR Ch. 24',
     desc: 'Models complete 3D cable length from DB1 to DB2 including vertical risers, termination loop slack, cable tray/trench, brass glands & lugs.',
     fields: [
       { id: 'len', label: 'Horizontal Run (m)', type: 'number', step: 1 },
@@ -2696,13 +2892,13 @@ const ASM_META = {
     ]
   },
   earthing: {
-    title: 'Earthing Pit & Strip Quantity Builder', std: 'IS 3043 / CPWD Ch. 5',
-    desc: 'Quantifies plate/chemical earthing pits, masonry chambers, CI covers, watering pipes, backfill, and GI/Copper earth strip runs.',
+    title: 'Earthing Pit & Strip Quantity Builder', std: 'IS 3043 / Haryana HSR Ch. 24',
+    desc: 'Quantifies GI pipe, GI plate, or copper plate earthing pits (HSR 24.1.x) and GI/Copper continuity earth strip runs.',
     fields: [
-      { id: 'kind', label: 'Electrode Type', type: 'select', opts: ['copper_plate', 'gi_plate', 'chemical_rod'] },
+      { id: 'kind', label: 'Electrode Type (HSR 24.1)', type: 'select', opts: ['gi_pipe', 'gi_plate', 'copper_plate'] },
       { id: 'pits', label: 'Number of Earth Pits', type: 'number', step: 1 },
       { id: 'stripRun', label: 'Earth Strip/Wire Total Run (m)', type: 'number', step: 1 },
-      { id: 'stripSpec', label: 'Earth Conductor Spec', type: 'select', opts: ['25x5 mm GI Strip', '25x3 mm Copper Strip', '8 SWG GI Wire'] }
+      { id: 'stripSpec', label: 'Earth Conductor Spec (HSR 24.1)', type: 'select', opts: ['25x3 mm GI Strip (Surface) — HSR-24.1.8', '25x3 mm GI Strip (Underground) — HSR-24.1.6', '25x5 mm Copper Strip — HSR-24.1.10', '6 SWG GI Wire — HSR-24.1.12'] }
     ]
   },
   street: {
@@ -2802,11 +2998,11 @@ function computeAssembly(key, st) {
     const rateMap = { 10: 290, 16: 360, 25: 485, 35: 610, 50: 760, 70: 1020, 95: 1320, 120: 1620, 150: 1950, 185: 2350, 240: 2980 };
     const r = rateMap[st.sq] || 485;
     const rows = [
-      { code: 'CPWD-7.1', cat: 'Armoured Cables & Tray', desc: `3.5C/4C x ${st.sq} sq.mm XLPE Armoured Al Cable (${st.len}m + ${st.risers}x${st.riserHt}m risers + ${2*st.loops}m loop)`, qty: netLen, unit: 'rmt', rate: r, mto: { cableSpec: `4C x ${st.sq} sq.mm Al XLPE Armoured`, perUnit: 1, terminations: 2 } },
-      { code: 'CPWD-7.10', cat: 'Armoured Cables & Tray', desc: `Brass Double Compression Gland + Al Lugs for ${st.sq} sq.mm cable`, qty: 2, unit: 'Set', rate: 450 + st.sq * 8 }
+      { code: 'HSR-24.2.2.2', cat: 'Armoured Cables & Tray', desc: `HSR Ch.24: Laying & erection of 3.5C/4C x ${st.sq} sq.mm XLPE Armoured Al Cable (${st.len}m + ${st.risers}x${st.riserHt}m risers + ${2*st.loops}m loop)`, qty: netLen, unit: 'rmt', rate: r, mto: { cableSpec: `4C x ${st.sq} sq.mm Al XLPE Armoured`, perUnit: 1, terminations: 2 } },
+      { code: 'NS', cat: 'Armoured Cables & Tray', desc: `Brass Double Compression Gland + Al Lugs for ${st.sq} sq.mm cable`, qty: 2, unit: 'Set', rate: 450 + st.sq * 8 }
     ];
-    if (trayLen > 0) rows.push({ code: 'CPWD-7.14', cat: 'Armoured Cables & Tray', desc: '150x50mm Perforated GI Cable Tray with couplers & brackets', qty: trayLen, unit: 'rmt', rate: 680 });
-    if (trenchLen > 0) rows.push({ code: 'CPWD-7.20', cat: 'Armoured Cables & Tray', desc: 'Cable Trench Excavation (0.75x0.35m) with sand cushion & warning brick protection', qty: trenchLen, unit: 'rmt', rate: 410 });
+    if (trayLen > 0) rows.push({ code: 'HSR-23.23.6.1', cat: 'Armoured Cables & Tray', desc: 'HSR Ch.23: Supply & erection of perforated GI Cable Tray with couplers & brackets', qty: trayLen, unit: 'rmt', rate: 259 });
+    if (trenchLen > 0) rows.push({ code: 'HSR-24.2.2.2', cat: 'Armoured Cables & Tray', desc: 'HSR Ch.24: Laying underground cable 0.75m below ground with sand & brick protection', qty: trenchLen, unit: 'rmt', rate: 180 });
     const totAmt = rows.reduce((s, x) => s + x.qty * x.rate, 0);
     return {
       formula: `Total Cable = Horizontal (${st.len}m) + Risers (${st.risers}&times;${st.riserHt}m) + 2&times;Loops (${2*st.loops}m) = <strong>${netLen.toFixed(2)} m</strong>`,
@@ -2834,9 +3030,9 @@ function computeAssembly(key, st) {
     }
     const ok = recFill <= maxFill * 100;
     const rows = [
-      { code: 'CPWD-CON', cat: 'Sub-Main & Circuit', desc: `${rec.name} Conduit Pipe (${Math.ceil(st.len/3)} pipes of 3m)`, qty: st.len, unit: 'rmt', rate: rec.od * 4.5 }
+      { code: 'HSR-23.23.5.3', cat: 'Sub-Main & Circuit', desc: `HSR Ch.23: ${rec.name} Conduit/Trunking (${Math.ceil(st.len/3)} pipes of 3m)`, qty: st.len, unit: 'rmt', rate: rec.od * 4.5 }
     ];
-    counts.forEach(c => { if (c.n > 0) rows.push({ code: `W-${c.sq}`, cat: 'Sub-Main & Circuit', desc: `${c.sq} sq.mm FRLS Cu Wire (${c.n} runs x ${st.len}m)`, qty: c.n * st.len, unit: 'm', rate: 18 + c.sq * 12 }); });
+    counts.forEach(c => { if (c.n > 0) rows.push({ code: 'HSR-23.3.6.3', cat: 'Sub-Main & Circuit', desc: `HSR Ch.23: ${c.sq} sq.mm FRLS Cu Wire (${c.n} runs x ${st.len}m)`, qty: c.n * st.len, unit: 'rmt', rate: 18 + c.sq * 12 }); });
     return {
       wireArea, totWires, rec, recFill, maxFill: maxFill * 100, counts,
       formula: `Total Wire Area = <strong>${wireArea.toFixed(1)} mm&sup2;</strong> (${totWires} wires) &nbsp;|&nbsp; IS 732 Limit = <strong>${(maxFill*100).toFixed(0)}%</strong> &nbsp;|&nbsp; ${rec.od}mm Fill = <strong>${recFill.toFixed(1)}%</strong>`,
@@ -2861,8 +3057,8 @@ function computeAssembly(key, st) {
     const recW = stdWidths.find(w => w >= reqW) || 900;
     const supports = Math.ceil(st.len / 1.5) + 1;
     const rows = [
-      { code: 'NS-TRAY', cat: 'Armoured Cables & Tray', desc: `${recW}x50mm Perforated Hot-Dip GI Cable Tray (1.6/2.0mm thick)`, qty: st.len, unit: 'rmt', rate: recW * 3.8 },
-      { code: 'NS-TRAY-SUP', cat: 'Armoured Cables & Tray', desc: 'Slotted Channel Support Brackets, Anchor Fasteners & Couplers @ 1.5m c/c', qty: supports, unit: 'Sets', rate: 320 }
+      { code: 'HSR-23.23.6.1', cat: 'Armoured Cables & Tray', desc: `HSR Ch.23: ${recW}x50mm Perforated Hot-Dip GI Cable Tray`, qty: st.len, unit: 'rmt', rate: recW * 2.5 },
+      { code: 'NS', cat: 'Armoured Cables & Tray', desc: 'Slotted Channel Support Brackets, Anchor Fasteners & Couplers @ 1.5m c/c', qty: supports, unit: 'Set', rate: 320 }
     ];
     return {
       cabs, reqW, recW, sumW, totC,
@@ -2877,26 +3073,34 @@ function computeAssembly(key, st) {
     };
   }
   if (key === 'earthing') {
-    const pitRates = { copper_plate: 14500, gi_plate: 7800, chemical_rod: 9800 };
+    const pitCodes = { gi_pipe: 'HSR-24.1.1', gi_plate: 'HSR-24.1.3', copper_plate: 'HSR-24.1.4' };
+    const pitRates = { gi_pipe: 3047, gi_plate: 3773, copper_plate: 9268 };
     const pitNames = {
-      copper_plate: 'Copper Plate Earthing (600x600x3.15mm) with CI Cover, Chamber, Salt & Charcoal',
-      gi_plate: 'GI Plate Earthing (600x600x6.3mm) with CI Cover, Chamber, Funnel & Watering Pipe',
-      chemical_rod: 'Chemical Gel Earthing (3.0m Cu-Bonded Rod + 50kg Conductive Compound + Chamber)'
+      gi_pipe: 'HSR Ch.24: Earthing with GI earth pipe 4.5 m long x 40 mm dia with masonry chamber & CI cover (IS 3043)',
+      gi_plate: 'HSR Ch.24: Earthing with GI earth plate 600x600x6 mm thick with masonry chamber & CI cover',
+      copper_plate: 'HSR Ch.24: Earthing with tinned copper earth plate 600x600x3 mm thick with chamber & CI cover'
     };
-    const stripRates = { '25x5 mm GI Strip': 185, '25x3 mm Copper Strip': 720, '8 SWG GI Wire': 65 };
+    const stripMeta = {
+      '25x3 mm GI Strip (Surface) — HSR-24.1.8': { code: 'HSR-24.1.8', rate: 108, label: '25x3 mm GI Strip' },
+      '25x3 mm GI Strip (Underground) — HSR-24.1.6': { code: 'HSR-24.1.6', rate: 53, label: '25x3 mm GI Strip (UG)' },
+      '25x5 mm Copper Strip — HSR-24.1.10': { code: 'HSR-24.1.10', rate: 818, label: '25x5 mm Copper Strip' },
+      '6 SWG GI Wire — HSR-24.1.12': { code: 'HSR-24.1.12', rate: 142, label: '6 SWG GI Wire' }
+    };
+    const pitKind = pitCodes[st.kind] ? st.kind : 'gi_pipe';
+    const sm = stripMeta[st.stripSpec] || { code: 'HSR-24.1.8', rate: 108, label: '25x3 mm GI Strip' };
     const rows = [
-      { code: 'CPWD-5.2', cat: 'Earthing & LPS', desc: pitNames[st.kind], qty: st.pits, unit: 'Set', rate: pitRates[st.kind] },
-      { code: 'CPWD-5.10', cat: 'Earthing & LPS', desc: `Supply & laying ${st.stripSpec} with saddles, brass/GI nuts & bolts`, qty: st.stripRun, unit: 'rmt', rate: stripRates[st.stripSpec] || 185 }
+      { code: pitCodes[pitKind], cat: 'Earthing & LPS', desc: pitNames[pitKind], qty: st.pits, unit: 'Nos.', rate: pitRates[pitKind] },
+      { code: sm.code, cat: 'Earthing & LPS', desc: `HSR Ch.24: Supply & laying/fixing ${sm.label} with saddles, nuts & bolts`, qty: st.stripRun, unit: 'rmt', rate: sm.rate, mto: { extras: [{ name: sm.label, group: 'Earthing & LPS', perUnit: 1, unit: 'm' }] } }
     ];
     const tot = rows.reduce((s, r) => s + r.qty * r.rate, 0);
     return {
-      formula: `Earth Pits = <strong>${st.pits} Set(s)</strong> (${st.kind.replace('_',' ')}) + Continuity Strip = <strong>${st.stripRun} m</strong> (${st.stripSpec})`,
-      alert: `<div class="alert-banner ok"><span class="material-icons" style="font-size:17px;">verified</span><span>IS 3043: Keep min ${st.pits > 1 ? '3.0 m' : '1.5 m'} pit-to-pit spacing (2&times; electrode length) to avoid overlapping resistance zones.</span></div>`,
+      formula: `Earth Pits = <strong>${st.pits} No(s)</strong> (${pitKind.replace('_',' ')}) + Continuity Strip = <strong>${st.stripRun} m</strong> (${sm.label})`,
+      alert: `<div class="alert-banner ok"><span class="material-icons" style="font-size:17px;">verified</span><span>IS 3043 / HSR Ch.24: Keep min ${st.pits > 1 ? '3.0 m' : '1.5 m'} pit-to-pit spacing (2&times; electrode length).</span></div>`,
       rows,
       kpis: [
-        { lbl: 'Earth Pits', val: `${st.pits} Sets`, sub: st.kind.replace('_', ' '), cls: 'primary' },
-        { lbl: 'Earth Strip Run', val: `${st.stripRun} m`, sub: st.stripSpec },
-        { lbl: 'Est. Earthing Cost', val: `₹ ${f2(tot)}`, sub: 'Complete with chambers', cls: 'success' }
+        { lbl: 'Earth Pits', val: `${st.pits} Nos.`, sub: pitCodes[pitKind], cls: 'primary' },
+        { lbl: 'Earth Strip Run', val: `${st.stripRun} m`, sub: sm.code },
+        { lbl: 'Est. Earthing Cost', val: `₹ ${f2(tot)}`, sub: 'Haryana HSR Ch.24 rates', cls: 'success' }
       ]
     };
   }
@@ -2907,11 +3111,11 @@ function computeAssembly(key, st) {
     const sleeveM = st.roadCrossings * 10;
     const totW = poles * st.watt;
     const rows = [
-      { code: 'HSR-23.28.12', cat: 'External & Street Light', desc: `${st.poleHt}m Octagonal Hot-Dip GI Street Light Pole with Anchor Bolts & Base Junction Box`, qty: poles, unit: 'Nos.', rate: 14500 + st.poleHt * 950 },
-      { code: 'CPWD-LED', cat: 'External & Street Light', desc: `${st.watt}W IP66 LED Street Light Luminaire with Bracket Arm & Surge Protector`, qty: poles, unit: 'Nos.', rate: 2800 + st.watt * 42 },
-      { code: 'CPWD-FND', cat: 'External & Street Light', desc: `M20 RCC / PCC Pole Foundation Pedestal (0.45x0.45x1.35m = 0.27 cum/pole)`, qty: pccVol, unit: 'cum', rate: 6200 },
-      { code: 'CPWD-7.1', cat: 'Armoured Cables & Tray', desc: `4C x 16 sq.mm XLPE Armoured Al Cable incl. 3.5m loop slack per pole`, qty: cableLen, unit: 'rmt', rate: 360, mto: { cableSpec: '4C x 16 sq.mm Al XLPE Armoured', perUnit: 1, terminations: poles } },
-      { code: 'CPWD-SLV', cat: 'External & Street Light', desc: `63mm HDPE/GI Road-Crossing Protective Sleeve Pipe (${st.roadCrossings} crossings x 10m)`, qty: sleeveM, unit: 'rmt', rate: 240 }
+      { code: 'HSR-24.4.1.3', cat: 'External & Street Light', desc: `HSR Ch.24: ${st.poleHt}m Steel/Octagonal GI Street Light Pole erection`, qty: poles, unit: 'Nos.', rate: 4213 },
+      { code: 'HSR-23.28.12.14', cat: 'External & Street Light', desc: `HSR Ch.23 (2026 Amend): ${st.watt}W IP66 LED Street Light Luminaire`, qty: poles, unit: 'Nos.', rate: 2900 },
+      { code: 'HSR-24.4.10.2', cat: 'External & Street Light', desc: `HSR Ch.24: Pole Foundation Erection in concrete/brick ballast (${pccVol.toFixed(2)} cum ref)`, qty: poles, unit: 'Nos.', rate: 1789 },
+      { code: 'HSR-24.2.2.2', cat: 'Armoured Cables & Tray', desc: `HSR Ch.24: Laying 4C x 16 sq.mm XLPE Armoured Al Cable incl. 3.5m loop slack/pole`, qty: cableLen, unit: 'rmt', rate: 180, mto: { cableSpec: '4C x 16 sq.mm Al XLPE Armoured', perUnit: 1, terminations: poles } },
+      { code: 'NS', cat: 'External & Street Light', desc: `63mm HDPE/GI Road-Crossing Protective Sleeve Pipe (${st.roadCrossings} crossings x 10m)`, qty: sleeveM, unit: 'rmt', rate: 240 }
     ];
     return {
       poles, cableLen, pccVol, totW,
@@ -2941,7 +3145,7 @@ function computeAssembly(key, st) {
       { code: 'HSR-38.1.5', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Response Indicator for closed rooms', qty: ri, unit: 'Nos.', rate: 196 },
       { code: 'HSR-38.1.6', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: Fire Alarm Sounder / Hooter', qty: hooter, unit: 'Nos.', rate: 557 },
       { code: isAddr ? 'HSR-38.2.1' : 'HSR-38.1.11', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: isAddr ? 'HSR Ch.38: Intelligent Addressable Microprocessor Fire Alarm Panel' : 'HSR Ch.38: Conventional Main Fire Alarm Control Panel', qty: 1, unit: 'Nos.', rate: isAddr ? 459207 : 70389 },
-      { code: 'CPWD-FA-CAB', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: '2C x 1.5 sq.mm FRLS Fire Survival Cable in 20mm conduit', qty: cableM, unit: 'rmt', rate: 195 },
+      { code: 'HSR-23.23.5.3', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.23: 2C x 1.5 sq.mm FRLS Fire Survival Cable in conduit/trunking', qty: cableM, unit: 'rmt', rate: 195 },
       { code: 'HSR-38.6.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: 5MP IP Network IR Bullet/Dome CCTV Camera', qty: st.cctvCams, unit: 'Nos.', rate: 29692 },
       { code: 'HSR-38.6.4', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: 32-Channel Embedded NVR with HDD', qty: st.cctvCams > 0 ? 1 : 0, unit: 'Nos.', rate: 125000 },
       { code: 'HSR-38.4.4.1', cat: 'Fire Alarm, PA & ELV (Ch.38)', desc: 'HSR Ch.38: 24-Port Layer-2 Indoor PoE Network Switch', qty: (st.cctvCams + st.wifiAps) > 0 ? poeSw : 0, unit: 'Nos.', rate: 92000 },
@@ -2968,10 +3172,11 @@ function computeAssembly(key, st) {
   const meshLen = nLenLines * st.roofL + nWidLines * st.roofW;
   const downLen = st.downConductors * (st.bldgH + 2.5);
   const rows = [
-    { code: 'CPWD-LPS1', cat: 'Earthing & LPS', desc: `25x3 mm Copper / GI Roof Air-Termination Mesh Tape (${nLenLines}x${st.roofL}m + ${nWidLines}x${st.roofW}m)`, qty: meshLen, unit: 'rmt', rate: 310 },
-    { code: 'CPWD-LPS2', cat: 'Earthing & LPS', desc: `25x3 mm Down Conductor Tape with insulating clamps & test links (${st.downConductors} runs x ${st.bldgH+2.5}m)`, qty: downLen, unit: 'rmt', rate: 310 },
-    { code: 'CPWD-LPS3', cat: 'Earthing & LPS', desc: '1.2m Copper / GI Multiple-Point Air Termination Rod with Saddle Base', qty: st.rods, unit: 'Nos.', rate: 2600 },
-    { code: 'CPWD-5.4', cat: 'Earthing & LPS', desc: 'Dedicated LPS Earth Pit with Chemical Electrode & Chamber', qty: st.downConductors, unit: 'Set', rate: 9800 }
+    { code: 'HSR-24.1.14', cat: 'Earthing & LPS', desc: `HSR Ch.24: 20x3 mm GI Roof Air-Termination Mesh Tape (${nLenLines}x${st.roofL}m + ${nWidLines}x${st.roofW}m)`, qty: meshLen, unit: 'rmt', rate: 69, mto: { extras: [{ name: '20x3 mm GI LPS Tape', group: 'Earthing & LPS', perUnit: 1, unit: 'm' }] } },
+    { code: 'HSR-24.1.14', cat: 'Earthing & LPS', desc: `HSR Ch.24: 20x3 mm GI Down Conductor Tape with clamps (${st.downConductors} runs x ${st.bldgH+2.5}m)`, qty: downLen, unit: 'rmt', rate: 69 },
+    { code: 'HSR-24.1.16', cat: 'Earthing & LPS', desc: 'HSR Ch.24: 25mm dia 1.5m long GI Lightning Air Termination Rod', qty: st.rods, unit: 'Nos.', rate: 1006 },
+    { code: 'HSR-24.1.17', cat: 'Earthing & LPS', desc: 'HSR Ch.24: Lightning conductor testing joints (20x3 mm)', qty: st.downConductors, unit: 'Nos.', rate: 82 },
+    { code: 'HSR-24.1.1', cat: 'Earthing & LPS', desc: 'HSR Ch.24: Dedicated LPS GI Earth Pipe (4.5m x 40mm dia) + Chamber', qty: st.downConductors, unit: 'Nos.', rate: 3047 }
   ];
   return {
     meshLen, downLen, nLenLines, nWidLines,
@@ -3065,17 +3270,17 @@ function drawAssemblyCanvas(key, st, calc) {
     // Backfill Zone
     ctx.fillStyle = c.isDark ? 'rgba(245,158,11,0.18)' : 'rgba(180,83,9,0.12)';
     ctx.fillRect(cx - 46, groundY + 135, 92, 92);
-    // Plate / Rod
+    // Pipe / Plate
     ctx.fillStyle = st.kind === 'copper_plate' ? '#d97706' : c.muted;
-    if (st.kind === 'chemical_rod') ctx.fillRect(cx - 4, groundY + 115, 8, 115);
+    if (st.kind === 'gi_pipe') ctx.fillRect(cx - 5, groundY + 12, 10, 210);
     else ctx.fillRect(cx - 24, groundY + 150, 48, 62);
     // Strip exit
     ctx.strokeStyle = c.amber; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(cx, groundY + 155); ctx.lineTo(cx - 110, groundY + 155); ctx.lineTo(cx - 110, groundY - 12); ctx.stroke();
     ctx.fillStyle = c.fg; ctx.font = '600 11px "Roboto", sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('Masonry Chamber + CI Cover', cx + 66, groundY + 12);
-    ctx.fillText('20mm GI Watering Pipe', cx + 66, groundY + 84);
-    ctx.fillText(st.kind === 'chemical_rod' ? 'Conductive Gel Backfill' : 'Charcoal & Salt Alternate Layers', cx + 66, groundY + 178);
+    ctx.fillText(st.kind === 'gi_pipe' ? '40mm dia GI Earth Pipe (4.5m)' : '20mm GI Watering Pipe', cx + 66, groundY + 84);
+    ctx.fillText('Charcoal & Salt Alternate Layers', cx + 66, groundY + 178);
     drawCADDimV(c, cx - 150, groundY, groundY + 225, '3.0m Pit Depth', cx - 50);
     return;
   }
@@ -3132,20 +3337,21 @@ function drawAssemblyCanvas(key, st, calc) {
 function pushAssemblyToBoq(mode) {
   const calc = computeAssembly(ACTIVE_ASM, ASM_STATE[ACTIVE_ASM]);
   const zone = `${ASM_META[ACTIVE_ASM].title.split(' ')[0]} Zone`;
+  const prevLen = STATE.rows.length;
   if (mode === 'breakdown') {
     calc.rows.forEach(r => addBoqRow({ code: r.code, zone, cat: r.cat, desc: r.desc, no: r.qty.toFixed(2), unit: r.unit, rate: r.rate, mto: r.mto || null }));
-    toast(`Added ${calc.rows.length} component rows to BOQ`);
+    hydrateStudioHsrRows(STATE.rows.slice(prevLen));
+    toast(`Added ${calc.rows.length} Haryana HSR rows to BOQ — switch to BOQ tab to review`);
   } else {
     const totCost = calc.rows.reduce((s, r) => s + r.qty * r.rate, 0);
     addBoqRow({
-      code: `ASM-${ACTIVE_ASM.toUpperCase()}`, zone, cat: calc.rows[0]?.cat || 'Equipment & Misc',
+      code: 'NS', zone, cat: calc.rows[0]?.cat || 'Equipment & Misc',
       desc: `${ASM_META[ACTIVE_ASM].title} (Complete Assembly with ${calc.rows.length} sub-items)`,
       no: 1, unit: 'Lot', rate: Math.round(totCost),
       meas: calc.rows.map(r => ({ desc: `${r.desc} [${r.unit}]`, no: r.qty.toFixed(2), l: '', b: '', h: '', direct: '', deduct: false }))
     });
-    toast(`Added consolidated ${ACTIVE_ASM} assembly to BOQ`);
+    toast(`Added consolidated ${ACTIVE_ASM} assembly (NS Lot) to BOQ`);
   }
-  showPage('boq');
 }
 
 // ============================================================================
@@ -3175,8 +3381,8 @@ function runCalc1() {
 }
 function addCalc1Equipment() {
   const d = window._c1; if (!d) return;
-  addBoqRow({ code: 'CPWD-PANEL', zone: 'Main LT Room', cat: 'Switchgear & DB', desc: `Main LT Panel Board with ${d.recBkr}A 4P MCCB Incomer, Metering & Busbars`, no: 1, unit: 'Set', rate: 65000 + d.recBkr * 240 });
-  toast('Added Main LT Panel to BOQ');
+  addBoqRow({ code: 'NS', zone: 'Main LT Room', cat: 'Switchgear & DB', desc: `Main LT Panel Board with ${d.recBkr}A 4P MCCB Incomer, Metering & Busbars`, no: 1, unit: 'Set', rate: 65000 + d.recBkr * 240 });
+  toast('Added Main LT Panel (NS) to BOQ');
 }
 
 function runCalc2() {
@@ -3208,8 +3414,8 @@ function runCalc2() {
 function addCalc2Cable() {
   const d = window._c2; if (!d) return;
   const cores = d.v === 415 ? '4C' : '2C';
-  addBoqRow({ code: 'CPWD-7.X', zone: 'Sub-Main / Feeder', cat: 'Armoured Cables & Tray', desc: `${cores} x ${d.chosen.sq} sq.mm ${d.mat} XLPE Armoured Cable (dV=${d.chosenVd.toFixed(2)}%)`, no: 1, l: d.lenM, unit: 'rmt', rate: 220 + d.chosen.sq * 12, mto: { cableSpec: `${cores} x ${d.chosen.sq} sq.mm ${d.mat} XLPE Armoured`, perUnit: 1, terminations: 2 } });
-  toast('Added sized cable run to BOQ');
+  addBoqRow({ code: 'HSR-24.2.2.2', zone: 'Sub-Main / Feeder', cat: 'Armoured Cables & Tray', desc: `HSR Ch.24: ${cores} x ${d.chosen.sq} sq.mm ${d.mat} XLPE Armoured Cable (dV=${d.chosenVd.toFixed(2)}%)`, no: 1, l: d.lenM, unit: 'rmt', rate: 180, mto: { cableSpec: `${cores} x ${d.chosen.sq} sq.mm ${d.mat} XLPE Armoured`, perUnit: 1, terminations: 2 } });
+  toast('Added sized cable run (HSR-24.2.2.2) to BOQ');
 }
 
 function runCalc3() {
@@ -3226,7 +3432,7 @@ function runCalc3() {
 }
 function addCalc3Breaker() {
   const d = window._c3; if (!d) return;
-  addBoqRow({ code: 'CPWD-SWG', zone: 'Distribution Board', cat: 'Switchgear & DB', desc: `${d.inRat}A ${d.devType} + ${d.rccb}`, no: 1, unit: 'Nos.', rate: d.inRat <= 63 ? 1450 : 9500 });
+  addBoqRow({ code: d.inRat <= 63 ? 'HSR-23.22.5.3' : 'NS', zone: 'Distribution Board', cat: 'Switchgear & DB', desc: `${d.inRat}A ${d.devType} + ${d.rccb}`, no: 1, unit: 'Nos.', rate: d.inRat <= 63 ? 477 : 9500 });
   toast('Added switchgear item to BOQ');
 }
 
@@ -3241,8 +3447,8 @@ function runCalc4() {
 }
 function addCalc4Apfc() {
   const d = window._c4; if (!d) return;
-  addBoqRow({ code: 'NS-APFC', zone: 'Main LT Room', cat: 'Equipment & Misc', desc: `${d.recKvar} kVAR Automatic Power Factor Correction (APFC) Panel with 8-Stage Relay & Contactor Switching`, no: 1, unit: 'Set', rate: 35000 + d.recKvar * 1950 });
-  toast('Added APFC Panel to BOQ');
+  addBoqRow({ code: 'NS', zone: 'Main LT Room', cat: 'Equipment & Misc', desc: `${d.recKvar} kVAR Automatic Power Factor Correction (APFC) Panel with 8-Stage Relay & Contactor Switching`, no: 1, unit: 'Set', rate: 35000 + d.recKvar * 1950 });
+  toast('Added APFC Panel (NS) to BOQ');
 }
 
 function runCalc5() {
@@ -3270,8 +3476,8 @@ function runCalc5() {
 }
 function addCalc5Fixtures() {
   const d = window._c5; if (!d) return;
-  addBoqRow({ code: 'CPWD-1.41', zone: 'Illuminated Hall', cat: 'Luminaires & Fans', desc: `${d.watt}W LED Luminaire (${d.E} Lux design over ${d.area.toFixed(1)} sqm)`, no: d.n, unit: 'Nos.', loadW: d.watt, rate: 2150 });
-  toast(`Added ${d.n} LED Luminaires to BOQ`);
+  addBoqRow({ code: 'HSR-23.28.8.11', zone: 'Illuminated Hall', cat: 'Luminaires & Fans', desc: `HSR Ch.23 (2026 Amend): ${d.watt}W LED Luminaire (${d.E} Lux design over ${d.area.toFixed(1)} sqm)`, no: d.n, unit: 'Nos.', loadW: d.watt, rate: 2065 });
+  toast(`Added ${d.n} LED Luminaires (HSR-23.28.8.11) to BOQ`);
 }
 
 function runCalc6() {
@@ -3287,9 +3493,9 @@ function runCalc6() {
 }
 function addCalc6Solar() {
   const d = window._c6; if (!d) return;
-  addBoqRow({ code: 'NS-SOLAR', zone: 'Terrace / Roof', cat: 'Equipment & Misc', desc: `${d.kwp} kWp ${d.typ==='hybrid'?'Hybrid':'On-Grid'} Rooftop Solar PV Plant (${d.mods}x${d.modW}Wp, ${d.invKva} kVA Inv., GI MMS, ACDB/DCDB)`, no: d.kwp, unit: 'kWp', rate: d.typ === 'hybrid' ? 68000 : 48000 });
-  addBoqRow({ code: 'CPWD-5.4', zone: 'Terrace / Solar Earthing', cat: 'Earthing & LPS', desc: 'Dedicated Chemical Earth Pits for Solar DC, AC & Lightning Arrester', no: 3, unit: 'Set', rate: 9800 });
-  toast(`Added ${d.kwp} kWp Solar PV Plant + 3 Earth Pits to BOQ`);
+  addBoqRow({ code: 'NS', zone: 'Terrace / Roof', cat: 'Equipment & Misc', desc: `${d.kwp} kWp ${d.typ==='hybrid'?'Hybrid':'On-Grid'} Rooftop Solar PV Plant (${d.mods}x${d.modW}Wp, ${d.invKva} kVA Inv., GI MMS, ACDB/DCDB)`, no: d.kwp, unit: 'kWp', rate: d.typ === 'hybrid' ? 68000 : 48000 });
+  addBoqRow({ code: 'HSR-24.1.1', zone: 'Terrace / Solar Earthing', cat: 'Earthing & LPS', desc: 'HSR Ch.24: Dedicated GI Earth Pipe (4.5m x 40mm dia) + Chamber for Solar DC, AC & LA', no: 3, unit: 'Nos.', rate: 3047 });
+  toast(`Added ${d.kwp} kWp Solar PV Plant + 3 HSR-24.1.1 Earth Pits to BOQ`);
 }
 
 // ============================================================================
@@ -3519,7 +3725,7 @@ function serializeForCivilMate() {
       zone: r.zone || '',
       cat: r.cat || '',
       code: r.code,
-      isNs: !/^HSR/i.test(r.code),
+      isNs: !/^(?:HSR[-_\s]?)?\d+(?:\.\d+)+$/i.test(r.code),
       desc: r.desc,
       unit: r.unit,
       loadW: Number(r.loadW) || 0,
@@ -3595,9 +3801,31 @@ window.addEventListener('message', ev => {
       if (m.projectMeta.date && !savedRaw) STATE.meta.date = m.projectMeta.date;
     }
     writeMetaToDom();
+    if (Array.isArray(m.nsLibrary)) {
+      HOST_NS_LIBRARY = m.nsLibrary;
+      if (LIB_MODE === 'ns' && $('libModal')?.classList.contains('open')) renderNsLibraryList();
+    }
     if (m.scopeLabel && $('cmScopeBadge')) $('cmScopeBadge').textContent = m.scopeLabel;
     recalcAll(false);
     if (m.page) showPage(m.page);
+  } else if (m.type === 'CM_STUDIO_NS_LIST' && Array.isArray(m.nsLibrary)) {
+    HOST_NS_LIBRARY = m.nsLibrary;
+    if (LIB_MODE === 'ns' && $('libModal')?.classList.contains('open')) renderNsLibraryList();
+  } else if (m.type === 'CM_STUDIO_NS_CREATED' && m.item) {
+    if (Array.isArray(m.nsLibrary)) HOST_NS_LIBRARY = m.nsLibrary;
+    const it = m.item;
+    addBoqRow({
+      code: it.item_no || 'NS',
+      zone: m.zone || getLibTargetZone(),
+      cat: 'Equipment & Misc',
+      desc: String(it.description || '').trim(),
+      no: 1,
+      unit: it.unit || 'Nos.',
+      loadW: 0,
+      rate: +it.rate || 0
+    });
+    if (LIB_MODE === 'ns' && $('libModal')?.classList.contains('open')) renderNsLibraryList();
+    toast(`Created & added ${it.item_no || 'NS'} to BOQ!`);
   } else if ((m.type === 'CM_ELC_PAGE' || m.type === 'CM_STUDIO_PAGE') && m.page) {
     showPage(m.page);
   } else if (m.type === 'CM_ELC_TRIGGER_SYNC' || m.type === 'CM_STUDIO_TRIGGER_SYNC') {

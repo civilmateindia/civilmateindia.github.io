@@ -1520,10 +1520,18 @@ const HSR_RATE_KEYS=[
  ['Cost of carriage including loading, unloading & stacking for first 50 metres','carriage_cost','carriage_50m'],
  ['Every additional lead of 50m or part thereof beyond1st 50 m up to 9 such additional lead','addl_lead_cost','carriage_add_50m']
 ];
+function parseHsrNum(v){
+ if(typeof v==='number') return isFinite(v)?v:0;
+ if(v==null||v==='') return 0;
+ const n=parseFloat(String(v).replace(/,/g,'').trim());
+ return isFinite(n)?n:0;
+}
+window.parseHsrNum=parseHsrNum;
 function extractHsrRates(r){
  const m={};
- HSR_RATE_KEYS.forEach(([lbl,k1,k2])=>{const v=+(r[lbl]??r[k1]??(k2?r[k2]:0)??0);if(v>0)m[lbl]=v;});
- if(!Object.keys(m).length && (+r.rate||0)>0) m['Rate']=+r.rate;
+ HSR_RATE_KEYS.forEach(([lbl,k1,k2])=>{const v=parseHsrNum(r[lbl]??r[k1]??(k2?r[k2]:0)??0);if(v>0)m[lbl]=v;});
+ const baseR=parseHsrNum(r.rate);
+ if(!Object.keys(m).length && baseR>0) m['Rate']=baseR;
  return m;
 }
 function pickDefaultRateType(it){
@@ -2138,6 +2146,17 @@ function getLocalNsLib(){
  if(Array.isArray(PREFS.userNsItems)) PREFS.userNsItems.forEach(add);
  return [...map.values()];
 }
+window.getAllNsItems=function(){
+ const map=new Map();
+ const put=x=>{
+  if(!x||!(x.description||x.Item_Description))return;
+  const k=String(x.item_no||x.Unique_ID||'').trim().toUpperCase()||('NS|'+String(x.description||'').slice(0,40));
+  if(!map.has(k)) map.set(k,x);
+ };
+ getLocalNsLib().forEach(put);
+ (Array.isArray(window._nsDbCache)?window._nsDbCache:[]).forEach(put);
+ return [...map.values()];
+};
 function saveLocalNsLib(item){
  const kUp=String(item.item_no||'').trim().toUpperCase();
  let existing=[];
@@ -2651,10 +2670,12 @@ function buildBillAnnexuresHtml(p, sc){
 function buildAnnexuresHtml(p, sc){
  if(sc&&sc.kind==='bill') return buildBillAnnexuresHtml(p,sc);
  const hasEi=hasEiAnnexureData(p), hasBbs=typeof hasBbsAnnexureData==='function'&&hasBbsAnnexureData(p,'estimate');
- const eiPart=hasEi?`<div style="margin-bottom:20px;"><h3 style="margin:0 0 8px;color:var(--primary);font-size:14px;">Electrical Installation (EI) Fixture Schedule Annexure</h3>${buildEiAnnexureHtml(p)}</div>`:renderEmptyState({icon:'electrical_services',title:'No EI Annexure Data Yet',subtitle:'Open the EI Annexure Matrix inside Detailed Estimate to map room-wise electrical fixtures.',ctaLabel:'Open EI Matrix',ctaOnclick:"switchView('estimate');setTimeout(()=>$('btnToolEi').click(),60);"});
- const bbsPart=hasBbs?`<div><h3 style="margin:0 0 8px;color:var(--primary);font-size:14px;">IS 2502 Bar Bending Schedule (Detailed Estimate Steel BBS)</h3>${buildBbsAnnexureHtml(p,'estimate')}</div>`:renderEmptyState({icon:'grid_on',title:'No Steel BBS Rows Yet for Detailed Estimate',subtitle:'Open Steel BBS Studio for Detailed Estimate to calculate IS 2502 bar bending weights.',ctaLabel:'Open Estimate BBS Studio',ctaOnclick:"openBbsForScope('estimate');"});
  const studioPart=typeof buildRegisteredStudioAnnexuresHtml==='function'?buildRegisteredStudioAnnexuresHtml(p,sc||{key:'estimate',label:'Detailed Estimate',kind:'estimate'}):'';
- return eiPart + '<hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">' + bbsPart + (studioPart||'');
+ const eiPart=hasEi
+  ? `<div style="margin-bottom:20px;"><h3 style="margin:0 0 8px;color:var(--primary);font-size:14px;">Electrical Installation (EI) Fixture Schedule Annexure</h3>${buildEiAnnexureHtml(p)}</div>`
+  : (studioPart ? '' : renderEmptyState({icon:'electrical_services',title:'No EI Annexure Data Yet',subtitle:'Open the EI Annexure Matrix inside Detailed Estimate to map room-wise electrical fixtures.',ctaLabel:'Open EI Matrix',ctaOnclick:"switchView('estimate');setTimeout(()=>$('btnToolEi').click(),60);"}));
+ const bbsPart=hasBbs?`<div><h3 style="margin:0 0 8px;color:var(--primary);font-size:14px;">IS 2502 Bar Bending Schedule (Detailed Estimate Steel BBS)</h3>${buildBbsAnnexureHtml(p,'estimate')}</div>`:renderEmptyState({icon:'grid_on',title:'No Steel BBS Rows Yet for Detailed Estimate',subtitle:'Open Steel BBS Studio for Detailed Estimate to calculate IS 2502 bar bending weights.',ctaLabel:'Open Estimate BBS Studio',ctaOnclick:"openBbsForScope('estimate');"});
+ return (studioPart ? (studioPart + (eiPart||bbsPart?'<hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">':'')) : '') + (eiPart ? eiPart + '<hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">' : '') + bbsPart;
 }
 function getResOverrideLibs(){
  const uid=sbSession?.user?.id;
@@ -4755,10 +4776,11 @@ $('nsScopeToggle')?.addEventListener('click',e=>{
  const b=e.target.closest('[data-nsscope]');
  if(b) setNsScope(b.dataset.nsscope);
 });
-window.openNsCreateModal=(mi,si,existing=null)=>{
+window.openNsCreateModal=(mi,si,existing=null,onSaveCb=null)=>{
  if(mi!==undefined) hsrCtx={mi,si};
  else if(!$('hsrModal')?.classList.contains('open')) hsrCtx=null;
  window._nsEditingExisting=!!existing;
+ window._nsOnSaveCallback=typeof onSaveCb==='function'?onSaveCb:null;
  const initScope=existing?(existing.scope||(existing.fromCloud?'shared':'personal')):'shared';
  setNsScope(initScope);
  const code=existing?.item_no||getNextNsCode(initScope);
@@ -4847,7 +4869,7 @@ function syncHsrDbUI(){
  $('hsrQuery').placeholder=hsrDbMode==='hsr'?'Search HSR code or keyword (use "term1" "term2")...':'Search NS items, district, block, brand or click "Create NS Item"...';
 }
 $('hsrDbToggle').onclick=e=>{const b=e.target.closest('[data-db]');if(!b)return;hsrDbMode=b.dataset.db;syncHsrDbUI();$('btnHsrSearch').click();};
-const getHsrRate=r=>+r.through_rate||+r.rate||+r.labour||+r.labour_rate||+r.material||+r.material_rate||+r.machinery||+r.machinery_rate||0;
+const getHsrRate=r=>parseHsrNum(r.through_rate)||parseHsrNum(r.rate)||parseHsrNum(r.labour)||parseHsrNum(r.labour_rate)||parseHsrNum(r.material)||parseHsrNum(r.material_rate)||parseHsrNum(r.machinery)||parseHsrNum(r.machinery_rate)||parseHsrNum(r.km_1)||parseHsrNum(r.carriage_cost)||0;
 function parseSearchTerms(q){
  const terms=[]; let m; const re=/"([^"]+)"/g;
  while((m=re.exec(q))!==null) if(m[1].trim()) terms.push(m[1].trim());
@@ -5116,6 +5138,10 @@ $('btnAddNsItem').onclick=async()=>{
  }
  $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open');
  if(hsrCtx && hsrCtx.mi!=null && p) $('hsrModal').classList.remove('open');
+ if(typeof window._nsOnSaveCallback==='function'){
+  const cb=window._nsOnSaveCallback; window._nsOnSaveCallback=null;
+  try{cb(nsObj);}catch(_){}
+ }
  renderAll();
  if(ACTIVE_VIEW==='hsr' && typeof renderLibView==='function') renderLibView();
  if($('hsrModal')?.classList.contains('open') && hsrDbMode==='ns') $('btnHsrSearch').click();

@@ -143,7 +143,7 @@
         { id: 'room', label: 'Room Estimator', icon: 'meeting_room' },
         { id: 'cable', label: 'Cables & Earthing', icon: 'cable' },
         { id: 'calc', label: 'Calculators', icon: 'calculate' },
-        { id: 'ref', label: 'IS / CPWD Ref', icon: 'menu_book' }
+        { id: 'ref', label: 'IS / HSR Ref', icon: 'menu_book' }
       ],
       getBadgeText: (p, scopeKey) => {
         const n = getElcItemCount(p, scopeKey);
@@ -164,7 +164,7 @@
       hostType: 'modal',
       open: () => { $('btnToolEi')?.click(); },
       getBadgeText: p => {
-        const c = p?.estimate?.eiMatrix?.cols?.length || 0;
+        const c = p?.estimate?.eiAnnexure?.cols?.length || 0;
         return c > 0 ? `${c} fixtures` : 'Matrix';
       }
     },
@@ -227,12 +227,20 @@
         date: p.meta?.date || ''
       },
       elcData: saved || null,
-      studioData: saved || null
+      studioData: saved || null,
+      nsLibrary: typeof window.getAllNsItems === 'function' ? window.getAllNsItems() : []
     };
     try {
       frame.contentWindow.postMessage(payload, '*');
       frame.contentWindow.postMessage({ type: 'CM_STUDIO_INIT', ...payload }, '*');
     } catch (_) {}
+    if ((!window._nsDbCache || !window._nsDbCache.length) && typeof window.fetchCloudNsDb === 'function') {
+      window.fetchCloudNsDb(true).then(() => {
+        try {
+          frame.contentWindow?.postMessage({ type: 'CM_STUDIO_NS_LIST', nsLibrary: window.getAllNsItems() }, '*');
+        } catch (_) {}
+      }).catch(() => {});
+    }
   }
 
   function renderStudioSubTabs(def) {
@@ -430,7 +438,7 @@
     if (!sbClient || !$('studioAutoHsr')?.checked) return map;
     const queries = new Map();
     items.forEach(x => {
-      const m = String(x.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
+      const m = String(x.code || '').trim().match(/^(?:HSR[-_\s]?)?(\d+(?:\.\d+)+)$/i);
       if (m) queries.set(m[1], m[1].split('.')[0]);
     });
     if (!queries.size) return map;
@@ -501,7 +509,7 @@
         const rid = x.rowId || `${x.code}|${x.desc}`;
         activeIds.add(rid);
         const measRows = mapIncomingMeasRows(x);
-        const cMatch = String(x.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
+        const cMatch = String(x.code || '').trim().match(/^(?:HSR[-_\s]?)?(\d+(?:\.\d+)+)$/i);
         const normCode = cMatch ? cMatch[1] : (x.code || 'NS');
         const isNs = !cMatch;
 
@@ -575,10 +583,10 @@
         mc.subs.push(sub);
       }
 
-      const hsrMatch = String(x.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
+      const hsrMatch = String(x.code || '').trim().match(/^(?:HSR[-_\s]?)?(\d+(?:\.\d+)+)$/i);
       const live = hsrMatch ? hsrMap.get(hsrMatch[1].toLowerCase()) : null;
-      let isNs = true, code = x.code || 'NS', source = 'Electrical Studio', desc = x.desc || '', unit = x.unit || 'Unit';
-      let rateVal = +x.rate || 0, rtName = 'NS Rate';
+      let isNs = true, code = x.code || 'NS', source = 'NS Rate', desc = x.desc || '', unit = x.unit || 'Unit';
+      let baseRateVal = +x.rate || 0, fac = 1, prm = 0, rateVal = baseRateVal, rtName = 'NS Rate';
 
       if (live) {
         hsrMatched++;
@@ -587,7 +595,10 @@
         source = live.source || 'HSR 2021';
         desc = live.description || desc;
         unit = live.unit || unit;
-        rateVal = Number(String(live.rate || live.through_rate || rateVal).replace(/,/g, '')) || rateVal;
+        baseRateVal = Number(String(live.through_rate || live.rate || baseRateVal).replace(/,/g, '')) || baseRateVal;
+        fac = Number(live.factor_instr ?? 1) || 1;
+        prm = Number(live.premium_pct ?? 0) || 0;
+        rateVal = Math.round(baseRateVal * fac * (1 + prm / 100));
         rtName = 'Through Rate';
       } else if (hsrMatch) {
         isNs = false;
@@ -603,11 +614,11 @@
         isNs,
         desc,
         unit,
-        rates: { [rtName]: rateVal },
+        rates: { [rtName]: baseRateVal },
         rateType: rtName,
-        baseRate: rateVal,
-        factor: 1,
-        premPct: 0,
+        baseRate: baseRateVal,
+        factor: fac,
+        premPct: prm,
         rate: rateVal,
         unitSys: PREFS.deUnit || 'metric',
         studioSource: 'electrical',
@@ -645,6 +656,28 @@
     if (m.type === 'CM_ELC_SYNC' || m.type === 'CM_STUDIO_SYNC') {
       const p = curProj();
       if (p && m.data) syncElectricalToScope(p, ACTIVE_STUDIO_SCOPE, m.data);
+      return;
+    }
+    if (m.type === 'CM_STUDIO_CREATE_NS') {
+      if (typeof window.openNsCreateModal === 'function') {
+        window.openNsCreateModal(null, null, {
+          category: m.category || 'Electrical',
+          unit: m.unit || 'Each',
+          description: m.description || ''
+        }, createdNs => {
+          const frame = $('studioHostFrame');
+          if (frame?.contentWindow && createdNs) {
+            try {
+              frame.contentWindow.postMessage({
+                type: 'CM_STUDIO_NS_CREATED',
+                item: createdNs,
+                zone: m.zone || '',
+                nsLibrary: typeof window.getAllNsItems === 'function' ? window.getAllNsItems() : []
+              }, '*');
+            } catch (_) {}
+          }
+        });
+      }
       return;
     }
     if (m.type === 'CM_ELC_BACK' || m.type === 'CM_STUDIO_BACK') {

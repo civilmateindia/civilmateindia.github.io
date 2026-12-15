@@ -1218,12 +1218,90 @@ bindEiSearchCombo('eiQlSubComp','eiQlSubMenu',()=>{
  return all;
 });
 
+let _eiQlSearchTimer=null;
+function setEiQlPreview(item){
+ const prev=$('eiQlRatePreview'); if(!prev) return;
+ if(!item){
+  prev.textContent='Type an HSR code, keyword (e.g. "wiring", "23.5"), or "NS" to search CivilMate HSR & NS databases.';
+  return;
+ }
+ const rNum=item.isNs?(+item.rate||0):(typeof getHsrRate==='function'?getHsrRate(item):(+String(item.through_rate||item.rate||0).replace(/,/g,'')||0));
+ const fac=item.isNs?1:(+(item.factor_instr??1)||1);
+ const finalR=Math.round(rNum*fac);
+ prev.innerHTML=`<span style="color:var(--primary);font-weight:700;">${esc(item.isNs?'NS':'HSR '+item.item_no)}</span> (${esc(item.source||'HSR')}) &bull; <b>₹${f2(finalR)}</b>/${esc(item.unit||'Each')}${fac!==1?` (Base ₹${f2(rNum)} × ${fac})`:''} — ${esc(String(item.description||'').slice(0,95))}`;
+}
+function sortEiHsrHits(list, q){
+ const ql=(q||'').trim().toLowerCase();
+ return [...list].sort((a,b)=>{
+  const ca=String(a.item_no||'').toLowerCase(), cb=String(b.item_no||'').toLowerCase();
+  const sa=ca===ql?3:(ca.startsWith(ql)?2:(ca.includes(ql)?1:0));
+  const sb=cb===ql?3:(cb.startsWith(ql)?2:(cb.includes(ql)?1:0));
+  if(sa!==sb) return sb-sa;
+  return ca.localeCompare(cb,undefined,{numeric:true});
+ });
+}
+async function renderEiQlCodeSuggest(forceOpen=false){
+ const inp=$('eiQlCode'), menu=$('eiQlCodeMenu'); if(!inp||!menu) return;
+ const q=(inp.value||'').trim(), ql=q.toLowerCase();
+ if(!q && !forceOpen){menu.classList.remove('open');return;}
+ const nsAll=typeof getAllNsItems==='function'?getAllNsItems():[];
+ const nsHits=nsAll.filter(x=>!ql||ql==='ns'||`${x.item_no||''} ${x.description||''} ${x.category||''}`.toLowerCase().includes(ql)).slice(0,8);
+ let hsrHits=[];
+ if(q && sbClient && !/^ns\b/i.test(q)){
+  try{
+   const chaps=/^(23|24|25|38)\b/.test(q)?[q.slice(0,2)]:['23','24','25','38'];
+   let res=await sbClient.rpc('search_hsr_public_v2',{p_query:q,p_chapters:chaps,p_sources:null,p_page:1});
+   if((!res?.data||!res.data.length)&&!/^(23|24|25|38)\b/.test(q)){
+    res=await sbClient.rpc('search_hsr_public_v2',{p_query:q,p_chapters:null,p_sources:null,p_page:1});
+   }
+   hsrHits=sortEiHsrHits(Array.isArray(res?.data)?res.data:[],q).slice(0,12);
+  }catch(_){}
+ }
+ const items=[];
+ hsrHits.forEach((h,i)=>{
+  const rt=typeof getHsrRate==='function'?getHsrRate(h):(+String(h.through_rate||h.rate||0).replace(/,/g,'')||0);
+  items.push(`<div class="ei-cb-opt" data-pick-kind="hsr" data-pick-idx="${i}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><span><b>HSR ${esc(h.item_no)}</b> <span class="pill pill-gray" style="font-size:10px;padding:1px 5px;">${esc(h.source||'HSR')}</span></span><span class="mono" style="font-weight:700;color:var(--primary);">₹${f2(rt)}/${esc(h.unit||'Each')}</span></div><div class="mu" style="font-size:11px;white-space:normal;line-height:1.3;margin-top:2px;">${esc(String(h.description||'').slice(0,115))}</div></div>`);
+ });
+ nsHits.forEach((n,i)=>{
+  items.push(`<div class="ei-cb-opt" data-pick-kind="ns" data-pick-idx="${i}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><span><b>${esc(n.item_no)}</b> <span class="pill pill-blue" style="font-size:10px;padding:1px 5px;">NS</span></span><span class="mono" style="font-weight:700;color:var(--primary);">₹${f2(+n.rate||0)}/${esc(n.unit||'Each')}</span></div><div class="mu" style="font-size:11px;white-space:normal;line-height:1.3;margin-top:2px;">${esc(String(n.description||'').slice(0,115))}</div></div>`);
+ });
+ items.push(`<div class="ei-cb-opt ei-cb-new" data-pick-kind="create_ns">+ Create New NS Item in CivilMate DB (DAR / Direct Rate)...</div>`);
+ menu.innerHTML=items.join('');
+ menu.classList.add('open');
+ menu.querySelectorAll('.ei-cb-opt').forEach(el=>el.onmousedown=ev=>{
+  ev.preventDefault();
+  const kind=el.dataset.pickKind;
+  if(kind==='create_ns'){
+   menu.classList.remove('open');
+   if(typeof openNsCreateModal==='function'){
+    const colName=curProj()?.estimate?.eiAnnexure?.cols?.[eiQlColIdx]?.name||'';
+    openNsCreateModal(null,null,{description:colName?`Supplying and fixing ${colName}`:'',category:'Electrical',unit:'Each'},createdNs=>{
+     if(!createdNs) return;
+     inp.value=createdNs.item_no||'NS';
+     inp._pickedItem={...createdNs,isNs:true};
+     setEiQlPreview(inp._pickedItem);
+     $('eiQlNsExtra').style.display='none';
+    });
+   }
+   return;
+  }
+  const picked=kind==='hsr'?hsrHits[+el.dataset.pickIdx]:{...nsHits[+el.dataset.pickIdx],isNs:true};
+  if(!picked) return;
+  inp.value=picked.item_no;
+  inp._pickedItem=picked;
+  $('eiQlNsExtra').style.display='none';
+  setEiQlPreview(picked);
+  menu.classList.remove('open');
+ });
+}
 function openEiQuickLink(ci){
  const p=curProj(), ei=ensureEiState(p);
  eiQlColIdx=ci;
  const col=ei.cols[ci]; if(!col)return;
  $('eiQlColName').textContent=`"${col.name}"`;
  $('eiQlCode').value='';
+ $('eiQlCode')._pickedItem=null;
+ setEiQlPreview(null);
  $('eiQlNsDesc').value=`Supplying and fixing ${col.name}`;
  $('eiQlNsUnit').value='Each'; $('eiQlNsRate').value='0';
  $('eiQlNsExtra').style.display='none';
@@ -1232,28 +1310,46 @@ function openEiQuickLink(ci){
  $('eiQlMainComp').value=eiMc?eiMc.name:(comps[0]?.name||'Electrical Installation Works');
  $('eiQlSubComp').value=eiMc?.subs?.[0]?.name||'Internal Wiring & Fixtures';
  $('eiQuickLinkPanel').style.display='block';
- setTimeout(()=>$('eiQlCode').focus(),30);
+ setTimeout(()=>{$('eiQlCode').focus();renderEiQlCodeSuggest(true);},30);
 }
 $('eiQlCode')?.addEventListener('input',e=>{
- const v=(e.target.value||'').trim().toUpperCase();
+ const inp=e.target, v=(inp.value||'').trim().toUpperCase();
+ inp._pickedItem=null;
+ setEiQlPreview(null);
  $('eiQlNsExtra').style.display=(v==='NS'||v.startsWith('NS-'))?'grid':'none';
+ clearTimeout(_eiQlSearchTimer);
+ _eiQlSearchTimer=setTimeout(()=>renderEiQlCodeSuggest(false),220);
 });
+$('eiQlCode')?.addEventListener('focus',()=>{if(!$('eiQlCodeMenu')?.classList.contains('open')) renderEiQlCodeSuggest(true);});
+$('eiQlCode')?.addEventListener('blur',()=>setTimeout(()=>$('eiQlCodeMenu')?.classList.remove('open'),180));
 $('btnEiQlCreate')?.addEventListener('click',async()=>{
  const p=curProj(), ei=ensureEiState(p);
  const col=ei.cols[eiQlColIdx]; if(!col)return;
  const rawCode=$('eiQlCode').value.trim();
+ const picked=$('eiQlCode')._pickedItem;
  const mcName=$('eiQlMainComp').value.trim()||'Electrical Installation Works';
  const scName=$('eiQlSubComp').value.trim()||'Internal Wiring & Fixtures';
- if(!rawCode){toast('Enter an HSR Code (e.g. 31.1.1) or "NS"');$('eiQlCode').focus();return;}
+ if(!rawCode && !picked){toast('Search & select an HSR/NS item, or type "NS"');$('eiQlCode').focus();return;}
  let newItem=null;
- if(/^NS\b/i.test(rawCode)){
+ if(picked && !picked.isNs){
+  const rates=typeof extractHsrRates==='function'?extractHsrRates(picked):{Rate:+(String(picked.through_rate||picked.rate||0).replace(/,/g,''))||0};
+  const tmp={code:picked.item_no,rates,isNs:false};
+  const rtType=typeof pickDefaultRateType==='function'?pickDefaultRateType(tmp):(Object.keys(rates)[0]||'Through Rate');
+  const br=rates[rtType]??(typeof getHsrRate==='function'?getHsrRate(picked):0);
+  const fac=+(picked.factor_instr??1)||1, prm=+(picked.premium_pct??0)||0;
+  const fr=Math.round(br*fac*(1+prm/100));
+  newItem={id:'it_'+Date.now()+'_'+Math.random(),code:picked.item_no,source:picked.source||'HSR 2021',isNs:false,desc:picked.description||'',unit:picked.unit||'Each',rates,rateType:rtType,baseRate:br,factor:fac,premPct:prm,rate:fr,unitSys:PREFS.deUnit||'metric',meas:[]};
+ } else if(picked && picked.isNs){
+  const rt=+picked.rate||0;
+  newItem={id:'it_'+Date.now()+'_'+Math.random(),code:picked.item_no,source:picked.source||'NS_DB',isNs:true,desc:picked.description||col.name,unit:picked.unit||'Each',rates:{'NS Rate':rt},rateType:'NS Rate',baseRate:rt,factor:1,premPct:0,rate:rt,date:picked.date||new Date().toISOString().slice(0,10),unitSys:PREFS.deUnit||'metric',meas:[]};
+ } else if(/^NS\b/i.test(rawCode)){
   const desc=$('eiQlNsDesc').value.trim()||col.name, unit=$('eiQlNsUnit').value.trim()||'Each', rate=+$('eiQlNsRate').value||0;
   const nsCode=rawCode.toUpperCase()==='NS'?getNextNsCode():rawCode.toUpperCase();
   newItem={id:'it_'+Date.now()+'_'+Math.random(),code:nsCode,source:'NS Rate',isNs:true,desc,unit,rates:{'NS Rate':rate},rateType:'NS Rate',baseRate:rate,factor:1,premPct:0,rate,date:new Date().toISOString().slice(0,10),unitSys:PREFS.deUnit||'metric',meas:[]};
   saveLocalNsLib({item_no:nsCode,category:'Electrical',description:desc,unit,rate,date:newItem.date,source:'EI Annexure',isNs:true});
  } else {
   const hit=await quickLookupItem(rawCode);
-  if(!hit||hit==='OPEN_NS_PICKER'){toast(`HSR item "${rawCode}" not found — type "NS" to create a Non-Schedule item`);return;}
+  if(!hit||hit==='OPEN_NS_PICKER'){toast(`Item "${rawCode}" not found — pick from search list or type "NS"`);return;}
   newItem=hit;
  }
  let mc=p.estimate.components.find(x=>x.name.toLowerCase()===mcName.toLowerCase());
@@ -1287,6 +1383,26 @@ function renderEiFixManager(){
   </select>
  </div>`).join('');
 }
+$('eiLoadPresetBtn')?.addEventListener('click',()=>{
+ const p=curProj(); if(!p)return;
+ const ei=ensureEiState(p);
+ const presets=['Light / Fan Point','6A Socket Point','16A Power Plug','20A Split AC Point','2x2 LED Panel','LED Batten 20W','BLDC Ceiling Fan','Exhaust Fan','GI Pipe Earthing'];
+ let addedCols=0;
+ presets.forEach(nm=>{
+  if(!ei.cols.some(c=>c.name.trim().toLowerCase()===nm.toLowerCase())){
+   ei.cols.push({id:'ec_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name:nm,linkItemId:''});
+   addedCols++;
+  }
+ });
+ if(!ei.matrix.length){
+  ei.matrix.push({id:'el_'+Date.now(),name:'Ground Floor',rows:[{id:'er_'+Date.now(),desc:'Room 1',vals:{}}]});
+ }
+ eiColSearchQ=''; if($('eiColSearch'))$('eiColSearch').value='';
+ eiColFilterMode='all';
+ $('eiColFilterToggle')?.querySelectorAll('button').forEach((x,idx)=>x.classList.toggle('on',idx===0));
+ renderEiMatrix();
+ toast(addedCols?`Loaded ${addedCols} Haryana E.I. fixture column(s)!`:'Standard Haryana E.I. columns already present');
+});
 $('eiManageFixturesBtn')?.addEventListener('click',()=>{
  const pan=$('eiFixManagerPanel');
  const show=pan.style.display==='none';
@@ -1333,14 +1449,32 @@ function renderEiMatrix(focusSel=''){
    let rowTot=0;
    ei.cols.forEach(c=>{rowTot+=+(rw.vals[c.id]||0);});
    const cells=visCols.map(({c},vci)=>{const v=+(rw.vals[c.id]||0);return `<td><input type="number" step="1" data-eival="${li},${ri},${c.id}" data-eipos="${li},${ri},${vci}" value="${v||''}" placeholder="0" style="text-align:right;font-family:'Roboto Mono',monospace;padding:4px 6px;"></td>`;}).join('');
-   bodyRows.push(`<tr><td class="c mu ei-st1">${rNo++}</td><td class="ei-st2"><input data-eirowdesc="${li},${ri}" value="${esc(rw.desc)}" placeholder="Room / Sub-location" style="padding:4px 6px;"></td>${cells}<td class="r mono" style="white-space:nowrap;"><b>${rowTot}</b> <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;margin-left:4px;" onclick="curProj().estimate.eiAnnexure.matrix[${li}].rows.splice(${ri},1);renderEiMatrix();" title="Remove row">×</button></td></tr>`);
+   bodyRows.push(`<tr><td class="c mu ei-st1">${rNo++}</td><td class="ei-st2"><input data-eirowdesc="${li},${ri}" value="${esc(rw.desc)}" placeholder="Room / Sub-location" style="padding:4px 6px;"></td>${cells}<td class="r mono" style="white-space:nowrap;"><b data-eirowtot="${li},${ri}">${rowTot}</b> <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;margin-left:4px;" onclick="curProj().estimate.eiAnnexure.matrix[${li}].rows.splice(${ri},1);renderEiMatrix();" title="Remove row">×</button></td></tr>`);
   });
   bodyRows.push(`<tr style="background:#fcfdff;"><td class="c mu ei-st1">+</td><td class="ei-st2"><input data-eiaddroom="${li}" placeholder="+ Add room in ${esc(loc.name)} (Enter)..." style="padding:4px 7px;font-size:11.5px;border-style:dashed;background:transparent;"></td><td colspan="${visCols.length+1}"></td></tr>`);
  });
  bodyRows.push(`<tr style="background:#f8fafc;"><td class="c mu ei-st1">L+</td><td class="ei-st2"><input data-eiaddloc="1" placeholder="+ New Floor / Location (Enter)..." style="padding:5px 7px;font-size:11.5px;font-weight:600;border-style:dashed;background:#fff;"></td><td colspan="${visCols.length+1}"></td></tr>`);
  const grandTot=Object.values(colTotals).reduce((a,b)=>a+b,0);
- $('eiMatrixWrap').innerHTML=`<table class="std est-tbl ei-tbl"><thead><tr><th rowspan="2" class="ei-st1">S.No</th><th rowspan="2" class="ei-st2">Location / Room</th>${hdrCols}<th rowspan="2" class="r" style="width:76px;">Row Tot</th></tr><tr>${linkCols}</tr></thead><tbody>${bodyRows.join('')}</tbody><tfoot><tr class="gt"><td class="ei-st1"></td><td class="ei-st2">Grand Total (${ei.cols.length} fixtures)</td>${visCols.map(({c})=>`<td class="r mono">${colTotals[c.id]}</td>`).join('')}<td class="r mono">${grandTot}</td></tr></tfoot></table>`;
+ $('eiMatrixWrap').innerHTML=`<table class="std est-tbl ei-tbl"><thead><tr><th rowspan="2" class="ei-st1">S.No</th><th rowspan="2" class="ei-st2">Location / Room</th>${hdrCols}<th rowspan="2" class="r" style="width:76px;">Row Tot</th></tr><tr>${linkCols}</tr></thead><tbody>${bodyRows.join('')}</tbody><tfoot><tr class="gt"><td class="ei-st1"></td><td class="ei-st2">Grand Total (${ei.cols.length} fixtures)</td>${visCols.map(({c})=>`<td class="r mono" data-eicoltot="${esc(c.id)}">${colTotals[c.id]}</td>`).join('')}<td class="r mono" id="eiGrandTotCell">${grandTot}</td></tr></tfoot></table>`;
  if(focusSel){const el=$('eiMatrixWrap').querySelector(focusSel);if(el){el.focus();if(el.select)el.select();}}
+}
+function updateEiTotalsInPlace(){
+ const p=curProj(); if(!p) return;
+ const ei=ensureEiState(p);
+ const colTotals={}; ei.cols.forEach(c=>colTotals[c.id]=0);
+ let grandTot=0;
+ ei.matrix.forEach((loc,li)=>loc.rows.forEach((rw,ri)=>{
+  let rowTot=0;
+  ei.cols.forEach(c=>{const v=+(rw.vals[c.id]||0);rowTot+=v;colTotals[c.id]+=v;});
+  grandTot+=rowTot;
+  const rtEl=$('eiMatrixWrap')?.querySelector(`[data-eirowtot="${li},${ri}"]`);
+  if(rtEl) rtEl.textContent=rowTot;
+ }));
+ ei.cols.forEach(c=>{
+  const ctEl=$('eiMatrixWrap')?.querySelector(`[data-eicoltot="${CSS.escape(c.id)}"]`);
+  if(ctEl) ctEl.textContent=colTotals[c.id];
+ });
+ if($('eiGrandTotCell')) $('eiGrandTotCell').textContent=grandTot;
 }
 $('btnToolEi').onclick=()=>{$('eiQuickLinkPanel').style.display='none';$('eiFixManagerPanel').style.display='none';renderEiMatrix();$('eiModal').classList.add('open');};
 $('eiAddLoc').onclick=()=>{const ei=ensureEiState(curProj());const li=ei.matrix.length;ei.matrix.push({id:'el_'+Date.now(),name:`Floor / Zone ${li+1}`,rows:[{id:'er_'+Date.now(),desc:'Room 1',vals:{}}]});renderEiMatrix(`[data-eiloc="${li}"]`);};
@@ -1350,7 +1484,7 @@ $('eiMatrixWrap').oninput=e=>{
  if(t.dataset.eicol!==undefined) ei.cols[+t.dataset.eicol].name=t.value;
  else if(t.dataset.eiloc!==undefined) ei.matrix[+t.dataset.eiloc].name=t.value;
  else if(t.dataset.eirowdesc!==undefined){const[li,ri]=t.dataset.eirowdesc.split(',').map(Number);ei.matrix[li].rows[ri].desc=t.value;}
- else if(t.dataset.eival!==undefined){const[li,ri,cid]=t.dataset.eival.split(',');ei.matrix[+li].rows[+ri].vals[cid]=t.value===''?'':+t.value;}
+ else if(t.dataset.eival!==undefined){const[li,ri,cid]=t.dataset.eival.split(',');ei.matrix[+li].rows[+ri].vals[cid]=t.value===''?'':+t.value;updateEiTotalsInPlace();}
 };
 $('eiMatrixWrap').onchange=e=>{
  const t=e.target, ei=ensureEiState(curProj());
@@ -1359,7 +1493,10 @@ $('eiMatrixWrap').onchange=e=>{
   if(t.value==='__NEW__'){t.value=ei.cols[ci].linkItemId||'';openEiQuickLink(ci);return;}
   ei.cols[ci].linkItemId=t.value;
   renderEiMatrix();
- } else if(t.dataset.eival!==undefined) renderEiMatrix();
+ } else if(t.dataset.eival!==undefined){
+  updateEiTotalsInPlace();
+  if(eiColFilterMode==='nonzero') renderEiMatrix();
+ }
 };
 $('eiMatrixWrap').addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;

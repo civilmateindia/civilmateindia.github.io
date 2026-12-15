@@ -2541,6 +2541,7 @@
       <h3><span class="material-icons">electrical_services</span> Electrical Installation (EI) Annexure</h3>
       <div class="bar" style="gap:6px; flex-wrap:wrap;">
         <button type="button" class="btn btn-ghost btn-sm" id="eiManageFixturesBtn" title="Manage / Search / Reorder 50+ Fixtures"><span class="material-icons" style="font-size:15px;">tune</span> Manage Fixtures (<span id="eiFixCount">0</span>)</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="eiLoadPresetBtn" title="Load common Haryana PWD E.I. fixture columns"><span class="material-icons" style="font-size:15px;">auto_awesome</span> EI Preset</button>
         <button type="button" class="btn btn-soft btn-sm" id="eiAddLoc"><span class="material-icons" style="font-size:15px;">add</span> Location</button>
         <button type="button" class="btn btn-soft btn-sm" id="eiAddCol"><span class="material-icons" style="font-size:15px;">view_column</span> Fixture Col</button>
         <button type="button" class="btn btn-ghost btn-sm" id="eiPrintBtn"><span class="material-icons" style="font-size:15px;">print</span> Print Options</button>
@@ -2581,8 +2582,13 @@
         <strong style="font-size:12px; color:var(--primary);">Create &amp; Link New Estimate Item for <span id="eiQlColName"></span></strong>
         <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;" onclick="$('eiQuickLinkPanel').style.display='none';">Cancel</button>
       </div>
-      <div class="grid" style="grid-template-columns:130px 1fr 1fr 130px; gap:8px; align-items:end;">
-        <label class="fld">HSR Code or "NS"<input id="eiQlCode" placeholder="e.g. 31.1.1 or NS"></label>
+      <div class="grid" style="grid-template-columns:220px 1fr 1fr 130px; gap:8px; align-items:end;">
+        <label class="fld">Search HSR / NS Code or Keyword
+          <div class="ei-cb-wrap">
+            <input id="eiQlCode" autocomplete="off" placeholder="e.g. 23.5.1.2, LED, or NS">
+            <div class="ei-cb-menu" id="eiQlCodeMenu" style="right:auto; min-width:390px; max-width:min(540px, 86vw);"></div>
+          </div>
+        </label>
         <label class="fld">Main Component (Search or New)
           <div class="ei-cb-wrap">
             <input id="eiQlMainComp" autocomplete="off" placeholder="Search or type new Main Component...">
@@ -2597,6 +2603,7 @@
         </label>
         <button type="button" class="btn btn-primary btn-sm" id="btnEiQlCreate" style="height:33px; justify-content:center;"><span class="material-icons" style="font-size:15px;">add_link</span> Create &amp; Link</button>
       </div>
+      <div id="eiQlRatePreview" class="mu" style="font-size:11px; margin-top:5px;">Type an HSR code, keyword (e.g. "wiring", "23.5"), or "NS" to search CivilMate HSR &amp; NS databases.</div>
       <div id="eiQlNsExtra" class="grid" style="display:none; grid-template-columns:1fr 90px 110px; gap:8px; margin-top:8px;">
         <label class="fld">NS Item Description<input id="eiQlNsDesc" placeholder="Supply &amp; fixing of fixture..."></label>
         <label class="fld">Unit<input id="eiQlNsUnit" value="Each"></label>
