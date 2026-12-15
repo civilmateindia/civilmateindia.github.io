@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>CivilMate — Haryana Estimation &amp; Billing Workspace</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
@@ -298,10 +298,6 @@
         </div>
       </div>
     </nav>
-    <div class="quota-box">
-      <div style="font-weight:700; color:var(--text);">Active Project</div>
-      <div id="sideProjName" class="mu" style="margin-top:3px; overflow:hidden; text-overflow:ellipsis;">None selected</div>
-    </div>
   </aside>
 
   <main class="main">
@@ -312,7 +308,7 @@
         <span id="topTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Dashboard &amp; Projects</span>
         <div id="topProjCtx" style="display:none; align-items:center; gap:3px; min-width:0; overflow:hidden;">
           <span class="bc-home-part" style="display:inline-flex; align-items:center; gap:3px;">
-            <button type="button" class="bc-link" onclick="switchView('projects')">Projects</button>
+            <button type="button" class="bc-link" onclick="switchView('projects')" title="Back to Projects (Esc)">Projects</button>
             <span class="bc-sep">›</span>
           </span>
           <button type="button" class="bc-proj" id="activeProjBadge" title="Click to edit project details"></button>
@@ -321,6 +317,11 @@
         </div>
       </div>
       <div class="bar" style="gap:10px; flex-shrink:0;">
+        <button type="button" class="sync-status-pill is-synced" id="globalSyncPill" title="Cloud Sync Status — Click to sync now" aria-live="polite">
+          <span class="material-icons sync-ic" id="globalSyncIcon">cloud_done</span>
+          <span class="sync-lbl" id="globalSyncLbl">Synced</span>
+          <span class="sync-time" id="globalSyncTime"></span>
+        </button>
         <div class="prof-menu-wrap">
           <button type="button" class="prof-avatar-btn" id="topProfileBtn" title="Account, Settings &amp; Admin">CE</button>
           <div class="prof-dropdown" id="topProfileMenu">
@@ -368,22 +369,109 @@
             </div>
           </div>
 
-          <!-- 1. Calm Borderless Header -->
-          <div class="dash-header">
-            <div>
-              <h2 class="dash-greet" id="dashGreetTitle">Welcome to CivilMate India</h2>
-              <div class="dash-sub" id="dashGreetSub">Haryana Estimation &amp; Billing Workspace</div>
+          <!-- 1. Animated Time-of-Day Parallax Hero Header -->
+          <div class="dash-header dash-hero" id="dashHero" data-tod="morning" style="--px:0; --py:0; --sy:0;">
+            <div class="dash-hero-scene" id="dashHeroScene" aria-hidden="true">
+              <div class="dh-layer dh-layer-sky">
+                <svg class="dh-svg" viewBox="0 0 1200 180" preserveAspectRatio="xMidYMid slice">
+                  <defs>
+                    <radialGradient id="dhSunGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
+                      <stop offset="45%" stop-color="#fb923c" stop-opacity="0.35"/>
+                      <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="dhMoonGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.45"/>
+                      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <!-- Day / Dawn / Dusk Sun Assembly -->
+                  <g class="dh-sun-group">
+                    <circle class="dh-sun-halo" cx="980" cy="64" r="76" fill="url(#dhSunGlow)"/>
+                    <g class="dh-sun-rays" transform="translate(980,64)">
+                      <line x1="0" y1="-34" x2="0" y2="-44" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="0" y1="34" x2="0" y2="44" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="-34" y1="0" x2="-44" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="34" y1="0" x2="44" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="24" y1="-24" x2="31" y2="-31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="-24" y1="24" x2="-31" y2="31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="-24" y1="-24" x2="-31" y2="-31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="24" y1="24" x2="31" y2="31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+                    <circle class="dh-sun-core" cx="980" cy="64" r="21" fill="#fbbf24"/>
+                  </g>
+                  <!-- Night Moon & Stars Assembly -->
+                  <g class="dh-night-group">
+                    <circle cx="990" cy="56" r="64" fill="url(#dhMoonGlow)"/>
+                    <g class="dh-moon-float">
+                      <path d="M998 32a23 23 0 1 0 22 31 19 19 0 1 1-22-31z" fill="#f8fafc"/>
+                    </g>
+                    <circle class="dh-star s1" cx="140" cy="34" r="1.7" fill="#e2e8f0"/>
+                    <circle class="dh-star s2" cx="290" cy="52" r="1.4" fill="#cbd5e1"/>
+                    <circle class="dh-star s3" cx="480" cy="28" r="1.9" fill="#f8fafc"/>
+                    <circle class="dh-star s4" cx="690" cy="44" r="1.5" fill="#e2e8f0"/>
+                    <circle class="dh-star s5" cx="845" cy="26" r="2.0" fill="#f8fafc"/>
+                    <circle class="dh-star s6" cx="1115" cy="40" r="1.6" fill="#cbd5e1"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="dh-layer dh-layer-clouds">
+                <svg class="dh-svg" viewBox="0 0 1200 180" preserveAspectRatio="xMidYMid slice">
+                  <g class="dh-cloud c1" fill="currentColor">
+                    <path d="M210 66h68a14 14 0 0 0 0-28 19 19 0 0 0-36-7 15 15 0 0 0-24 11 12 12 0 0 0-8 24z"/>
+                  </g>
+                  <g class="dh-cloud c2" fill="currentColor">
+                    <path d="M620 52h84a15 15 0 0 0-1-30 22 22 0 0 0-41-8 17 17 0 0 0-29 12 13 13 0 0 0-13 26z"/>
+                  </g>
+                  <g class="dh-cloud c3" fill="currentColor">
+                    <path d="M1050 86h64a12 12 0 0 0 0-24 17 17 0 0 0-32-5 13 13 0 0 0-22 9 10 10 0 0 0-10 20z"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="dh-layer dh-layer-skyline">
+                <svg class="dh-svg" viewBox="0 0 1200 180" preserveAspectRatio="xMidYMax slice">
+                  <!-- Subtle Civil Engineering Skyline: Building Block, Tied-Arch Bridge & Crane -->
+                  <path class="dh-skyline-shape" d="M0 180 L0 156 L58 156 L58 134 L118 134 L118 148 L220 148 Q305 102 390 148 L470 148 L470 122 L538 122 L538 140 L635 140 L635 110 L710 110 L710 132 L785 132 L785 92 L855 92 L855 126 L925 126 L925 76 L934 76 L934 116 L996 116 L996 138 L1068 138 L1068 98 L1132 98 L1132 142 L1200 142 L1200 180 Z" fill="currentColor"/>
+                  <!-- Bridge Arch & Suspenders + Tower Crane Jib -->
+                  <path class="dh-skyline-wire" d="M220 148 Q305 104 390 148 M255 148 V129 M280 148 V121 M305 148 V118 M330 148 V121 M355 148 V129 M880 76 H988 M930 76 V54 L986 76 M930 54 L886 76" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <!-- Warm Dusk/Night Windows -->
+                  <g class="dh-windows">
+                    <rect x="652" y="122" width="6" height="8" rx="1"/>
+                    <rect x="668" y="122" width="6" height="8" rx="1"/>
+                    <rect x="684" y="122" width="6" height="8" rx="1"/>
+                    <rect x="802" y="106" width="6" height="9" rx="1"/>
+                    <rect x="818" y="106" width="6" height="9" rx="1"/>
+                    <rect x="834" y="106" width="6" height="9" rx="1"/>
+                    <rect x="802" y="122" width="6" height="9" rx="1"/>
+                    <rect x="834" y="122" width="6" height="9" rx="1"/>
+                    <rect x="1084" y="112" width="6" height="9" rx="1"/>
+                    <rect x="1100" y="112" width="6" height="9" rx="1"/>
+                    <rect x="1084" y="128" width="6" height="9" rx="1"/>
+                  </g>
+                </svg>
+              </div>
             </div>
-            <div class="proj-search-box" style="max-width:340px; min-width:220px;" title="Press Enter to search HSR 2021, Resources (MCD/LCD), or NS Library">
-              <span class="material-icons">search</span>
-              <input id="dashGlobalSearch" placeholder="Search HSR 2021, MCD/LCD resources or NS... (Enter)">
-            </div>
-            <div class="bar" style="gap:8px;">
-              <label class="btn btn-ghost btn-sm" style="cursor:pointer; padding:8px 12px;" title="Import Encrypted Project Vault (.civilmate)">
-                <span class="material-icons" style="font-size:16px;">upload_file</span> Import
-                <input type="file" id="importBackupInput" accept=".civilmate" style="display:none;">
-              </label>
-              <button type="button" class="btn btn-primary" id="btnNewProjectModal" style="padding:8px 15px;"><span class="material-icons" style="font-size:17px;">add</span> New Project</button>
+            <div class="dash-hero-fg">
+              <div class="dash-hero-id">
+                <div class="dash-tod-badge" id="dashTodBadge"><span class="material-icons">wb_twilight</span></div>
+                <div style="min-width:0;">
+                  <h2 class="dash-greet" id="dashGreetTitle">Welcome to CivilMate India</h2>
+                  <div class="dash-sub" id="dashGreetSub">Haryana Estimation &amp; Billing Workspace</div>
+                </div>
+              </div>
+              <div class="dash-hero-actions">
+                <div class="proj-search-box dash-hero-search" title="Press Enter to search HSR 2021, Resources (MCD/LCD), or NS Library">
+                  <span class="material-icons">search</span>
+                  <input id="dashGlobalSearch" placeholder="Search HSR 2021, MCD/LCD resources or NS... (Enter)">
+                </div>
+                <div class="bar" style="gap:8px; flex-shrink:0;">
+                  <label class="btn btn-ghost btn-sm dash-hero-imp" style="cursor:pointer; padding:8px 12px;" title="Import Encrypted Project Vault (.civilmate)">
+                    <span class="material-icons" style="font-size:16px;">upload_file</span> Import
+                    <input type="file" id="importBackupInput" accept=".civilmate" style="display:none;">
+                  </label>
+                  <button type="button" class="btn btn-primary" id="btnNewProjectModal" style="padding:8px 15px;"><span class="material-icons" style="font-size:17px;">add</span> New Project</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -500,16 +588,20 @@
             <div class="kpi-cell"><div class="kpi-label">Grand Total (incl. Charges)</div><div class="kpi-val is-primary" id="estKpiGrand">₹ 0.00</div></div>
           </div>
           <div class="bar">
-            <button class="btn btn-ghost btn-sm" id="btnRptDoq" title="Details of Quantity"><span class="material-icons" style="font-size:15px;">straighten</span> DOQ</button>
-            <button class="btn btn-ghost btn-sm" id="btnRptAoc" title="Abstract of Cost"><span class="material-icons" style="font-size:15px;">table_chart</span> AOC</button>
-            <button class="btn btn-ghost btn-sm" id="btnRptRes" title="Resources Analysis &amp; Abstract"><span class="material-icons" style="font-size:15px;">inventory_2</span> Resources</button>
-            <button class="btn btn-ghost btn-sm" id="btnEstReports" title="Detailed Estimate Reports &amp; Analytics"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
-            <button class="btn btn-ghost btn-sm" id="btnToolSuite" title="CivilMate Engineering Suite (BBS, Earthwork, Footings, Pipe, Structural Steel)"><span class="material-icons" style="font-size:15px;">construction</span> Eng. Tools</button>
-            <button class="btn btn-ghost btn-sm" id="btnToolEi" title="Electrical Installation (EI) Annexure Matrix"><span class="material-icons" style="font-size:15px;">electrical_services</span> EI Annexure</button>
-            <button class="btn btn-ghost btn-sm" id="btnToolBbs" title="Open Steel &amp; BBS for this Detailed Estimate"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
+            <button class="btn btn-ghost btn-sm" id="btnEstReports" title="Detailed Estimate Reports (DOQ, AOC, Resources &amp; Analytics)"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
+            <div class="studio-wrap">
+              <button class="btn btn-soft btn-sm" type="button" id="btnEstStudios" title="Engineering Discipline Studios (Steel BBS, Electrical &amp; ELV, EI Matrix, Quick Eng. Tools)"><span class="material-icons" style="font-size:15px;">architecture</span> Eng. Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+              <div class="studio-menu" id="estStudiosMenu"></div>
+            </div>
+            <span style="display:none;" aria-hidden="true">
+              <button type="button" id="btnToolSuite"></button>
+              <button type="button" id="btnToolEi"></button>
+              <button type="button" id="btnToolBbs"></button>
+            </span>
             <button class="btn btn-soft btn-sm" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons" style="font-size:15px;">upload_file</span> Import PDF</button>
             <input type="file" id="estPdfInput" accept="application/pdf" style="display:none;">
             <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
+            <button class="btn btn-ghost btn-sm" id="btnOpenUnitDiv" title="Derive Unit Rate &amp; Push to Rough Cost (RCE)"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
             <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
             <button class="btn btn-primary btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
           </div>
@@ -538,18 +630,6 @@
           </div>
         </div>
         <div id="estTree"></div>
-        <div class="card" id="estUnitDivCard" style="margin-top:12px;">
-          <h2>
-            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:17px;color:var(--primary);">calculate</span> Unit Rate Derivation &amp; RCE Link</span>
-            <button type="button" class="btn btn-soft btn-sm" id="btnPushRateToRce"><span class="material-icons" style="font-size:15px;">arrow_forward</span> Push Derived Rate to RCE</button>
-          </h2>
-          <div class="grid" style="grid-template-columns:130px 110px minmax(180px,1fr) minmax(240px,1.2fr); gap:10px; align-items:end;">
-            <label class="fld">Reference Qty<input type="number" step="any" id="estDivQty" placeholder="e.g. 100"></label>
-            <label class="fld">Unit<select id="estDivUnit" data-native="1"><option value="sqm">sqm</option><option value="sft">sft</option><option value="rmt">rmt</option><option value="rft">rft</option><option value="cum">cum</option><option value="nos">nos</option></select></label>
-            <label class="fld">Derived RCE Item Label<input id="estDivDesc" placeholder="e.g. Derived Unit Cost from Detailed Estimate"></label>
-            <div id="estDivOut" style="padding:8px 12px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); font-size:12px;" class="mono">Enter reference qty to derive per-unit cost.</div>
-          </div>
-        </div>
       </section>
 
       <!-- VIEW 4: DNIT ABSTRACT + RUNNING / FINAL BILL -->
@@ -568,7 +648,11 @@
             <button class="btn btn-ghost btn-sm" id="btnBillImportEst"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Estimate</button>
             <button class="btn btn-soft btn-sm" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons" style="font-size:15px;">upload_file</span> Import HEWP PDF</button>
             <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
-            <button class="btn btn-soft btn-sm" id="btnBillBbs" style="display:none;" title="Open Steel &amp; BBS specifically for the active Bill"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
+            <div class="studio-wrap" id="btnBillStudiosWrap" style="display:none;">
+              <button class="btn btn-soft btn-sm" type="button" id="btnBillStudios" title="Open Steel &amp; BBS or Electrical Studio for the active Bill"><span class="material-icons" style="font-size:15px;">architecture</span> Eng. Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+              <div class="studio-menu" id="billStudiosMenu"></div>
+            </div>
+            <button class="btn btn-soft btn-sm" id="btnBillBbs" style="display:none;" aria-hidden="true" title="Open Steel &amp; BBS specifically for the active Bill"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
             <button class="btn btn-ghost btn-sm" id="btnBillReports" title="Reports, DOQ / M.B., Abstract &amp; Resources for active Bill / DNIT / Variation"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
             <button class="btn btn-ghost btn-sm" id="btnBillCsv"><span class="material-icons" style="font-size:15px;">download</span> Export CSV</button>
             <button class="btn btn-ghost btn-sm" id="btnBillPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
@@ -670,7 +754,7 @@
             <label class="ck" style="padding:4px 8px;font-size:11.5px;margin:0;"><input type="checkbox" id="bbsWsWastage"> +3% Waste</label>
             <button type="button" class="btn btn-soft btn-sm" id="btnBbsWsPrint"><span class="material-icons" style="font-size:15px;">print</span> Print BBS</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnBbsWsSync"><span class="material-icons" style="font-size:15px;">sync</span> Sync to Estimate</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnBbsWsBack"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="bbsWsBackLbl">Estimate</span></button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnBbsWsBack" title="Back to parent stage (Esc)"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="bbsWsBackLbl">Estimate</span></button>
           </div>
         </div>
 
@@ -803,15 +887,37 @@
             </div>
             <span class="mu" style="font-size:11.5px;">IS 2502 • IS 456 • IS 13920 • SP 34 CAD Engine</span>
           </div>
-          <iframe id="bbsStudioFrame" src="bbs-studio.html" title="CivilMate Steel BBS Studio" style="width:100%; height:calc(100vh - 210px); min-height:540px; border:1px solid var(--border); border-radius:12px; display:block; background:#fff;"></iframe>
+          <iframe id="bbsStudioFrame" class="studio-host-frame" src="bbs-studio.html" title="CivilMate Steel BBS Studio"></iframe>
         </div>
+      </section>
+
+      <!-- VIEW 4.2: UNIFIED DISCIPLINE ENGINEERING STUDIO HOST -->
+      <section class="view" id="view-studio">
+        <div class="kpi-bar" style="gap:8px; flex-direction:column; align-items:stretch;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnStudioBack" title="Back to parent stage (Esc)"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="studioBackLbl">Estimate</span></button>
+              <span class="pill pill-blue" style="font-weight:700; padding:4px 10px;"><span class="material-icons" id="studioHdrIcon" style="font-size:15px;">bolt</span> <span id="studioHdrName">Electrical &amp; ELV Studio</span></span>
+              <label class="fld" style="flex-direction:row;align-items:center;gap:5px;margin:0;"><span class="mu" style="font-size:11.5px;font-weight:600;">For:</span><select id="studioScopeSel" data-native="1" style="width:170px;padding:4px 7px;font-size:12px;font-weight:600;"></select></label>
+            </div>
+            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+              <label class="ck" id="studioAutoHsrWrap" style="padding:4px 8px;font-size:11.5px;margin:0;" title="Match Haryana HSR Ch.23 &amp; Ch.38 codes to live official Haryana HSR 2021/Amendment rates on Sync"><input type="checkbox" id="studioAutoHsr" checked> Live HSR Rates</label>
+              <button type="button" class="btn btn-primary btn-sm" id="btnStudioSync"><span class="material-icons" style="font-size:15px;">sync</span> <span id="btnStudioSyncLbl">Sync to Estimate</span></button>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:8px;">
+            <div class="seg-toggle" id="studioSubTabs" style="white-space:nowrap; overflow-x:auto; max-width:100%;"></div>
+            <span class="mu" id="studioTagline" style="font-size:11.5px;">HSR Ch. 23 &amp; Ch. 38 • MTO • IS 732 / 3043 / 2309</span>
+          </div>
+        </div>
+        <iframe id="studioHostFrame" class="studio-host-frame" title="CivilMate Engineering Studio"></iframe>
       </section>
 
       <!-- VIEW 4.5: MULTI-SCOPE REPORTS & ANALYTICS -->
       <section class="view" id="view-reports">
         <div class="kpi-bar" style="gap:10px;">
           <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btnRepBack" title="Back to parent stage"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="repBackLbl">Back</span></button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRepBack" title="Back to parent stage (Esc)"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="repBackLbl">Back</span></button>
             <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:6px;">
               <span class="mu" style="font-size:11.5px; font-weight:700; white-space:nowrap;">Report For:</span>
               <select id="repScopeSel" data-native="1" style="width:auto; min-width:190px; font-weight:700; color:var(--primary);"></select>
@@ -2276,7 +2382,7 @@
   </div>
 </div>
 
-<!-- MODAL: CIVILMATE ENGINEERING SUITE (BBS, Earthwork, Footing, Pipe, Structural Steel) -->
+<!-- MODAL: CIVILMATE ENGINEERING SUITE (Earthwork, Footing, Pipe, Structural Steel) -->
 <div class="modal-bg" id="toolsSuiteModal">
   <div class="modal" style="max-width:1080px; padding:16px;">
     <div class="modal-hdr">
@@ -2286,53 +2392,16 @@
         <button class="btn btn-ghost btn-sm" data-close="toolsSuiteModal">Close</button>
       </div>
     </div>
-    <div style="display:grid; grid-template-columns:156px minmax(0,1fr); gap:12px; align-items:start;">
-      <div style="display:grid; gap:6px; border-right:1px solid var(--border); padding-right:10px;" id="tsNav">
-        <button type="button" class="btn btn-primary btn-sm" data-tstool="bbs" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">grid_on</span> Steel BBS</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-tstool="earth" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">landscape</span> Earthwork</button>
+    <div class="ts-shell-grid">
+      <div class="ts-nav-rail" id="tsNav">
+        <button type="button" class="btn btn-primary btn-sm" data-tstool="earth" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">landscape</span> Earthwork</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="footing" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">foundation</span> RCC Footings</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="pipe" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">plumbing</span> Pipe &amp; Trench</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="struct" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">hardware</span> Struct. Steel</button>
       </div>
       <div style="min-width:0;">
-        <div id="ts-pane-bbs" class="ts-pane">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;flex-wrap:wrap;">
-            <div class="seg-toggle" id="tsBbsModeToggle" style="background:#dbeafe;">
-              <button type="button" class="on" data-tsbbs="bar">Quick Bar</button>
-              <button type="button" data-tsbbs="lumpsum">Lumpsum (kg/Cum)</button>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnOpenFullBbsFromModal"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open Steel &amp; BBS Workspace →</button>
-          </div>
-          <div id="tsBbsQuickBox">
-            <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
-              <label class="fld" style="grid-column:span 2;">Member Context<input id="bbsName" placeholder="e.g. Beam B1"></label>
-              <label class="fld">No. of Members<input type="number" id="bbsMemNo" value="1" min="1"></label>
-              <label class="fld">Role<select id="bbsRole"><option>Main Bars</option><option>Stirrups</option><option>Distribution</option><option>Extra Top/Bottom</option></select></label>
-              <label class="fld">Dia (mm)<select id="bbsDia"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option><option value="12" selected>12 mm</option><option value="16">16 mm</option><option value="20">20 mm</option><option value="25">25 mm</option><option value="32">32 mm</option></select></label>
-              <label class="fld"><span id="lblBbsLen">Cut Len (mm)</span><input type="number" step="any" id="bbsLen" placeholder="e.g. 4500"></label>
-              <label class="fld"><span id="lblBbsSpan">Span (mm)</span><input type="number" step="any" id="bbsSpan" placeholder="For spacing"></label>
-              <label class="fld"><span id="lblBbsSpace">C/C (mm)</span><input type="number" step="any" id="bbsSpace" placeholder="For spacing"></label>
-              <label class="fld">Count Override<input type="number" id="bbsCount" placeholder="Optional"></label>
-            </div>
-            <div class="bar" style="justify-content:space-between; margin-top:10px;">
-              <span class="pill pill-blue" id="bbsPreview">12mm Ø = 0.888 kg/m</span>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddBbs"><span class="material-icons" style="font-size:15px;">add</span> Queue Steel Entry</button>
-            </div>
-          </div>
-          <div id="tsBbsLumpBox" style="display:none;">
-            <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
-              <label class="fld" style="grid-column:span 2;">Structural Member<input id="tsLsName" placeholder="e.g. RCC Beams"></label>
-              <label class="fld">Concrete Qty (Cum)<input type="number" step="any" id="tsLsQty" placeholder="0.000"></label>
-              <label class="fld">Rate (kg/Cum)<input type="number" step="any" id="tsLsRate" value="110"></label>
-            </div>
-            <div class="bar" style="justify-content:space-between; margin-top:10px;">
-              <span class="pill pill-blue" id="tsLsPreview">0.00 kg = 0.000 MT</span>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddTsLumpsum"><span class="material-icons" style="font-size:15px;">add</span> Queue Lumpsum Steel</button>
-            </div>
-          </div>
-        </div>
-        <div id="ts-pane-earth" class="ts-pane" style="display:none;">
-          <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:10px; align-items:start;">
+        <div id="ts-pane-earth" class="ts-pane">
+          <div class="ts-split-grid">
             <div style="min-width:0;">
               <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
                 <label class="fld" style="grid-column:span 2;">Trench / Structure<input id="ewName" placeholder="e.g. Foundation Pit F1"></label>
@@ -2398,7 +2467,7 @@
             <label class="fld">Pipe Type<select id="pipeType"><option value="RCC_NP3">RCC NP3</option><option value="DWC_G091">DWC Pipe (&gt;0.91m)</option></select></label>
             <label class="fld">Internal Dia<select id="pipeDia"></select></label>
           </div>
-          <div style="display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:10px; margin-top:8px; align-items:center;">
+          <div class="ts-split-grid" style="margin-top:8px; align-items:center;">
             <div id="pipeSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;height:130px;min-width:0;"></div>
             <div style="display:grid; gap:6px; min-width:0;">
               <div id="pipeSpecs" class="mu mono" style="font-size:11px;background:var(--surface-2);padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
@@ -2452,7 +2521,6 @@
             <strong style="font-size:12px; color:var(--primary);">STAGED MEASUREMENTS BATCH (<span id="tsQueueCount">0</span>)</strong>
             <div class="bar" style="flex-wrap:wrap; min-width:0; max-width:100%;">
               <label class="fld" id="tsTargetWrap" style="flex-direction:row;align-items:center;gap:6px;margin:0;max-width:250px;min-width:0;"><span class="mu" style="white-space:nowrap;">Target Item:</span><select id="tsTargetItem" style="width:100%;max-width:190px;padding:3px 6px;"></select></label>
-              <button type="button" class="btn btn-soft btn-sm" id="tsPrintBbsBtn" style="display:none;" title="Print Member-wise &amp; Diameter-wise BBS Tables"><span class="material-icons" style="font-size:15px;">print</span> Print BBS Table</button>
               <button type="button" class="btn btn-ghost btn-sm" id="tsClearBtn">Clear</button>
               <button type="button" class="btn btn-primary btn-sm" id="tsInsertAllBtn"><span class="material-icons" style="font-size:15px;">publish</span> Insert Batch</button>
             </div>
@@ -2460,7 +2528,6 @@
           <div style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
             <table class="std est-tbl"><thead><tr><th style="width:34px;">#</th><th style="width:128px;">Target</th><th>Description</th><th class="r" style="width:58px;">No.</th><th class="r" style="width:76px;">Unit Qty</th><th class="r" style="width:80px;">Total</th><th style="width:32px;"></th></tr></thead><tbody id="tsQueueBody"></tbody></table>
           </div>
-          <div id="tsBbsSummaryBox" style="display:none; margin-top:8px; max-height:175px; overflow:auto; border:1px solid var(--border); border-radius:6px; padding:8px; background:#fff;"></div>
         </div>
       </div>
     </div>
@@ -2812,6 +2879,59 @@
   </div>
 </div>
 
+<!-- MODAL: UNIT RATE DERIVATION & RCE LINK -->
+<div class="modal-bg" id="unitDivModal">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">calculate</span> Unit Rate Derivation &amp; RCE Link</h3>
+      <button class="btn btn-ghost btn-sm" data-close="unitDivModal">Close</button>
+    </div>
+    <p class="mu" style="font-size:12px; margin:0 0 12px;">Divide your Detailed Estimate total by a reference quantity (plinth area, road length, capacity, etc.) and push the derived rate straight into Rough Cost (RCE).</p>
+    <div class="grid" style="grid-template-columns:130px 110px minmax(180px,1fr); gap:10px; align-items:end;">
+      <label class="fld">Reference Qty<input type="number" step="any" id="estDivQty" placeholder="e.g. 100"></label>
+      <label class="fld">Unit<select id="estDivUnit" data-native="1"><option value="sqm">sqm</option><option value="sft">sft</option><option value="rmt">rmt</option><option value="rft">rft</option><option value="cum">cum</option><option value="nos">nos</option></select></label>
+      <label class="fld">Derived RCE Item Label<input id="estDivDesc" placeholder="e.g. Derived Unit Cost from Detailed Estimate"></label>
+    </div>
+    <div id="estDivOut" style="margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); font-size:12.5px;" class="mono">Enter reference qty to derive per-unit cost.</div>
+    <div class="bar" style="justify-content:flex-end; margin-top:14px;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="unitDivModal">Close</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnPushRateToRce"><span class="material-icons" style="font-size:15px;">arrow_forward</span> Push Derived Rate to RCE</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CUSTOM RESOURCE FACTORS FOR NS / UN-ANALYZED ITEMS -->
+<div class="modal-bg" id="customResModal">
+  <div class="modal" style="max-width:860px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">inventory_2</span> Factored Resource Analysis (NS / Un-Analyzed Item)</h3>
+      <button class="btn btn-ghost btn-sm" data-close="customResModal">Close</button>
+    </div>
+    <div id="cresItemInfo" style="padding:9px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; margin-bottom:10px; font-size:12px;"></div>
+    <datalist id="cresCatalogList"></datalist>
+    <div class="bar" style="justify-content:space-between; margin-bottom:8px;">
+      <div class="bar">
+        <button type="button" class="btn btn-soft btn-sm" id="btnCresAddRow"><span class="material-icons" style="font-size:15px;">add</span> Add Resource Row</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCresUseDirect" title="Create a 1.000 factor resource at the item's own rate"><span class="material-icons" style="font-size:15px;">bolt</span> 1.000 × Direct Item</button>
+      </div>
+      <span class="pill pill-blue mono" id="cresSumPill">Analysed Cost / Unit: ₹ 0.00</span>
+    </div>
+    <div style="max-height:44vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+      <table class="meas-table" style="font-size:12px;">
+        <thead><tr><th style="width:116px;">Category</th><th>Resource Name (pick Cloud MCD/LCD or type custom)</th><th style="width:76px;">Unit</th><th class="r" style="width:94px;">Factor / Unit</th><th class="r" style="width:96px;">Base Rate (₹)</th><th class="r" style="width:88px;">Amt (₹)</th><th style="width:32px;"></th></tr></thead>
+        <tbody id="cresBody"></tbody>
+      </table>
+    </div>
+    <div class="bar" style="justify-content:space-between; margin-top:12px;">
+      <button type="button" class="btn btn-danger btn-sm" id="btnCresClear">Remove Custom Analysis</button>
+      <div class="bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-close="customResModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnCresSave"><span class="material-icons" style="font-size:15px;">save</span> Save &amp; Update Abstract</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="js/webapp-data.js"></script>
@@ -2820,5 +2940,6 @@
 <script src="js/webapp-portal.js"></script>
 <script src="js/webapp-marketplace.js"></script>
 <script src="js/webapp-aor.js"></script>
+<script src="js/webapp-studios.js"></script>
 </body>
 </html>
