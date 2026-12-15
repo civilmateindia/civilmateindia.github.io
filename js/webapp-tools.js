@@ -148,43 +148,29 @@ function renderTsQueue(){
   const tgtBadge=tsFromMeas?'<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;">Active Item</span>':`<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;" title="${esc(getTsCoordLabel(coord))}">${esc(getTsCoordLabel(coord))}</span>`;
   return `<tr><td class="c">${i+1}</td><td>${tgtBadge}</td><td>${esc(e.desc)}</td><td class="r mono">${f3(e.no)}</td><td class="r mono">${(+e.qty||0).toFixed(4).replace(/\.?0+$/,'')}</td><td class="r mono"><b>${f3(e.no*e.qty)}</b></td><td style="white-space:nowrap;">${e.tsMeta?`<button type="button" class="btn btn-soft btn-sm" style="padding:1px 5px;margin-right:3px;" title="Load into Calculator to Edit" onclick="editTsQueueRow(${i})"><span class="material-icons" style="font-size:13px;">edit</span></button>`:''}<button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="tsQueue.splice(${i},1);renderTsQueue();">×</button></td></tr>`;
  }).join('')||'<tr><td colspan="7" class="c mu">No entries queued yet.</td></tr>';
- const bbsEntries=normalizeQuickBbsEntries(tsQueue);
- if($('tsPrintBbsBtn')) $('tsPrintBbsBtn').style.display=bbsEntries.length?'inline-flex':'none';
- if($('tsBbsSummaryBox')){
-  if(bbsEntries.length){
-   $('tsBbsSummaryBox').style.display='block';
-   $('tsBbsSummaryBox').innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:5px;">MEMBER × DIAMETER STEEL SUMMARY (kg)</div>${buildMemberDiaMatrixHtml(bbsEntries)}`;
-  } else {
-   $('tsBbsSummaryBox').style.display='none';
-   $('tsBbsSummaryBox').innerHTML='';
-  }
- }
 }
-$('tsPrintBbsBtn')?.addEventListener('click',()=>{
- const bbsEntries=normalizeQuickBbsEntries(tsQueue);
- if(!bbsEntries.length){toast('Queue at least 1 Steel BBS entry first');return;}
- printDocument('Bar Bending Schedule (Member & Diameter-wise)', buildFullBbsReportHtml(bbsEntries, 0), 'landscape');
-});
 function switchTsTab(tool){
- const b=document.querySelector(`#tsNav [data-tstool="${tool}"]`);
+ const tgtTool=(tool==='bbs'||tool==='lumpsum')?'earth':tool;
+ const b=document.querySelector(`#tsNav [data-tstool="${tgtTool}"]`);
  if(b){$('tsNav').querySelectorAll('button').forEach(x=>{x.classList.toggle('btn-primary',x===b);x.classList.toggle('btn-ghost',x!==b);});}
- document.querySelectorAll('.ts-pane').forEach(p=>p.style.display=p.id==='ts-pane-'+tool?'block':'none');
+ document.querySelectorAll('.ts-pane').forEach(p=>p.style.display=p.id==='ts-pane-'+tgtTool?'block':'none');
  if($('tsQueueWrap')) $('tsQueueWrap').style.display='block';
- if(tool==='earth') updateEarthPreview();
- else if(tool==='footing') updateFootingPreview();
- else if(tool==='bbs') updateBbsPreview();
- else if(tool==='struct') updateStructPreview();
+ if(tgtTool==='earth') updateEarthPreview();
+ else if(tgtTool==='footing') updateFootingPreview();
+ else if(tgtTool==='struct') updateStructPreview();
 }
 function loadTsMetaToForm(meta){
  if(!meta||!meta.tool)return;
+ if(meta.tool==='bbs'||meta.tool==='lumpsum'){
+  $('toolsSuiteModal')?.classList.remove('open');
+  toast('Steel Reinforcement BBS has moved to Steel & BBS Studio');
+  if(typeof window.openBbsForScope==='function') window.openBbsForScope('estimate');
+  return;
+ }
  if(meta.unit){tsUnit=meta.unit;syncTsUnitLabels();}
  switchTsTab(meta.tool);
  const p=meta.params||{};
- if(meta.tool==='bbs'){
-  $('bbsName').value=p.name||'';$('bbsMemNo').value=p.memNo??1;$('bbsRole').value=p.role||'Main Bars';$('bbsDia').value=p.dia??12;
-  $('bbsLen').value=p.cut??'';$('bbsSpan').value=p.span??'';$('bbsSpace').value=p.space??'';$('bbsCount').value=p.man||'';
-  updateBbsPreview();
- } else if(meta.tool==='earth'){
+ if(meta.tool==='earth'){
   $('ewName').value=p.name||'';$('ewMode').value=p.mode??1;$('ewNos').value=p.nos??1;$('ewShape').value=p.shape||'rect';
   $('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';
   $('ewWs').checked=!!p.ws;$('ewDepthAllow').checked=!!p.depthAllow;
@@ -234,16 +220,9 @@ function loadItemIntoToolsSuite(measList){
 function syncTsUnitLabels(){
  const isImp=tsUnit==='imperial';
  $('tsUnitToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tsunit===tsUnit));
- $('lblBbsLen').textContent=isImp?'Cut Len (ft)':'Cut Len (mm)'; $('lblBbsSpan').textContent=isImp?'Span (ft)':'Span (mm)'; $('lblBbsSpace').textContent=isImp?'C/C (in)':'C/C (mm)';
  $('lblEwRL').textContent=isImp?'Base Length (ft)':'Base Length (m)'; $('lblEwRW').textContent=isImp?'Base Width (ft)':'Base Width (m)'; $('lblEwRD').textContent=isImp?'Depth (ft)':'Depth (m)';
  $('lblPipeLen').textContent=isImp?'Length (ft)':'Length (m)'; $('lblPipeDepth').textContent=isImp?'Depth (ft)':'Depth (m)';
- updateBbsPreview(); renderFootingUI(); updateStructPreview(); updateEarthPreview();
-}
-function updateBbsPreview(){
- const isImp=tsUnit==='imperial', dia=+$('bbsDia').value||12, wtM=(dia*dia)/162.2, cut=+$('bbsLen').value||0, cutM=isImp?cut*FT:cut/1000;
- const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
- const kg=wtM*cutM;
- $('bbsPreview').textContent=cut>0?`${dia}mm Ø (${wtM.toFixed(3)} kg/m) → ${kg.toFixed(3)} kg/bar${fac!==1?` = ${(kg*fac).toFixed(4)} ${uLbl}`:''}`:`${dia}mm Ø = ${wtM.toFixed(3)} kg/m${tgt?` • Target: ${uLbl}`:''}`;
+ renderFootingUI(); updateStructPreview(); updateEarthPreview();
 }
 function updateEarthPreview(){
  if(!$('ewSvgBox')||!$('ewLivePreview'))return;
@@ -426,12 +405,13 @@ function openToolsSuite(fromMeas){
  initStructDB(); initPipeTool(); syncTsUnitLabels();
  if(tsFromMeas){ loadItemIntoToolsSuite(mmRows); }
  else { const v=$('tsTargetItem').value; if(v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);} else {tsHasExisting=false;tsQueue=[];renderTsQueue();} }
+ if(!tsHasExisting||tsQueue.every(r=>r.tsMeta?.tool==='bbs'||r.tsMeta?.tool==='lumpsum')) switchTsTab('earth');
  $('toolsSuiteModal').classList.add('open');
 }
 $('tsTargetItem').onchange=()=>{
  const p=curProj(), v=$('tsTargetItem').value;
  if(p&&v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);}
- updateBbsPreview(); updateStructPreview();
+ updateStructPreview();
 };
 $('btnToolSuite').onclick=()=>openToolsSuite(false);
 $('btnMmTools').onclick=()=>openToolsSuite(true);
@@ -458,46 +438,6 @@ function downloadBytes(bytes, filename){
  a.download=filename; a.click();
 }
 $('tsUnitToggle').onclick=e=>{const b=e.target.closest('[data-tsunit]');if(b){tsUnit=b.dataset.tsunit;syncTsUnitLabels();}};
-['bbsDia','bbsLen'].forEach(id=>$(id).oninput=updateBbsPreview);
-$('btnAddBbs').onclick=()=>{
- const isImp=tsUnit==='imperial', nm=$('bbsName').value||'Member', memNo=Math.max(1,+$('bbsMemNo').value||1), role=$('bbsRole').value, dia=+$('bbsDia').value||12;
- const cut=+$('bbsLen').value||0, span=+$('bbsSpan').value||0, space=+$('bbsSpace').value||0, man=+$('bbsCount').value||0;
- if(dia<=0||cut<=0){toast('Dia and Cut Length required');return;}
- const cutM=isImp?cut*FT:cut/1000, spanMM=isImp?span*304.8:span, spaceMM=isImp?space*25.4:space;
- let cnt=man, spStr='';
- if(cnt<=0){if(spanMM>0&&spaceMM>0){cnt=Math.ceil(Number((spanMM/spaceMM).toFixed(4)))+1;spStr=isImp?` @${space}" c/c`:` @${space}mm c/c`;}else cnt=1;}
- const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
- const wtBar=((dia*dia)/162.2)*cutM*fac;
- pushTsQueue(`${nm}: ${role} - ${dia}mm Ø${spStr} (L=${cut}${isImp?'ft':'mm'}${fac!==1?` → ${uLbl}`:''})`,memNo*cnt,wtBar,{tool:'bbs',unit:tsUnit,params:{name:nm,memNo,role,dia,cut,span,space,man}},tsFromMeas?'':($('tsTargetItem')?.value||''));
- $('bbsLen').value=''; updateBbsPreview();
-};
-$('tsBbsModeToggle')?.addEventListener('click',e=>{
- const b=e.target.closest('[data-tsbbs]'); if(!b)return;
- $('tsBbsModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- if($('tsBbsQuickBox')) $('tsBbsQuickBox').style.display=b.dataset.tsbbs==='bar'?'block':'none';
- if($('tsBbsLumpBox')) $('tsBbsLumpBox').style.display=b.dataset.tsbbs==='lumpsum'?'block':'none';
-});
-function updateTsLsPreview(){
- if(!$('tsLsPreview'))return;
- const qty=+$('tsLsQty')?.value||0, rate=+$('tsLsRate')?.value||0, kg=qty*rate;
- $('tsLsPreview').textContent=`${kg.toFixed(2)} kg = ${(kg/1000).toFixed(3)} MT`;
-}
-['tsLsQty','tsLsRate'].forEach(id=>{if($(id))$(id).oninput=updateTsLsPreview;});
-$('btnAddTsLumpsum')?.addEventListener('click',()=>{
- const nm=($('tsLsName')?.value||'RCC Steel (Lumpsum)').trim(), qty=+$('tsLsQty')?.value||0, rate=+$('tsLsRate')?.value||0;
- if(qty<=0||rate<=0){toast('Enter Concrete Qty and Steel Rate (kg/Cum)');return;}
- const tgt=getTsActiveTargetItem(), fac=steelUnitFactor(tgt?.unit), uLbl=steelUnitLabel(tgt?.unit);
- const wt=(qty*rate)*fac;
- pushTsQueue(`[Steel Lumpsum] ${nm} (${qty} Cum × ${rate} kg/Cum${fac!==1?` → ${uLbl}`:''})`,1,wt,{tool:'lumpsum',params:{name:nm,qty,rate}},tsFromMeas?'':($('tsTargetItem')?.value||''));
- $('tsLsQty').value=''; updateTsLsPreview();
-});
-$('ts-pane-bbs').addEventListener('keydown',e=>{
- if(e.key==='Enter'&&e.target.tagName==='INPUT'){
-  e.preventDefault();
-  if($('tsBbsLumpBox')&&$('tsBbsLumpBox').style.display!=='none') $('btnAddTsLumpsum')?.click();
-  else $('btnAddBbs').click();
- }
-});
 $('ewShape').onchange=()=>{$('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';updateEarthPreview();};
 ['ewMode','ewNos','ewWs','ewDepthAllow','ewRL','ewRW','ewRD','ewTLt','ewTWt','ewTLb','ewTWb','ewTD'].forEach(id=>{const el=$(id);if(el){el.oninput=updateEarthPreview;el.onchange=updateEarthPreview;}});
 $('ts-pane-earth').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('btnAddEarth').click();}});
@@ -595,7 +535,6 @@ window.openBbsForScope=function(scopeKey){
  switchView('bbs');
 };
 if($('btnToolBbs')) $('btnToolBbs').onclick=()=>window.openBbsForScope('estimate');
-if($('btnOpenFullBbsFromModal')) $('btnOpenFullBbsFromModal').onclick=()=>{$('toolsSuiteModal').classList.remove('open');window.openBbsForScope('estimate');};
 
 // Unified 3-Tier Steel & BBS Workspace (1. Lumpsum kg/Cum | 2. Basic BBS & Stirrups | 3. Blended Advanced CAD)
 let bbUnit='metric';
