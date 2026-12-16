@@ -1228,22 +1228,31 @@ window.renderLibView=async()=>{
  if($('libNsFilters')) $('libNsFilters').style.display=(libMode==='ns')?'flex':'none';
  el.innerHTML=renderSkeletonRows(5,'list');
  if(libMode==='res'){
-  if(!window._resLibCache && sbClient&&sbSession){
-   try{
-    const [m,l]=await Promise.all([sbClient.from('mcd').select('*').limit(1500),sbClient.from('lcd').select('*').limit(1000)]);
-    window._resLibCache=[
-     ...(m.data||[]).map(r=>({type:'Material',code:r.Item_No||r.item_no||r.id||'',desc:r.Item_Description||r.description||r.name||'',unit:r.Unit||r.unit||'',rate:+(r.Rate||r.rate||0)})),
-     ...(l.data||[]).map(r=>({type:'Labour/Mach.',code:r.Item_No||r.item_no||r.id||'',desc:r.Item_Description||r.description||r.name||'',unit:r.Unit||r.unit||'',rate:+(r.Rate||r.rate||0)}))
-    ];
-   }catch(_){}
+  let allRes=window._resLibCache||[];
+  if(!allRes.length){
+   if(typeof window.ensureResCatalogLoaded==='function'){
+    const list=await window.ensureResCatalogLoaded();
+    allRes=(list||[]).map(r=>({type:r.kind||'Material',code:r.code||'',desc:r.name||'',unit:r.unit||'',rate:+r.rate||0,source:r.source||'HSR 2021'}));
+    if(allRes.length) window._resLibCache=allRes;
+   } else if(sbClient&&sbSession){
+    try{
+     const fetchTbl=typeof fetchAllSupabaseTableRows==='function'?fetchAllSupabaseTableRows:null;
+     const [mRows,lRows]=fetchTbl
+      ? await Promise.all([fetchTbl('mcd',1000,10),fetchTbl('lcd',1000,5)])
+      : await Promise.all([sbClient.from('mcd').select('*').limit(5000).then(r=>r.data||[]),sbClient.from('lcd').select('*').limit(2000).then(r=>r.data||[])]);
+     const normRow=(r,defType)=>{const code=String(r.Item_No||r.item_no||r.id||'').trim().toUpperCase();return code?{type:/^PM/i.test(code)?'Machinery':(/^(LB|JB)/i.test(code)?'Labour':defType),code,desc:r.Item_Description||r.description||r.name||'',unit:r.Unit||r.unit||'',rate:+(r.Rate||r.rate||0),source:r.Source||'HSR 2021'}:null;};
+     allRes=[...(mRows||[]).map(r=>normRow(r,'Material')),...(lRows||[]).map(r=>normRow(r,'Labour'))].filter(Boolean);
+     if(allRes.length) window._resLibCache=allRes;
+    }catch(_){}
+   }
   }
-  const allRes=window._resLibCache||[];
   const ql=q.toLowerCase();
-  const qMatched=ql?allRes.filter(r=>(r.code+' '+r.desc+' '+r.unit+' '+r.type).toLowerCase().includes(ql)):allRes;
-  const matCnt=qMatched.filter(r=>r.type==='Material').length, labCnt=qMatched.filter(r=>r.type!=='Material').length;
-  renderLibRail('Resource Subheads',[{k:'Material',l:'01 Material (MCD)',c:matCnt},{k:'Labour/Mach.',l:'02 Labour / Mach. (LCD)',c:labCnt}],qMatched.length);
+  const qMatched=ql?allRes.filter(r=>(r.code+' '+r.desc+' '+r.unit+' '+r.type+' '+(r.source||'')).toLowerCase().includes(ql)):allRes;
+  const matCnt=qMatched.filter(r=>r.type==='Material').length, labCnt=qMatched.filter(r=>r.type==='Labour').length, machCnt=qMatched.filter(r=>r.type==='Machinery').length;
+  renderLibRail('Resource Subheads',[{k:'Material',l:'01 Material (Ch.2)',c:matCnt},{k:'Labour',l:'02 Labour (LB/JB)',c:labCnt},{k:'Machinery',l:'03 Machinery (PM)',c:machCnt}],qMatched.length);
   const shown=(libSubFilter==='all'?qMatched:qMatched.filter(r=>r.type===libSubFilter)).slice(0,80);
-  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Type</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th></tr></thead><tbody>${shown.map(r=>`<tr><td><b>${esc(r.code||'—')}</b></td><td><span class="pill ${r.type==='Material'?'pill-blue':'pill-amber'}" style="font-size:10px;">${esc(r.type)}</span></td><td style="font-size:12px;">${esc(r.desc)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td></tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'inventory_2',title:'No Resources Found',subtitle:sbSession?'Try another keyword such as Cement, Steel, Mason, or Vibrator.':'Sign in to search live Cloud MCD & LCD resource databases.'});
+  const pillCls=t=>t==='Material'?'pill-blue':(t==='Labour'?'pill-green':'pill-amber');
+  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Category</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th></tr></thead><tbody>${shown.map(r=>`<tr><td><b>${esc(r.code||'—')}</b>${getSourcePriority(r.source)>20210000?`<div><span class="pill pill-green" style="font-size:9px;padding:0 4px;">${esc(r.source)}</span></div>`:''}</td><td><span class="pill ${pillCls(r.type)}" style="font-size:10px;">${esc(r.type)}</span></td><td style="font-size:12px;">${esc(r.desc)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td></tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'inventory_2',title:'No Resources Found',subtitle:sbSession?'Try another keyword such as Cement, Steel, Mason (LB), or Excavator (PM).':'Sign in to load Cloud Haryana Chapter 1 & 2 resource databases.'});
   return;
  }
  window.deleteNsLibItem=code=>{

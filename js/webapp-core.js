@@ -106,6 +106,7 @@ function switchView(v){
   ratelib:['library_books','Local Rate Library'],
   marketplace:['storefront','Community Marketplace'],
   docs:['folder_shared','PWD Documents Hub'],
+  letter:['edit_document','Official Letter & Memo Drafter'],
   profile:['manage_accounts','Profile & Office Defaults'],
   support:['rate_review','Feedback & Support'],
   admin:['admin_panel_settings','Admin Console']
@@ -130,6 +131,7 @@ function switchView(v){
  else if(v==='ratelib'&&typeof loadRateLibView==='function') loadRateLibView();
  else if(v==='marketplace'&&typeof loadMarketplaceView==='function') loadMarketplaceView();
  else if(v==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
+ else if(v==='letter'&&typeof loadLetterView==='function') loadLetterView();
  else if(v==='support'&&typeof loadUserFeedback==='function') loadUserFeedback();
  else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
  renderAll();
@@ -1493,8 +1495,12 @@ window.delCharge=(sc,i)=>{getScopeList(curProj(),sc).splice(i,1);renderAll();};
 // Source Priority & Natural Item No. Sorting (Add-On Core_Estimator parity)
 function getSourcePriority(src){
  const s=String(src||'').toUpperCase().trim();
- const m=s.match(/(?:AMEND|AMENDED)[_\-\s]*(\d{4})[.\-]?(\d{2})[.\-]?(\d{2})/i)||s.match(/(\d{4})[.\-]?(\d{2})[.\-]?(\d{2})/);
- if(m)return parseInt(m[1]+m[2]+m[3],10);
+ const ymd=s.match(/(?:AMEND|AMENDED|REV|CORR)[_\-\s./]*(20\d{2})[.\-_/\s]?(\d{2})[.\-_/\s]?(\d{2})/i)||s.match(/(20\d{2})[.\-_/\s](\d{2})[.\-_/\s](\d{2})/);
+ if(ymd)return parseInt(ymd[1]+ymd[2]+ymd[3],10);
+ const dmy=s.match(/(\d{2})[.\-_/](\d{2})[.\-_/](20\d{2})/);
+ if(dmy)return parseInt(dmy[3]+dmy[2]+dmy[1],10);
+ const yr=s.match(/\b(20\d{2})\b/);
+ if(yr)return parseInt(yr[1]+'0000',10)+(s.includes('AMEND')?5000:0);
  if(s.includes('AMEND'))return 20219999;
  return 20210000;
 }
@@ -2106,6 +2112,31 @@ $('estBulkDel').onclick=()=>{
  coords.forEach(([mi,si,ii])=>p.estimate.components[mi]?.subs[si]?.items.splice(ii,1));
  renderAll(); toast(`Deleted ${coords.length} item(s)`);
 };
+window.loadLetterView=function loadLetterView(){
+ const fr=$('letterHostFrame'); if(!fr)return;
+ if(!fr.getAttribute('src')) fr.setAttribute('src',fr.dataset.src||'letter.html');
+};
+$('btnLetterPrefillProj')?.addEventListener('click',()=>{
+ const p=typeof curProj==='function'?curProj():null;
+ if(!p){toast('Open a Project Folder first to prefill its details');return;}
+ const fr=$('letterHostFrame');
+ const send=()=>{
+  const tot=(typeof calcEst==='function'?calcEst(p)?.gt:0)||0;
+  try{
+   fr?.contentWindow?.postMessage({
+    type:'CM_LETTER_PREFILL',
+    work:p.meta?.work||'',
+    dept:p.meta?.dept||PREFS?.dept||'',
+    division:p.meta?.division||PREFS?.office||'',
+    district:p.meta?.district||PREFS?.district||'',
+    amount:tot
+   },'*');
+   toast('Prefilled Letter Subject & From from active project!');
+  }catch(_){}
+ };
+ if(fr&&!fr.getAttribute('src')){fr.addEventListener('load',send,{once:true});window.loadLetterView();}
+ else send();
+});
 window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
 window._nsDbCache=[]; window._nsDbLoadedAt=0; window._nsEditingExisting=false;
 async function fetchCloudNsDb(force=false){
@@ -2127,6 +2158,7 @@ async function fetchCloudNsDb(force=false){
     brand:String(r.Brand_Make||r.brand_make||r.brand||'').trim(),
     createdBy:String(r.Created_By||r.created_by||'').trim(),
     date:String(r.Date_Item||'').trim(),
+    analysis:r.analysis&&typeof r.analysis==='object'?r.analysis:null,
     scope:'shared',
     isNs:true,
     fromCloud:true
@@ -2714,23 +2746,62 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
  } else {
   p.estimate.components.forEach(mc=>mc.subs.forEach(sc2=>sc2.items.forEach(it=>items.push({it,q:itemQty(it,e.qMap)}))));
  }
- let resData=null;
+ let resData=null, aorSheetsMap=new Map();
+ try{ if(typeof window.loadAorHsrDb==='function') aorSheetsMap=await window.loadAorHsrDb(); }catch(_){}
  if(sbClient&&sbSession){
   try{
-   const fetchTbl=typeof fetchAllSupabaseTableRows==='function'
-    ? (t,lim)=>fetchAllSupabaseTableRows(t,1000,lim)
-    : async (t,lim)=>{const r=await sbClient.from(t).select('*').limit(lim*1000);return r.data||[];};
-   const [mcd,lcd,mfd,lfd]=await Promise.all([fetchTbl('mcd',10),fetchTbl('lcd',5),fetchTbl('mfd',20),fetchTbl('lfd',20)]);
-   resData={mcd,lcd,mfd,lfd};
+   const fetchTbl=async (t,lim)=>{
+    try{
+     return typeof fetchAllSupabaseTableRows==='function'
+      ? await fetchAllSupabaseTableRows(t,1000,lim)
+      : ((await sbClient.from(t).select('*').limit(lim*1000)).data||[]);
+    }catch(_){return [];}
+   };
+   const fetchCh12=async ()=>{
+    const out=[];
+    for(let pg=0;pg<8;pg++){
+     const {data,error}=await sbClient.from('HSR_DB').select('*').in('Chapter',[1,2,'1','2']).range(pg*1000,pg*1000+999);
+     if(error||!Array.isArray(data)||!data.length)break;
+     out.push(...data); if(data.length<1000)break;
+    }
+    return out;
+   };
+   const [mcd,lcd,hsrCh12,mfd,lfd]=await Promise.all([
+    fetchTbl('mcd',10),fetchTbl('lcd',5),fetchCh12(),
+    fetchTbl('mfd',20),fetchTbl('lfd',20)
+   ]);
+   resData={mcd,lcd,hsrCh12,mfd,lfd};
   }catch(_){}
  }
+ const classifyRes=(id,defType)=>{
+  const u=String(id||'').trim().toUpperCase();
+  if(/^PM\d*/i.test(u)) return 'Machinery';
+  if(/^(LB|JB)\d*/i.test(u)) return 'Labour';
+  return defType==='Machinery'?'Machinery':(defType==='Labour'||defType==='Labour/Mach.'?'Labour':'Material');
+ };
  const resourceMap=new Map(), recipeMap=new Map(), convMap=new Map();
  if(resData){
-  const proc=(arr,type)=>{(arr||[]).forEach(row=>{const id=String(row.Item_No||row.item_no||row.id||'').trim();if(id&&!resourceMap.has(id))resourceMap.set(id,{id,name:row.Item_Description||row.description||row.name,unit:row.Unit||row.unit,rate:+(row.Rate||row.rate||0),type});});};
-  proc(resData.mcd,'Material'); proc(resData.lcd,'Labour/Mach.');
-  const procRec=row=>{const hc=String(row.hsr_item_code||row.hsr_code||'').trim().toLowerCase(), rid=String(row.material_id||row.labour_id||row.res_id||row.Item_No||'').trim(), fac=+(row.factor||0);if(hc&&rid){if(!recipeMap.has(hc))recipeMap.set(hc,[]);recipeMap.get(hc).push({resId:rid,factor:fac});}};
+  const putRes=(arr,defType,bonus=0)=>{
+   (arr||[]).forEach(row=>{
+    const id=String(row.Item_No||row.item_no||row.id||'').trim().toUpperCase();
+    if(!id)return;
+    const ch=String(row.Chapter??row.chapter??'').trim();
+    if(ch&&ch!=='1'&&ch!=='2')return;
+    const src=String(row.Source||row.source||'HSR 2021').trim();
+    const pri=(typeof getSourcePriority==='function'?getSourcePriority(src):20210000)+bonus;
+    const prev=resourceMap.get(id);
+    if(prev&&prev._pri>pri)return;
+    const rv=row.Through??row.Rate??row.rate;
+    const rate=rv!==undefined&&rv!==null&&rv!==''?(+rv||0):(prev?.rate||0);
+    const chDef=ch==='2'?'Material':(ch==='1'?'Labour':defType);
+    resourceMap.set(id,{id,name:row.Item_Description||row.description||row.name||prev?.name||id,unit:row.Unit||row.unit||prev?.unit||'Unit',rate,type:classifyRes(id,chDef),source:src,_pri:pri});
+   });
+  };
+  putRes(resData.mcd,'Material',0); putRes(resData.lcd,'Labour',0); putRes(resData.hsrCh12,'Material',1);
+  // Keep legacy MFD/LFD strictly as fallback for items not yet in AOR_HSR_DB (hsr_aor_sheets)
+  const procRec=row=>{const hc=String(row.hsr_item_code||row.hsr_code||'').trim().toLowerCase(), rid=String(row.material_id||row.machinery_id||row.labour_id||row.res_id||row.Item_No||'').trim().toUpperCase(), fac=+(row.factor||0);if(hc&&rid){if(!recipeMap.has(hc))recipeMap.set(hc,[]);recipeMap.get(hc).push({resId:rid,factor:fac});}};
   (resData.mfd||[]).forEach(procRec); (resData.lfd||[]).forEach(procRec);
-  (resData.unit_conversions||[]).forEach(row=>{const id=String(row.item_no||row.hsr_res_id||'').trim();if(id)convMap.set(id,{localUnit:row.local_unit||'',factor:+(row.conv_factor||0)||''});});
+  (resData.unit_conversions||[]).forEach(row=>{const id=String(row.item_no||row.hsr_res_id||'').trim().toUpperCase();if(id)convMap.set(id,{localUnit:row.local_unit||'',factor:+(row.conv_factor||0)||''});});
  }
  p.estimate.customResRecipes=p.estimate.customResRecipes||{};
  const getResItemKey=it=>String(it?.isNs?('NS|'+(it.code||'NS')+'|'+(it.desc||'').slice(0,48)):(it?.code||'')).toLowerCase();
@@ -2739,19 +2810,29 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
   if(!q)return;
   const rKey=getResItemKey(it);
   customItemMetaMap.set(rKey,it);
-  let recs=recipeMap.get(String(it.code||'').toLowerCase()), isCustom=false;
+  const codeUp=String(it.code||'').trim().toUpperCase();
+  let recs=null, isCustom=false;
+  // Priority 1: AOR_HSR_DB (hsr_aor_sheets + static HSR AOR) recursive resolver
+  if(!it.isNs && typeof window.resolveAorFactorsTree==='function' && aorSheetsMap instanceof Map && aorSheetsMap.has(codeUp)){
+   recs=window.resolveAorFactorsTree(codeUp,aorSheetsMap);
+   (recs||[]).forEach(rr=>{
+    if(!resourceMap.has(rr.resId)) resourceMap.set(rr.resId,{id:rr.resId,name:rr.name||rr.resId,unit:rr.unit||'Unit',rate:+rr.rate||0,type:classifyRes(rr.resId,rr.kind)});
+   });
+  }
+  // Priority 2: Legacy MFD/LFD fallback for items not yet imported into AOR_HSR_DB
+  if(!recs||!recs.length) recs=recipeMap.get(String(it.code||'').toLowerCase());
   if((!recs||!recs.length)&&Array.isArray(p.estimate.customResRecipes[rKey])&&p.estimate.customResRecipes[rKey].length){
    recs=p.estimate.customResRecipes[rKey].map((cr,idx)=>{
     const cid=cr.resId||`cust_${rKey}_${idx}`;
-    if(!resourceMap.has(cid)) resourceMap.set(cid,{id:cid,name:cr.name,unit:cr.unit||it.unit||'Unit',rate:+cr.rate||0,type:cr.type==='Labour/Mach.'?'Labour/Mach.':'Material'});
+    if(!resourceMap.has(cid)) resourceMap.set(cid,{id:cid,name:cr.name,unit:cr.unit||it.unit||'Unit',rate:+cr.rate||0,type:classifyRes(cid,cr.type)});
     return {resId:cid,factor:+cr.factor||0};
    });
    isCustom=true;
   } else if((!recs||!recs.length)&&it.analysis&&Array.isArray(it.analysis.rows)&&it.analysis.rows.length){
-   recs=it.analysis.rows.map((ar,idx)=>{
-    const cid=`dar_${rKey}_${idx}`;
-    if(!resourceMap.has(cid)) resourceMap.set(cid,{id:cid,name:ar.name||ar.desc||'Resource',unit:ar.unit||'Unit',rate:+ar.rate||0,type:/lab|mach|car|hire|t&p/i.test(ar.cat||ar.type||'')?'Labour/Mach.':'Material'});
-    return {resId:cid,factor:+ar.qty||+ar.factor||0};
+   recs=it.analysis.rows.filter(ar=>String(ar.kind||'').toLowerCase()!=='note').map((ar,idx)=>{
+    const cid=ar.code||`dar_${rKey}_${idx}`;
+    if(!resourceMap.has(cid)) resourceMap.set(cid,{id:cid,name:ar.name||ar.desc||'Resource',unit:ar.unit||'Unit',rate:+ar.rate||0,type:classifyRes(cid,ar.kind||ar.cat||ar.type||'')});
+    return {resId:cid,factor:(+ar.qty||+ar.factor||0)/(+it.analysis.baseQty||1)};
    });
    isCustom=true;
   }
@@ -2771,11 +2852,11 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
    unRows.push(`<tr><td class="c">${uSr++}</td><td><b>${esc(it.code||'NS')}</b><div class="mu mono" style="font-size:10px;">₹${f2(itRt)}/${esc(it.unit||'Unit')}</div></td><td>${esc(it.desc)}</td><td>${esc(it.unit)}</td><td class="r mono">${f3(q)}</td><td>${it.isNs?'Non-Scheduled (NS) Item':(sbSession?'No MCD/LCD/MFD/LFD recipe found':'Sign in to load Cloud MCD/LCD/MFD/LFD')}</td><td style="white-space:nowrap;"><div class="bar" style="gap:4px;"><button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" data-creskey="${esc(rKey)}" title="Add factored Material / Labour / Machinery breakdown for Abstract &amp; Justification">+ Add Factors</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" data-cresdirect="${esc(rKey)}" title="Add 1.000 Direct Item factor so this item enters Resource Abstract &amp; Market Justification">1-Click Direct</button></div></td></tr>`);
   }
  });
- const mats=[], labs=[]; summaryMap.forEach(v=>{(v.type==='Material'?mats:labs).push(v);});
+ const mats=[], labs=[], machs=[]; summaryMap.forEach(v=>{(v.type==='Machinery'?machs:(v.type==='Labour'?labs:mats)).push(v);});
  p.estimate.resOverrides=p.estimate.resOverrides||{};
  const renderAbsTable=()=>{
-  let totMatHsr=0, totMatFin=0, totLabHsr=0, totLabFin=0;
-  const buildAbs=(arr,lbl,isMat)=>{
+  let totMatHsr=0, totMatFin=0, totLabHsr=0, totLabFin=0, totMachHsr=0, totMachFin=0;
+  const buildAbs=(arr,lbl,bucket)=>{
    let subHsr=0, subFin=0;
    const r=arr.map((v,i)=>{
     const ov=p.estimate.resOverrides[v.id]||{};
@@ -2797,19 +2878,20 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
     return `<tr><td class="c">${i+1}</td><td><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 4px;font-weight:600;text-align:left;color:var(--primary);" onclick="const tr=this.closest('tr').nextElementSibling;tr.style.display=tr.style.display==='none'?'table-row':'none'" title="Click to expand item-wise bifurcation">${zeroDot}${esc(v.name)} <span class="pill pill-gray" style="font-size:10px;padding:0 5px;">${v.items.length} items ▾</span></button></td><td>${esc(v.unit)}</td><td class="r mono">${f3(v.totalQty)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td><input data-resid="${esc(v.id)}" data-resf="localUnit" value="${esc(lUnit)}" placeholder="Unit" style="width:58px;padding:2px 5px;font-size:11.5px;"></td><td><input type="number" step="0.001" data-resid="${esc(v.id)}" data-resf="factor" value="${esc(cFac)}" placeholder="1.000" style="width:62px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono">${f3(convQty)}</td><td><input type="number" step="0.01" data-resid="${esc(v.id)}" data-resf="localRate" value="${esc(locRate)}" placeholder="${f2(hsrLocRate)}" style="width:88px;text-align:right;padding:2px 5px;font-size:11.5px;">${diffBadge}</td><td class="r mono"><b>₹${f2(finAmt)}</b>${saved>0?`<div style="font-size:10px;color:#137333;">-₹${f2(saved)}</div>`:''}</td></tr>
     <tr style="display:none;background:#f8fafc;"><td></td><td colspan="10" style="padding:6px 10px;"><table class="std" style="font-size:11px;background:#fff;"><thead><tr><th style="width:68px;">Item</th><th>Description</th><th class="r" style="width:95px;">Item Qty</th><th class="r" style="width:74px;">Factor</th><th class="r" style="width:105px;">Resource Qty</th><th class="r" style="width:58px;">Share</th></tr></thead><tbody>${bifRows}</tbody></table></td></tr>`;
    }).join('');
-   if(isMat){totMatHsr=subHsr;totMatFin=subFin;} else {totLabHsr=subHsr;totLabFin=subFin;}
+   if(bucket==='mat'){totMatHsr=subHsr;totMatFin=subFin;} else if(bucket==='mach'){totMachHsr=subHsr;totMachFin=subFin;} else {totLabHsr=subHsr;totLabFin=subFin;}
    return r?`<tr class="tot"><td colspan="11">${lbl}</td></tr>${r}<tr class="tot"><td colspan="5">Sub-total (${lbl})</td><td class="r mono">₹${f2(subHsr)}</td><td colspan="4"></td><td class="r mono">₹${f2(subFin)}</td></tr>`:'';
   };
-  const bodyHtml=summaryMap.size?`${buildAbs(mats,'Materials',true)}${buildAbs(labs,'Labour / Machinery',false)}`:'<tr><td colspan="11" class="mu c">No resource abstract rows yet (requires MCD/LCD/MFD/LFD recipes).</td></tr>';
-  const totHsr=totMatHsr+totLabHsr, totFin=totMatFin+totLabFin, diff=totHsr-totFin, pctVar=totHsr>0?(((totFin-totHsr)/totHsr)*100):0;
+  const bodyHtml=summaryMap.size?`${buildAbs(mats,'Materials (Ch. 2 / MFD)','mat')}${buildAbs(labs,'Labour (LB/JB / LFD)','lab')}${buildAbs(machs,'Plants & Machinery (PM / PMFD)','mach')}`:'<tr><td colspan="11" class="mu c">No resource abstract rows yet (requires MCD/LCD/PMD &amp; MFD/LFD/PMFD recipes).</td></tr>';
+  const totHsr=totMatHsr+totLabHsr+totMachHsr, totFin=totMatFin+totLabFin+totMachFin, diff=totHsr-totFin, pctVar=totHsr>0?(((totFin-totHsr)/totHsr)*100):0;
   const libs=getResOverrideLibs();
   const libOpts=Object.keys(libs).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');
   const kpiStrip=`<div class="bar" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:space-between;">
-   <div class="bar" style="gap:8px;flex-wrap:wrap;">
+   <div class="bar" style="gap:6px;flex-wrap:wrap;">
     <span class="pill pill-blue">Materials: ₹${f2(totMatFin)} (HSR: ₹${f2(totMatHsr)})</span>
-    <span class="pill pill-amber">Labour/Mach.: ₹${f2(totLabFin)} (HSR: ₹${f2(totLabHsr)})</span>
+    <span class="pill pill-green">Labour: ₹${f2(totLabFin)} (HSR: ₹${f2(totLabHsr)})</span>
+    <span class="pill pill-amber">Machinery: ₹${f2(totMachFin)} (HSR: ₹${f2(totMachHsr)})</span>
     <span class="pill ${diff>=0?'pill-green':'pill-gray'}">Grand Total: ₹${f2(totFin)}${diff>0?` (Saved ₹${f2(diff)} / ${Math.abs(pctVar).toFixed(1)}% Below HSR)`:''}</span>
-    ${unRows.length?`<span class="pill pill-gray" title="See Resource Analysis tab for un-analyzed items">${unRows.length} item(s) without MCD/LCD recipe</span>`:''}
+    ${unRows.length?`<span class="pill pill-gray" title="See Resource Analysis tab for un-analyzed items">${unRows.length} item(s) without recipe</span>`:''}
    </div>
    <div class="bar">
     <select id="resLibSel" style="width:auto;padding:3px 6px;font-size:11.5px;"><option value="">Apply Rate Library...</option>${libOpts}</select>
@@ -2841,7 +2923,7 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
    jTotHsr+=sH; jTotMkt+=sM;
    return rows?`${rows}<tr class="tot"><td colspan="5">Sub-total (${lbl})</td><td class="r mono">₹${f2(sH)}</td><td colspan="2"></td><td class="r mono">₹${f2(sM)}</td><td class="r mono">${sH>0?(((sM-sH)/sH)*100).toFixed(2):'0.00'}%</td></tr>`:'';
   };
-  const body=summaryMap.size?`${buildJust(mats,'Material')}${buildJust(labs,'Labour/Mach.')}`:'<tr><td colspan="10" class="c mu">No resource rows available for justification.</td></tr>';
+  const body=summaryMap.size?`${buildJust(mats,'Material')}${buildJust(labs,'Labour')}${buildJust(machs,'Machinery')}`:'<tr><td colspan="10" class="c mu">No resource rows available for justification.</td></tr>';
   const netDiff=jTotMkt-jTotHsr, netPct=jTotHsr>0?((netDiff/jTotHsr)*100):0;
   const dirTxt=Math.abs(netPct)<0.01?'AT PAR WITH HSR':(netPct>0?`${netPct.toFixed(2)}% ABOVE HSR`:`${Math.abs(netPct).toFixed(2)}% BELOW HSR`);
   const badgeCls=netPct>0.01?'pill-amber':'pill-green';
@@ -4760,9 +4842,19 @@ $('btnNsAddRes').onclick=async()=>{
   if(q===null)return;
   if(q.trim()){
    try{
-    const [m,l]=await Promise.all([sbClient.from('mcd').select('*').ilike('Item_Description','%'+q.trim()+'%').limit(5),sbClient.from('lcd').select('*').ilike('Item_Description','%'+q.trim()+'%').limit(5)]);
-    const row=(m.data&&m.data[0])||(l.data&&l.data[0]);
-    if(row){nsCompRows.push({kind:(m.data&&m.data[0])?'Material':'Labour',name:row.Item_Description||row.description||q,unit:row.Unit||row.unit||'Unit',qty:1,rate:+(row.Rate||row.rate||0)});added=true;}
+    const qSafe=q.trim();
+    const [m,l,pmRes]=await Promise.all([
+     sbClient.from('mcd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5),
+     sbClient.from('lcd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5),
+     sbClient.from('pmd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5).then(r=>r).catch(()=>({data:[]}))
+    ]);
+    const row=(m.data&&m.data[0])||(pmRes.data&&pmRes.data[0])||(l.data&&l.data[0]);
+    if(row){
+     const code=String(row.Item_No||row.item_no||'').toUpperCase();
+     const kind=(m.data&&m.data[0])?'Material':(/^PM/i.test(code)||(pmRes.data&&pmRes.data[0])?'Machinery':'Labour');
+     nsCompRows.push({kind,code,name:row.Item_Description||row.description||q,unit:row.Unit||row.unit||'Unit',qty:1,rate:+(row.Rate||row.rate||0)});
+     added=true;
+    }
    }catch(_){}
   }
  }
@@ -4958,15 +5050,27 @@ window.previewHsrBreakup=async(code,source)=>{
   $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${extra}`;
   $('hsrVersionsModal').classList.add('open');
   try{
+   const aorDb=typeof window.loadAorHsrDb==='function'?await window.loadAorHsrDb():new Map();
+   const codeUp=String(code||'').trim().toUpperCase();
    const [bk,mf,lf]=await Promise.all([
     sbClient.rpc('get_hsr_item_breakup',{p_item_no:code,p_source:source}),
-    sbClient.from('mfd').select('*').ilike('hsr_item_code',code).limit(30),
-    sbClient.from('lfd').select('*').ilike('hsr_item_code',code).limit(30)
+    (!aorDb.has(codeUp)?sbClient.from('mfd').select('*').ilike('hsr_item_code',code).limit(30):Promise.resolve({data:[]})),
+    (!aorDb.has(codeUp)?sbClient.from('lfd').select('*').ilike('hsr_item_code',code).limit(30):Promise.resolve({data:[]}))
    ]);
    const row=bk.data&&bk.data[0];
    const bkHtml=row?`<div class="bar" style="margin:8px 0;">${row.labour>0?`<span class="pill pill-blue">Labour: ₹${f2(+row.labour)}</span>`:''}${row.material>0?`<span class="pill pill-green">Material: ₹${f2(+row.material)}</span>`:''}${row.machinery>0?`<span class="pill pill-amber">Machinery: ₹${f2(+row.machinery)}</span>`:''}</div>`:'';
-   const recs=[...(mf.data||[]).map(r=>({t:'Material',id:r.material_id||r.res_id,f:r.factor})),...(lf.data||[]).map(r=>({t:'Labour/Mach.',id:r.labour_id||r.res_id,f:r.factor}))];
-   const recHtml=recs.length?`<table class="std est-tbl" style="margin-top:8px;"><thead><tr><th>Type</th><th>Resource ID</th><th class="r">Factor</th></tr></thead><tbody>${recs.map(r=>`<tr><td>${r.t}</td><td class="mono">${esc(r.id)}</td><td class="r mono">${f3(+r.f||0)}</td></tr>`).join('')}</tbody></table>`:'<div class="mu" style="margin-top:6px;">No MFD/LFD recipe rows for this code.</div>';
+   let recs=[], srcLbl='';
+   if(aorDb.has(codeUp)&&typeof window.resolveAorFactorsTree==='function'){
+    recs=window.resolveAorFactorsTree(codeUp,aorDb).map(r=>({t:r.kind,id:r.resId,f:r.factor}));
+    srcLbl=' (Derived from AOR_HSR_DB)';
+   } else {
+    recs=[
+     ...(mf.data||[]).map(r=>({t:'Material',id:r.material_id||r.res_id,f:r.factor})),
+     ...(lf.data||[]).map(r=>{const rid=r.labour_id||r.res_id||'';return {t:/^PM/i.test(rid)?'Machinery':'Labour',id:rid,f:r.factor};})
+    ];
+    if(recs.length) srcLbl=' (Legacy MFD/LFD Fallback)';
+   }
+   const recHtml=recs.length?`<div class="mu" style="margin-top:8px;font-size:11px;">Resource Factors${srcLbl}</div><table class="std est-tbl" style="margin-top:4px;"><thead><tr><th>Category</th><th>Resource ID</th><th class="r">Factor</th></tr></thead><tbody>${recs.map(r=>`<tr><td>${esc(r.t)}</td><td class="mono">${esc(r.id)}</td><td class="r mono">${f3(+r.f||0)}</td></tr>`).join('')}</tbody></table>`:'<div class="mu" style="margin-top:6px;">No AOR or legacy MFD/LFD recipe rows for this code.</div>';
    $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${bkHtml}${recHtml}`;
   }catch(_){}
   return;

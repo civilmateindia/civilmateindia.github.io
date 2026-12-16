@@ -1302,5 +1302,16 @@ chk();ed();tab(1,1);
 if(EMBED_FONT)useFont(Uint8Array.from(atob(EMBED_FONT),c=>c.charCodeAt(0)).buffer).catch(()=>{});
 try{const f=localStorage.getItem('cm-font');if(f)useFont(Uint8Array.from(atob(f),c=>c.charCodeAt(0)).buffer)}catch(e){}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{chk();ed()});
+window.addEventListener('message',ev=>{
+ const d=ev.data; if(!d||d.type!=='CM_LETTER_PREFILL')return;
+ const sub=S.blocks.find(b=>b.t==='subject');
+ if(sub&&d.work){
+  const amtTxt=d.amount?(' (Est. Cost Rs. '+Math.round(d.amount).toLocaleString('en-IN')+')'):'';
+  sub.v.tx=`Administrative / Technical Sanction for "${d.work}"${amtTxt}.`;
+ }
+ const frB=S.blocks.find(b=>b.t==='from');
+ if(frB&&(d.division||d.dept)) frB.v.nm=[d.division,d.dept,d.district].filter(Boolean).join(', ');
+ ed();save();if(wide())pg();
+});
 window.__cmReady=true;
 </script></body></html>
