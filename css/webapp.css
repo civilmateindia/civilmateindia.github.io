@@ -653,19 +653,26 @@
   /* AOR Studio, Admin MFD/LFD Builder & Full-Canvas Rate Library */
   .aor-studio-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; align-items: start; }
   .aor-cascade-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-  .aor-drawer { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9px; padding: 10px 12px; }
+  .aor-drawer { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; }
+  .aor-more-meta { border: 1px solid var(--border); border-radius: 9px; padding: 7px 11px; background: var(--surface-2); }
+  .aor-more-meta summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: #334155; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  .aor-more-meta summary::after { content: '▾'; font-size: 12px; color: var(--subtext); }
+  .aor-more-meta[open] summary::after { content: '▴'; }
+  .aor-tbl th, .aor-tbl td { padding: 4px 6px; font-size: 11.5px; vertical-align: middle; }
+  .aor-tbl input, .aor-tbl select { padding: 3px 5px; font-size: 11.5px; min-width: 0; }
+  .rl2-unit-fac-pair { display: grid; grid-template-columns: 1fr 68px; gap: 4px; align-items: center; }
   .aor-ac-drop { position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; background: #fff; border: 1px solid var(--primary-border); border-radius: 9px; box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14); max-height: 260px; overflow-y: auto; z-index: 60; }
   .aor-ac-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 12px; }
   .aor-ac-item:last-child { border-bottom: none; }
-  .aor-ac-item:hover { background: #eff6ff; }
+  .aor-ac-item:hover, .aor-ac-item.is-active { background: #eff6ff; }
   .aor-cascade-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; }
   .aor-cascade-row.tot { border-top: 1px dashed var(--border); padding-top: 5px; margin-top: 3px; font-weight: 700; color: #0f172a; }
   .aor-cascade-row.final { border-top: 2px solid var(--primary-border); padding-top: 7px; margin-top: 6px; font-weight: 800; color: var(--primary); font-size: 14px; }
-  .rl2-shell { display: grid; grid-template-columns: 270px 1fr; gap: 14px; align-items: start; }
+  .rl2-shell { display: grid; grid-template-columns: 260px 1fr; gap: 14px; align-items: start; }
   .rl2-lib-btn { width: 100%; text-align: left; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-family: inherit; transition: 0.12s; }
   .rl2-lib-btn:hover { border-color: var(--primary-border); background: var(--surface-2); }
   .rl2-lib-btn.on { border-color: var(--primary); background: #eff6ff; box-shadow: inset 3px 0 0 var(--primary); }
-  .rl2-conv-chips { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 3px; }
+  .rl2-conv-chips { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; }
   .rl2-conv-chip { font-size: 9.5px; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer; }
   .rl2-conv-chip:hover { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
 

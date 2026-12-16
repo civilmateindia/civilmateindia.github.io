@@ -1266,7 +1266,9 @@ $('btnRceRatesRef').onclick=()=>{renderRatesModal();$('ratesModal').classList.ad
 function printDocument(title, bodyHtml, orient='portrait', opts={}){
  const p=curProj(), m=p?.meta||{};
  const psz=opts.paperSize||PREFS.psz||'A4';
- const hdr=`<div class="hdr"><h2>${esc(m.dept||'Haryana PWD (B&R)')}${m.division?' — '+esc(m.division):''}</h2><div class="sub">${esc(m.work||'Estimate')}${m.loc?' • '+esc(m.loc):''}${m.date?' • Date: '+fmtDMY(m.date):''}</div><h3>${esc(title)}</h3></div>`;
+ const deptTxt=opts.dept!==undefined?opts.dept:(`${m.dept||'Haryana PWD (B&R)'}${m.division?' — '+m.division:''}`);
+ const subTxt=opts.sub!==undefined?opts.sub:(`${m.work||'Estimate'}${m.loc?' • '+m.loc:''}${m.date?' • Date: '+fmtDMY(m.date):''}`);
+ const hdr=`<div class="hdr"><h2>${esc(deptTxt)}</h2>${subTxt?`<div class="sub">${esc(subTxt)}</div>`:''}<h3>${esc(title)}</h3></div>`;
  const sigs=opts.hideSigs?'':`<div class="sigs"><div>${esc(PREFS.sig1d||'Junior Engineer')}</div><div>${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</div><div>${esc(PREFS.sig3d||'Executive Engineer')}</div></div>`;
  const w=window.open('','_blank');
  if(w){
@@ -1277,19 +1279,22 @@ function printDocument(title, bodyHtml, orient='portrait', opts={}){
    .hdr h2{margin:0;font-size:13pt;text-transform:uppercase;}
    .hdr h3{margin:4px 0 0;font-size:11pt;color:#0b57d0;}
    .hdr .sub{font-size:8.5pt;color:#475569;margin-top:2px;}
-   table{width:100%;border-collapse:collapse;font-size:8.8pt;margin-bottom:10px;}
+   table{width:100%;border-collapse:collapse;font-size:8.6pt;margin-bottom:10px;}
    thead{display:table-header-group;} tr{page-break-inside:avoid;}
    th,td{border:1px solid #475569;padding:4px 6px;vertical-align:top;}
-   th{background:#f1f5f9;font-weight:700;text-transform:uppercase;font-size:8pt;}
+   th{background:#f1f5f9;font-weight:700;text-transform:uppercase;font-size:7.8pt;}
    .r{text-align:right}.c{text-align:center}.mono{font-family:"Roboto Mono",monospace;}
    .tot td{font-weight:700;background:#f1f5f9}.gt td{font-weight:700;background:#e8f0fe;color:#0b57d0;}
+   .sub-tot td{font-weight:700;background:#f8fafc;color:#1e293b;}
    .pill{display:inline-block;padding:1px 5px;border-radius:4px;font-size:8pt;border:1px solid #cbd5e1;}
+   .keep-together{page-break-inside:avoid;break-inside:avoid;}
    .sigs{display:flex;justify-content:space-between;margin-top:28px;font-size:9pt;font-weight:600;page-break-inside:avoid;}
    .sigs div{text-align:center;min-width:160px;border-top:1px solid #334155;padding-top:4px;}
    button{background:none;border:none;padding:0;font:inherit;color:inherit;}
    input{border:none;background:transparent;font:inherit;color:inherit;text-align:right;}
   </style></head><body>${hdr}${bodyHtml}${sigs}</body></html>`);
-  w.document.close(); w.focus(); w.print();
+  w.document.close();
+  setTimeout(()=>{try{w.focus();w.print();}catch(_){}},120);
   return;
  }
  $('printArea').innerHTML=`${hdr}${bodyHtml}${sigs}`;
@@ -2712,8 +2717,11 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
  let resData=null;
  if(sbClient&&sbSession){
   try{
-   const [m1,l1,m2,l2]=await Promise.all([sbClient.from('mcd').select('*').limit(500),sbClient.from('lcd').select('*').limit(500),sbClient.from('mfd').select('*').limit(2000),sbClient.from('lfd').select('*').limit(2000)]);
-   if(!m1.error||!l1.error) resData={mcd:m1.data||[],lcd:l1.data||[],mfd:m2.data||[],lfd:l2.data||[]};
+   const fetchTbl=typeof fetchAllSupabaseTableRows==='function'
+    ? (t,lim)=>fetchAllSupabaseTableRows(t,1000,lim)
+    : async (t,lim)=>{const r=await sbClient.from(t).select('*').limit(lim*1000);return r.data||[];};
+   const [mcd,lcd,mfd,lfd]=await Promise.all([fetchTbl('mcd',10),fetchTbl('lcd',5),fetchTbl('mfd',20),fetchTbl('lfd',20)]);
+   resData={mcd,lcd,mfd,lfd};
   }catch(_){}
  }
  const resourceMap=new Map(), recipeMap=new Map(), convMap=new Map();
@@ -2887,11 +2895,18 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
  $('rtab-abstract').onclick=ev=>{
   if(ev.target.closest('#btnSaveRateLib')){
    const nm=prompt('Name this Local Rate Library (e.g. Karnal 2026 Market Rates):','District Market Rates');
-   if(!nm)return;
+   if(!nm||!nm.trim())return;
+   const cleanNm=nm.trim(), ovCopy=JSON.parse(JSON.stringify(p.estimate.resOverrides||{}));
    const libs=getResOverrideLibs();
-   libs[nm.trim()]=JSON.parse(JSON.stringify(p.estimate.resOverrides||{}));
+   libs[cleanNm]=ovCopy;
    saveResOverrideLibs(libs);
-   $('rtab-abstract').innerHTML=renderAbsTable(); toast(`Saved Rate Library "${nm.trim()}"!`);
+   if(typeof getRateLibrariesV2==='function'&&typeof saveRateLibrariesV2==='function'){
+    const v2=getRateLibrariesV2(), hit=v2.find(x=>x.name===cleanNm);
+    if(hit){ hit.mcdLcdRates=ovCopy; hit.updatedAt=new Date().toISOString(); }
+    else { v2.unshift({id:'rl_'+Date.now(),name:cleanNm,district:p.meta?.district||PREFS.district||'',block:p.meta?.tehsil||'',areaType:p.meta?.area||PREFS.area||'rural',dept:p.meta?.dept||PREFS.dept||'Haryana PWD (B&R)',gstMode:'excl',effectiveDate:new Date().toISOString().slice(0,10),remarks:'',mcdLcdRates:ovCopy,nsItems:[],updatedAt:new Date().toISOString()}); }
+    saveRateLibrariesV2(v2);
+   }
+   $('rtab-abstract').innerHTML=renderAbsTable(); toast(`Saved Rate Library "${cleanNm}"!`);
   }
  };
 }
@@ -4638,7 +4653,8 @@ function calcNsAnalysis(){
  const baseX=excl?Math.max(0,X-A):X;
  let Y=X, Z=X, ohAmt=0, cessAmt=0, gstAmt=0, finalRate=X;
  if(nsFormulaMode==='hsr2021'){
-  gstAmt=baseX*(gstPct/100); Y=X+gstAmt;
+  const effGst=Math.abs(gstPct-13.7)<1e-6?(13.5/0.985):gstPct;
+  gstAmt=baseX*(effGst/100); Y=X+gstAmt;
   const baseY=excl?Math.max(0,Y-A):Y;
   ohAmt=baseY*(ohPct/100); Z=Y+ohAmt;
   const baseZ=excl?Math.max(0,Z-A):Z;
@@ -4707,7 +4723,8 @@ $('btnNsOpenArStudio')?.addEventListener('click',()=>{
  const rows=nsCompRows.map(r=>({kind:r.kind||'Material',code:r.hsrCode||'',name:r.name||'',unit:r.unit||'Unit',qty:+r.qty||0,rate:+r.rate||0}));
  $('nsCreateModal')?.classList.remove('open');
  if(typeof openArStudioWithSheet==='function'){
-  openArStudioWithSheet({code:$('nsCode')?.value||'',desc:$('nsDesc')?.value||'',unit:$('nsUnit')?.value||'Cum',baseQty:1,mode:nsFormulaMode,waterPct:+$('nsWaterPct')?.value||0.5,gstPct:+$('nsGstPct')?.value||13.7,cpohPct:+$('nsOhPct')?.value||12.5,cessPct:+$('nsCessPct')?.value||1,district:$('nsDistrict')?.value||'',block:$('nsBlock')?.value||'',brand:$('nsBrand')?.value||'',rows});
+  const numV=(id,d)=>{const raw=$(id)?.value; return (raw!==undefined&&raw!==''&&!Number.isNaN(+raw))?+raw:d;};
+  openArStudioWithSheet({code:$('nsCode')?.value||'',desc:$('nsDesc')?.value||'',unit:$('nsUnit')?.value||'Cum',baseQty:1,mode:nsFormulaMode,waterPct:numV('nsWaterPct',0.5),gstPct:numV('nsGstPct',13.7),cpohPct:numV('nsOhPct',12.5),cessPct:numV('nsCessPct',1),district:$('nsDistrict')?.value||'',block:$('nsBlock')?.value||'',brand:$('nsBrand')?.value||'',rows});
  }
  switchView('ar-studio');
 });

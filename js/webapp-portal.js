@@ -1509,6 +1509,7 @@ $('admTabBar').onclick=e=>{
  const b=e.target.closest('[data-atab]'); if(!b)return;
  $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
  ['users','docs','feedback','marketplace','aor'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
+ if($('admStatsGrid')) $('admStatsGrid').style.display=b.dataset.atab==='aor'?'none':'grid';
  if(b.dataset.atab==='marketplace'&&typeof loadAdmMarketplace==='function') loadAdmMarketplace();
  if(b.dataset.atab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio();
 };
@@ -1734,7 +1735,8 @@ window.loadAdminConsole=async()=>{
   renderAdmDocs();
   renderAdmFeedback();
   if(typeof loadAdmMarketplace==='function') loadAdmMarketplace();
-  if(typeof loadAdmAorStudio==='function') loadAdmAorStudio(true);
+  const activeTab=$('admTabBar')?.querySelector('button.on')?.dataset?.atab;
+  if(activeTab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio(false);
  }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
 

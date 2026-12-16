@@ -9,6 +9,16 @@
  const r2n = n => Math.round((+n || 0) * 100) / 100;
  const normCode = c => String(c || '').trim().toUpperCase();
  const isLsCode = (code, unit) => /^LS\d*/i.test(String(code || '').trim()) || String(unit || '').trim().toUpperCase() === 'LS';
+ const isPctRow = rw => String(rw?.unit || '').trim() === '%' || String(rw?.kind || '').trim().toLowerCase() === 'percent';
+ const calcAorRowAmt = rw => {
+  if (!rw) return 0;
+  const q = +rw.qty || 0, r = +rw.rate || 0;
+  return isPctRow(rw) ? ((q / 100) * r) : (q * r);
+ };
+ const numOrDef = (v, def) => (v !== undefined && v !== null && v !== '' && !Number.isNaN(+v)) ? +v : def;
+
+ // Official Haryana PWD HSR 2021 prints "0.137" on AOR sheets while computing GST factor as 0.135 / 0.985 (13.70558376%)
+ const HSR_EXACT_GST_PCT = (13.5 / 0.985);
 
  const UNIT_CONV_PRESETS = [
   { from: 'tonne', label: 'Bag (50 kg) ×20', localUnit: 'Bag 50kg', factor: 20 },
@@ -27,17 +37,19 @@
  // 1. OFFICIAL HARYANA PWD AOR 2021 & CPWD DAR ENGINE + MFD/LFD DERIVATION
  // ==========================================================================
  window.calcOfficialAor = function calcOfficialAor(opts = {}) {
-  const baseQty = Math.max(1e-9, +opts.baseQty || 1);
+  const rawBase = +opts.baseQty;
+  const baseQty = (Number.isFinite(rawBase) && rawBase > 0) ? Math.max(1e-9, rawBase) : 1;
   const mode = opts.mode === 'cpwd' ? 'cpwd' : 'hsr2021';
   const exclNested = opts.exclNested !== false;
   const roundRupee = opts.roundRupee !== undefined ? !!opts.roundRupee : (mode === 'hsr2021');
   const includeLs = !!opts.includeLs;
   const skipZero = opts.skipZero !== false;
 
-  const waterPct = opts.waterPct !== undefined ? +opts.waterPct : (mode === 'hsr2021' ? 0.5 : 1.0);
-  const gstPct = opts.gstPct !== undefined ? +opts.gstPct : (mode === 'hsr2021' ? 13.7 : 0);
-  const cpohPct = opts.cpohPct !== undefined ? +opts.cpohPct : (mode === 'hsr2021' ? 12.5 : 15.0);
-  const cessPct = opts.cessPct !== undefined ? +opts.cessPct : 1.0;
+  const waterPct = numOrDef(opts.waterPct, mode === 'hsr2021' ? 0.5 : 1.0);
+  const gstPct = numOrDef(opts.gstPct, mode === 'hsr2021' ? 13.7 : 0);
+  const cpohPct = numOrDef(opts.cpohPct, mode === 'hsr2021' ? 12.5 : 15.0);
+  const cessPct = numOrDef(opts.cessPct, 1.0);
+  const effGstPct = (mode === 'hsr2021' && opts.exactHsrGst !== false && Math.abs(gstPct - 13.7) < 1e-6) ? HSR_EXACT_GST_PCT : gstPct;
 
   let matSum = 0, machSum = 0, labSum = 0, hsrSum = 0;
   const mfdMap = new Map(), lfdMap = new Map();
@@ -47,10 +59,11 @@
    const kindRaw = String(rw.kind || 'Material').trim();
    const qty = +rw.qty || 0;
    const rate = +rw.rate || 0;
-   const amt = qty * rate;
+   const amt = calcAorRowAmt(rw);
    const code = normCode(rw.code);
    const kLow = kindRaw.toLowerCase();
 
+   // "HSR" (Through Rate) goes to A (excluded when exclNested is true); "HSR-W" (Direct W cost) goes into its section so overheads apply.
    if (kLow === 'hsr') {
     hsrSum += amt;
     return;
@@ -59,14 +72,15 @@
    else if (kLow === 'labour') labSum += amt;
    else matSum += amt;
 
-   if (!code) return;
-   if (skipZero && qty <= 0) return;
+   if (!code || isPctRow(rw) || kLow === 'hsr-w') return;
+   if (/^\d+\.\d+(?:\.\d+)*$/.test(code)) return;
+   if (skipZero && qty === 0) return;
    if (!includeLs && isLsCode(code, rw.unit)) return;
 
    const factor = r6(qty / baseQty);
-   if (factor <= 0) return;
+   if (factor === 0) return;
 
-   const isLabMach = kLow === 'labour' || kLow === 'machinery' || /^(LB|PM)\d/i.test(code);
+   const isLabMach = kLow === 'labour' || kLow === 'machinery' || /^(LB|PM|JB)\d/i.test(code);
    if (isLabMach) {
     const prev = lfdMap.get(code) || { resource_id: code, name: rw.name || code, unit: rw.unit || '', rate, kind: kLow === 'machinery' ? 'Machinery' : 'Labour', factor: 0 };
     prev.factor = r6(prev.factor + factor);
@@ -89,7 +103,7 @@
   if (mode === 'hsr2021') {
    waterAmt = baseAmt(W) * (waterPct / 100);
    X = W + waterAmt;
-   gstAmt = baseAmt(X) * (gstPct / 100);
+   gstAmt = baseAmt(X) * (effGstPct / 100);
    Y = X + gstAmt;
    cpohAmt = baseAmt(Y) * (cpohPct / 100);
    Z = Y + cpohAmt;
@@ -102,7 +116,7 @@
    Y = X + cpohAmt;
    cessAmt = baseAmt(Y) * (cessPct / 100);
    Z = Y + cessAmt;
-   gstAmt = baseAmt(Z) * (gstPct / 100);
+   gstAmt = baseAmt(Z) * (effGstPct / 100);
    rawFinal = Z + gstAmt;
   }
 
@@ -112,7 +126,7 @@
    matSum, machSum, labSum, hsrSum,
    matUnit, machUnit, labUnit, A, W,
    waterPct, waterAmt, X,
-   gstPct, gstAmt,
+   gstPct, effGstPct, gstAmt,
    cpohPct, cpohAmt,
    cessPct, cessAmt,
    Y, Z, rawFinal, finalRate,
@@ -124,6 +138,8 @@
  // ==========================================================================
  // 2. OFFICIAL HARYANA PWD AOR PDF TEXT PARSER (Complete AORs 2021 Format)
  // ==========================================================================
+ const AOR_UNIT_PATTERN = '(?:1000\\s*Nos\\.?|100\\s*Nos\\.?|10\\s*Nos\\.?|10\\s*cudm|sqm\\s+of\\s+door\\s+area|each\\s+Set|per\\s+bag|per\\s+metre|per\\s+meter|per\\s+day|per\\s+month|per\\s+set|per\\s+hour|per\\s+kilolitre|km\\s*\\/\\s*cum|tonne[\\s.-]*km|t\\.?km|klitre|metre|meter|cum|sqm|rmt|kg|tonne|mt|quintal|day|hrs?|hours?|litre|ltr|nos\\.?|no\\.?|bags?|job|pair|set|each|LS|km|%)';
+
  window.parseOfficialAorText = function parseOfficialAorText(rawText, catalogMap) {
   const flat = String(rawText || '').replace(/\r/g, '\n').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
   const cat = catalogMap instanceof Map ? catalogMap : null;
@@ -131,86 +147,231 @@
   function parseSingleBlock(blockText, prefItemNo = '') {
    let itemNo = prefItemNo;
    if (!itemNo) {
-    const cm = blockText.match(/(?:^|\s)(\d{1,2}\.\d+(?:\.\d+)*)\b/);
+    const cm = blockText.match(/(?:^|\s)([1-9]\d?\.\d+(?:\.\d+)*)\b/);
     if (cm) itemNo = cm[1];
    }
 
-   // Detect Base Qty & Unit from "Detail(s) of cost for 10 sqm" / "for 1.00 cum" / "for per bag of 50 kg"
-   let baseQty = 1, unit = '';
-   const detMatch = blockText.match(/Details?\s+of\s+cost\s+for\s+(per\s+bag\s+of\s+\d+\s*kg|(?:each\s+)?([\d.,]+)\s*([A-Za-z.%]+))/i);
-   if (detMatch) {
-    if (detMatch[2]) {
-     baseQty = parseFloat(detMatch[2].replace(/,/g, '')) || 1;
-     unit = (detMatch[3] || '').trim();
+   // Detect Base Qty & Unit across "Details of cost for ...", "Taking output = ...", or Chapter 24 item header
+   let baseQty = 1, unit = '', detEnd = 0;
+   const detDirect = blockText.match(/Details?\s+of\s+cost\s+for\s+(?:(per\s+bag\s+of\s+\d+\s*kg)|(?:(?:each\s+)?(-?[\d.,]+)\s*(Nos\.?|each|cum|sqm|rmt|metre|meter|m|kg|bag|tonne|set|litre|km)\b(?:\s+(each|cum|sqm|rmt|metre|meter|set|bag))?))/i);
+   const detEq = !detDirect ? blockText.match(/Details?\s+of\s+cost\s+for\s+[^=\n]{3,55}?=\s*(-?[\d.,]+)\s*(sqm|cum|rmt|metre|meter|m|nos\.?|each|set|kg)\b(?:\s+(sqm|cum|rmt|metre|meter|m|nos\.?|each|set))?(?:\s+\1)?/i) : null;
+   const takeMatch = blockText.match(/Taking\s+out\s*put\s*=\s*([\d.,]+)\s*([A-Za-z.]+)(?:\s*\([^)]*\))?(?:\s+(cum|sqm|rmt|metre|meter|each|m)\s+([\d.,]+))?/i);
+
+   if (detDirect && (!takeMatch || detDirect.index <= takeMatch.index)) {
+    detEnd = detDirect.index + detDirect[0].length;
+    if (detDirect[1]) {
+     baseQty = 1; unit = 'Bag';
     } else {
-     baseQty = 1;
-     unit = 'Bag';
+     baseQty = parseFloat((detDirect[2] || '1').replace(/,/g, '')) || 1;
+     unit = (detDirect[4] || detDirect[3] || '').trim();
     }
+   } else if (detEq && (!takeMatch || detEq.index <= takeMatch.index)) {
+    detEnd = detEq.index + detEq[0].length;
+    baseQty = parseFloat((detEq[1] || '1').replace(/,/g, '')) || 1;
+    unit = (detEq[3] || detEq[2] || '').trim();
+   } else if (takeMatch) {
+    detEnd = takeMatch.index + takeMatch[0].length;
+    if (takeMatch[4]) {
+     baseQty = parseFloat(takeMatch[4].replace(/,/g, '')) || 1;
+     unit = (takeMatch[3] || takeMatch[2] || '').trim();
+    } else {
+     baseQty = parseFloat(takeMatch[1].replace(/,/g, '')) || 1;
+     unit = (takeMatch[2] || '').trim();
+    }
+    const uLine = blockText.slice(0, takeMatch.index).match(/Unit\s*=?\s*([A-Za-z ]{2,20})/i);
+    if ((!unit || unit === 'm') && uLine) unit = uLine[1].replace(/\.$/, '').trim();
+   } else {
+    const uHead = blockText.match(/^\s*[1-9]\d?\.\d+(?:\.\d+)*\s+(?:per\s+)?(each|cum|sqm|rmt|metre|meter|kg|nos\.?|set|pair)\b/i);
+    if (uHead) { unit = uHead[1]; detEnd = uHead.index + uHead[0].length; }
    }
 
-   // Description before Detail(s) of cost (if pasted with full heading)
+   // Determine summary cascade cutoff AFTER header
+   const tailFromDet = blockText.slice(detEnd);
+   const sumMatch = tailFromDet.match(/Add\s+Water\s+charges|(?:Through\s+)?Cost\s+(?:per|for)\s+(?:each(?:\s+DG\s+set)?|running\s+meter|[A-Za-z.]{1,18})\s+-?[\d,.]+\s+"?[WX]"?|Total\s+Cost\s+-?[\d,.]+\s+"?[WX]"?|Add\s+Multiplying\s+factor\s+on\s+account\s+of\s+GST|\bRate\s+(?:per|for)\b/i);
+   const sumPos = sumMatch ? (detEnd + sumMatch.index) : blockText.length;
+   const sumTail = blockText.slice(sumPos);
+
+   // Official printed rate from summary cascade end
+   let officialRate = 0;
+   const rateMatches = [...sumTail.matchAll(/(?:(?:Rate|Cost)\s+(?:(?:per|for)\s+(?:each(?:\s+DG\s+set)?|running\s+meter|\d+\s+[A-Za-z.]+|[A-Za-z. ]{1,24}))?|Say\s+Rs\.?)\s+([\d,]+(?:\.\d+)?)/gi)];
+   if (rateMatches.length) {
+    officialRate = parseFloat(rateMatches[rateMatches.length - 1][1].replace(/,/g, '')) || 0;
+   } else {
+    const bareRate = sumTail.match(/\bRate\s+([\d,]+(?:\.\d+)?)\b/i);
+    if (bareRate) officialRate = parseFloat(bareRate[1].replace(/,/g, '')) || 0;
+   }
+
+   // Extract Description from prefix OR PDF page footer (after cascade, before Chapter footer)
    let description = '';
-   const detPos = blockText.search(/Details?\s+of\s+cost\s+for/i);
+   const detPos = blockText.search(/Details?\s+of\s+cost\s+for|Taking\s+out\s*put\s*=|UNIT:/i);
    if (detPos > 0) {
     let head = blockText.slice(0, detPos).replace(/^\s*\d{1,2}\.\d+(?:\.\d+)*\s*/, '').trim();
-    head = head.replace(new RegExp(`\\s+${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '').trim();
-    if (head.length >= 6 && !/^(cum|sqm|rmt|each|nos\.?|per)$/i.test(head)) description = head;
+    if (unit) head = head.replace(new RegExp(`\\s+${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '').trim();
+    if (head.length >= 6 && !/^(cum|sqm|rmt|each|nos\.?|per|Unit\s*=.*)$/i.test(head)) description = head;
+   }
+   if (!description && rateMatches.length) {
+    const lastRm = rateMatches[rateMatches.length - 1];
+    let afterRate = sumTail.slice(lastRm.index + lastRm[0].length);
+    afterRate = afterRate.replace(/\bChapter\s+\d+\s*-.*$/i, '').trim();
+    if (afterRate.length >= 12) description = afterRate.slice(0, 350).trim();
    }
 
-   // Official printed rate ("Rate per sqm 57" / "Rate for each 235" / "Say Rs. 3919")
-   let officialRate = 0;
-   const sayMatch = blockText.match(/(?:Rate\s+(?:per|for)\s+(?:\d+\s+)?[A-Za-z. ]{1,24}|Say\s+Rs\.?)\s+([\d,]+(?:\.\d+)?)/i);
-   if (sayMatch) officialRate = parseFloat(sayMatch[1].replace(/,/g, '')) || 0;
-
-   const pctMatch = (re, def) => { const m = blockText.match(re); return m ? (parseFloat(m[1]) || def) : def; };
-   const waterPct = pctMatch(/Add\s+Water\s+charges\s+on\s+"?W"?\s+([\d.]+)\s*%/i, pctMatch(/Add\s+([\d.]+)\s*%\s*(?:for\s+)?water/i, 0.5));
+   // Percentages (preserve explicit 0%)
+   const pctMatch = (re, def) => {
+    const m = blockText.match(re);
+    if (!m) return def;
+    const v = parseFloat(m[1]);
+    return Number.isFinite(v) ? v : def;
+   };
+   const hasWaterLine = /Add\s+Water\s+charges|water\s*charges/i.test(sumTail);
+   const waterPct = hasWaterLine
+    ? pctMatch(/Add\s+Water\s+charges\s+on\s+"?W"?\s+([\d.]+)\s*%/i, pctMatch(/Add\s+([\d.]+)\s*%\s*(?:for\s+)?water/i, 0.5))
+    : (/Total\s+Cost\s+[\d,.]+\s+"?X"?/i.test(sumTail) ? 0 : 0.5);
    const gstPct = (() => {
     const m = blockText.match(/on\s+account\s+of\s+GST\s+on\s+"?X"?\s+([\d.]+)/i)
      || blockText.match(/(?:Add\s+|@?\s*)([\d.]+)\s*(?:multiplying\s+factor|%)\s*(?:on\s+account\s+of\s+)?GST/i);
     if (!m) return 13.7;
     const v = parseFloat(m[1]);
-    return v > 0 && v < 1 ? r2n(v * 100) : (v || 13.7);
+    if (!Number.isFinite(v)) return 13.7;
+    if (v === 0) return 0;
+    return v > 0 && v < 1 ? (Math.abs(v - 0.137) < 0.0005 ? 13.7 : r2n(v * 100)) : v;
    })();
-   const cpohPct = pctMatch(/Add\s+CP\s*&?\s*OH\s+on\s+"?Y"?\s+([\d.]+)\s*%/i, pctMatch(/Add\s+([\d.]+)\s*%\s*(?:Contractor|C\.?P\.?|CP\s*&?\s*OH)/i, 12.5));
-   const cessPct = pctMatch(/Add\s+Labour\s+Cess\s+on\s+"?Z"?\s+([\d.]+)\s*%/i, pctMatch(/Add\s+([\d.]+)\s*%\s*(?:for\s+)?(?:Labour\s+)?Cess/i, 1.0));
-
-   // Cut off summary cascade ("Add Water charges" / "Rate per") AFTER the "Detail of cost for" header
-   const detEnd = detMatch ? (detMatch.index + detMatch[0].length) : 0;
-   const sumPos = (() => {
-    const tail = blockText.slice(detEnd);
-    const m = tail.match(/Add\s+Water\s+charges|\bRate\s+(?:per|for)\b/i);
-    return m ? detEnd + m.index : blockText.length;
+   const cpohPct = (() => {
+    const m = blockText.match(/Add\s+CP\s*&?\s*OH\s+on\s+"?Y"?\s+([\d.]+)\s*(%)?/i)
+     || blockText.match(/(?:Add\s+)([\d.]+)\s*%\s*(?:Contractor|C\.?P\.?|CP\s*&?\s*OH)/i);
+    if (!m) return 12.5;
+    const v = parseFloat(m[1]);
+    if (!Number.isFinite(v)) return 12.5;
+    return (!m[2] && v > 0 && v < 1) ? r2n(v * 100) : v;
+   })();
+   const cessPct = (() => {
+    const m = blockText.match(/Add\s+Labour\s+Cess\s+on\s+"?Z"?\s+([\d.]+)\s*(%)?/i)
+     || blockText.match(/(?:Add\s+)([\d.]+)\s*%\s*(?:for\s+)?(?:Labour\s+)?Cess/i);
+    if (!m) return 1.0;
+    const v = parseFloat(m[1]);
+    if (!Number.isFinite(v)) return 1.0;
+    return (!m[2] && v > 0 && v < 1) ? r2n(v * 100) : v;
    })();
 
+   // Section anchors: match uppercase section headers strictly case-sensitively, or explicit lettered "a) Labour / b) Machinery / c) Material"
    const secAnchors = [];
-   const secRe = /\b(MATERIAL|MACHINERY|LABOUR)\b/g;
+   const secRe = /(?:^|\s)(?:([a-c]\)\s*(?:Labour|Machinery|Material))|\b(MATERIAL(?:\s+i\/c\s+LABOUR)?|MACHINERY(?:\s+COST)?|LABOUR)\b)/g;
    let sm;
    while ((sm = secRe.exec(blockText)) !== null) {
-    if (sm.index < sumPos) secAnchors.push({ pos: sm.index, sec: sm[1] });
+    if (sm.index >= detEnd && sm.index < sumPos) {
+     const lbl = (sm[1] || sm[2] || '').toUpperCase();
+     const sec = lbl.includes('MACHINERY') ? 'Machinery' : (lbl.includes('LABOUR') ? 'Labour' : 'Material');
+     secAnchors.push({ pos: sm.index, sec });
+    }
    }
    const sectionAt = pos => {
     let cur = 'Material';
-    for (const a of secAnchors) {
-     if (a.pos <= pos) cur = a.sec === 'MACHINERY' ? 'Machinery' : (a.sec === 'LABOUR' ? 'Labour' : 'Material');
-    }
+    for (const a of secAnchors) { if (a.pos <= pos) cur = a.sec; }
     return cur;
    };
 
-   const resRe = /\b((?:B|CA|LB|PM|LS)\d{2,5})\b/gi;
-   const matches = [];
+   // Collect anchors for standard MCD/LCD codes AND nested HSR items inside body
+   const anchors = [];
+   const resRe = /\b((?:B|CA|LB|PM|LS|RM|PH|EL|JB|HO)\d{2,5})\b/gi;
    let rm;
    while ((rm = resRe.exec(blockText)) !== null) {
-    if (rm.index < sumPos) matches.push({ pos: rm.index, end: rm.index + rm[0].length, code: rm[1].toUpperCase() });
+    if (rm.index >= detEnd && rm.index < sumPos) {
+     anchors.push({ pos: rm.index, end: rm.index + rm[0].length, code: rm[1].toUpperCase(), isHsr: false });
+    }
    }
+   const hsrLineRe = new RegExp(`(?:^|\\s)([1-9]\\d?\\.\\d+(?:\\.\\d+)*)(?=\\s+(?:Rate\\s+as\\s+per\\s+Item|[A-Za-z][^\\n]{2,80}?\\s+${AOR_UNIT_PATTERN}\\s+-?[\\d,]+(?:\\.\\d+)?\\s+(?:-?[\\d,]+(?:\\.\\d+)?|#{3,})))`, 'gi');
+   let hm;
+   while ((hm = hsrLineRe.exec(blockText)) !== null) {
+    const pos = hm.index + hm[0].indexOf(hm[1]);
+    if (pos >= detEnd && pos < sumPos) {
+     const preCtx = blockText.slice(Math.max(0, pos - 28), pos);
+     if (!/(?:Item\s+(?:No\.?|Number)|designation|class|grade|IS\s*:?|=|@)\s*$/i.test(preCtx)) {
+      anchors.push({ pos, end: pos + hm[1].length, code: hm[1], isHsr: true });
+     }
+    }
+   }
+   anchors.sort((a, b) => a.pos - b.pos);
+
+   const parseRowValues = (segStr, curCode, catHit) => {
+    const colRe = new RegExp(`^(.+?)\\s+(${AOR_UNIT_PATTERN})\\s+(-?[\\d,]+(?:\\.\\d+)?)(?:\\s*x\\s*[A-Za-z])?\\s+(-?[\\d,]+(?:\\.\\d+)?|#{3,})(?:\\s+(-?[\\d,]+(?:\\.\\d+)?))?(.*)$`, 'i');
+    const colMatch = segStr.match(colRe);
+    if (colMatch) {
+     const qv = parseFloat(colMatch[3].replace(/,/g, '')) || 0;
+     const amtV = colMatch[5] ? parseFloat(colMatch[5].replace(/,/g, '')) : NaN;
+     let rv = /#{3,}/.test(colMatch[4]) ? NaN : parseFloat(colMatch[4].replace(/,/g, ''));
+     if ((Number.isNaN(rv) || rv === 0) && Number.isFinite(amtV) && qv !== 0) rv = r2n(amtV / qv);
+     if (!Number.isFinite(rv)) rv = 0;
+     return { matched: true, name: colMatch[1].trim(), unit: colMatch[2].trim(), qty: qv, rate: rv, tail: (colMatch[6] || '').trim() };
+    }
+    // Right-side numeric tuple fallback (avoids grabbing pipe dia/mm from description left side)
+    const numTokens = [...segStr.matchAll(/(?<![A-Za-z0-9.])(-?[\d,]+(?:\.\d+)?|#{3,})(?!\s*(?:mm|cm|m|kg|HP|KVA|TPH|KV|deg|x\d))/gi)];
+    let qty = 0, rate = 0;
+    const cleanNums = numTokens.slice(-3).map(m => /#{3,}/.test(m[1]) ? NaN : parseFloat(m[1].replace(/,/g, '')));
+    if (cleanNums.length === 3 && Number.isFinite(cleanNums[0]) && Number.isFinite(cleanNums[2])) {
+     qty = cleanNums[0];
+     rate = Number.isFinite(cleanNums[1]) ? cleanNums[1] : (qty ? r2n(cleanNums[2] / qty) : 0);
+    } else if (cleanNums.length >= 2 && Number.isFinite(cleanNums[0]) && Number.isFinite(cleanNums[1])) {
+     qty = cleanNums[0];
+     rate = /^LS/i.test(curCode) && Math.abs(cleanNums[0] - cleanNums[1]) < 0.01 ? 1 : cleanNums[1];
+    } else if (cleanNums.length === 1 && Number.isFinite(cleanNums[0])) {
+     qty = cleanNums[0];
+     rate = /^LS/i.test(curCode) ? 1 : (+catHit?.rate || 0);
+    }
+    const splitIdx = numTokens.length >= 2 ? numTokens[Math.max(0, numTokens.length - 3)].index : segStr.length;
+    const rawName = segStr.slice(0, splitIdx).trim() || segStr.replace(/[\d.,-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return { matched: false, name: rawName.slice(0, 95) || curCode, unit: '', qty, rate, tail: '' };
+   };
+
+   const extractExtraTailRows = (tailStr, kind, prevAmt) => {
+    const extras = [];
+    if (!tailStr || tailStr.length < 4) return extras;
+    // Scan uncoded LS rows (e.g., "Carriage LS 4000 4000", "Colour pigment & White cement LS 50")
+    const lsRe = /\b([A-Za-z][A-Za-z0-9 &,/().-]{2,60}?)\s+LS\s+(-?[\d,]+(?:\.\d+)?)(?:\s+(-?[\d,]+(?:\.\d+)?))?/gi;
+    let lm;
+    while ((lm = lsRe.exec(tailStr)) !== null) {
+     const nm = lm[1].trim();
+     if (/^(?:Total|Material|Labour|Machinery|Cost|Add|Less)$/i.test(nm)) continue;
+     const v1 = parseFloat(lm[2].replace(/,/g, '')) || 0;
+     const v2 = lm[3] ? (parseFloat(lm[3].replace(/,/g, '')) || 0) : 0;
+     const amt = (lm[3] && v1 !== 1 && Math.abs(v1 - v2) < 0.01) ? v1 : (lm[3] ? v1 * v2 : v1);
+     extras.push({ kind, code: 'LS004', name: nm, unit: 'LS', qty: amt, rate: 1 });
+    }
+    // Scan percentage surcharge/wastage/cartage/consumables rows (e.g. "Wastage @ 10% % 10% 1250 125", "Add 30% for fittings on (P) 471")
+    const pctPatterns = [
+     /(Wastage|Cartage|Extra\s+for\s+scatter[^@%]{0,35}|Consumables[^@%]{0,35})\s*@?\s*(-?[\d.]+)\s*(?:%|per\s*cent)(?:\s*%\s*-?[\d.]+%?)?(?:\s+of\s*\([a-z]+\))?(?:\s+([\d,]+(?:\.\d+)?))?(?:\s+([\d,]+(?:\.\d+)?))?/gi,
+     /\b(Add|Less)\s+([\d.]+)\s*(?:%|per\s*cent)\s+(?:for|of)\s+([^0-9]{4,55}?)\s+on\s*\([A-Z]\)\s*([\d,]+(?:\.\d+)?)\b/gi
+    ];
+    for (const pRe of pctPatterns) {
+     let pm;
+     while ((pm = pRe.exec(tailStr)) !== null) {
+      if (pRe === pctPatterns[0]) {
+       const pct = parseFloat(pm[2]) || 0;
+       const n1 = pm[3] ? parseFloat(pm[3].replace(/,/g, '')) : NaN;
+       const n2 = pm[4] ? parseFloat(pm[4].replace(/,/g, '')) : NaN;
+       let base = Number.isFinite(n1) && Number.isFinite(n2) ? n1 : (Number.isFinite(n1) ? (Math.abs(n1 - prevAmt * (pct / 100)) < 2 ? prevAmt : n1) : prevAmt);
+       if (base <= 0 && Number.isFinite(n1) && pct > 0) base = r2n(n1 / (pct / 100));
+       if (pct !== 0 && base > 0) extras.push({ kind, code: '', name: `${pm[1].trim()} @ ${pct}%`, unit: '%', qty: pct, rate: base });
+      } else {
+       const sign = /^less$/i.test(pm[1]) ? -1 : 1;
+       const pct = (parseFloat(pm[2]) || 0) * sign;
+       const amt = parseFloat(pm[4].replace(/,/g, '')) || 0;
+       const base = pct !== 0 ? r2n(amt / (Math.abs(pct) / 100)) : 0;
+       if (pct !== 0 && base > 0) extras.push({ kind, code: '', name: `${pm[1]} ${Math.abs(pct)}% (${pm[3].trim()})`, unit: '%', qty: pct, rate: base });
+      }
+     }
+    }
+    return extras;
+   };
 
    const rows = [];
-   for (let i = 0; i < matches.length; i++) {
-    const cur = matches[i];
-    const nextPos = i + 1 < matches.length ? matches[i + 1].pos : sumPos;
+   let hasDirectHsrNested = false;
+   for (let i = 0; i < anchors.length; i++) {
+    const cur = anchors[i];
+    const nextPos = i + 1 < anchors.length ? anchors[i + 1].pos : sumPos;
     let seg = blockText.slice(cur.end, nextPos);
     const cutIdx = (() => {
-     const i1 = seg.search(/\b(?:Material|Machinery|Labour)\s+cost\b|\bCost\s+(?:per|for)\b/i);
-     const i2 = seg.search(/\b(?:MATERIAL|MACHINERY|LABOUR)\b/);
+     const i1 = seg.search(/\b(?:Material|Machinery|Labour|Through)\s+(?:cost|TOTAL)\b|\b(?:MATERIAL|MACHINERY|LABOUR)\s+TOTAL\b|\bCost\s+(?:per|for)\b|\bTotal\s+(?:cost|of\s+(?:materials|Labour))/i);
+     const i2 = seg.search(/(?:^|\s)(?:[a-c]\)\s*(?:Labour|Machinery|Material)|\b(?:MATERIAL(?:\s+i\/c\s+LABOUR)?|MACHINERY(?:\s+COST)?|LABOUR)\b)/);
      if (i1 >= 0 && i2 >= 0) return Math.min(i1, i2);
      return i1 >= 0 ? i1 : i2;
     })();
@@ -218,57 +379,73 @@
     seg = seg.trim();
 
     let kind = sectionAt(cur.pos);
-    if (/^(LB)/i.test(cur.code)) kind = 'Labour';
-    else if (/^(PM)/i.test(cur.code) && kind === 'Material') kind = 'Machinery';
-    else if (/^(B|CA)/i.test(cur.code)) kind = 'Material';
-
-    const catHit = cat ? cat.get(cur.code) : null;
-
-    // Match explicit column sequence: "<name> <unitToken> <qty> <rate> <amount>"
-    const colMatch = seg.match(/^(.+?)\s+(1000\s*Nos\.?|100\s*Nos\.?|per\s+bag|cum|sqm|rmt|kg|tonne|mt|quintal|day|hr|hrs|hour|hours|litre|ltr|nos\.?|no\.?|bag|bags|LS|each|km)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+(?:\.\d+)?)(?:\s+([\d,]+(?:\.\d+)?))?/i);
-    let name = catHit?.name || '', resUnit = catHit?.unit || '', qty = 0, rate = 0;
-    if (colMatch) {
-     if (!name || name.length < 3) name = colMatch[1].trim();
-     resUnit = resUnit || colMatch[2].trim();
-     qty = parseFloat(colMatch[3].replace(/,/g, '')) || 0;
-     rate = parseFloat(colMatch[4].replace(/,/g, '')) || 0;
-    } else {
-     const nums = (seg.match(/(?<![A-Za-z0-9.])\d[\d,]*(?:\.\d+)?/g) || []).map(x => parseFloat(x.replace(/,/g, ''))).filter(x => !isNaN(x));
-     if (nums.length >= 2) { qty = nums[0]; rate = nums[1]; }
-     else if (nums.length === 1) {
-      if (/^LS/i.test(cur.code)) { qty = nums[0]; rate = 1; resUnit = resUnit || 'LS'; }
-      else { qty = nums[0]; rate = catHit?.rate || 0; }
-     }
-     if (!name) name = seg.replace(/[\d.,]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || cur.code;
+    if (cur.isHsr) {
+     hasDirectHsrNested = true;
+     // Tag as direct section cost so Water/GST/CPOH/Cess cascade applies on nested W-rates as in Official PDF
+     const secKind = kind;
+     const parsed = parseRowValues(seg, cur.code, null);
+     rows.push({
+      kind: secKind,
+      code: cur.code,
+      name: (parsed.name || `HSR ${cur.code} (${secKind})`).replace(/\s+/g, ' ').trim(),
+      unit: parsed.unit || 'Unit',
+      qty: parsed.qty,
+      rate: parsed.rate,
+      isNestedHsr: true
+     });
+     const extras = extractExtraTailRows(parsed.tail, secKind, parsed.qty * parsed.rate);
+     extras.forEach(ex => rows.push(ex));
+     continue;
     }
 
-    if (!rate && catHit?.rate) rate = +catHit.rate || 0;
+    if (/^(LB|JB)/i.test(cur.code)) kind = 'Labour';
+    else if (/^(PM)/i.test(cur.code) && kind === 'Material') kind = 'Machinery';
+    else if (/^(B|CA|RM|PH|EL|HO)/i.test(cur.code)) kind = 'Material';
+
+    const catHit = cat ? cat.get(cur.code) : null;
+    const parsed = parseRowValues(seg, cur.code, catHit);
+    let name = catHit?.name || parsed.name || cur.code;
+    let resUnit = catHit?.unit || parsed.unit || (kind === 'Labour' ? 'day' : (kind === 'Machinery' ? 'hr' : 'Unit'));
+    const rate = parsed.rate || (+catHit?.rate || 0);
     rows.push({
      kind,
      code: cur.code,
      name: name.replace(/\s+/g, ' ').trim(),
-     unit: resUnit || (kind === 'Labour' ? 'day' : (kind === 'Machinery' ? 'hr' : 'Unit')),
-     qty,
+     unit: resUnit,
+     qty: parsed.qty,
      rate
     });
+    const extras = extractExtraTailRows(parsed.tail, kind, parsed.qty * rate);
+    extras.forEach(ex => rows.push(ex));
    }
 
-   return { itemNo, description, unit, baseQty, officialRate, waterPct, gstPct, cpohPct, cessPct, rows };
+   return {
+    itemNo,
+    description,
+    unit,
+    baseQty,
+    officialRate,
+    waterPct,
+    gstPct,
+    cpohPct,
+    cessPct,
+    exclNested: !hasDirectHsrNested,
+    rows
+   };
   }
 
-  // Detect multiple item blocks cleanly by anchoring on every "Detail(s) of cost for" header and finding its closest preceding HSR code
-  const detHdrRe = /Details?\s+of\s+cost\s+for/gi;
+  // Detect multiple item blocks cleanly across "Detail(s) of cost for" and "Taking output =" headers
+  const detHdrRe = /(?:Details?\s+of\s+cost\s+for|Taking\s+out\s*put\s*=)/gi;
   const starts = [];
   let dh;
   while ((dh = detHdrRe.exec(flat)) !== null) {
-   const lookbackStart = Math.max(0, dh.index - 220);
+   const lookbackStart = Math.max(0, dh.index - 240);
    const pre = flat.slice(lookbackStart, dh.index);
    const codes = [...pre.matchAll(/(?:^|\s)([1-9]\d?\.\d+(?:\.\d+)*)(?!\s*%)\b/g)];
    const lastCode = codes.length ? codes[codes.length - 1] : null;
-   if (lastCode) {
-    starts.push({ pos: lookbackStart + lastCode.index, code: lastCode[1] });
-   } else {
-    starts.push({ pos: dh.index, code: '' });
+   const pos = lastCode ? (lookbackStart + lastCode.index) : dh.index;
+   if (!starts.length || Math.abs(pos - starts[starts.length - 1].pos) > 35) {
+    starts.push({ pos, code: lastCode ? lastCode[1] : '' });
    }
   }
 
@@ -282,7 +459,6 @@
    }
   }
 
-  // Fallback for single item snippet pasted without "Detail of cost for" header
   const single = parseSingleBlock(flat, '');
   return { ...single, allItems: single.rows.length ? [single] : [] };
  };
@@ -295,13 +471,37 @@
  let RES_LOADED = false;
  let AOR_SHEETS_CACHE = [];
 
+ // Debounced Cloud Sync Scheduler (prevents multiple Supabase RPCs per keystroke)
+ const _cloudTimers = {};
+ function scheduleCloudTask(key, fn, delayMs = 900) {
+  if (_cloudTimers[key]) clearTimeout(_cloudTimers[key]);
+  _cloudTimers[key] = setTimeout(() => {
+   delete _cloudTimers[key];
+   try { fn(); } catch (_) {}
+  }, delayMs);
+ }
+
+ async function fetchAllTableRows(table, pageSize = 1000, maxPages = 10) {
+  if (!sbClient || !sbSession?.user) return [];
+  const all = [];
+  for (let p = 0; p < maxPages; p++) {
+   const from = p * pageSize, to = from + pageSize - 1;
+   const { data, error } = await sbClient.from(table).select('*').range(from, to);
+   if (error || !Array.isArray(data) || !data.length) break;
+   all.push(...data);
+   if (data.length < pageSize) break;
+  }
+  return all;
+ }
+ window.fetchAllSupabaseTableRows = fetchAllTableRows;
+
  async function ensureResCatalogLoaded(force = false) {
   if (RES_LOADED && !force && RES_CATALOG.length) return RES_CATALOG;
   if (!sbClient || !sbSession?.user) return RES_CATALOG;
   try {
-   const [mRes, lRes] = await Promise.all([
-    sbClient.from('mcd').select('*').limit(1500),
-    sbClient.from('lcd').select('*').limit(1500)
+   const [mcdRows, lcdRows] = await Promise.all([
+    fetchAllTableRows('mcd', 1000, 10),
+    fetchAllTableRows('lcd', 1000, 5)
    ]);
    const list = [], map = new Map();
    const push = (arr, kindDefault) => {
@@ -316,26 +516,37 @@
      if (!map.has(code)) { map.set(code, obj); list.push(obj); }
     });
    };
-   push(mRes.data, 'Material');
-   push(lRes.data, 'Labour');
+   push(mcdRows, 'Material');
+   push(lcdRows, 'Labour');
    RES_CATALOG = list;
    RES_MAP = map;
    RES_LOADED = true;
    window.RES_CATALOG_MAP = map;
+   window.RES_CATALOG_LIST = list;
   } catch (_) {}
   return RES_CATALOG;
  }
+ window.ensureResCatalogLoaded = ensureResCatalogLoaded;
 
  function searchResCatalog(query, kindFilter = 'all') {
   const q = String(query || '').trim().toLowerCase();
   const terms = q ? q.split(/\s+/).filter(Boolean) : [];
-  return RES_CATALOG.filter(r => {
+  const hits = RES_CATALOG.filter(r => {
    if (kindFilter === 'Material' && r.kind !== 'Material') return false;
    if (kindFilter === 'Labour' && r.kind === 'Material') return false;
    if (!terms.length) return true;
    const hay = `${r.code} ${r.name} ${r.unit}`.toLowerCase();
    return terms.every(t => hay.includes(t));
-  }).slice(0, 30);
+  });
+  if (q) {
+   hits.sort((a, b) => {
+    const ac = a.code.toLowerCase(), bc = b.code.toLowerCase();
+    const as = ac === q ? 0 : (ac.startsWith(q) ? 1 : (a.name.toLowerCase().startsWith(q) ? 2 : 3));
+    const bs = bc === q ? 0 : (bc.startsWith(q) ? 1 : (b.name.toLowerCase().startsWith(q) ? 2 : 3));
+    return as - bs;
+   });
+  }
+  return hits.slice(0, 30);
  }
 
  async function searchHsrItemsQuick(q) {
@@ -373,517 +584,873 @@
    const mfd = mfdRes.data || [];
    const lfd = lfdRes.data || [];
 
-   if (sheet && Array.isArray(sheet.rows) && sheet.rows.length) {
-    return {
-     fromSheet: true,
-     sheet,
-     baseQty: +sheet.base_qty || 1,
-     unit: sheet.unit || '',
-     description: sheet.description || '',
-     officialRate: +sheet.official_rate || 0,
-     waterPct: +sheet.water_pct ?? 0.5,
-     gstPct: +sheet.gst_pct ?? 13.7,
-     cpohPct: +sheet.cpoh_pct ?? 12.5,
-     cessPct: +sheet.cess_pct ?? 1.0,
-     rows: sheet.rows.map(rw => {
-      const rc = normCode(rw.code);
-      const cat = RES_MAP.get(rc);
-      return {
-       kind: rw.kind || cat?.kind || 'Material',
-       code: rc,
-       name: rw.name || cat?.name || rc,
-       unit: rw.unit || cat?.unit || 'Unit',
-       qty: +rw.qty || 0,
-       rate: rw.rate !== undefined ? (+rw.rate || 0) : (cat?.rate || 0),
-       hsrRate: cat?.rate ?? (+rw.rate || 0)
-      };
-     }),
-     mfdCount: mfd.length,
-     lfdCount: lfd.length
-    };
-   }
-
-   const rows = [];
-   mfd.forEach(r => {
-    const rid = normCode(r.material_id || r.res_id || '');
-    if (!rid) return;
-    const cat = RES_MAP.get(rid);
-    rows.push({ kind: 'Material', code: rid, name: cat?.name || rid, unit: cat?.unit || 'Unit', qty: +r.factor || 0, rate: cat?.rate || 0, hsrRate: cat?.rate || 0 });
-   });
-   lfd.forEach(r => {
-    const rid = normCode(r.labour_id || r.res_id || '');
-    if (!rid) return;
-    const cat = RES_MAP.get(rid);
-    rows.push({ kind: cat?.kind === 'Machinery' || /^PM/i.test(rid) ? 'Machinery' : 'Labour', code: rid, name: cat?.name || rid, unit: cat?.unit || 'day', qty: +r.factor || 0, rate: cat?.rate || 0, hsrRate: cat?.rate || 0 });
-   });
-   return { fromSheet: false, sheet: null, baseQty: 1, unit: '', description: '', officialRate: 0, waterPct: 0.5, gstPct: 13.7, cpohPct: 12.5, cessPct: 1.0, rows, mfdCount: mfd.length, lfdCount: lfd.length };
-  } catch (_) { return null; }
- }
-
- // Shared Autocomplete Dropdown Binder
- function bindResourceSearch(inputId, dropId, kindFilterFn, onPick) {
-  const inp = $(inputId), drop = $(dropId);
-  if (!inp || !drop || inp._aorBound) return;
-  inp._aorBound = true;
-  let timer = null;
-  const show = () => {
-   const kf = typeof kindFilterFn === 'function' ? kindFilterFn() : 'all';
-   const hits = searchResCatalog(inp.value, kf);
-   if (!hits.length) { drop.style.display = 'none'; return; }
-   drop.innerHTML = hits.map((r, i) => `
-    <div class="aor-ac-item" data-acidx="${i}">
-     <div style="min-width:0; flex:1;">
-      <span class="pill ${r.kind === 'Material' ? 'pill-blue' : (r.kind === 'Machinery' ? 'pill-amber' : 'pill-green')}" style="font-size:9.5px; padding:1px 6px; margin-right:5px;">${esc(r.code)}</span>
-      <span style="font-weight:600; color:#0f172a;">${esc(r.name)}</span>
-     </div>
-     <div class="mono" style="white-space:nowrap; color:var(--primary); font-weight:700;">₹${f2(r.rate)} <span class="mu">/${esc(r.unit)}</span></div>
-    </div>`).join('');
-   drop.style.display = 'block';
-   drop._hits = hits;
-  };
-  inp.addEventListener('input', async () => {
-   await ensureResCatalogLoaded();
-   clearTimeout(timer);
-   timer = setTimeout(show, 80);
-  });
-  inp.addEventListener('focus', async () => {
-   await ensureResCatalogLoaded();
-   if (inp.value.trim().length >= 1) show();
-  });
-  drop.addEventListener('click', e => {
-   const it = e.target.closest('[data-acidx]');
-   if (!it || !drop._hits) return;
-   const r = drop._hits[+it.dataset.acidx];
-   if (r) onPick(r);
-   drop.style.display = 'none';
-   inp.value = '';
-  });
-  document.addEventListener('click', e => {
-   if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none';
-  });
- }
-
- // ==========================================================================
- // 4. ADMIN CONSOLE: HSR AOR & MFD / LFD RECIPE STUDIO
- // ==========================================================================
- let admAorState = {
-  code: '', desc: '', unit: 'Cum', officialRate: 0, baseQty: 1,
-  waterPct: 0.5, gstPct: 13.7, cpohPct: 12.5, cessPct: 1.0,
-  includeLs: false, existingMfd: 0, existingLfd: 0,
-  rows: []
- };
-
- function renderAdmAorWorksheet() {
-  const body = $('admAorRowsBody');
-  if (!body) return;
-  body.innerHTML = admAorState.rows.length ? admAorState.rows.map((rw, idx) => {
-   const amt = (+rw.qty || 0) * (+rw.rate || 0);
-   const lsSkip = !admAorState.includeLs && isLsCode(rw.code, rw.unit);
-   return `<tr style="${lsSkip ? 'opacity:0.72;background:#f8fafc;' : ''}">
-    <td><select data-aaorf="kind" data-aaori="${idx}" style="padding:2px 4px;font-size:11px;">${['Material', 'Machinery', 'Labour'].map(k => `<option ${rw.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
-    <td><input data-aaorf="code" data-aaori="${idx}" value="${esc(rw.code)}" placeholder="B0016" style="padding:2px 5px;font-size:11px;font-weight:700;text-transform:uppercase;"></td>
-    <td><input data-aaorf="name" data-aaori="${idx}" value="${esc(rw.name)}" placeholder="Resource name" style="padding:2px 5px;font-size:11.5px;"></td>
-    <td><input data-aaorf="unit" data-aaori="${idx}" value="${esc(rw.unit)}" placeholder="Unit" style="padding:2px 5px;font-size:11px;"></td>
-    <td class="r"><input type="number" step="0.0001" data-aaorf="qty" data-aaori="${idx}" value="${rw.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
-    <td class="r"><input type="number" step="0.01" data-aaorf="rate" data-aaori="${idx}" value="${rw.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
-    <td class="r mono"><b>₹${f2(amt)}</b></td>
-    <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="window._admAorDelRow(${idx})">×</button></td>
-   </tr>`;
-  }).join('') : '<tr><td colspan="8" class="c mu" style="padding:14px;">Search an HSR Item above, paste Official AOR text, or search MCD/LCD resources to build MFD &amp; LFD factors.</td></tr>';
-
-  const calc = window.calcOfficialAor({
-   mode: 'hsr2021', baseQty: admAorState.baseQty,
-   waterPct: admAorState.waterPct, gstPct: admAorState.gstPct,
-   cpohPct: admAorState.cpohPct, cessPct: admAorState.cessPct,
-   includeLs: admAorState.includeLs, roundRupee: true, rows: admAorState.rows
-  });
-
-  // Official Rate Verification Banner
-  const vb = $('admAorVerifyBar');
-  if (vb) {
-   const off = +admAorState.officialRate || 0;
-   const diff = off > 0 ? (calc.finalRate - off) : 0;
-   const matchBadge = off > 0
-    ? (Math.abs(diff) <= 1
-     ? `<span class="pill pill-green" style="font-weight:700;">✓ Matches Official HSR (Diff ₹${diff >= 0 ? '+' : ''}${diff})</span>`
-     : `<span class="pill pill-amber" style="font-weight:700;">⚠ Diff vs Official ₹${f2(off)}: ${diff >= 0 ? '+' : ''}₹${f2(diff)}</span>`)
-    : '<span class="pill pill-gray">Enter Official Rate above to verify</span>';
-
-   vb.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-    <div class="mono" style="font-size:11.5px;line-height:1.55;">
-     <span>Mat/Unit: <b>₹${f2(calc.matUnit)}</b> • Mach: <b>₹${f2(calc.machUnit)}</b> • Lab: <b>₹${f2(calc.labUnit)}</b> → <b>W = ₹${f2(calc.W)}</b></span><br>
-     <span>+Water (${calc.waterPct}%): ₹${f2(calc.waterAmt)} → X=₹${f2(calc.X)} | +GST (${calc.gstPct}%): ₹${f2(calc.gstAmt)} → Y=₹${f2(calc.Y)} | +CP&amp;OH (${calc.cpohPct}%): ₹${f2(calc.cpohAmt)} → Z=₹${f2(calc.Z)} | +Cess (${calc.cessPct}%): ₹${f2(calc.cessAmt)}</span>
-    </div>
-    <div style="text-align:right;">
-     <div style="font-size:18px;font-weight:800;color:var(--primary);font-family:'Roboto Mono',monospace;">Computed: ₹${f2(calc.finalRate)} <span class="mu" style="font-size:11px;">/ ${esc(admAorState.unit || 'Unit')}</span></div>
-     <div style="margin-top:3px;">${matchBadge}</div>
-    </div>
-   </div>`;
-  }
-
-  // MFD & LFD Preview Tables
-  if ($('admAorMfdCnt')) $('admAorMfdCnt').textContent = calc.mfdRows.length;
-  if ($('admAorLfdCnt')) $('admAorLfdCnt').textContent = calc.lfdRows.length;
-
-  const mkTbl = (arr, idCol) => arr.length
-   ? `<table class="std" style="font-size:11px;"><thead><tr><th style="width:74px;">ID</th><th>Resource</th><th style="width:52px;">Unit</th><th class="r" style="width:82px;">Factor / 1</th></tr></thead><tbody>${arr.map(r => `<tr><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td>${esc(r.unit)}</td><td class="r mono" style="color:var(--primary);font-weight:700;">${r.factor}</td></tr>`).join('')}</tbody></table>`
-   : `<div class="mu c" style="padding:12px;font-size:11.5px;">No ${idCol} rows derived.</div>`;
-
-  if ($('admAorMfdPreview')) $('admAorMfdPreview').innerHTML = mkTbl(calc.mfdRows, 'MFD');
-  if ($('admAorLfdPreview')) $('admAorLfdPreview').innerHTML = mkTbl(calc.lfdRows, 'LFD');
- }
-
- window._admAorDelRow = idx => { admAorState.rows.splice(idx, 1); renderAdmAorWorksheet(); };
-
- function syncAdmAorInputsFromState() {
-  if ($('admAorItemCode')) $('admAorItemCode').value = admAorState.code;
-  if ($('admAorUnit')) $('admAorUnit').value = admAorState.unit;
-  if ($('admAorOfficialRate')) $('admAorOfficialRate').value = admAorState.officialRate || '';
-  if ($('admAorItemDesc')) $('admAorItemDesc').textContent = admAorState.desc || '';
-  if ($('admAorBaseQty')) $('admAorBaseQty').value = admAorState.baseQty;
-  if ($('admAorWater')) $('admAorWater').value = admAorState.waterPct;
-  if ($('admAorGst')) $('admAorGst').value = admAorState.gstPct;
-  if ($('admAorCpoh')) $('admAorCpoh').value = admAorState.cpohPct;
-  if ($('admAorCess')) $('admAorCess').value = admAorState.cessPct;
-  if ($('admAorIncludeLs')) $('admAorIncludeLs').checked = admAorState.includeLs;
-  if ($('admAorHsrRatePill')) {
-   $('admAorHsrRatePill').textContent = admAorState.officialRate ? `HSR Official: ₹${f2(admAorState.officialRate)} / ${admAorState.unit || 'Unit'}` : (admAorState.code ? `Code: ${admAorState.code}` : 'No HSR item loaded');
-   $('admAorHsrRatePill').className = `pill ${admAorState.officialRate ? 'pill-blue' : 'pill-gray'}`;
-  }
-  if ($('admAorExistingPill')) {
-   $('admAorExistingPill').textContent = `Cloud MFD: ${admAorState.existingMfd} • LFD: ${admAorState.existingLfd}`;
-   $('admAorExistingPill').className = `pill ${(admAorState.existingMfd || admAorState.existingLfd) ? 'pill-green' : 'pill-gray'}`;
-  }
- }
-
- async function admLoadHsrCodeForAor(code, itemObj = null) {
-  const c = String(code || '').trim();
-  if (!c) return;
-  await ensureResCatalogLoaded();
-  admAorState.code = c;
-  if (itemObj) {
-   admAorState.desc = itemObj.description || '';
-   admAorState.unit = itemObj.unit || 'Unit';
-   admAorState.officialRate = +itemObj.through_rate || +itemObj.rate || 0;
-  } else {
-   const hits = await searchHsrItemsQuick(c);
-   const exact = hits.find(x => String(x.item_no).toLowerCase() === c.toLowerCase()) || hits[0];
-   if (exact) {
-    admAorState.desc = exact.description || '';
-    admAorState.unit = exact.unit || 'Unit';
-    admAorState.officialRate = +exact.through_rate || +exact.rate || 0;
-   }
-  }
-  const det = await fetchHsrRecipeDetails(c);
-  if (det) {
-   admAorState.existingMfd = det.mfdCount;
-   admAorState.existingLfd = det.lfdCount;
-   if (det.rows.length) {
-    admAorState.baseQty = det.baseQty || 1;
-    admAorState.waterPct = det.waterPct ?? 0.5;
-    admAorState.gstPct = det.gstPct ?? 13.7;
-    admAorState.cpohPct = det.cpohPct ?? 12.5;
-    admAorState.cessPct = det.cessPct ?? 1.0;
-    admAorState.rows = det.rows;
-    toast(det.fromSheet ? `Loaded saved AOR sheet for ${c}` : `Loaded ${det.rows.length} existing MFD/LFD rows for ${c}`);
-   }
-  }
-  syncAdmAorInputsFromState();
-  renderAdmAorWorksheet();
- }
-
- async function loadSavedAdmAorList() {
-  if (!sbClient || !sbSession?.user) return;
-  try {
-   const { data, error } = await sbClient.from('hsr_aor_sheets').select('hsr_item_code,description,unit,base_qty,mfd_count,lfd_count,computed_rate,official_rate,updated_at').order('updated_at', { ascending: false }).limit(200);
-   if (error) {
-    if ($('admAorSqlNotice')) {
-     $('admAorSqlNotice').style.display = 'block';
-     $('admAorSqlNotice').innerHTML = `<div style="padding:8px 12px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;">Optional <code>hsr_aor_sheets</code> table not yet created — MFD &amp; LFD saves still work if RLS allows Admin write, or run <b>Copy SQL Schema</b> in Supabase SQL Editor.</div>`;
+    if (sheet && Array.isArray(sheet.rows) && sheet.rows.length) {
+     return {
+      fromSheet: true,
+      sheet,
+      baseQty: +sheet.base_qty || 1,
+      unit: sheet.unit || '',
+      description: sheet.description || '',
+      officialRate: +sheet.official_rate || 0,
+      waterPct: numOrDef(sheet.water_pct, 0.5),
+      gstPct: numOrDef(sheet.gst_pct, 13.7),
+      cpohPct: numOrDef(sheet.cpoh_pct, 12.5),
+      cessPct: numOrDef(sheet.cess_pct, 1.0),
+      rows: sheet.rows.map(rw => {
+       const rc = normCode(rw.code);
+       const cat = RES_MAP.get(rc);
+       return {
+        kind: rw.kind || cat?.kind || 'Material',
+        code: rc,
+        name: rw.name || cat?.name || rc,
+        unit: rw.unit || cat?.unit || 'Unit',
+        qty: +rw.qty || 0,
+        rate: rw.rate !== undefined ? (+rw.rate || 0) : (cat?.rate || 0),
+        hsrRate: cat?.rate ?? (+rw.rate || 0),
+        isNestedHsr: !!rw.isNestedHsr
+       };
+      }),
+      mfdCount: mfd.length,
+      lfdCount: lfd.length
+     };
     }
-    return;
-   }
-   if ($('admAorSqlNotice')) $('admAorSqlNotice').style.display = 'none';
-   AOR_SHEETS_CACHE = data || [];
-   if ($('admAorSavedCnt')) $('admAorSavedCnt').textContent = AOR_SHEETS_CACHE.length;
-   if ($('admAorSavedDrawer')) {
-    $('admAorSavedDrawer').innerHTML = AOR_SHEETS_CACHE.length
-     ? AOR_SHEETS_CACHE.map(s => `<div class="aor-ac-item" onclick="window._admPickSavedAor('${esc(s.hsr_item_code).replace(/'/g, "\\'")}')"><div><b>${esc(s.hsr_item_code)}</b> <span class="mu">(${esc(s.unit)}, Base ${s.base_qty})</span> — ${esc((s.description || '').slice(0, 75))}</div><div class="mono" style="white-space:nowrap;">₹${f2(s.computed_rate)} • M:${s.mfd_count}/L:${s.lfd_count}</div></div>`).join('')
-     : '<div class="mu c" style="padding:8px;font-size:11.5px;">No saved AOR sheets yet.</div>';
-   }
-  } catch (_) {}
- }
- window._admPickSavedAor = code => {
-  if ($('admAorSavedDrawer')) $('admAorSavedDrawer').style.display = 'none';
-  admLoadHsrCodeForAor(code);
- };
 
- function buildAdmAorSql(code, mfdRows, lfdRows) {
-  const escSql = s => String(s || '').replace(/'/g, "''");
-  const lines = [
-   `DELETE FROM public.mfd WHERE lower(hsr_item_code) = lower('${escSql(code)}');`,
-   `DELETE FROM public.lfd WHERE lower(hsr_item_code) = lower('${escSql(code)}');`
-  ];
-  mfdRows.forEach(r => lines.push(`INSERT INTO public.mfd (hsr_item_code, material_id, factor) VALUES ('${escSql(code)}', '${escSql(r.resource_id)}', ${r.factor});`));
-  lfdRows.forEach(r => lines.push(`INSERT INTO public.lfd (hsr_item_code, labour_id, factor) VALUES ('${escSql(code)}', '${escSql(r.resource_id)}', ${r.factor});`));
-  return lines.join('\n');
- }
-
- function bindAdmAorEvents() {
-  if (bindAdmAorEvents._done) return;
-  bindAdmAorEvents._done = true;
-
-  // HSR autocomplete
-  const hInp = $('admAorHsrSearch'), hDrop = $('admAorHsrDrop');
-  if (hInp && hDrop) {
-   let t = null;
-   hInp.addEventListener('input', () => {
-    clearTimeout(t);
-    const q = hInp.value.trim();
-    if (!q) { hDrop.style.display = 'none'; return; }
-    t = setTimeout(async () => {
-     const hits = await searchHsrItemsQuick(q);
-     if (!hits.length) { hDrop.style.display = 'none'; return; }
-     hDrop._hits = hits;
-     hDrop.innerHTML = hits.map((x, i) => `<div class="aor-ac-item" data-hidx="${i}"><div style="min-width:0;flex:1;"><b>${esc(x.item_no)}</b> <span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(x.source || 'HSR')}</span> ${esc(String(x.description || '').slice(0, 90))}</div><div class="mono" style="white-space:nowrap;">₹${f2(x.through_rate || x.rate || 0)}/${esc(x.unit)}</div></div>`).join('');
-     hDrop.style.display = 'block';
-    }, 220);
-   });
-   hDrop.addEventListener('click', e => {
-    const it = e.target.closest('[data-hidx]');
-    if (!it || !hDrop._hits) return;
-    const h = hDrop._hits[+it.dataset.hidx];
-    hDrop.style.display = 'none'; hInp.value = '';
-    if (h) admLoadHsrCodeForAor(h.item_no, h);
-   });
-   document.addEventListener('click', e => { if (e.target !== hInp && !hDrop.contains(e.target)) hDrop.style.display = 'none'; });
+    const rows = [];
+    mfd.forEach(r => {
+     const rid = normCode(r.material_id || r.res_id || '');
+     if (!rid) return;
+     const cat = RES_MAP.get(rid);
+     rows.push({ kind: 'Material', code: rid, name: cat?.name || rid, unit: cat?.unit || 'Unit', qty: +r.factor || 0, rate: cat?.rate || 0, hsrRate: cat?.rate || 0 });
+    });
+    lfd.forEach(r => {
+     const rid = normCode(r.labour_id || r.res_id || '');
+     if (!rid) return;
+     const cat = RES_MAP.get(rid);
+     rows.push({ kind: cat?.kind === 'Machinery' || /^PM/i.test(rid) ? 'Machinery' : 'Labour', code: rid, name: cat?.name || rid, unit: cat?.unit || 'day', qty: +r.factor || 0, rate: cat?.rate || 0, hsrRate: cat?.rate || 0 });
+    });
+    return { fromSheet: false, sheet: null, baseQty: 1, unit: '', description: '', officialRate: 0, waterPct: 0.5, gstPct: 13.7, cpohPct: 12.5, cessPct: 1.0, rows, mfdCount: mfd.length, lfdCount: lfd.length };
+   } catch (_) { return null; }
   }
 
-  // Resource picker
-  bindResourceSearch('admAorResSearch', 'admAorResDrop', () => 'all', r => {
-   admAorState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate });
-   renderAdmAorWorksheet();
-  });
-
-  $('admAorRowsBody')?.addEventListener('input', e => {
-   const t = e.target; if (t.dataset.aaori === undefined) return;
-   const rw = admAorState.rows[+t.dataset.aaori]; if (!rw) return;
-   rw[t.dataset.aaorf] = t.type === 'number' ? (+t.value || 0) : t.value;
-   renderAdmAorWorksheet();
-  });
-
-  [['admAorItemCode', 'code'], ['admAorUnit', 'unit'], ['admAorOfficialRate', 'officialRate'], ['admAorBaseQty', 'baseQty'], ['admAorWater', 'waterPct'], ['admAorGst', 'gstPct'], ['admAorCpoh', 'cpohPct'], ['admAorCess', 'cessPct']].forEach(([id, k]) => {
-   $(id)?.addEventListener('input', () => {
-    admAorState[k] = $(id).type === 'number' ? (+$(id).value || 0) : $(id).value;
-    renderAdmAorWorksheet();
+  function bindDropKeyboardNav(inp, drop, itemSelector, onPickIdx) {
+   if (!inp || !drop || inp._kbNavBound) return;
+   inp._kbNavBound = true;
+   inp.addEventListener('keydown', e => {
+    if (drop.style.display === 'none') return;
+    const items = [...drop.querySelectorAll(itemSelector)];
+    if (!items.length) return;
+    let cur = items.findIndex(el => el.classList.contains('is-active'));
+    if (e.key === 'ArrowDown') {
+     e.preventDefault();
+     cur = (cur + 1) % items.length;
+    } else if (e.key === 'ArrowUp') {
+     e.preventDefault();
+     cur = cur <= 0 ? (items.length - 1) : (cur - 1);
+    } else if (e.key === 'Enter') {
+     if (cur >= 0 || items.length === 1) {
+      e.preventDefault();
+      onPickIdx(cur >= 0 ? cur : 0);
+     }
+     return;
+    } else if (e.key === 'Escape') {
+     drop.style.display = 'none';
+     return;
+    } else return;
+    items.forEach((el, i) => {
+     const on = i === cur;
+     el.classList.toggle('is-active', on);
+     el.style.background = on ? '#eff6ff' : '';
+     if (on) el.scrollIntoView({ block: 'nearest' });
+    });
    });
-  });
-  $('admAorIncludeLs')?.addEventListener('change', e => { admAorState.includeLs = e.target.checked; renderAdmAorWorksheet(); });
+  }
 
-  $('btnAdmAorLoadExisting')?.addEventListener('click', () => admLoadHsrCodeForAor($('admAorItemCode')?.value));
-  $('btnAdmAorBrowseSaved')?.addEventListener('click', () => {
-   const d = $('admAorSavedDrawer'); if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none';
-  });
-  $('btnAdmAorAddRow')?.addEventListener('click', () => {
-   admAorState.rows.push({ kind: 'Material', code: '', name: 'Resource Item', unit: 'Unit', qty: 1, rate: 0 });
-   renderAdmAorWorksheet();
-  });
-  $('btnAdmAorClearRows')?.addEventListener('click', () => { admAorState.rows = []; renderAdmAorWorksheet(); });
+  // Shared Autocomplete Dropdown Binder
+  function bindResourceSearch(inputId, dropId, kindFilterFn, onPick) {
+   const inp = $(inputId), drop = $(dropId);
+   if (!inp || !drop || inp._aorBound) return;
+   inp._aorBound = true;
+   let timer = null;
+   const pickAt = idx => {
+    const r = drop._hits?.[idx];
+    if (r) onPick(r);
+    drop.style.display = 'none';
+    inp.value = '';
+   };
+   const show = () => {
+    const kf = typeof kindFilterFn === 'function' ? kindFilterFn() : 'all';
+    const hits = searchResCatalog(inp.value, kf);
+    if (!hits.length) { drop.style.display = 'none'; return; }
+    drop.innerHTML = hits.map((r, i) => `
+     <div class="aor-ac-item" data-acidx="${i}">
+      <div style="min-width:0; flex:1;">
+       <span class="pill ${r.kind === 'Material' ? 'pill-blue' : (r.kind === 'Machinery' ? 'pill-amber' : 'pill-green')}" style="font-size:9.5px; padding:1px 6px; margin-right:5px;">${esc(r.code)}</span>
+       <span style="font-weight:600; color:#0f172a;">${esc(r.name)}</span>
+      </div>
+      <div class="mono" style="white-space:nowrap; color:var(--primary); font-weight:700;">₹${f2(r.rate)} <span class="mu">/${esc(r.unit)}</span></div>
+     </div>`).join('');
+    drop.style.display = 'block';
+    drop._hits = hits;
+   };
+   inp.addEventListener('input', async () => {
+    await ensureResCatalogLoaded();
+    clearTimeout(timer);
+    timer = setTimeout(show, 60);
+   });
+   inp.addEventListener('focus', async () => {
+    await ensureResCatalogLoaded();
+    if (inp.value.trim().length >= 1) show();
+   });
+   drop.addEventListener('click', e => {
+    const it = e.target.closest('[data-acidx]');
+    if (!it || !drop._hits) return;
+    pickAt(+it.dataset.acidx);
+   });
+   bindDropKeyboardNav(inp, drop, '[data-acidx]', pickAt);
+   document.addEventListener('click', e => {
+    if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none';
+   });
+  }
 
-  $('btnAdmAorParse')?.addEventListener('click', async () => {
-   const raw = $('admAorPaste')?.value || '';
-   if (!raw.trim()) { toast('Paste Official AOR text first'); return; }
+  // ==========================================================================
+  // 4. ADMIN CONSOLE: HSR AOR & MFD / LFD RECIPE STUDIO
+  // ==========================================================================
+  let admAorState = {
+   code: '', desc: '', unit: 'Cum', officialRate: 0, baseQty: 1,
+   waterPct: 0.5, gstPct: 13.7, cpohPct: 12.5, cessPct: 1.0,
+   exclNested: true, includeLs: false, existingMfd: 0, existingLfd: 0,
+   rows: []
+  };
+
+  function updateAdmAorOutputs() {
+   const body = $('admAorRowsBody');
+   if (body) {
+    admAorState.rows.forEach((rw, idx) => {
+     const tr = body.children[idx];
+     if (!tr) return;
+     const amtCell = tr.querySelector('[data-aaoramt]');
+     if (amtCell) amtCell.innerHTML = `<b>₹${f2(calcAorRowAmt(rw))}</b>`;
+    });
+   }
+
+   const calc = window.calcOfficialAor({
+    mode: 'hsr2021', baseQty: admAorState.baseQty,
+    waterPct: admAorState.waterPct, gstPct: admAorState.gstPct,
+    cpohPct: admAorState.cpohPct, cessPct: admAorState.cessPct,
+    exclNested: admAorState.exclNested,
+    includeLs: admAorState.includeLs, roundRupee: true, rows: admAorState.rows
+   });
+
+   if ($('admAorHsrRatePill')) {
+    $('admAorHsrRatePill').textContent = admAorState.officialRate ? `HSR Official: ₹${f2(admAorState.officialRate)} / ${admAorState.unit || 'Unit'}` : (admAorState.code ? `Code: ${admAorState.code}` : 'No HSR item loaded');
+    $('admAorHsrRatePill').className = `pill ${admAorState.officialRate ? 'pill-blue' : 'pill-gray'}`;
+   }
+
+   // Official Rate Verification Banner
+   const vb = $('admAorVerifyBar');
+   if (vb) {
+    const off = +admAorState.officialRate || 0;
+    const diff = off > 0 ? (calc.finalRate - off) : 0;
+    const matchBadge = off > 0
+     ? (Math.abs(diff) <= 1
+      ? `<span class="pill pill-green" style="font-weight:700;">✓ Matches Official HSR (Diff ₹${diff >= 0 ? '+' : ''}${diff})</span>`
+      : `<span class="pill pill-amber" style="font-weight:700;">⚠ Diff vs Official ₹${f2(off)}: ${diff >= 0 ? '+' : ''}₹${f2(diff)}</span>`)
+     : '<span class="pill pill-gray">Enter Official Rate above to verify</span>';
+
+    vb.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+     <div class="mono" style="font-size:11.5px;line-height:1.55;">
+      <span>Mat/Unit: <b>₹${f2(calc.matUnit)}</b> • Mach: <b>₹${f2(calc.machUnit)}</b> • Lab: <b>₹${f2(calc.labUnit)}</b> → <b>W = ₹${f2(calc.W)}</b></span><br>
+      <span>+Water (${calc.waterPct}%): ₹${f2(calc.waterAmt)} → X=₹${f2(calc.X)} | +GST (${calc.gstPct}%): ₹${f2(calc.gstAmt)} → Y=₹${f2(calc.Y)} | +CP&amp;OH (${calc.cpohPct}%): ₹${f2(calc.cpohAmt)} → Z=₹${f2(calc.Z)} | +Cess (${calc.cessPct}%): ₹${f2(calc.cessAmt)}</span>
+     </div>
+     <div style="text-align:right;">
+      <div style="font-size:18px;font-weight:800;color:var(--primary);font-family:'Roboto Mono',monospace;">Computed: ₹${f2(calc.finalRate)} <span class="mu" style="font-size:11px;">/ ${esc(admAorState.unit || 'Unit')}</span></div>
+      <div style="margin-top:3px;">${matchBadge}</div>
+     </div>
+    </div>`;
+   }
+
+   // MFD & LFD Preview Tables
+   if ($('admAorMfdCnt')) $('admAorMfdCnt').textContent = calc.mfdRows.length;
+   if ($('admAorLfdCnt')) $('admAorLfdCnt').textContent = calc.lfdRows.length;
+
+   const mkTbl = (arr, idCol) => arr.length
+    ? `<table class="std" style="font-size:11px;"><thead><tr><th style="width:74px;">ID</th><th>Resource</th><th style="width:52px;">Unit</th><th class="r" style="width:82px;">Factor / 1</th></tr></thead><tbody>${arr.map(r => `<tr><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td>${esc(r.unit)}</td><td class="r mono" style="color:var(--primary);font-weight:700;">${r.factor}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="mu c" style="padding:12px;font-size:11.5px;">No ${idCol} rows derived.</div>`;
+
+   if ($('admAorMfdPreview')) $('admAorMfdPreview').innerHTML = mkTbl(calc.mfdRows, 'MFD');
+   if ($('admAorLfdPreview')) $('admAorLfdPreview').innerHTML = mkTbl(calc.lfdRows, 'LFD');
+  }
+
+  function renderAdmAorWorksheet() {
+   const body = $('admAorRowsBody');
+   if (!body) return;
+   body.innerHTML = admAorState.rows.length ? admAorState.rows.map((rw, idx) => {
+    const amt = calcAorRowAmt(rw);
+    const lsSkip = !admAorState.includeLs && isLsCode(rw.code, rw.unit);
+    return `<tr style="${lsSkip ? 'opacity:0.72;background:#f8fafc;' : ''}">
+     <td><select data-aaorf="kind" data-aaori="${idx}" style="padding:2px 4px;font-size:11px;">${['Material', 'Machinery', 'Labour', 'HSR'].map(k => `<option ${rw.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
+     <td><input data-aaorf="code" data-aaori="${idx}" value="${esc(rw.code)}" placeholder="B0016" style="padding:2px 5px;font-size:11px;font-weight:700;text-transform:uppercase;"></td>
+     <td><input data-aaorf="name" data-aaori="${idx}" value="${esc(rw.name)}" placeholder="Resource name" style="padding:2px 5px;font-size:11.5px;"></td>
+     <td><input data-aaorf="unit" data-aaori="${idx}" value="${esc(rw.unit)}" placeholder="Unit" style="padding:2px 5px;font-size:11px;"></td>
+     <td class="r"><input type="number" step="0.0001" data-aaorf="qty" data-aaori="${idx}" value="${rw.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
+     <td class="r"><input type="number" step="0.01" data-aaorf="rate" data-aaori="${idx}" value="${rw.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
+     <td class="r mono" data-aaoramt="1"><b>₹${f2(amt)}</b></td>
+     <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="window._admAorDelRow(${idx})">×</button></td>
+    </tr>`;
+   }).join('') : '<tr><td colspan="8" class="c mu" style="padding:14px;">Search an HSR Item above, paste Official AOR text, or search MCD/LCD resources to build MFD &amp; LFD factors.</td></tr>';
+   updateAdmAorOutputs();
+  }
+
+  window._admAorDelRow = idx => { admAorState.rows.splice(idx, 1); renderAdmAorWorksheet(); };
+
+  /** Builds standardized Haryana PWD / CPWD official AOR printout HTML for both Admin Console and AR Studio. */
+  function buildOfficialAorPrintHtml(sheet, calc, extra = {}) {
+   const isHsr = calc.mode === 'hsr2021';
+   const secTable = (sec, label) => {
+    const sub = (sheet.rows || []).filter(r => r.kind === sec);
+    if (!sub.length) return '';
+    const secTotal = sec === 'Material' ? calc.matTotal : (sec === 'Machinery' ? calc.machTotal : (sec === 'Labour' ? calc.labTotal : calc.hsrTotal));
+    return `<tr class="sub-tot"><td colspan="6">${label}</td></tr>` +
+     sub.map(r => {
+      const pct = isPctRow(r);
+      const qTxt = pct ? `${f2(r.qty)}%` : f3(r.qty);
+      const rTxt = `₹${f2(r.rate)}`;
+      return `<tr><td class="mono">${esc(r.code || '—')}</td><td>${esc(r.name || '')}</td><td class="c">${esc(r.unit || '')}</td><td class="r mono">${qTxt}</td><td class="r mono">${rTxt}</td><td class="r mono"><b>₹${f2(calcAorRowAmt(r))}</b></td></tr>`;
+     }).join('') +
+     `<tr class="sub-tot"><td colspan="5" class="r">${label} Total</td><td class="r mono">₹${f2(secTotal)}</td></tr>`;
+   };
+
+   const metaBits = [
+    `<b>Item Code:</b> ${esc(sheet.code || sheet.hsrRef || 'AR')}`,
+    `<b>Details of Cost for:</b> ${sheet.baseQty || 1} ${esc(sheet.unit || 'Unit')}`,
+    `<b>Formula:</b> ${isHsr ? 'Haryana PWD HSR 2021' : 'CPWD DAR'}`
+   ];
+   if (extra.libName) metaBits.push(`<b>Rate Library:</b> ${esc(extra.libName)}`);
+   if (extra.locMeta) metaBits.push(`<b>Location:</b> ${esc(extra.locMeta)}`);
+
+   let facHtml = '';
+   if (extra.includeFactors && (calc.mfdRows?.length || calc.lfdRows?.length)) {
+    facHtml = `<div class="keep-together" style="margin-top:12px;">
+     <div style="font-weight:700;font-size:11.5px;margin-bottom:4px;text-transform:uppercase;color:#1e293b;">Derived Per-1-${esc(sheet.unit || 'Unit')} Resource Factors (MFD / LFD)</div>
+     <table class="std"><thead><tr><th style="width:74px;">Table</th><th style="width:82px;">Code</th><th>Resource</th><th style="width:60px;">Unit</th><th class="r" style="width:94px;">Factor / ${esc(sheet.unit || 'Unit')}</th></tr></thead><tbody>
+      ${calc.mfdRows.map(r => `<tr><td>MFD</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
+      ${calc.lfdRows.map(r => `<tr><td>LFD</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
+     </tbody></table></div>`;
+   }
+
+   const offRate = +sheet.officialRate || 0;
+   const diff = offRate > 0 ? (calc.finalRate - offRate) : 0;
+   return `<div style="margin-bottom:10px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;">
+    <div>${metaBits.join(' &nbsp;|&nbsp; ')}</div>
+    <div style="margin-top:4px;"><b>Description:</b> ${esc(sheet.desc || 'Analysed Rate Item')}</div>
+   </div>
+   <table class="std"><thead><tr><th style="width:76px;">Code</th><th>Resource / Component</th><th style="width:62px;">Unit</th><th class="r" style="width:78px;">Qty</th><th class="r" style="width:84px;">Rate (₹)</th><th class="r" style="width:94px;">Amount (₹)</th></tr></thead>
+   <tbody>
+    ${secTable('Material', 'MATERIAL')}${secTable('Machinery', 'MACHINERY')}${secTable('Labour', 'LABOUR')}${secTable('HSR', 'NESTED HSR ITEMS')}
+    <tr class="tot"><td colspan="5" class="r">Total Direct Cost for ${sheet.baseQty || 1} ${esc(sheet.unit || 'Unit')} (T)</td><td class="r mono">₹${f2(calc.T)}</td></tr>
+   </tbody></table>
+   <div class="keep-together">
+    <table class="std" style="max-width:540px;margin-left:auto;margin-top:10px;"><tbody>
+     <tr><td>Direct Cost per ${esc(sheet.unit || 'Unit')} (W = T ÷ ${sheet.baseQty || 1})</td><td class="r mono"><b>₹ ${f2(calc.W)}</b></td></tr>
+     <tr><td>Add ${calc.waterPct}% Water Charges → Sub-Total (X)</td><td class="r mono">₹ ${f2(calc.waterAmt)} → <b>₹ ${f2(calc.X)}</b></td></tr>
+     ${isHsr
+      ? `<tr><td>Add ${calc.gstPct}% GST Multiplying Factor → (Y)</td><td class="r mono">₹ ${f2(calc.gstAmt)} → <b>₹ ${f2(calc.Y)}</b></td></tr>
+         <tr><td>Add ${calc.cpohPct}% CP&amp;OH → (Z)</td><td class="r mono">₹ ${f2(calc.cpohAmt)} → <b>₹ ${f2(calc.Z)}</b></td></tr>
+         <tr><td>Add ${calc.cessPct}% Labour Cess</td><td class="r mono">₹ ${f2(calc.cessAmt)}</td></tr>`
+      : `<tr><td>Add ${calc.cpohPct}% CP&amp;OH → (Y)</td><td class="r mono">₹ ${f2(calc.cpohAmt)} → <b>₹ ${f2(calc.Y)}</b></td></tr>
+         <tr><td>Add ${calc.cessPct}% Labour Cess → (Z)</td><td class="r mono">₹ ${f2(calc.cessAmt)} → <b>₹ ${f2(calc.Z)}</b></td></tr>
+         <tr><td>Add ${calc.gstPct}% GST</td><td class="r mono">₹ ${f2(calc.gstAmt)}</td></tr>`}
+     <tr><td>Exact Through Rate (Before Rounding)</td><td class="r mono">₹ ${f2(calc.rawFinal)}</td></tr>
+     <tr class="gt"><td>Final Analysed Rate per ${esc(sheet.unit || 'Unit')}${calc.roundRupee ? ' (Say)' : ''}</td><td class="r mono">₹ ${f2(calc.finalRate)}</td></tr>
+     ${offRate > 0 ? `<tr><td>Official Published HSR Rate (Variance)</td><td class="r mono">₹ ${f2(offRate)} (${diff >= 0 ? '+' : ''}₹${f2(diff)})</td></tr>` : ''}
+    </tbody></table>
+   </div>${facHtml}`;
+  }
+
+  function syncAdmAorInputsFromState() {
+   if ($('admAorItemCode')) $('admAorItemCode').value = admAorState.code;
+   if ($('admAorUnit')) $('admAorUnit').value = admAorState.unit;
+   if ($('admAorOfficialRate')) $('admAorOfficialRate').value = admAorState.officialRate || '';
+   if ($('admAorItemDesc')) $('admAorItemDesc').value = admAorState.desc || '';
+   if ($('admAorBaseQty')) $('admAorBaseQty').value = admAorState.baseQty;
+   if ($('admAorWater')) $('admAorWater').value = admAorState.waterPct;
+   if ($('admAorGst')) $('admAorGst').value = admAorState.gstPct;
+   if ($('admAorCpoh')) $('admAorCpoh').value = admAorState.cpohPct;
+   if ($('admAorCess')) $('admAorCess').value = admAorState.cessPct;
+   if ($('admAorIncludeLs')) $('admAorIncludeLs').checked = admAorState.includeLs;
+   if ($('admAorHsrRatePill')) {
+    $('admAorHsrRatePill').textContent = admAorState.officialRate ? `HSR Official: ₹${f2(admAorState.officialRate)} / ${admAorState.unit || 'Unit'}` : (admAorState.code ? `Code: ${admAorState.code}` : 'No HSR item loaded');
+    $('admAorHsrRatePill').className = `pill ${admAorState.officialRate ? 'pill-blue' : 'pill-gray'}`;
+   }
+   if ($('admAorExistingPill')) {
+    $('admAorExistingPill').textContent = `Cloud MFD: ${admAorState.existingMfd} • LFD: ${admAorState.existingLfd}`;
+    $('admAorExistingPill').className = `pill ${(admAorState.existingMfd || admAorState.existingLfd) ? 'pill-green' : 'pill-gray'}`;
+   }
+  }
+
+  async function admLoadHsrCodeForAor(code, itemObj = null) {
+   const c = String(code || '').trim();
+   if (!c) return;
    await ensureResCatalogLoaded();
-   const parsed = window.parseOfficialAorText(raw, RES_MAP);
-   if (!parsed.rows.length) { toast('Could not detect B/CA/LB/PM/LS resource rows in pasted text'); return; }
-   if (parsed.itemNo && !admAorState.code) admAorState.code = parsed.itemNo;
-   if (parsed.description && !admAorState.desc) admAorState.desc = parsed.description;
-   if (parsed.unit) admAorState.unit = parsed.unit;
-   if (parsed.baseQty) admAorState.baseQty = parsed.baseQty;
-   if (parsed.officialRate) admAorState.officialRate = parsed.officialRate;
-   admAorState.waterPct = parsed.waterPct;
-   admAorState.gstPct = parsed.gstPct;
-   admAorState.cpohPct = parsed.cpohPct;
-   admAorState.cessPct = parsed.cessPct;
-   admAorState.rows = parsed.rows;
+   admAorState.code = c;
+   if (itemObj) {
+    admAorState.desc = itemObj.description || '';
+    admAorState.unit = itemObj.unit || 'Unit';
+    admAorState.officialRate = +itemObj.through_rate || +itemObj.rate || 0;
+   } else {
+    const hits = await searchHsrItemsQuick(c);
+    const exact = hits.find(x => String(x.item_no).toLowerCase() === c.toLowerCase()) || hits[0];
+    if (exact) {
+     admAorState.desc = exact.description || '';
+     admAorState.unit = exact.unit || 'Unit';
+     admAorState.officialRate = +exact.through_rate || +exact.rate || 0;
+    }
+   }
+   const det = await fetchHsrRecipeDetails(c);
+   if (det) {
+    admAorState.existingMfd = det.mfdCount;
+    admAorState.existingLfd = det.lfdCount;
+    if (det.rows.length) {
+     admAorState.baseQty = det.baseQty || 1;
+     admAorState.waterPct = numOrDef(det.waterPct, 0.5);
+     admAorState.gstPct = numOrDef(det.gstPct, 13.7);
+     admAorState.cpohPct = numOrDef(det.cpohPct, 12.5);
+     admAorState.cessPct = numOrDef(det.cessPct, 1.0);
+     admAorState.exclNested = !det.rows.some(r => r.isNestedHsr);
+     admAorState.rows = det.rows;
+     toast(det.fromSheet ? `Loaded saved AOR sheet for ${c}` : `Loaded ${det.rows.length} existing MFD/LFD rows for ${c}`);
+    }
+   }
    syncAdmAorInputsFromState();
    renderAdmAorWorksheet();
-   toast(`Parsed ${parsed.rows.length} rows (Base Qty: ${parsed.baseQty}${parsed.officialRate ? `, Official ₹${parsed.officialRate}` : ''})!`);
-  });
+  }
 
-  $('btnAdmAorExpand')?.addEventListener('click', async () => {
-   const ref = $('admAorRefCode')?.value.trim();
-   const mult = +($('admAorRefMult')?.value || 1) || 1;
-   if (!ref) { toast('Enter a source HSR code to expand'); return; }
-   const det = await fetchHsrRecipeDetails(ref);
-   if (!det || !det.rows.length) { toast(`No saved AOR / MFD / LFD rows found for ${ref}`); return; }
-   const scale = (admAorState.baseQty || 1) * mult / (det.baseQty || 1);
-   det.rows.forEach(r => admAorState.rows.push({ ...r, qty: r6(r.qty * scale) }));
-   renderAdmAorWorksheet();
-   toast(`Expanded ${det.rows.length} row(s) from ${ref} (×${mult})`);
-  });
-
-  $('btnAdmAorCopySql')?.addEventListener('click', () => {
-   const code = ($('admAorItemCode')?.value || admAorState.code || '').trim();
-   if (!code) { toast('Enter HSR Item Code first'); return; }
-   const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021' });
-   navigator.clipboard?.writeText(buildAdmAorSql(code, calc.mfdRows, calc.lfdRows));
-   toast('Copied SQL INSERT statements for MFD & LFD!');
-  });
-
-  $('btnAdmCopyAorSql')?.addEventListener('click', async () => {
+  async function loadSavedAdmAorList() {
+   if (!sbClient || !sbSession?.user) return;
    try {
-    const res = await fetch('supabase_aor_ratelib.sql');
-    const txt = await res.text();
-    navigator.clipboard?.writeText(txt);
-    toast('Copied supabase_aor_ratelib.sql to clipboard!');
-   } catch (_) { toast('Open supabase_aor_ratelib.sql in workspace and run in Supabase SQL Editor.'); }
-  });
+    const { data, error } = await sbClient.from('hsr_aor_sheets').select('hsr_item_code,description,unit,base_qty,mfd_count,lfd_count,computed_rate,official_rate,updated_at').order('updated_at', { ascending: false }).limit(200);
+    if (error) {
+     if ($('admAorSqlNotice')) {
+      $('admAorSqlNotice').style.display = 'block';
+      $('admAorSqlNotice').innerHTML = `<div style="padding:8px 12px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;">Optional <code>hsr_aor_sheets</code> table not yet created — MFD &amp; LFD saves still work if RLS allows Admin write, or run <b>Copy SQL Schema</b> in Supabase SQL Editor.</div>`;
+     }
+     return;
+    }
+    if ($('admAorSqlNotice')) $('admAorSqlNotice').style.display = 'none';
+    AOR_SHEETS_CACHE = data || [];
+    if ($('admAorSavedCnt')) $('admAorSavedCnt').textContent = AOR_SHEETS_CACHE.length;
+    if ($('admAorSavedDrawer')) {
+     $('admAorSavedDrawer').innerHTML = AOR_SHEETS_CACHE.length
+      ? AOR_SHEETS_CACHE.map(s => `<div class="aor-ac-item" onclick="window._admPickSavedAor('${esc(s.hsr_item_code).replace(/'/g, "\\'")}')"><div><b>${esc(s.hsr_item_code)}</b> <span class="mu">(${esc(s.unit)}, Base ${s.base_qty})</span> — ${esc((s.description || '').slice(0, 75))}</div><div class="mono" style="white-space:nowrap;">₹${f2(s.computed_rate)} • M:${s.mfd_count}/L:${s.lfd_count}</div></div>`).join('')
+      : '<div class="mu c" style="padding:8px;font-size:11.5px;">No saved AOR sheets yet.</div>';
+    }
+   } catch (_) {}
+  }
+  window._admPickSavedAor = code => {
+   if ($('admAorSavedDrawer')) $('admAorSavedDrawer').style.display = 'none';
+   admLoadHsrCodeForAor(code);
+  };
 
-  $('btnAdmAorSendAr')?.addEventListener('click', () => {
-   loadSheetIntoArStudio({
-    code: admAorState.code ? `AR-${admAorState.code}` : '',
-    desc: admAorState.desc,
-    unit: admAorState.unit,
-    baseQty: admAorState.baseQty,
-    hsrRef: admAorState.code,
-    mode: 'hsr2021',
-    waterPct: admAorState.waterPct, gstPct: admAorState.gstPct, cpohPct: admAorState.cpohPct, cessPct: admAorState.cessPct,
-    rows: JSON.parse(JSON.stringify(admAorState.rows))
+  function buildAdmAorSql(code, mfdRows, lfdRows) {
+   const escSql = s => String(s || '').replace(/'/g, "''");
+   const lines = [
+    `DELETE FROM public.mfd WHERE lower(hsr_item_code) = lower('${escSql(code)}');`,
+    `DELETE FROM public.lfd WHERE lower(hsr_item_code) = lower('${escSql(code)}');`
+   ];
+   mfdRows.forEach(r => lines.push(`INSERT INTO public.mfd (hsr_item_code, material_id, factor) VALUES ('${escSql(code)}', '${escSql(r.resource_id)}', ${r.factor});`));
+   lfdRows.forEach(r => lines.push(`INSERT INTO public.lfd (hsr_item_code, labour_id, factor) VALUES ('${escSql(code)}', '${escSql(r.resource_id)}', ${r.factor});`));
+   return lines.join('\n');
+  }
+
+  function bindAdmAorEvents() {
+   if (bindAdmAorEvents._done) return;
+   bindAdmAorEvents._done = true;
+
+   // HSR autocomplete with keyboard navigation
+   const hInp = $('admAorHsrSearch'), hDrop = $('admAorHsrDrop');
+   if (hInp && hDrop) {
+    let t = null;
+    const pickHsrAt = idx => {
+     const h = hDrop._hits?.[idx];
+     hDrop.style.display = 'none'; hInp.value = '';
+     if (h) admLoadHsrCodeForAor(h.item_no, h);
+    };
+    hInp.addEventListener('input', () => {
+     clearTimeout(t);
+     const q = hInp.value.trim();
+     if (!q) { hDrop.style.display = 'none'; return; }
+     t = setTimeout(async () => {
+      const hits = await searchHsrItemsQuick(q);
+      if (!hits.length) { hDrop.style.display = 'none'; return; }
+      hDrop._hits = hits;
+      hDrop.innerHTML = hits.map((x, i) => `<div class="aor-ac-item" data-hidx="${i}"><div style="min-width:0;flex:1;"><b>${esc(x.item_no)}</b> <span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(x.source || 'HSR')}</span> ${esc(String(x.description || '').slice(0, 90))}</div><div class="mono" style="white-space:nowrap;">₹${f2(x.through_rate || x.rate || 0)}/${esc(x.unit)}</div></div>`).join('');
+      hDrop.style.display = 'block';
+     }, 200);
+    });
+    hDrop.addEventListener('click', e => {
+     const it = e.target.closest('[data-hidx]');
+     if (!it || !hDrop._hits) return;
+     pickHsrAt(+it.dataset.hidx);
+    });
+    bindDropKeyboardNav(hInp, hDrop, '[data-hidx]', pickHsrAt);
+    document.addEventListener('click', e => { if (e.target !== hInp && !hDrop.contains(e.target)) hDrop.style.display = 'none'; });
+   }
+
+   // Resource picker
+   bindResourceSearch('admAorResSearch', 'admAorResDrop', () => 'all', r => {
+    admAorState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate });
+    renderAdmAorWorksheet();
    });
-   switchView('ar-studio');
-  });
+
+   // In-place cell edits — NEVER destroy <tbody> DOM while typing!
+   $('admAorRowsBody')?.addEventListener('input', e => {
+    const t = e.target; if (t.dataset.aaori === undefined) return;
+    const rw = admAorState.rows[+t.dataset.aaori]; if (!rw) return;
+    const fld = t.dataset.aaorf;
+    if (t.type === 'number') {
+     rw[fld] = (t.value === '' || t.value === '-') ? 0 : (Number.isFinite(+t.value) ? +t.value : 0);
+    } else {
+     rw[fld] = fld === 'code' ? normCode(t.value) : t.value;
+    }
+    updateAdmAorOutputs();
+   });
+   $('admAorRowsBody')?.addEventListener('change', e => {
+    const t = e.target; if (t.dataset.aaori === undefined) return;
+    if (t.dataset.aaorf === 'code' || t.dataset.aaorf === 'unit' || t.dataset.aaorf === 'kind') renderAdmAorWorksheet();
+   });
+
+   [['admAorItemCode', 'code'], ['admAorItemDesc', 'desc'], ['admAorUnit', 'unit'], ['admAorOfficialRate', 'officialRate'], ['admAorBaseQty', 'baseQty'], ['admAorWater', 'waterPct'], ['admAorGst', 'gstPct'], ['admAorCpoh', 'cpohPct'], ['admAorCess', 'cessPct']].forEach(([id, k]) => {
+    $(id)?.addEventListener('input', () => {
+     const el = $(id);
+     admAorState[k] = el.type === 'number' ? ((el.value === '' || el.value === '-') ? 0 : (Number.isFinite(+el.value) ? +el.value : 0)) : el.value;
+     updateAdmAorOutputs();
+    });
+   });
+   $('admAorItemCode')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); admLoadHsrCodeForAor($('admAorItemCode')?.value); }
+   });
+   $('admAorIncludeLs')?.addEventListener('change', e => { admAorState.includeLs = e.target.checked; renderAdmAorWorksheet(); });
+
+   const admDrawers = [['btnAdmTogglePaste', 'admPasteDrawer'], ['btnAdmTogglePdf', 'admPdfDrawer'], ['btnAdmToggleExpand', 'admExpandDrawer']];
+   admDrawers.forEach(([btnId, drwId]) => {
+    $(btnId)?.addEventListener('click', () => {
+     const drw = $(drwId); if (!drw) return;
+     const willShow = drw.style.display === 'none' || !drw.style.display;
+     admDrawers.forEach(([, other]) => { if (other !== drwId && $(other)) $(other).style.display = 'none'; });
+     drw.style.display = willShow ? 'block' : 'none';
+    });
+   });
+
+   $('admAorFacTabBar')?.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+     const tab = b.dataset.factab;
+     $('admAorFacTabBar').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+     if ($('admAorMfdPreview')) $('admAorMfdPreview').style.display = tab === 'mfd' ? 'block' : 'none';
+     if ($('admAorLfdPreview')) $('admAorLfdPreview').style.display = tab === 'lfd' ? 'block' : 'none';
+    });
+   });
+
+   $('btnAdmAorPrint')?.addEventListener('click', () => {
+    const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021', roundRupee: true });
+    if (!admAorState.rows.length) { toast('Load or parse an AOR item first'); return; }
+    const html = buildOfficialAorPrintHtml(admAorState, calc, { includeFactors: true });
+    if (typeof printDocument === 'function') {
+     printDocument(`HSR Official AOR — ${admAorState.code || 'Item'}`, html, 'portrait', { dept: 'Haryana PWD (B&R)', sub: 'Official HSR 2021 Analysis of Rates & Derived MFD/LFD' });
+    }
+   });
+
+   $('btnAdmAorLoadExisting')?.addEventListener('click', () => admLoadHsrCodeForAor($('admAorItemCode')?.value));
+   $('btnAdmAorBrowseSaved')?.addEventListener('click', () => {
+    const d = $('admAorSavedDrawer'); if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none';
+   });
+   $('btnAdmAorAddRow')?.addEventListener('click', () => {
+    admAorState.rows.push({ kind: 'Material', code: '', name: 'Resource Item', unit: 'Unit', qty: 1, rate: 0 });
+    renderAdmAorWorksheet();
+   });
+   $('btnAdmAorClearRows')?.addEventListener('click', () => { admAorState.rows = []; renderAdmAorWorksheet(); });
+
+   $('btnAdmAorParse')?.addEventListener('click', async () => {
+    const raw = $('admAorPaste')?.value || '';
+    if (!raw.trim()) { toast('Paste Official AOR text first'); return; }
+    await ensureResCatalogLoaded();
+    const parsed = window.parseOfficialAorText(raw, RES_MAP);
+    if (!parsed.rows.length) { toast('Could not detect resource rows in pasted text'); return; }
+    if (parsed.itemNo && !admAorState.code) admAorState.code = parsed.itemNo;
+    if (parsed.description && !admAorState.desc) admAorState.desc = parsed.description;
+    if (parsed.unit) admAorState.unit = parsed.unit;
+    if (parsed.baseQty) admAorState.baseQty = parsed.baseQty;
+    if (parsed.officialRate) admAorState.officialRate = parsed.officialRate;
+    admAorState.waterPct = parsed.waterPct;
+    admAorState.gstPct = parsed.gstPct;
+    admAorState.cpohPct = parsed.cpohPct;
+    admAorState.cessPct = parsed.cessPct;
+    admAorState.exclNested = parsed.exclNested !== false;
+    admAorState.rows = parsed.rows;
+    syncAdmAorInputsFromState();
+    renderAdmAorWorksheet();
+    toast(`Parsed ${parsed.rows.length} rows (Base Qty: ${parsed.baseQty}${parsed.officialRate ? `, Official ₹${parsed.officialRate}` : ''})!`);
+   });
+
+   // Batch Verification Queue state & helpers for multi-item paste and direct Complete AORs.pdf extraction
+   let admAorBatch = [];
+   const makeBatchEntry = it => {
+    const calc = window.calcOfficialAor({
+     mode: 'hsr2021', baseQty: it.baseQty || 1,
+     waterPct: it.waterPct, gstPct: it.gstPct, cpohPct: it.cpohPct, cessPct: it.cessPct,
+     exclNested: it.exclNested !== false, includeLs: false, roundRupee: true, rows: it.rows || []
+    });
+    const off = +it.officialRate || 0;
+    const diff = off > 0 ? Math.abs(calc.finalRate - off) : null;
+    return { item: it, calc, officialRate: off, diff, saved: false };
+   };
+   const renderAdmAorBatchQueue = () => {
+    const card = $('admAorBatchCard'), body = $('admAorBatchBody'), cnt = $('admAorBatchCnt');
+    if (!card || !body) return;
+    if (!admAorBatch.length) { card.style.display = 'none'; body.innerHTML = ''; if (cnt) cnt.textContent = '0'; return; }
+    card.style.display = 'block';
+    if (cnt) cnt.textContent = String(admAorBatch.length);
+    body.innerHTML = admAorBatch.map((b, i) => {
+     const it = b.item;
+     const badge = b.saved
+      ? '<span class="pill pill-green">Saved</span>'
+      : (b.diff === null ? '<span class="pill pill-gray">No Official ₹</span>'
+       : (b.diff <= 2 ? `<span class="pill pill-green">Exact (Δ₹${f2(b.diff)})</span>` : `<span class="pill pill-amber">Δ₹${f2(b.diff)}</span>`));
+     return `<tr>
+      <td><b>${esc(it.itemNo || '—')}</b></td>
+      <td>${esc(it.unit || '—')}</td>
+      <td class="r mono">${it.baseQty || 1}</td>
+      <td class="r mono">${it.rows?.length || 0}</td>
+      <td class="r mono"><b>₹${f2(b.calc.finalRate)}</b></td>
+      <td class="r mono">${b.officialRate ? '₹' + f2(b.officialRate) : '—'}</td>
+      <td>${badge}</td>
+      <td style="white-space:nowrap;">
+       <button type="button" class="btn btn-soft btn-sm" style="padding:2px 6px;" onclick="window._admBatchLoad(${i})">Load</button>
+       <button type="button" class="btn btn-primary btn-sm" style="padding:2px 6px;" onclick="window._admBatchSaveOne(${i})" ${b.saved ? 'disabled' : ''}>Save</button>
+      </td>
+     </tr>`;
+    }).join('');
+   };
+   const queueParsedBlocks = blocks => {
+    admAorBatch = (blocks || []).filter(b => b.rows?.length).map(makeBatchEntry);
+    renderAdmAorBatchQueue();
+    return admAorBatch.length;
+   };
+   window._admBatchLoad = idx => {
+    const b = admAorBatch[idx]; if (!b) return;
+    const p = b.item;
+    admAorState = {
+     ...admAorState,
+     code: p.itemNo || admAorState.code,
+     desc: p.description || '',
+     unit: p.unit || 'Cum',
+     baseQty: p.baseQty || 1,
+     officialRate: p.officialRate || 0,
+     waterPct: p.waterPct, gstPct: p.gstPct, cpohPct: p.cpohPct, cessPct: p.cessPct,
+     exclNested: p.exclNested !== false,
+     rows: JSON.parse(JSON.stringify(p.rows || []))
+    };
+    syncAdmAorInputsFromState();
+    renderAdmAorWorksheet();
+   };
+   window._admBatchSaveOne = async idx => {
+    const b = admAorBatch[idx]; if (!b) return;
+    const it = b.item;
+    const res = await saveAdmAorToSupabase({
+     code: it.itemNo, desc: it.description, unit: it.unit, baseQty: it.baseQty,
+     officialRate: it.officialRate, waterPct: it.waterPct, gstPct: it.gstPct, cpohPct: it.cpohPct, cessPct: it.cessPct,
+     exclNested: it.exclNested !== false, includeLs: false, rows: it.rows
+    }, { skipListReload: false });
+    if (res.ok) { b.saved = true; renderAdmAorBatchQueue(); toast(`Saved ${it.itemNo} (${res.mfdCount} MFD / ${res.lfdCount} LFD)`); }
+    else toast(res.error || 'Save failed');
+   };
+
+   $('btnAdmAorBatchParse')?.addEventListener('click', async () => {
+    const raw = $('admAorPaste')?.value || '';
+    if (!raw.trim()) { toast('Paste single or multi-item AOR text first'); return; }
+    await ensureResCatalogLoaded();
+    const parsed = window.parseOfficialAorText(raw, RES_MAP);
+    const n = queueParsedBlocks(parsed.allItems);
+    if (!n) { toast('No AOR item blocks detected'); return; }
+    if (n === 1) window._admBatchLoad(0);
+    toast(`Queued ${n} HSR AOR item(s) for verification!`);
+   });
+
+   $('btnAdmAorBatchClear')?.addEventListener('click', () => { admAorBatch = []; renderAdmAorBatchQueue(); });
+
+   $('btnAdmAorBatchSaveMatched')?.addEventListener('click', async () => {
+    if (!sbClient || !sbSession?.user) { toast('Sign in as Admin first'); return; }
+    const targets = admAorBatch.filter(b => !b.saved && b.item.itemNo && (b.diff !== null && b.diff <= 2));
+    if (!targets.length) { toast('No unsaved matched items (Diff ≤ ₹2) in batch queue'); return; }
+    const btn = $('btnAdmAorBatchSaveMatched'), old = btn.innerHTML;
+    btn.disabled = true; btn.textContent = `Saving 0/${targets.length}...`;
+    let savedCnt = 0;
+    for (let i = 0; i < targets.length; i++) {
+     const b = targets[i], it = b.item;
+     btn.textContent = `Saving ${i + 1}/${targets.length} (${it.itemNo})...`;
+     const res = await saveAdmAorToSupabase({
+      code: it.itemNo, desc: it.description, unit: it.unit, baseQty: it.baseQty,
+      officialRate: it.officialRate, waterPct: it.waterPct, gstPct: it.gstPct, cpohPct: it.cpohPct, cessPct: it.cessPct,
+      exclNested: it.exclNested !== false, includeLs: false, rows: it.rows
+     }, { skipListReload: true });
+     if (res.ok) { b.saved = true; savedCnt++; }
+    }
+    await loadSavedAdmAorList();
+    renderAdmAorBatchQueue();
+    btn.disabled = false; btn.innerHTML = old;
+    toast(`Saved ${savedCnt}/${targets.length} matched HSR items to Supabase!`);
+   });
+
+   $('btnAdmAorPdfExtract')?.addEventListener('click', async () => {
+    const file = $('admAorPdfFile')?.files?.[0];
+    const st = $('admAorPdfStatus');
+    if (!file) { toast('Select Complete AORs.pdf first'); return; }
+    if (!window.pdfjsLib) { toast('PDF.js is unavailable (check network)'); return; }
+    let fromPg = Math.max(1, parseInt($('admAorPdfFrom')?.value || '1', 10) || 1);
+    let toPg = Math.max(fromPg, parseInt($('admAorPdfTo')?.value || String(fromPg), 10) || fromPg);
+    if (toPg - fromPg + 1 > 40) {
+     toPg = fromPg + 39;
+     if ($('admAorPdfTo')) $('admAorPdfTo').value = String(toPg);
+     toast('Capped page batch at 40 pages to keep extraction responsive');
+    }
+    const btn = $('btnAdmAorPdfExtract'), old = btn.innerHTML;
+    btn.disabled = true; btn.textContent = 'Reading PDF...';
+    if (st) st.textContent = `Loading ${file.name}...`;
+    try {
+     await ensureResCatalogLoaded();
+     const buf = await file.arrayBuffer();
+     const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+     const maxPg = Math.min(toPg, pdf.numPages);
+     const pageTexts = [];
+     for (let p = fromPg; p <= maxPg; p++) {
+      if (st) st.textContent = `Extracting page ${p} of ${maxPg}...`;
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      let lastY = null, line = '', out = [];
+      for (const item of tc.items) {
+       const y = Math.round((item.transform?.[5] || 0) * 2) / 2;
+       if (lastY !== null && Math.abs(y - lastY) > 2) { if (line.trim()) out.push(line.trim()); line = ''; }
+       line += (line && !line.endsWith(' ') ? ' ' : '') + (item.str || '');
+       if (item.hasEOL) { if (line.trim()) out.push(line.trim()); line = ''; lastY = null; } else { lastY = y; }
+      }
+      if (line.trim()) out.push(line.trim());
+      pageTexts.push(out.join('\n'));
+     }
+     const parsed = window.parseOfficialAorText(pageTexts.join('\n'), RES_MAP);
+     const n = queueParsedBlocks(parsed.allItems);
+     if (n === 1) window._admBatchLoad(0);
+     if (st) st.textContent = `Done: pages ${fromPg}–${maxPg} (${pdf.numPages} total) → ${n} item(s) queued.`;
+     toast(n ? `Extracted ${n} HSR AOR item(s) from pages ${fromPg}–${maxPg}!` : `No complete AOR blocks detected on pages ${fromPg}–${maxPg}`);
+    } catch (err) {
+     if (st) st.textContent = 'PDF read failed: ' + (err.message || err);
+     toast('PDF extraction error: ' + (err.message || err));
+    } finally { btn.disabled = false; btn.innerHTML = old; }
+   });
+
+   $('btnAdmAorExpand')?.addEventListener('click', async () => {
+    const ref = $('admAorRefCode')?.value.trim();
+    const mult = +($('admAorRefMult')?.value || 1) || 1;
+    if (!ref) { toast('Enter a source HSR code to expand'); return; }
+    const det = await fetchHsrRecipeDetails(ref);
+    if (!det || !det.rows.length) { toast(`No saved AOR / MFD / LFD rows found for ${ref}`); return; }
+    const scale = (admAorState.baseQty || 1) * mult / (det.baseQty || 1);
+    det.rows.forEach(r => admAorState.rows.push({ ...r, qty: r6(r.qty * scale) }));
+    renderAdmAorWorksheet();
+    toast(`Expanded ${det.rows.length} row(s) from ${ref} (×${mult})`);
+   });
+
+   $('btnAdmAorCopySql')?.addEventListener('click', () => {
+    const code = ($('admAorItemCode')?.value || admAorState.code || '').trim();
+    if (!code) { toast('Enter HSR Item Code first'); return; }
+    const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021' });
+    navigator.clipboard?.writeText(buildAdmAorSql(code, calc.mfdRows, calc.lfdRows));
+    toast('Copied SQL INSERT statements for MFD & LFD!');
+   });
+
+   $('btnAdmCopyAorSql')?.addEventListener('click', async () => {
+    try {
+     const res = await fetch('supabase_aor_ratelib.sql');
+     const txt = await res.text();
+     navigator.clipboard?.writeText(txt);
+     toast('Copied supabase_aor_ratelib.sql to clipboard!');
+    } catch (_) { toast('Open supabase_aor_ratelib.sql in workspace and run in Supabase SQL Editor.'); }
+   });
+
+   $('btnAdmAorSendAr')?.addEventListener('click', () => {
+    loadSheetIntoArStudio({
+     code: admAorState.code ? `AR-${admAorState.code}` : '',
+     desc: admAorState.desc,
+     unit: admAorState.unit,
+     baseQty: admAorState.baseQty,
+     hsrRef: admAorState.code,
+     mode: 'hsr2021',
+     exclNested: admAorState.exclNested,
+     waterPct: admAorState.waterPct, gstPct: admAorState.gstPct, cpohPct: admAorState.cpohPct, cessPct: admAorState.cessPct,
+     rows: JSON.parse(JSON.stringify(admAorState.rows))
+    });
+    switchView('ar-studio');
+   });
+
+   /** Shared transactional MFD/LFD + sheet saver with snapshot rollback (used by single save & batch queue). */
+   async function saveAdmAorToSupabase(stateObj, opts = {}) {
+    if (!sbClient || !sbSession?.user) return { ok: false, error: 'Sign in as Admin first' };
+    const code = String(stateObj?.code || '').trim();
+    if (!code) return { ok: false, error: 'Enter HSR Item Code first' };
+    const calc = window.calcOfficialAor({ ...stateObj, mode: 'hsr2021', roundRupee: true });
+    if (!calc.mfdRows.length && !calc.lfdRows.length) return { ok: false, error: 'Add at least one MCD/LCD resource row with non-zero qty' };
+
+    let snapMfd = [], snapLfd = [], deleted = false;
+    try {
+     const [sM, sL] = await Promise.all([
+      sbClient.from('mfd').select('hsr_item_code,material_id,factor').ilike('hsr_item_code', code),
+      sbClient.from('lfd').select('hsr_item_code,labour_id,factor').ilike('hsr_item_code', code)
+     ]);
+     snapMfd = sM.data || [];
+     snapLfd = sL.data || [];
+     await Promise.all([
+      sbClient.from('mfd').delete().ilike('hsr_item_code', code),
+      sbClient.from('lfd').delete().ilike('hsr_item_code', code)
+     ]);
+     deleted = true;
+     if (calc.mfdRows.length) {
+      const { error: mErr } = await sbClient.from('mfd').insert(calc.mfdRows.map(r => ({ hsr_item_code: code, material_id: r.resource_id, factor: r.factor })));
+      if (mErr) throw mErr;
+     }
+     if (calc.lfdRows.length) {
+      const { error: lErr } = await sbClient.from('lfd').insert(calc.lfdRows.map(r => ({ hsr_item_code: code, labour_id: r.resource_id, factor: r.factor })));
+      if (lErr) throw lErr;
+     }
+     try {
+      await sbClient.from('hsr_aor_sheets').upsert({
+       hsr_item_code: code,
+       description: stateObj.desc || '',
+       unit: stateObj.unit || '',
+       base_qty: +stateObj.baseQty || 1,
+       formula_mode: 'hsr2021',
+       water_pct: numOrDef(stateObj.waterPct, 0.5),
+       gst_pct: numOrDef(stateObj.gstPct, 13.7),
+       cpoh_pct: numOrDef(stateObj.cpohPct, 12.5),
+       cess_pct: numOrDef(stateObj.cessPct, 1.0),
+       rows: stateObj.rows || [],
+       mfd_count: calc.mfdRows.length,
+       lfd_count: calc.lfdRows.length,
+       computed_rate: calc.finalRate,
+       official_rate: +stateObj.officialRate || 0,
+       updated_by: sbSession.user.email || '',
+       updated_at: new Date().toISOString()
+      }, { onConflict: 'hsr_item_code' });
+     } catch (_) {}
+     if (!opts.skipListReload) await loadSavedAdmAorList();
+    return { ok: true, mfdCount: calc.mfdRows.length, lfdCount: calc.lfdRows.length, finalRate: calc.finalRate };
+   } catch (err) {
+    if (deleted) {
+     try {
+      if (snapMfd.length) await sbClient.from('mfd').insert(snapMfd);
+      if (snapLfd.length) await sbClient.from('lfd').insert(snapLfd);
+     } catch (_) {}
+    }
+    return { ok: false, rolledBack: deleted, error: err.message || 'Check FK codes & RLS' };
+   }
+  }
 
   $('btnAdmAorSave')?.addEventListener('click', async () => {
-   if (!sbClient || !sbSession?.user) { toast('Sign in as Admin first'); return; }
    const code = ($('admAorItemCode')?.value || admAorState.code || '').trim();
-   if (!code) { toast('Enter HSR Item Code first'); return; }
-   const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021', roundRupee: true });
-   if (!calc.mfdRows.length && !calc.lfdRows.length) { toast('Add at least one MCD/LCD resource row with qty > 0'); return; }
-
    const btn = $('btnAdmAorSave'), old = btn.innerHTML;
    btn.disabled = true; btn.textContent = 'Saving...';
-   try {
-    await Promise.all([
-     sbClient.from('mfd').delete().ilike('hsr_item_code', code),
-     sbClient.from('lfd').delete().ilike('hsr_item_code', code)
-    ]);
-    if (calc.mfdRows.length) {
-     const { error: mErr } = await sbClient.from('mfd').insert(calc.mfdRows.map(r => ({ hsr_item_code: code, material_id: r.resource_id, factor: r.factor })));
-     if (mErr) throw mErr;
-    }
-    if (calc.lfdRows.length) {
-     const { error: lErr } = await sbClient.from('lfd').insert(calc.lfdRows.map(r => ({ hsr_item_code: code, labour_id: r.resource_id, factor: r.factor })));
-     if (lErr) throw lErr;
-    }
-    try {
-     await sbClient.from('hsr_aor_sheets').upsert({
-      hsr_item_code: code,
-      description: admAorState.desc || '',
-      unit: admAorState.unit || '',
-      base_qty: +admAorState.baseQty || 1,
-      formula_mode: 'hsr2021',
-      water_pct: +admAorState.waterPct || 0.5,
-      gst_pct: +admAorState.gstPct || 13.7,
-      cpoh_pct: +admAorState.cpohPct || 12.5,
-      cess_pct: +admAorState.cessPct || 1.0,
-      rows: admAorState.rows,
-      mfd_count: calc.mfdRows.length,
-      lfd_count: calc.lfdRows.length,
-      computed_rate: calc.finalRate,
-      official_rate: +admAorState.officialRate || 0,
-      updated_by: sbSession.user.email || '',
-      updated_at: new Date().toISOString()
-     }, { onConflict: 'hsr_item_code' });
-    } catch (_) {}
-    admAorState.existingMfd = calc.mfdRows.length;
-    admAorState.existingLfd = calc.lfdRows.length;
+   const res = await saveAdmAorToSupabase({ ...admAorState, code });
+   btn.disabled = false; btn.innerHTML = old;
+   if (res.ok) {
+    admAorState.existingMfd = res.mfdCount;
+    admAorState.existingLfd = res.lfdCount;
     syncAdmAorInputsFromState();
-    await loadSavedAdmAorList();
-    toast(`Saved ${calc.mfdRows.length} MFD & ${calc.lfdRows.length} LFD factors for ${code}!`);
-   } catch (err) {
-    toast('Supabase save failed (run supabase_aor_ratelib.sql for Admin RLS): ' + (err.message || 'Error'));
-   } finally { btn.disabled = false; btn.innerHTML = old; }
-  });
- }
-
- window.loadAdmAorStudio = async function loadAdmAorStudio(silent = false) {
-  bindAdmAorEvents();
-  await ensureResCatalogLoaded();
-  await loadSavedAdmAorList();
-  if (!silent) { syncAdmAorInputsFromState(); renderAdmAorWorksheet(); }
- };
-
- // ==========================================================================
- // 5. LOCAL RATE LIBRARY V2 (FULL-CANVAS + BACKWARDS-COMPATIBLE V1 SYNC)
- // ==========================================================================
- let activeRl2Id = '';
- let activeRl2Tab = 'mcd_lcd';
-
- function loadV1Safe(fnName) {
-  try { return typeof window[fnName] === 'function' ? window[fnName]() : {}; } catch (_) { return {}; }
- }
-
- window.getRateLibrariesV2 = function getRateLibrariesV2() {
-  const uid = sbSession?.user?.id;
-  const k = uid ? uKey('cm_rate_libs_v2', uid) : 'cm_rate_libs_v2';
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(k) || '[]'); } catch (_) { list = []; }
-  if (!Array.isArray(list) || !list.length) {
-   if (Array.isArray(PREFS.rateLibrariesV2) && PREFS.rateLibrariesV2.length) {
-    list = JSON.parse(JSON.stringify(PREFS.rateLibrariesV2));
+    toast(`Saved ${res.mfdCount} MFD & ${res.lfdCount} LFD factors for ${code}!`);
    } else {
-    // Auto-migrate existing V1 libraries seamlessly without losing anything
-    const v1Ns = loadV1Safe('getRateLibraries');
-    const v1Res = loadV1Safe('getResOverrideLibs');
-    const names = new Set([...Object.keys(v1Ns || {}), ...Object.keys(v1Res || {})]);
-    list = [...names].map((nm, idx) => ({
-     id: 'rl_' + (Date.now() + idx),
-     name: nm,
-     district: PREFS.district || '',
-     block: '',
-     areaType: PREFS.area || 'rural',
-     dept: PREFS.dept || 'Haryana PWD (B&R)',
-     gstMode: 'excl',
-     effectiveDate: new Date().toISOString().slice(0, 10),
-     remarks: '',
-     mcdLcdRates: (v1Res && v1Res[nm] && typeof v1Res[nm] === 'object') ? v1Res[nm] : {},
-     nsItems: Array.isArray(v1Ns?.[nm]) ? v1Ns[nm] : [],
-     updatedAt: new Date().toISOString()
-    }));
+    toast(res.rolledBack ? 'Supabase save failed (rolled back previous MFD/LFD): ' + res.error : res.error);
    }
-   if (list.length) try { localStorage.setItem(k, JSON.stringify(list)); } catch (_) {}
-  }
-  return list;
- };
-
- window.saveRateLibrariesV2 = function saveRateLibrariesV2(list) {
-  const clean = Array.isArray(list) ? list : [];
-  const uid = sbSession?.user?.id;
-  const k = uid ? uKey('cm_rate_libs_v2', uid) : 'cm_rate_libs_v2';
-  try { localStorage.setItem(k, JSON.stringify(clean)); } catch (_) {}
-
-  // Backwards-compatible dual sync to V1 stores used by Reports & Marketplace
-  const v1Ns = {}, v1Res = {};
-  clean.forEach(lib => {
-   if (!lib || !lib.name) return;
-   if (Array.isArray(lib.nsItems) && lib.nsItems.length) v1Ns[lib.name] = lib.nsItems;
-   if (lib.mcdLcdRates && Object.keys(lib.mcdLcdRates).length) v1Res[lib.name] = lib.mcdLcdRates;
   });
-  if (typeof saveRateLibraries === 'function') saveRateLibraries(v1Ns);
-  if (typeof saveResOverrideLibs === 'function') saveResOverrideLibs(v1Res);
-
-  if (typeof PREFS === 'object') {
-   PREFS.rateLibrariesV2 = clean;
-   if (sbClient && sbSession?.user) {
-    sbClient.rpc('save_rce_preferences', { p_prefs: PREFS }).catch(() => {});
-   }
   }
- };
+
+  window.loadAdmAorStudio = async function loadAdmAorStudio(silent = false) {
+   bindAdmAorEvents();
+   await ensureResCatalogLoaded();
+   await loadSavedAdmAorList();
+   if (!silent) { syncAdmAorInputsFromState(); renderAdmAorWorksheet(); }
+  };
+
+  // ==========================================================================
+  // 5. LOCAL RATE LIBRARY V2 (FULL-CANVAS + BACKWARDS-COMPATIBLE V1 SYNC)
+  // ==========================================================================
+  let activeRl2Id = '';
+  let activeRl2Tab = 'mcd_lcd';
+
+  function loadV1Safe(fnName) {
+   try { return typeof window[fnName] === 'function' ? window[fnName]() : {}; } catch (_) { return {}; }
+  }
+
+  window.getRateLibrariesV2 = function getRateLibrariesV2() {
+   const uid = sbSession?.user?.id;
+   const k = uid ? uKey('cm_rate_libs_v2', uid) : 'cm_rate_libs_v2';
+   let list = [];
+   try { list = JSON.parse(localStorage.getItem(k) || '[]'); } catch (_) { list = []; }
+   if (!Array.isArray(list) || !list.length) {
+    if (Array.isArray(PREFS.rateLibrariesV2) && PREFS.rateLibrariesV2.length) {
+     list = JSON.parse(JSON.stringify(PREFS.rateLibrariesV2));
+    } else {
+     // Auto-migrate existing V1 libraries seamlessly without losing anything
+     const v1Ns = loadV1Safe('getRateLibraries');
+     const v1Res = loadV1Safe('getResOverrideLibs');
+     const names = new Set([...Object.keys(v1Ns || {}), ...Object.keys(v1Res || {})]);
+     list = [...names].map((nm, idx) => ({
+      id: 'rl_' + (Date.now() + idx),
+      name: nm,
+      district: PREFS.district || '',
+      block: '',
+      areaType: PREFS.area || 'rural',
+      dept: PREFS.dept || 'Haryana PWD (B&R)',
+      gstMode: 'excl',
+      effectiveDate: new Date().toISOString().slice(0, 10),
+      remarks: '',
+      mcdLcdRates: (v1Res && v1Res[nm] && typeof v1Res[nm] === 'object') ? v1Res[nm] : {},
+      nsItems: Array.isArray(v1Ns?.[nm]) ? v1Ns[nm] : [],
+      updatedAt: new Date().toISOString()
+     }));
+    }
+    if (list.length) try { localStorage.setItem(k, JSON.stringify(list)); } catch (_) {}
+   }
+   return list;
+  };
+
+  window.saveRateLibrariesV2 = function saveRateLibrariesV2(list) {
+   const clean = Array.isArray(list) ? list : [];
+   const uid = sbSession?.user?.id;
+   const k = uid ? uKey('cm_rate_libs_v2', uid) : 'cm_rate_libs_v2';
+   try { localStorage.setItem(k, JSON.stringify(clean)); } catch (_) {}
+
+   // Backwards-compatible synchronous localStorage V1 mirror (without triggering duplicate cloud RPCs!)
+   const v1Ns = {}, v1Res = {};
+   clean.forEach(lib => {
+    if (!lib || !lib.name) return;
+    if (Array.isArray(lib.nsItems) && lib.nsItems.length) v1Ns[lib.name] = lib.nsItems;
+    if (lib.mcdLcdRates && Object.keys(lib.mcdLcdRates).length) v1Res[lib.name] = lib.mcdLcdRates;
+   });
+   const kNs = uid ? uKey('cm_rate_libraries', uid) : 'cm_rate_libraries';
+   try { localStorage.setItem(kNs, JSON.stringify(v1Ns)); } catch (_) {}
+   if (typeof saveResOverrideLibs === 'function') saveResOverrideLibs(v1Res);
+
+   if (typeof PREFS === 'object') {
+    PREFS.rateLibraries = v1Ns;
+    PREFS.rateLibrariesV2 = clean;
+    if (sbClient && sbSession?.user) {
+     scheduleCloudTask('prefs_ratelib', () => {
+      sbClient.rpc('save_rce_preferences', { p_prefs: PREFS }).catch(() => {});
+     }, 900);
+    }
+   }
+  };
 
  function syncActiveRateLibCloud(lib) {
   if (!sbClient || !sbSession?.user?.id || !lib) return;
-  sbClient.from('user_rate_libraries').upsert({
+  if ($('rl2SyncStatus')) $('rl2SyncStatus').textContent = 'Saving...';
+  const payload = {
    id: lib.id,
    user_id: sbSession.user.id,
    name: lib.name,
@@ -897,9 +1464,17 @@
    mcd_lcd_rates: lib.mcdLcdRates || {},
    ns_items: lib.nsItems || [],
    updated_at: new Date().toISOString()
-  }, { onConflict: 'user_id,id' }).then(() => {
-   if ($('rl2SyncStatus')) $('rl2SyncStatus').textContent = 'Synced to Cloud';
-  }).catch(() => {});
+  };
+  scheduleCloudTask('rl_cloud_' + lib.id, async () => {
+   try {
+    if ($('rl2SyncStatus')) $('rl2SyncStatus').textContent = 'Syncing to Cloud...';
+    const { error } = await sbClient.from('user_rate_libraries').upsert(payload, { onConflict: 'user_id,id' });
+    if (error) throw error;
+    if ($('rl2SyncStatus')) $('rl2SyncStatus').textContent = 'Synced to Cloud';
+   } catch (_) {
+    if ($('rl2SyncStatus')) $('rl2SyncStatus').textContent = 'Saved locally (Cloud sync unavailable)';
+   }
+  }, 900);
  }
 
  function effHsrRateOfOverride(ov, hsrRate) {
@@ -916,14 +1491,55 @@
   return `<div class="rl2-conv-chips">${hits.map(p => `<button type="button" class="rl2-conv-chip" onclick="window._rl2SetPreset('${esc(rid)}','${esc(p.localUnit)}',${p.factor})">${esc(p.label)}</button>`).join('')}</div>`;
  }
 
+ function rl2VarHtml(eff, hsrRate, hasLocal) {
+  if (!hasLocal || hsrRate <= 0) return '<span class="mu">—</span>';
+  const pct = ((eff - hsrRate) / hsrRate) * 100;
+  return `<span style="font-weight:700;color:${pct > 0.1 ? '#c5221f' : (pct < -0.1 ? '#137333' : '#64748b')};">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+ }
+
+ function updateRl2RowMetricsDom(tr, ov) {
+  if (!tr || !ov) return;
+  const hsrRate = +ov.hsrRate || 0;
+  const eff = effHsrRateOfOverride(ov, hsrRate);
+  const fac = +ov.factor || 1;
+  const locInp = tr.querySelector('[data-rlf="localRate"]');
+  if (locInp) locInp.placeholder = f2(hsrRate / fac);
+  const hasLocal = ov.localRate !== '' && ov.localRate !== undefined;
+  if (tr.children[4]) {
+   tr.children[4].innerHTML = `<b>₹${f2(eff)}</b><div>${rl2VarHtml(eff, hsrRate, hasLocal)}</div>`;
+  }
+ }
+
  window._rl2SetPreset = (rid, localUnit, factor) => {
   const libs = window.getRateLibrariesV2();
   const lib = libs.find(x => x.id === activeRl2Id); if (!lib) return;
   lib.mcdLcdRates = lib.mcdLcdRates || {};
-  lib.mcdLcdRates[rid] = { ...(lib.mcdLcdRates[rid] || {}), localUnit, factor };
+  const prev = lib.mcdLcdRates[rid] || {};
+  const cat = RES_MAP.get(normCode(rid));
+  const hsrRate = +(prev.hsrRate ?? cat?.rate) || 0;
+  const oldFac = +prev.factor || 1;
+  const newFac = +factor || 1;
+  // Auto-convert localRate if empty or still matching the old effective HSR rate (prevents 20x ₹98,800 spike!)
+  let nextLocalRate = prev.localRate;
+  if (hsrRate > 0 && (nextLocalRate === '' || nextLocalRate === undefined || Math.abs((+nextLocalRate) * oldFac - hsrRate) < 0.05)) {
+   nextLocalRate = r2n(hsrRate / newFac);
+  }
+  const updated = { ...prev, hsrRate, localUnit, factor: newFac, localRate: nextLocalRate };
+  lib.mcdLcdRates[rid] = updated;
   window.saveRateLibrariesV2(libs);
   syncActiveRateLibCloud(lib);
-  renderRateLibCanvas();
+  const tr = $('rl2ResBody')?.querySelector(`[data-rlrow="${CSS?.escape ? CSS.escape(rid) : rid}"]`);
+  if (tr) {
+   const uInp = tr.querySelector('[data-rlf="localUnit"]');
+   const fInp = tr.querySelector('[data-rlf="factor"]');
+   const lInp = tr.querySelector('[data-rlf="localRate"]');
+   if (uInp) uInp.value = updated.localUnit;
+   if (fInp) fInp.value = updated.factor;
+   if (lInp) lInp.value = updated.localRate;
+   updateRl2RowMetricsDom(tr, updated);
+  } else {
+   renderRateLibCanvas();
+  }
  };
 
  function renderRateLibList() {
@@ -993,29 +1609,27 @@
     const fac = ov.factor ?? '';
     const lRate = ov.localRate ?? '';
     const eff = effHsrRateOfOverride(ov, hsrRate);
-    const pct = (lRate !== '' && hsrRate > 0) ? (((eff - hsrRate) / hsrRate) * 100) : 0;
-    const pctHtml = (lRate !== '' && hsrRate > 0)
-     ? `<span style="font-weight:700;color:${pct > 0.1 ? '#c5221f' : (pct < -0.1 ? '#137333' : '#64748b')};">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`
-     : '<span class="mu">—</span>';
+    const hasLocal = lRate !== '' && lRate !== undefined;
 
-    return `<tr>
+    return `<tr data-rlrow="${esc(rid)}">
      <td>
       <span class="pill ${cat.kind === 'Material' ? 'pill-blue' : 'pill-green'}" style="font-size:9.5px;padding:1px 5px;margin-right:4px;">${esc(rid)}</span>
       <span style="font-weight:600;font-size:12px;">${esc(ov.name || cat.name)}</span>
      </td>
      <td class="mono" style="font-size:11px;">${esc(hsrUnit)}<br><b>₹${f2(hsrRate)}</b></td>
      <td>
-      <input data-rlres="${esc(rid)}" data-rlf="localUnit" value="${esc(lUnit)}" placeholder="${esc(hsrUnit)}" style="width:100%;padding:2px 5px;font-size:11.5px;">
+      <div class="rl2-unit-fac-pair">
+       <input data-rlres="${esc(rid)}" data-rlf="localUnit" value="${esc(lUnit)}" placeholder="${esc(hsrUnit)}" style="padding:2px 5px;font-size:11.5px;">
+       <input type="number" step="0.001" data-rlres="${esc(rid)}" data-rlf="factor" value="${esc(fac)}" placeholder="1" title="Units per 1 HSR Unit" style="text-align:right;padding:2px 5px;font-size:11.5px;">
+      </div>
       ${convChipsForUnit(hsrUnit, rid)}
      </td>
-     <td class="r"><input type="number" step="0.001" data-rlres="${esc(rid)}" data-rlf="factor" value="${esc(fac)}" placeholder="1" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
      <td class="r"><input type="number" step="0.01" data-rlres="${esc(rid)}" data-rlf="localRate" value="${esc(lRate)}" placeholder="${f2(hsrRate / (+fac || 1))}" style="text-align:right;padding:2px 5px;font-size:11.5px;font-weight:700;"></td>
-     <td class="r mono"><b>₹${f2(eff)}</b></td>
-     <td class="r mono">${pctHtml}</td>
+     <td class="r mono"><b>₹${f2(eff)}</b><div>${rl2VarHtml(eff, hsrRate, hasLocal)}</div></td>
      <td><input data-rlres="${esc(rid)}" data-rlf="brand" value="${esc(ov.brand || '')}" placeholder="Brand / Supplier" style="padding:2px 5px;font-size:11px;margin-bottom:2px;"><input type="date" data-rlres="${esc(rid)}" data-rlf="rateDate" value="${esc(ov.rateDate || lib.effectiveDate || '')}" style="padding:1px 4px;font-size:10.5px;"></td>
      <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="window._rl2DelRes('${esc(rid)}')">×</button></td>
     </tr>`;
-   }).join('') : '<tr><td colspan="9" class="c mu" style="padding:18px;">Search any official Haryana MCD/LCD resource above (e.g. Cement, Bricks, Mason, Tor Steel) or click <b>Pull from Active Est.</b></td></tr>';
+   }).join('') : '<tr><td colspan="7" class="c mu" style="padding:18px;">Search any official Haryana MCD/LCD resource above (e.g. Cement, Bricks, Mason, Tor Steel), click <b>+ Common Items</b>, or <b>Pull from Active Est.</b></td></tr>';
   }
 
   // Tab 2: Custom NS & AR Items
@@ -1051,8 +1665,9 @@
    code: it.code, desc: it.desc, unit: it.unit,
    baseQty: it.analysis?.baseQty || 1,
    mode: it.analysis?.mode || 'hsr2021',
-   waterPct: it.analysis?.waterPct ?? 0.5, gstPct: it.analysis?.gstPct ?? 13.7,
-   cpohPct: it.analysis?.cpohPct ?? 12.5, cessPct: it.analysis?.cessPct ?? 1.0,
+   waterPct: numOrDef(it.analysis?.waterPct, 0.5), gstPct: numOrDef(it.analysis?.gstPct, 13.7),
+   cpohPct: numOrDef(it.analysis?.cpohPct, 12.5), cessPct: numOrDef(it.analysis?.cessPct, 1.0),
+   exclNested: it.analysis?.excl !== false,
    district: lib.district || '', block: lib.block || '', brand: it.brand || '',
    rows: it.analysis?.rows ? JSON.parse(JSON.stringify(it.analysis.rows)) : []
   });
@@ -1075,7 +1690,7 @@
     const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id); if (!lib) return;
     lib[k] = $(id).value; lib.updatedAt = new Date().toISOString();
     window.saveRateLibrariesV2(libs); syncActiveRateLibCloud(lib);
-    if (k === 'name' || k === 'district' || k === 'block') renderRateLibList();
+    if (k === 'name' || k === 'district' || k === 'block') scheduleCloudTask('rl_list_ui_' + id, renderRateLibList, 160);
    });
   });
 
@@ -1093,30 +1708,24 @@
    if (!rid || !fld) return;
    const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
    if (!lib || !lib.mcdLcdRates?.[rid]) return;
-   lib.mcdLcdRates[rid][fld] = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value;
+   if (t.type === 'number') {
+    lib.mcdLcdRates[rid][fld] = (t.value === '' || t.value === '-') ? '' : (Number.isFinite(+t.value) ? +t.value : '');
+   } else {
+    lib.mcdLcdRates[rid][fld] = t.value;
+   }
    window.saveRateLibrariesV2(libs);
-   // Update live row Eff. Rate & Var % without stealing focus
+   syncActiveRateLibCloud(lib);
    const tr = t.closest('tr');
    if (tr && (fld === 'factor' || fld === 'localRate')) {
-    const ov = lib.mcdLcdRates[rid], hsrRate = +ov.hsrRate || 0;
-    const eff = effHsrRateOfOverride(ov, hsrRate);
-    tr.children[5].innerHTML = `<b>₹${f2(eff)}</b>`;
-    if (ov.localRate !== '' && hsrRate > 0) {
-     const pct = ((eff - hsrRate) / hsrRate) * 100;
-     tr.children[6].innerHTML = `<span style="font-weight:700;color:${pct > 0.1 ? '#c5221f' : (pct < -0.1 ? '#137333' : '#64748b')};">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
-    } else tr.children[6].innerHTML = '<span class="mu">—</span>';
+    updateRl2RowMetricsDom(tr, lib.mcdLcdRates[rid]);
    }
-  });
-  $('rl2ResBody')?.addEventListener('change', () => {
-   const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
-   if (lib) syncActiveRateLibCloud(lib);
   });
 
   $('rl2NsBody')?.addEventListener('input', e => {
    const t = e.target; if (t.dataset.rlns === undefined) return;
    const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
    const it = lib?.nsItems?.[+t.dataset.rlns]; if (!it) return;
-   it[t.dataset.rlnsf] = +t.value || 0;
+   it[t.dataset.rlnsf] = (t.value === '' || t.value === '-') ? 0 : (Number.isFinite(+t.value) ? +t.value : 0);
    window.saveRateLibrariesV2(libs); syncActiveRateLibCloud(lib);
   });
 
@@ -1151,8 +1760,80 @@
 
   $('btnRl2NewAr')?.addEventListener('click', () => {
    const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
-   loadSheetIntoArStudio({ code: '', desc: '', unit: 'Cum', baseQty: 1, mode: 'hsr2021', district: lib?.district || '', block: lib?.block || '', rows: [] }, lib?.name || '');
+   loadSheetIntoArStudio({ code: '', desc: '', unit: 'Cum', baseQty: 1, mode: 'hsr2021', district: lib?.district || '', block: lib?.block || '', rows: [] }, lib?.id || '');
    switchView('ar-studio');
+  });
+
+  $('btnRl2SeedCommon')?.addEventListener('click', async () => {
+   const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
+   if (!lib) { toast('Create or select a Rate Library first'); return; }
+   await ensureResCatalogLoaded();
+   lib.mcdLcdRates = lib.mcdLcdRates || {};
+   const commonSeeds = [
+    ['B0029', /ordinary\s*portland\s*cement|opc.*cement/i, { code: 'B0029', kind: 'Material', name: 'Ordinary Portland Cement', unit: 'tonne', rate: 4940 }],
+    ['B0041', /tmt|tor\s*steel|ribbed\s*bars|fe\s*500/i, { code: 'B0041', kind: 'Material', name: 'TMT / Tor Steel Bars', unit: 'tonne', rate: 48500 }],
+    ['B0036', /coarse\s*sand/i, { code: 'B0036', kind: 'Material', name: 'Coarse Sand', unit: 'cum', rate: 1120 }],
+    ['B0019', /stone\s*aggregate.*20\s*mm|crushed\s*stone.*20\s*mm/i, { code: 'B0019', kind: 'Material', name: 'Crushed Stone Aggregate 20 mm', unit: 'cum', rate: 1050 }],
+    ['B0021', /stone\s*aggregate.*40\s*mm|crushed\s*stone.*40\s*mm/i, { code: 'B0021', kind: 'Material', name: 'Crushed Stone Aggregate 40 mm', unit: 'cum', rate: 980 }],
+    ['B0154', /first\s*class.*brick|bricks.*class/i, { code: 'B0154', kind: 'Material', name: 'First Class Bricks', unit: '1000 nos', rate: 5600 }],
+    ['LB015', /\bmason\b/i, { code: 'LB015', kind: 'Labour', name: 'Mason 1st Class', unit: 'day', rate: 458 }],
+    ['LB016', /\bcarpenter\b/i, { code: 'LB016', kind: 'Labour', name: 'Carpenter', unit: 'day', rate: 415 }],
+    ['LB008', /\bfitter\b/i, { code: 'LB008', kind: 'Labour', name: 'Fitter 2nd Class', unit: 'day', rate: 364 }],
+    ['LB009', /\bpainter\b/i, { code: 'LB009', kind: 'Labour', name: 'Painter 2nd Class', unit: 'day', rate: 364 }],
+    ['LB002', /\bbeldar\b|unskilled.*mazdoor|coolie/i, { code: 'LB002', kind: 'Labour', name: 'Beldar (Unskilled Mazdoor)', unit: 'day', rate: 364 }],
+    ['LB005', /\bbhishti\b/i, { code: 'LB005', kind: 'Labour', name: 'Bhishti', unit: 'day', rate: 376 }]
+   ];
+   let added = 0;
+   commonSeeds.forEach(([code, rx, fallback]) => {
+    const item = RES_MAP.get(normCode(code)) || RES_CATALOG.find(r => rx.test(r.name || '')) || fallback;
+    if (!item || lib.mcdLcdRates[item.code]) return;
+    lib.mcdLcdRates[item.code] = {
+     name: item.name, kind: item.kind, hsrUnit: item.unit, hsrRate: +item.rate || 0,
+     localUnit: item.unit, factor: 1, localRate: '', brand: '', rateDate: lib.effectiveDate || ''
+    };
+    added++;
+   });
+   window.saveRateLibrariesV2(libs); syncActiveRateLibCloud(lib); renderRateLibList(); renderRateLibCanvas();
+   toast(added ? `Added ${added} common civil resource(s) to "${lib.name}"!` : 'All common civil resources are already in this library.');
+  });
+
+  $('btnRl2Print')?.addEventListener('click', () => {
+   const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
+   if (!lib) { toast('Select a Rate Library first'); return; }
+   const resEntries = Object.entries(lib.mcdLcdRates || {});
+   const nsItems = lib.nsItems || [];
+   if (!resEntries.length && !nsItems.length) { toast('Rate Library is empty — add items first'); return; }
+
+   const mcdRowsHtml = resEntries.map(([rid, ov], i) => {
+    const hsrRate = +ov.hsrRate || 0;
+    const eff = effHsrRateOfOverride(ov, hsrRate);
+    const hasLocal = ov.localRate !== '' && ov.localRate !== undefined;
+    const pctTxt = (hasLocal && hsrRate > 0) ? `${((eff - hsrRate) / hsrRate * 100) >= 0 ? '+' : ''}${(((eff - hsrRate) / hsrRate) * 100).toFixed(1)}%` : '—';
+    return `<tr><td class="c">${i + 1}</td><td class="mono"><b>${esc(rid)}</b></td><td>${esc(ov.name || rid)}</td><td class="c">${esc(ov.hsrUnit || 'Unit')}</td><td class="r mono">₹${f2(hsrRate)}</td><td>${esc(ov.localUnit || ov.hsrUnit || '')} (×${+ov.factor || 1})</td><td class="r mono">${hasLocal ? '₹' + f2(ov.localRate) : '—'}</td><td class="r mono"><b>₹${f2(eff)}</b></td><td class="r mono">${pctTxt}</td><td>${esc(ov.brand || '—')}</td></tr>`;
+   }).join('');
+
+   const nsRowsHtml = nsItems.map((it, i) => `<tr><td class="c">${i + 1}</td><td class="mono"><b>${esc(it.code)}</b></td><td>${esc(it.desc)}</td><td class="c">${esc(it.unit)}</td><td class="r mono"><b>₹${f2(it.rate)}</b></td><td>${esc([it.brand, it.source].filter(Boolean).join(' • ') || 'Local Market')}</td></tr>`).join('');
+
+   const metaLine = [
+    lib.district ? `<b>District:</b> ${esc(lib.district)}` : '',
+    lib.block ? `<b>Block:</b> ${esc(lib.block)}` : '',
+    `<b>Area:</b> ${lib.areaType === 'urban' ? 'Urban' : 'Rural'}`,
+    `<b>Effective Date:</b> ${esc(lib.effectiveDate || '—')}`,
+    `<b>Rates:</b> ${lib.gstMode === 'incl' ? 'Incl. GST' : 'Excl. GST'}`
+   ].filter(Boolean).join(' &nbsp;|&nbsp; ');
+
+   const html = `<div style="margin-bottom:10px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;">
+    <div>${metaLine}</div>
+    ${lib.remarks ? `<div style="margin-top:4px;"><b>Remarks:</b> ${esc(lib.remarks)}</div>` : ''}
+   </div>
+   ${resEntries.length ? `<div style="font-weight:700;margin:8px 0 4px;">Part I — Local MCD / LCD Resource Market Rates (${resEntries.length})</div>
+    <table class="std"><thead><tr><th class="c" style="width:32px;">#</th><th style="width:68px;">Code</th><th>Resource</th><th style="width:64px;">HSR Unit</th><th class="r" style="width:74px;">HSR ₹</th><th style="width:96px;">Local Unit</th><th class="r" style="width:74px;">Local ₹</th><th class="r" style="width:76px;">Eff. HSR ₹</th><th class="r" style="width:54px;">Var %</th><th style="width:92px;">Brand</th></tr></thead><tbody>${mcdRowsHtml}</tbody></table>` : ''}
+   ${nsItems.length ? `<div style="font-weight:700;margin:12px 0 4px;">Part II — Custom Non-Schedule &amp; Analysed Rates (${nsItems.length})</div>
+    <table class="std"><thead><tr><th class="c" style="width:32px;">#</th><th style="width:82px;">Code</th><th>Description</th><th style="width:60px;">Unit</th><th class="r" style="width:86px;">Rate (₹)</th><th style="width:140px;">Brand / Source</th></tr></thead><tbody>${nsRowsHtml}</tbody></table>` : ''}`;
+
+   if (typeof printDocument === 'function') {
+    printDocument(`Market Rate Library — ${lib.name}`, html, 'portrait', { dept: lib.dept || 'Haryana PWD (B&R)', sub: `Local Market Rate Schedule (${lib.district || 'District'} • ${lib.effectiveDate || ''})` });
+   }
   });
 
   $('btnRl2PullEst')?.addEventListener('click', async () => {
@@ -1183,10 +1864,16 @@
    toast(`Applied "${lib.name}" (${Object.keys(lib.mcdLcdRates).length} rates) to Active Estimate!`);
   });
 
-  $('btnRl2UseAr')?.addEventListener('click', () => {
+  $('btnRl2UseAr')?.addEventListener('click', async () => {
    const libs = window.getRateLibrariesV2(), lib = libs.find(x => x.id === activeRl2Id);
+   if (lib) arState.appliedLibId = lib.id;
    switchView('ar-studio');
-   if (lib && $('arRateLibSel')) { $('arRateLibSel').value = lib.id; applyRateLibraryToArSheet(lib.id); }
+   await window.loadArStudioView();
+   if (lib) {
+    if ($('arRateLibSel')) $('arRateLibSel').value = lib.id;
+    applyRateLibraryToArSheet(lib.id, !arState.rows.length);
+    if (!arState.rows.length) toast(`"${lib.name}" selected for AR Studio — add resources to auto-price`);
+   }
   });
 
   $('btnRl2SyncNs')?.addEventListener('click', () => {
@@ -1253,13 +1940,17 @@
     if (!error && Array.isArray(data) && data.length) {
      const local = window.getRateLibrariesV2();
      const byId = new Map(local.map(x => [x.id, x]));
+     let changed = false;
      data.forEach(r => {
       if (!byId.has(r.id)) {
        local.push({ id: r.id, name: r.name, district: r.district || '', block: r.block_tehsil || '', areaType: r.area_type || 'rural', dept: r.dept || '', gstMode: r.gst_mode || 'excl', effectiveDate: r.effective_date || '', remarks: r.remarks || '', mcdLcdRates: r.mcd_lcd_rates || {}, nsItems: r.ns_items || [], updatedAt: r.updated_at });
+       changed = true;
       }
      });
-     window.saveRateLibrariesV2(local);
-     renderRateLibList(); renderRateLibCanvas();
+     if (changed) {
+      window.saveRateLibrariesV2(local);
+      renderRateLibList(); renderRateLibCanvas();
+     }
     }
    } catch (_) {}
   }
@@ -1291,7 +1982,11 @@
   try { localStorage.setItem(k, JSON.stringify(list)); } catch (_) {}
   if (typeof PREFS === 'object') {
    PREFS.arSheets = list;
-   if (sbClient && sbSession?.user) sbClient.rpc('save_rce_preferences', { p_prefs: PREFS }).catch(() => {});
+   if (sbClient && sbSession?.user) {
+    scheduleCloudTask('prefs_ar_sheets', () => {
+     sbClient.rpc('save_rce_preferences', { p_prefs: PREFS }).catch(() => {});
+    }, 900);
+   }
   }
  }
 
@@ -1312,11 +2007,11 @@
    mode: sheet.mode === 'cpwd' ? 'cpwd' : 'hsr2021',
    exclNested: sheet.exclNested !== false,
    roundRupee: sheet.roundRupee !== undefined ? !!sheet.roundRupee : (sheet.mode !== 'cpwd'),
-   waterPct: sheet.waterPct ?? (sheet.mode === 'cpwd' ? 1 : 0.5),
-   gstPct: sheet.gstPct ?? (sheet.mode === 'cpwd' ? 0 : 13.7),
-   cpohPct: sheet.cpohPct ?? (sheet.mode === 'cpwd' ? 15 : 12.5),
-   cessPct: sheet.cessPct ?? 1.0,
-   appliedLibId: '',
+   waterPct: numOrDef(sheet.waterPct, sheet.mode === 'cpwd' ? 1 : 0.5),
+   gstPct: numOrDef(sheet.gstPct, sheet.mode === 'cpwd' ? 0 : 13.7),
+   cpohPct: numOrDef(sheet.cpohPct, sheet.mode === 'cpwd' ? 15 : 12.5),
+   cessPct: numOrDef(sheet.cessPct, 1.0),
+   appliedLibId: sheet.appliedLibId || '',
    rows: Array.isArray(sheet.rows) ? JSON.parse(JSON.stringify(sheet.rows)) : []
   };
   if (rateLibName) {
@@ -1335,9 +2030,14 @@
  }
 
  function applyRateLibraryToArSheet(libId, silent = false) {
+  // Always restore previous overridden rows first so switching Library A -> Library B never mixes leftover overrides
+  arState.rows.forEach(rw => {
+   if (rw.overriddenBy && rw.hsrRate !== undefined) rw.rate = +rw.hsrRate || 0;
+   rw.overriddenBy = '';
+   rw.overriddenGstMode = '';
+  });
   arState.appliedLibId = libId || '';
   if (!libId) {
-   arState.rows.forEach(rw => { if (rw.hsrRate !== undefined) rw.rate = +rw.hsrRate || 0; rw.overriddenBy = ''; });
    if ($('btnArResetRates')) $('btnArResetRates').style.display = 'none';
    if (!silent) { renderArStudio(); toast('Reset all rates to HSR Base Rates'); }
    return;
@@ -1352,6 +2052,7 @@
    if (ov) {
     rw.rate = effHsrRateOfOverride(ov, rw.hsrRate);
     rw.overriddenBy = lib.name;
+    rw.overriddenGstMode = lib.gstMode || 'excl';
     hits++;
    }
   });
@@ -1384,21 +2085,17 @@
   populateArRateLibSelect();
  }
 
- function renderArStudio() {
-  const body = $('arRowsBody'); if (!body) return;
-  body.innerHTML = arState.rows.length ? arState.rows.map((rw, idx) => {
-   const amt = (+rw.qty || 0) * (+rw.rate || 0);
-   return `<tr>
-    <td><select data-arf="kind" data-ari="${idx}" style="padding:2px 4px;font-size:11px;">${['Material', 'Machinery', 'Labour', 'HSR'].map(k => `<option ${rw.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
-    <td><input data-arf="code" data-ari="${idx}" value="${esc(rw.code || '')}" placeholder="Code" style="padding:2px 5px;font-size:11px;font-weight:700;"></td>
-    <td><input data-arf="name" data-ari="${idx}" value="${esc(rw.name || '')}" placeholder="Description" style="padding:2px 5px;font-size:11.5px;">${rw.overriddenBy ? `<div style="font-size:9.5px;color:#137333;font-weight:700;">Local Rate: ${esc(rw.overriddenBy)}</div>` : ''}</td>
-    <td><input data-arf="unit" data-ari="${idx}" value="${esc(rw.unit || '')}" placeholder="Unit" style="padding:2px 5px;font-size:11px;"></td>
-    <td class="r"><input type="number" step="0.0001" data-arf="qty" data-ari="${idx}" value="${rw.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
-    <td class="r"><input type="number" step="0.01" data-arf="rate" data-ari="${idx}" value="${rw.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;${rw.overriddenBy ? 'color:#137333;font-weight:700;' : ''}"></td>
-    <td class="r mono"><b>₹${f2(amt)}</b></td>
-    <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="window._arDelRow(${idx})">×</button></td>
-   </tr>`;
-  }).join('') : '<tr><td colspan="8" class="c mu" style="padding:18px;">Add MCD/LCD resources above, click <b>Clone HSR (MFD/LFD)</b>, or paste an Official AOR block.</td></tr>';
+ function updateArStudioOutputs() {
+  const body = $('arRowsBody');
+  if (body) {
+   arState.rows.forEach((rw, idx) => {
+    const tr = body.children[idx];
+    if (!tr) return;
+    const amtCell = tr.querySelector('[data-aramt]');
+    if (amtCell) amtCell.innerHTML = `<b>₹${f2(calcAorRowAmt(rw))}</b>`;
+   });
+  }
+  if ($('arBaseQtyPill')) $('arBaseQtyPill').textContent = `Per ${arState.baseQty || 1} ${arState.unit || 'Unit'}`;
 
   const calc = window.calcOfficialAor(arState);
   if ($('arCascadeBox')) {
@@ -1429,10 +2126,30 @@
     ? `<table class="std" style="font-size:11px;"><thead><tr><th>Code</th><th>Resource</th><th class="r">Factor / 1</th></tr></thead><tbody>${allFac.map(f => `<tr><td><span class="pill ${f.t === 'Mat' ? 'pill-blue' : 'pill-green'}" style="font-size:9px;padding:0 5px;">${esc(f.resource_id)}</span></td><td>${esc(f.name)}</td><td class="r mono"><b>${f.factor}</b> ${esc(f.unit)}</td></tr>`).join('')}</tbody></table>`
     : '<div class="mu c" style="padding:10px;font-size:11.5px;">Factors per 1 unit appear automatically here.</div>';
   }
-  renderSavedArSheetsList();
  }
 
- window._arDelRow = idx => { arState.rows.splice(idx, 1); renderArStudio(); };
+ function renderArStudio(refreshSavedList = true) {
+  const body = $('arRowsBody'); if (!body) return;
+  body.innerHTML = arState.rows.length ? arState.rows.map((rw, idx) => {
+   const amt = calcAorRowAmt(rw);
+   const inclNote = rw.overriddenGstMode === 'incl' && arState.mode === 'hsr2021' ? ' (Incl. GST ⚠️)' : '';
+   return `<tr>
+    <td><select data-arf="kind" data-ari="${idx}" style="padding:2px 4px;font-size:11px;">${['Material', 'Machinery', 'Labour', 'HSR'].map(k => `<option ${rw.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
+    <td><input data-arf="code" data-ari="${idx}" value="${esc(rw.code || '')}" placeholder="Code" style="padding:2px 5px;font-size:11px;font-weight:700;"></td>
+    <td><input data-arf="name" data-ari="${idx}" value="${esc(rw.name || '')}" placeholder="Description" style="padding:2px 5px;font-size:11.5px;">${rw.overriddenBy ? `<div style="font-size:9.5px;color:${inclNote ? '#b45309' : '#137333'};font-weight:700;">Local Rate: ${esc(rw.overriddenBy)}${inclNote}</div>` : ''}</td>
+    <td><input data-arf="unit" data-ari="${idx}" value="${esc(rw.unit || '')}" placeholder="Unit" style="padding:2px 5px;font-size:11px;"></td>
+    <td class="r"><input type="number" step="0.0001" data-arf="qty" data-ari="${idx}" value="${rw.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;"></td>
+    <td class="r"><input type="number" step="0.01" data-arf="rate" data-ari="${idx}" value="${rw.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;${rw.overriddenBy ? 'color:#137333;font-weight:700;' : ''}"></td>
+    <td class="r mono" data-aramt="1"><b>₹${f2(amt)}</b></td>
+    <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="window._arDelRow(${idx})">×</button></td>
+   </tr>`;
+  }).join('') : '<tr><td colspan="8" class="c mu" style="padding:18px;">Add MCD/LCD resources above, click <b>Clone HSR (MFD/LFD)</b>, or paste an Official AOR block.</td></tr>';
+
+  updateArStudioOutputs();
+  if (refreshSavedList) renderSavedArSheetsList();
+ }
+
+ window._arDelRow = idx => { arState.rows.splice(idx, 1); renderArStudio(false); };
 
  function renderSavedArSheetsList() {
   const wrap = $('arSavedList'); if (!wrap) return;
@@ -1505,7 +2222,7 @@
    arState.mode = b.dataset.armode;
    if (arState.mode === 'hsr2021') { arState.waterPct = 0.5; arState.gstPct = 13.7; arState.cpohPct = 12.5; arState.cessPct = 1.0; arState.roundRupee = true; }
    else { arState.waterPct = 1.0; arState.cpohPct = 15.0; arState.cessPct = 1.0; arState.gstPct = 0; arState.roundRupee = false; }
-   syncArInputsFromState(); renderArStudio();
+   syncArInputsFromState(); renderArStudio(false);
   });
 
   $('arScopeToggle')?.addEventListener('click', e => {
@@ -1513,24 +2230,12 @@
    arState.scope = b.dataset.arscope; syncArInputsFromState();
   });
 
-  // Clone HSR Search
+  // Clone HSR Search with keyboard nav
   const chInp = $('arCloneHsrSearch'), chDrop = $('arCloneHsrDrop');
   if (chInp && chDrop) {
    let t = null;
-   chInp.addEventListener('input', () => {
-    clearTimeout(t);
-    const q = chInp.value.trim(); if (!q) { chDrop.style.display = 'none'; return; }
-    t = setTimeout(async () => {
-     const hits = await searchHsrItemsQuick(q);
-     if (!hits.length) { chDrop.style.display = 'none'; return; }
-     chDrop._hits = hits;
-     chDrop.innerHTML = hits.map((x, i) => `<div class="aor-ac-item" data-chidx="${i}"><div><b>${esc(x.item_no)}</b> — ${esc(String(x.description || '').slice(0, 88))}</div><div class="mono" style="white-space:nowrap;">₹${f2(x.through_rate || x.rate || 0)}/${esc(x.unit)}</div></div>`).join('');
-     chDrop.style.display = 'block';
-    }, 220);
-   });
-   chDrop.addEventListener('click', async e => {
-    const it = e.target.closest('[data-chidx]'); if (!it || !chDrop._hits) return;
-    const h = chDrop._hits[+it.dataset.chidx];
+   const pickCloneAt = async idx => {
+    const h = chDrop._hits?.[idx];
     chDrop.style.display = 'none'; chInp.value = ''; $('arCloneDrawer').style.display = 'none';
     if (!h) return;
     const det = await fetchHsrRecipeDetails(h.item_no);
@@ -1542,11 +2247,28 @@
      baseQty: det.baseQty || 1,
      hsrRef: h.item_no,
      mode: 'hsr2021',
-     waterPct: det.waterPct ?? 0.5, gstPct: det.gstPct ?? 13.7, cpohPct: det.cpohPct ?? 12.5, cessPct: det.cessPct ?? 1.0,
+     exclNested: !det.rows.some(r => r.isNestedHsr),
+     waterPct: numOrDef(det.waterPct, 0.5), gstPct: numOrDef(det.gstPct, 13.7), cpohPct: numOrDef(det.cpohPct, 12.5), cessPct: numOrDef(det.cessPct, 1.0),
      rows: det.rows
     });
     toast(`Cloned ${det.rows.length} MFD/LFD resource rows from HSR ${h.item_no}!`);
+   };
+   chInp.addEventListener('input', () => {
+    clearTimeout(t);
+    const q = chInp.value.trim(); if (!q) { chDrop.style.display = 'none'; return; }
+    t = setTimeout(async () => {
+     const hits = await searchHsrItemsQuick(q);
+     if (!hits.length) { chDrop.style.display = 'none'; return; }
+     chDrop._hits = hits;
+     chDrop.innerHTML = hits.map((x, i) => `<div class="aor-ac-item" data-chidx="${i}"><div><b>${esc(x.item_no)}</b> — ${esc(String(x.description || '').slice(0, 88))}</div><div class="mono" style="white-space:nowrap;">₹${f2(x.through_rate || x.rate || 0)}/${esc(x.unit)}</div></div>`).join('');
+     chDrop.style.display = 'block';
+    }, 200);
    });
+   chDrop.addEventListener('click', e => {
+    const it = e.target.closest('[data-chidx]'); if (!it || !chDrop._hits) return;
+    pickCloneAt(+it.dataset.chidx);
+   });
+   bindDropKeyboardNav(chInp, chDrop, '[data-chidx]', pickCloneAt);
    document.addEventListener('click', e => { if (e.target !== chInp && !chDrop.contains(e.target)) chDrop.style.display = 'none'; });
   }
 
@@ -1562,6 +2284,7 @@
     baseQty: p.baseQty || 1,
     hsrRef: p.itemNo || '',
     mode: 'hsr2021',
+    exclNested: p.exclNested !== false,
     waterPct: p.waterPct, gstPct: p.gstPct, cpohPct: p.cpohPct, cessPct: p.cessPct,
     rows: p.rows
    });
@@ -1572,7 +2295,7 @@
   bindResourceSearch('arResSearch', 'arResDrop', () => 'all', r => {
    arState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate, hsrRate: r.rate });
    if (arState.appliedLibId) applyRateLibraryToArSheet(arState.appliedLibId, true);
-   renderArStudio();
+   renderArStudio(false);
   });
 
   $('btnArAddHsr')?.addEventListener('click', async () => {
@@ -1581,13 +2304,16 @@
    if (hit && hit !== 'OPEN_NS_PICKER') {
     const rt = hit.rate !== undefined ? +hit.rate : (+hit.through_rate || 0);
     arState.rows.push({ kind: 'HSR', code: hit.code || hit.item_no || c, name: hit.desc || hit.description || c, unit: hit.unit || 'Unit', qty: 1, rate: rt, hsrRate: rt });
-    $('arHsrAddCode').value = ''; renderArStudio();
+    $('arHsrAddCode').value = ''; renderArStudio(false);
    } else toast(`HSR "${c}" not found`);
+  });
+  $('arHsrAddCode')?.addEventListener('keydown', e => {
+   if (e.key === 'Enter') { e.preventDefault(); $('btnArAddHsr')?.click(); }
   });
 
   $('btnArAddBlank')?.addEventListener('click', () => {
    arState.rows.push({ kind: 'Material', code: '', name: 'Custom Resource', unit: 'Unit', qty: 1, rate: 0, hsrRate: 0 });
-   renderArStudio();
+   renderArStudio(false);
   });
 
   $('btnArNew')?.addEventListener('click', () => {
@@ -1597,21 +2323,32 @@
   $('arRateLibSel')?.addEventListener('change', e => applyRateLibraryToArSheet(e.target.value, false));
   $('btnArResetRates')?.addEventListener('click', () => { if ($('arRateLibSel')) $('arRateLibSel').value = ''; applyRateLibraryToArSheet('', false); });
 
+  // In-place cell edits — NEVER destroy <tbody> DOM while typing!
   $('arRowsBody')?.addEventListener('input', e => {
    const t = e.target; if (t.dataset.ari === undefined) return;
    const rw = arState.rows[+t.dataset.ari]; if (!rw) return;
-   rw[t.dataset.arf] = t.type === 'number' ? (+t.value || 0) : t.value;
-   renderArStudio();
+   const fld = t.dataset.arf;
+   if (t.type === 'number') {
+    rw[fld] = (t.value === '' || t.value === '-') ? 0 : (Number.isFinite(+t.value) ? +t.value : 0);
+   } else {
+    rw[fld] = t.value;
+   }
+   updateArStudioOutputs();
+  });
+  $('arRowsBody')?.addEventListener('change', e => {
+   const t = e.target; if (t.dataset.ari === undefined) return;
+   if (t.dataset.arf === 'kind' || t.dataset.arf === 'unit') renderArStudio(false);
   });
 
   [['arCode', 'code'], ['arDesc', 'desc'], ['arUnit', 'unit'], ['arBaseQty', 'baseQty'], ['arCat', 'cat'], ['arDistrict', 'district'], ['arBlock', 'block'], ['arBrand', 'brand'], ['arHsrRef', 'hsrRef'], ['arWaterPct', 'waterPct'], ['arGstPct', 'gstPct'], ['arCpohPct', 'cpohPct'], ['arCessPct', 'cessPct']].forEach(([id, k]) => {
    $(id)?.addEventListener('input', () => {
-    arState[k] = $(id).type === 'number' ? (+$(id).value || 0) : $(id).value;
-    if (k === 'baseQty' || k === 'unit' || k.endsWith('Pct')) renderArStudio();
+    const el = $(id);
+    arState[k] = el.type === 'number' ? ((el.value === '' || el.value === '-') ? 0 : (Number.isFinite(+el.value) ? +el.value : 0)) : el.value;
+    if (k === 'baseQty' || k === 'unit' || k.endsWith('Pct')) updateArStudioOutputs();
    });
   });
-  $('arExclNested')?.addEventListener('change', e => { arState.exclNested = e.target.checked; renderArStudio(); });
-  $('arRoundRupee')?.addEventListener('change', e => { arState.roundRupee = e.target.checked; renderArStudio(); });
+  $('arExclNested')?.addEventListener('change', e => { arState.exclNested = e.target.checked; updateArStudioOutputs(); });
+  $('arRoundRupee')?.addEventListener('change', e => { arState.roundRupee = e.target.checked; updateArStudioOutputs(); });
   $('arSavedSearch')?.addEventListener('input', renderSavedArSheetsList);
 
   $('btnArSaveSheet')?.addEventListener('click', () => {
@@ -1660,30 +2397,12 @@
 
   $('btnArPrint')?.addEventListener('click', () => {
    const calc = window.calcOfficialAor(arState);
-   const secTable = (sec, label) => {
-    const sub = arState.rows.filter(r => r.kind === sec);
-    if (!sub.length) return '';
-    return `<tr class="tot"><td colspan="6">${label}</td></tr>` + sub.map(r => `<tr><td class="mono">${esc(r.code || '—')}</td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${f3(r.qty)}</td><td class="r mono">₹${f2(r.rate)}</td><td class="r mono"><b>₹${f2((+r.qty || 0) * (+r.rate || 0))}</b></td></tr>`).join('');
-   };
-   const html = `<div style="margin-bottom:10px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;">
-    <b>Item Code:</b> ${esc(arState.code || 'AR')} &nbsp;|&nbsp; <b>Details of Cost for:</b> ${arState.baseQty} ${esc(arState.unit)} &nbsp;|&nbsp; <b>Mode:</b> ${arState.mode === 'hsr2021' ? 'Haryana PWD HSR 2021' : 'CPWD DAR'}
-    <div style="margin-top:4px;"><b>Description:</b> ${esc(arState.desc || 'Analysed Rate Item')}</div>
-   </div>
-   <table class="std"><thead><tr><th style="width:76px;">Code</th><th>Resource / Component</th><th style="width:62px;">Unit</th><th class="r" style="width:76px;">Qty</th><th class="r" style="width:82px;">Rate (₹)</th><th class="r" style="width:94px;">Amount (₹)</th></tr></thead>
-   <tbody>${secTable('Material', 'MATERIAL')}${secTable('Machinery', 'MACHINERY')}${secTable('Labour', 'LABOUR')}${secTable('HSR', 'NESTED HSR ITEMS')}</tbody></table>
-   <table class="std" style="max-width:520px;margin-left:auto;margin-top:10px;"><tbody>
-    <tr><td>Direct Cost per ${esc(arState.unit)} (W)</td><td class="r mono"><b>₹ ${f2(calc.W)}</b></td></tr>
-    <tr><td>Add ${calc.waterPct}% Water Charges → Sub-Total (X)</td><td class="r mono">₹ ${f2(calc.waterAmt)} → <b>₹ ${f2(calc.X)}</b></td></tr>
-    ${calc.mode === 'hsr2021'
-     ? `<tr><td>Add ${calc.gstPct}% GST Multiplying Factor → (Y)</td><td class="r mono">₹ ${f2(calc.gstAmt)} → <b>₹ ${f2(calc.Y)}</b></td></tr>
-        <tr><td>Add ${calc.cpohPct}% CP&amp;OH → (Z)</td><td class="r mono">₹ ${f2(calc.cpohAmt)} → <b>₹ ${f2(calc.Z)}</b></td></tr>
-        <tr><td>Add ${calc.cessPct}% Labour Cess</td><td class="r mono">₹ ${f2(calc.cessAmt)}</td></tr>`
-     : `<tr><td>Add ${calc.cpohPct}% CP&amp;OH → (Y)</td><td class="r mono">₹ ${f2(calc.cpohAmt)} → <b>₹ ${f2(calc.Y)}</b></td></tr>
-        <tr><td>Add ${calc.cessPct}% Labour Cess → (Z)</td><td class="r mono">₹ ${f2(calc.cessAmt)} → <b>₹ ${f2(calc.Z)}</b></td></tr>
-        <tr><td>Add ${calc.gstPct}% GST</td><td class="r mono">₹ ${f2(calc.gstAmt)}</td></tr>`}
-    <tr class="gt"><td>Final Analysed Rate per ${esc(arState.unit)}</td><td class="r mono">₹ ${f2(calc.finalRate)}</td></tr>
-   </tbody></table>`;
-   if (typeof printDocument === 'function') printDocument(`Analysis of Rate — ${arState.code || 'AR'}`, html);
+   const lib = arState.appliedLibId ? window.getRateLibrariesV2().find(x => x.id === arState.appliedLibId) : null;
+   const locMeta = [arState.district, arState.block].filter(Boolean).join(' • ');
+   const html = buildOfficialAorPrintHtml(arState, calc, { libName: lib?.name || '', locMeta });
+   const dept = lib?.dept || PREFS.dept || 'Haryana PWD (B&R)';
+   const sub = `${arState.mode === 'hsr2021' ? 'Haryana PWD HSR 2021' : 'CPWD DAR'} — Analysis of Rates${arState.cat ? ' • ' + arState.cat : ''}`;
+   if (typeof printDocument === 'function') printDocument(`Analysis of Rate — ${arState.code || 'AR'}`, html, 'portrait', { dept, sub });
   });
 
   $('btnArShareMp')?.addEventListener('click', () => {
