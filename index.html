@@ -23,9 +23,6 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
-    <!-- CivilMate Cloud Client & Shared Config -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app-config.js"></script>
     <!-- Universal Mobile Navigation & Chrome -->
     <script src="nav.js"></script>
     <script type="application/ld+json">
@@ -345,10 +342,6 @@
                     <a href="webapp.html?mode=signup" class="btn btn-primary" style="padding: 13px 32px; font-size: 15px; display: inline-flex; align-items: center; gap: 8px;">
                         <span class="material-icons" style="font-size: 18px;">how_to_reg</span>
                         Apply for Free Access
-                    </a>
-                    <a href="#workflows" class="btn btn-secondary" style="padding: 13px 26px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px;">
-                        <span class="material-icons" style="font-size: 18px;">play_circle</span>
-                        Watch 60s Workflow
                     </a>
                     <a href="#tools-suite" class="btn btn-secondary" style="padding: 13px 26px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px;">
                         <span class="material-icons" style="font-size: 18px;">construction</span>
@@ -955,122 +948,6 @@
         </div>
     </section>
 
-    <!-- WORKFLOWS & GIF SHOWCASE SECTION -->
-    <section id="workflows" class="workflow-section">
-        <div class="header-text">
-            <h2>See CivilMate in Action</h2>
-            <p>Visual screen recordings of how the Google Sheets&trade; Add-on and HEWP Chrome&trade; Extension automate your daily estimating, billing, and portal tasks.</p>
-        </div>
-
-        <div class="workflow-grid">
-            <!-- WORKFLOW 1: ADD-ON GIF SHOWCASE -->
-            <div class="workflow-card">
-                <div class="workflow-card-header">
-                    <div class="workflow-card-badge">
-                        <span class="material-icons" style="font-size: 14px;">table_chart</span>
-                        Google Sheets&trade; Add-on
-                    </div>
-                    <h3 class="workflow-card-title">Rough Cost & Detailed Estimation</h3>
-                    <p class="workflow-card-desc">Watch how quickly engineers and technical staff can generate automated Rough Cost Estimates with Haryana PWD B&R Plinth Area Rates, format detailed measurements, and stage data to the cloud.</p>
-                </div>
-
-                <!-- Lightweight Poster Facade (Loads 23 MB demo GIF only on click) -->
-                <div class="gif-screen-container" id="addonDemoContainer" style="min-height: 260px; position: relative; background: #0a0d14;">
-                    <div id="addonDemoPoster" class="demo-facade-wrap" onclick="loadAddonDemo()">
-                        <img src="addon-demo-poster.jpg" alt="CivilMate Google Sheets&trade; Add-on Demo Preview" loading="lazy">
-                        <div class="demo-play-overlay">
-                            <div class="demo-play-circle">
-                                <span class="material-icons" style="font-size: 34px; margin-left: 3px;">play_arrow</span>
-                            </div>
-                            <div class="demo-play-label">&#9654; Click to Load Interactive Demo</div>
-                        </div>
-                    </div>
-                    <img id="addonDemoGif" data-src="addon-demo.gif" alt="CivilMate Google Sheets&trade; Add-on Demo - Rough Cost &amp; Detailed Estimation" class="gif-screen-img" style="display: none;">
-                </div>
-
-                <ul class="workflow-features-list">
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>1-Click Plinth &amp; HSR Estimation:</strong> Auto-fetch official Haryana PWD B&amp;R rates, custom NS items, and Community Templates.</span>
-                    </li>
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>Dynamic Footers &amp; 3 Statutory Reports:</strong> Drag-and-drop GST/Cess presets and generate AOC, DOQ &amp; Material Abstracts.</span>
-                    </li>
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>Cloud Sync:</strong> Stage estimate &amp; running bill packages directly for seamless transfer to HEWP.</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- WORKFLOW 2: EXTENSION GIF SHOWCASE -->
-            <div class="workflow-card">
-                <div class="workflow-card-header">
-                    <div class="workflow-card-badge">
-                        <span class="material-icons" style="font-size: 14px;">extension</span>
-                        HEWP Chrome&trade; Extension
-                    </div>
-                    <h3 class="workflow-card-title">HEWP Portal Upload & BoQ Extraction</h3>
-                    <p class="workflow-card-desc">See the Chrome&trade; extension automatically populate running bills, inject estimate items into works.haryana.gov.in, and extract BoQ PDFs in seconds.</p>
-                </div>
-
-                <!-- Interactive Video Screen Recording Container (Fixes Error 153 & File Protocol) -->
-                <div class="gif-screen-container" id="ytContainer" style="background: #0a0d14; min-height: 440px; position: relative; padding: 16px 12px; display: flex; align-items: center; justify-content: center;">
-                    <!-- Facade / Poster View (Displays on initial load without any Error 153) -->
-                    <div id="ytPoster" style="width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; text-align: center;" onclick="loadYtShort()">
-                        <div style="position: relative; max-width: 230px; display: inline-block;">
-                            <img src="extension-demo-card.jpg" alt="HEWP Extension Live Demo Screenshot" style="width: 100%; max-height: 400px; object-fit: contain; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.6); display: block; border: 1px solid rgba(255,255,255,0.1);">
-                            <!-- Play Button Overlay -->
-                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 62px; height: 62px; background: rgba(234, 67, 53, 0.95); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 18px rgba(234,67,53,0.5); transition: transform 0.2s ease;">
-                                <span class="material-icons" style="font-size: 34px; color: #ffffff; margin-left: 3px;">play_arrow</span>
-                            </div>
-                            <div style="position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #ffffff; padding: 4px 12px; border-radius: 14px; font-size: 11px; font-weight: 600; white-space: nowrap; backdrop-filter: blur(4px);">
-                                &#9654; Click to Play Video
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Dynamic Iframe View (Loads only when clicked with proper referrer headers) -->
-                    <div id="ytIframeBox" style="display: none; width: 100%; height: 100%; align-items: center; justify-content: center;">
-                        <iframe id="ytIframe" 
-                                src="" 
-                                title="CivilMate HEWP Chrome Extension Demo" 
-                                frameborder="0" 
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                                allowfullscreen 
-                                referrerpolicy="strict-origin-when-cross-origin"
-                                style="width: 100%; max-width: 290px; height: 490px; border: none; border-radius: 10px; display: block; margin: 0 auto; box-shadow: 0 6px 24px rgba(0,0,0,0.6);">
-                        </iframe>
-                    </div>
-                </div>
-                <div style="padding: 10px 20px; background: #fafbfc; border-bottom: 1px solid #e8eaed; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <span style="font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;">
-                        <span class="material-icons" style="font-size: 15px; color: #1e8e3e;">verified</span>
-                        HEWP Automation (Shorts &bull; 0:30)
-                    </span>
-                    <a href="https://www.youtube.com/shorts/akO_cG89rkA" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #cc0000; text-decoration: none; padding: 5px 10px; border-radius: 4px; background: rgba(204,0,0,0.08);">
-                        <span class="material-icons" style="font-size: 15px;">smart_display</span> Watch on YouTube Shorts &rarr;
-                    </a>
-                </div>
-
-                <ul class="workflow-features-list">
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>Direct HEWP &amp; Excel Templates:</strong> Auto-fill forms on works.haryana.gov.in or generate L, LB, LBD &amp; Qty bulk Excel files.</span>
-                    </li>
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>Running Bills &amp; Bulk Cleanup:</strong> Submit RA bill entries or run bulk item cleanup queues with CSV audit exports.</span>
-                    </li>
-                    <li>
-                        <span class="material-icons">check_circle</span>
-                        <span><strong>Live Extraction &amp; 1-Click SSO:</strong> Pull live HEWP tables or tender BoQ PDFs straight to Google Sheets&trade; via Portal SSO.</span>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </section>
-
     <!-- MODERN ADVANTAGES (POSITIVE PRESENTATION WITHOUT ABUSE OR COMPETITOR BASHING) -->
     <section id="advantages" style="background: var(--bg-gray); padding: 80px 24px;">
         <div style="max-width: 1200px; margin: 0 auto;">
@@ -1136,59 +1013,6 @@
         </div>
     </section>
 
-    <!-- ONBOARDING & PROGRAM CAPACITY SECTION -->
-    <section id="register-section" style="background: #ffffff; padding: 70px 24px;">
-        <h2 style="text-align:center; font-size: 30px; margin-bottom: 8px; font-family: 'Google Sans', sans-serif;">CivilMate Portal & Onboarding</h2>
-        <p style="text-align:center; font-size: 14.5px; color: var(--text-secondary); max-width: 620px; margin: 0 auto 30px auto; line-height: 1.5;">
-            Seats are provisioned sequentially to maintain high server performance, seamless Google Workspace&trade; integration, and dedicated user support. Track live capacity below and enter the portal.
-        </p>
-
-        <div class="tester-container" style="max-width: 620px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
-            <!-- Live Program Capacity Metrics (Only numbers shown) -->
-            <div class="dash-container" style="margin-bottom: 0; border: 1px solid var(--border-color); border-radius: 8px; padding: 18px; background: var(--bg-gray);">
-                <div class="dash-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <h4 style="margin:0; font-size:14px; font-weight:600; text-transform:uppercase; color:var(--text-secondary); letter-spacing:0.5px;">Live Capacity</h4>
-                    <div class="dash-actions" style="display:flex; align-items:center; gap:8px;">
-                        <button type="button" class="refresh-btn" onclick="manualRefresh(this)" style="display:inline-flex; align-items:center; gap:4px; padding:4px 10px; font-size:12px; border-radius:4px; border:1px solid #dadce0; background:#fff; cursor:pointer;">
-                            <svg class="refresh-icon" style="width:14px; height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                            Refresh
-                        </button>
-                        <div class="live-indicator" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:#137333;"><div class="pulse-dot" style="width:7px; height:7px; border-radius:50%; background:#137333;"></div> Live</div>
-                    </div>
-                </div>
-                <div class="stat-grid" style="display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align:center;">
-                    <div class="stat-card" style="background:#fff; padding:12px 6px; border-radius:6px; border:1px solid #dadce0;">
-                        <div class="stat-val" id="ui-total-apps" style="font-size:22px; font-weight:700; color:#1a73e8;">-</div>
-                        <div class="stat-label" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Applications</div>
-                    </div>
-                    <div class="stat-card" style="background:#fff; padding:12px 6px; border-radius:6px; border:1px solid #dadce0;">
-                        <div class="stat-val" id="ui-max-vac" style="font-size:22px; font-weight:700; color:#202124;">100</div>
-                        <div class="stat-label" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Max Capacity</div>
-                    </div>
-                    <div class="stat-card" style="background:#fff; padding:12px 6px; border-radius:6px; border:1px solid #dadce0;">
-                        <div class="stat-val" id="ui-filled" style="font-size:22px; font-weight:700; color:#137333;">-</div>
-                        <div class="stat-label" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Allocated</div>
-                    </div>
-                    <div class="stat-card" style="background:#fff; padding:12px 6px; border-radius:6px; border:1px solid #dadce0;">
-                        <div class="stat-val primary" id="ui-avail" style="font-size:22px; font-weight:700; color:#b06000;">-</div>
-                        <div class="stat-label" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Available</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Single Call-to-Action to Portal -->
-            <div style="text-align: center; margin-top: 24px;">
-                <a href="webapp.html" class="btn" style="background: var(--google-blue); color: #fff; padding: 13px 32px; border-radius: 6px; font-size: 15px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 6px rgba(26,115,232,0.3); transition: background 0.2s, box-shadow 0.2s;">
-                    <span>Open CivilMate Portal</span>
-                    <span class="material-icons" style="font-size: 18px;">arrow_forward</span>
-                </a>
-                <div style="margin-top: 12px; font-size: 13px; color: var(--text-secondary);">
-                    Sign in or register your account to install the Add-on and Extension
-                </div>
-            </div>
-        </div>
-    </section>
-
     <section id="support" class="support">
         <h2>Need Help or Support?</h2>
         <p>If you are experiencing issues with calculations, database syncing, or generating reports, we are here to help. We aim to respond within 24-48 hours.</p>
@@ -1211,56 +1035,6 @@
     /*
      * CivilMate Landing Page Controller
      */
-    function getSbClient() {
-        return typeof window.getCivilMateClient === 'function' ? window.getCivilMateClient() : null;
-    }
-    getSbClient();
-
-    // Live Dashboard Metrics Query (Only numbers)
-    async function fetchAndPopulateDashboards() {
-        const client = getSbClient();
-        if (!client) return;
-
-        try {
-            let totalApps = 0;
-            let approvedSeats = 0;
-            const maxVacancies = 100;
-
-            try {
-                const { data, error } = await client.rpc('get_beta_program_stats');
-                if (!error && data) {
-                    const p = data.profiles || data;
-                    totalApps = p.total_applications || 0;
-                    approvedSeats = p.allocated_seats || 0;
-                }
-            } catch (e) {
-                console.warn("RPC stats note:", e);
-            }
-
-            const availableSeats = Math.max(0, maxVacancies - approvedSeats);
-            const elTotal = document.getElementById('ui-total-apps');
-            const elMax = document.getElementById('ui-max-vac');
-            const elFilled = document.getElementById('ui-filled');
-            const elAvail = document.getElementById('ui-avail');
-
-            if (elTotal) elTotal.textContent = totalApps;
-            if (elMax) elMax.textContent = maxVacancies;
-            if (elFilled) elFilled.textContent = approvedSeats;
-            if (elAvail) elAvail.textContent = availableSeats;
-
-        } catch (error) {
-            console.error("Dashboard Sync Error:", error);
-        }
-    }
-
-    async function manualRefresh(btnElement) {
-        if (btnElement) btnElement.classList.add('is-refreshing');
-        await fetchAndPopulateDashboards();
-        setTimeout(() => {
-            if (btnElement) btnElement.classList.remove('is-refreshing');
-        }, 500);
-    }
-
     // -------------------------------------------------------------
     // CIVILMATE 60FPS VECTOR PARALLAX SCROLL CONTROLLER
     // -------------------------------------------------------------
@@ -1312,32 +1086,8 @@
             });
         }
     })();
-        function loadYtShort() {
-            var p = document.getElementById('ytPoster');
-            var b = document.getElementById('ytIframeBox');
-            var f = document.getElementById('ytIframe');
-            if (p && b && f) {
-                p.style.display = 'none';
-                b.style.display = 'flex';
-                f.src = 'https://www.youtube.com/embed/akO_cG89rkA?autoplay=1&rel=0';
-            }
-        }
-        window.loadYtShort = loadYtShort;
-
-        window.addEventListener('DOMContentLoaded', fetchAndPopulateDashboards);
-</script>
+    </script>
     <script>
-        function loadAddonDemo() {
-            var p = document.getElementById('addonDemoPoster');
-            var g = document.getElementById('addonDemoGif');
-            if (p && g) {
-                p.style.display = 'none';
-                g.src = g.getAttribute('data-src');
-                g.style.display = 'block';
-            }
-        }
-        window.loadAddonDemo = loadAddonDemo;
-
         function switchPersona(personaId) {
             document.querySelectorAll('.persona-tab-btn').forEach(btn => btn.classList.remove('active'));
             document.querySelectorAll('.persona-panel').forEach(panel => panel.classList.remove('active'));

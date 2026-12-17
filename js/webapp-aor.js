@@ -76,6 +76,16 @@
    // "HSR" (Through Rate) goes to A (excluded when exclNested is true); "HSR-W" (Direct W cost) goes into its section so overheads apply.
    if (kLow === 'hsr') {
     hsrSum += amt;
+    if (code && AOR_SHEETS_MAP.has(code) && typeof window.resolveAorFactorsTree === 'function' && qty !== 0) {
+     const subFacs = window.resolveAorFactorsTree(code, AOR_SHEETS_MAP, qty / baseQty, 0, new Set(), new Map());
+     subFacs.forEach(sf => {
+      if (!includeLs && isLsCode(sf.resId, sf.unit)) return;
+      const tMap = sf.kind === 'Machinery' ? pmfdMap : (sf.kind === 'Labour' ? lfdMap : mfdMap);
+      const prev = tMap.get(sf.resId) || { resource_id: sf.resId, name: sf.name || sf.resId, unit: sf.unit || 'Unit', rate: sf.rate || 0, kind: sf.kind, factor: 0 };
+      prev.factor = r6(prev.factor + sf.factor);
+      tMap.set(sf.resId, prev);
+     });
+    }
     return;
    }
    const effKind = classifyResourceKind(code, kLow === 'machinery' ? 'Machinery' : (kLow === 'labour' ? 'Labour' : 'Material'));
@@ -901,75 +911,139 @@
    rows: []
   };
 
+  /** Shared "+ Add" dropdown menu + HSR Item Quick Search picker for Costimator sheet UX. */
+  function bindAorAddMenu(btnId, menuId, hsrBtnId, hsrDrawerId, hsrInpId) {
+   const btn = $(btnId), menu = $(menuId);
+   if (!btn || !menu || btn._addMenuBound) return;
+   btn._addMenuBound = true;
+   btn.addEventListener('click', e => {
+    e.stopPropagation();
+    menu.classList.toggle('open');
+   });
+   menu.addEventListener('click', () => menu.classList.remove('open'));
+   document.addEventListener('click', e => {
+    if (e.target !== btn && !menu.contains(e.target)) menu.classList.remove('open');
+   });
+   $(hsrBtnId)?.addEventListener('click', () => {
+    const drw = $(hsrDrawerId); if (!drw) return;
+    drw.style.display = drw.style.display === 'none' ? 'block' : 'none';
+    if (drw.style.display === 'block') $(hsrInpId)?.focus();
+   });
+  }
+
+  function bindHsrQuickPicker(inpId, dropId, drawerId, onPickHsr) {
+   const inp = $(inpId), drop = $(dropId);
+   if (!inp || !drop || inp._hqBound) return;
+   inp._hqBound = true;
+   let t = null;
+   const pickAt = async idx => {
+    const h = drop._hits?.[idx];
+    drop.style.display = 'none'; inp.value = '';
+    if ($(drawerId)) $(drawerId).style.display = 'none';
+    if (!h) return;
+    const rw = makeNestedHsrRow(h);
+    onPickHsr(rw);
+    // Link underlying AOR (Mat/Lab/Mach factors, zero double tax) in background if saved
+    await linkNestedHsrAor(rw.code);
+   };
+   inp.addEventListener('input', () => {
+    clearTimeout(t);
+    const q = inp.value.trim(); if (!q) { drop.style.display = 'none'; return; }
+    t = setTimeout(async () => {
+     const hits = await searchHsrItemsQuick(q);
+     if (!hits.length) { drop.style.display = 'none'; return; }
+     drop._hits = hits;
+     drop.innerHTML = hits.map((x, i) => `<div class="aor-ac-item" data-hqidx="${i}"><div style="min-width:0;flex:1;"><b>${esc(x.item_no)}</b> <span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(x.source || 'HSR')}</span> ${esc(String(x.description || '').slice(0, 88))}</div><div class="mono" style="white-space:nowrap;">₹${f2(x.through_rate || x.rate || 0)}/${esc(x.unit)}</div></div>`).join('');
+     drop.style.display = 'block';
+    }, 180);
+   });
+   drop.addEventListener('click', e => {
+    const it = e.target.closest('[data-hqidx]'); if (!it || !drop._hits) return;
+    pickAt(+it.dataset.hqidx);
+   });
+   bindDropKeyboardNav(inp, drop, '[data-hqidx]', pickAt);
+   document.addEventListener('click', e => { if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none'; });
+  }
+
+  function makeNestedHsrRow(hit) {
+   const code = String(hit.code || hit.item_no || '').trim();
+   const rawDesc = String(hit.desc || hit.description || '').trim();
+   const title = /^Rate\s+as\s+per\s+Item/i.test(rawDesc)
+    ? rawDesc
+    : `Rate as per Item No. ${code}${rawDesc ? ` — ${rawDesc}` : ''}`;
+   const rt = hit.rate !== undefined ? +hit.rate : (+hit.through_rate || 0);
+   return { kind: 'HSR', code, name: title, unit: hit.unit || 'Unit', qty: 1, rate: rt, hsrRate: rt, isNestedHsr: true };
+  }
+
+  async function linkNestedHsrAor(code) {
+   const c = normCode(code);
+   if (!c) return;
+   if (!AOR_SHEETS_MAP.has(c)) {
+    const det = await fetchHsrRecipeDetails(code);
+    if (det && det.rows?.length) {
+     AOR_SHEETS_MAP.set(c, { hsr_item_code: c, base_qty: det.baseQty || 1, rows: det.rows });
+    }
+   }
+   updateAdmAorOutputs();
+   updateArStudioOutputs();
+  }
+
   /**
-   * Shared Costimator-style Document Card Row Renderer for both Admin HSR AOR and User Non-SOR AR Studio.
+   * Shared CivilMate Blended AOR Table Row Renderer (Admin HSR AOR & User Non-SOR AR Studio).
+   * Columns: Item Code | Description | Qty | Unit | Rate | Amount | Marking | Actions (↑ ↓ ×)
    * Preserves [data-${fldAttr}] / [data-${idxAttr}] / [${amtAttr}] contracts so in-place typing never rebuilds DOM.
    */
-  function renderAorCardRowsHtml(rows, opts) {
+  function renderAorTableRowsHtml(rows, opts) {
    if (!rows || !rows.length) {
-    return `<div class="mu c" style="padding:24px 14px;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;">${opts.emptyHtml}</div>`;
+    return `<tr><td colspan="8" class="c mu" style="padding:24px 14px;">${opts.emptyHtml}</td></tr>`;
    }
    const kinds = opts.kinds || ['Material', 'Machinery', 'Labour', 'HSR', 'HSR-W', 'Note'];
-   const kindClsMap = { Material: 'is-mat', Labour: 'is-lab', Machinery: 'is-mach', HSR: 'is-hsr', 'HSR-W': 'is-hsr', Note: 'is-note' };
+   const mkLabel = { Material: 'Mat', Labour: 'Lab', Machinery: 'Mach', HSR: 'A (HSR)', 'HSR-W': 'W (HSR)', Note: 'Note' };
+   const mkCls = { HSR: 'mk-a', 'HSR-W': 'mk-a', Labour: 'mk-lab', Machinery: 'mk-mach', Material: 'mk-mat', Note: '' };
    return rows.map((rw, idx) => {
     const k = rw.kind || 'Material';
     const isNote = k.toLowerCase() === 'note';
     const amt = isNote ? 0 : calcAorRowAmt(rw);
     const inclNote = rw.overriddenGstMode === 'incl' && opts.arMode === 'hsr2021' ? ' (Incl. GST ⚠️)' : '';
     const lsSkip = opts.includeLs === false && isLsCode(rw.code, rw.unit);
-    const kindSel = `<select class="aor-card-kind-sel" data-${opts.fldAttr}="kind" data-${opts.idxAttr}="${idx}">${kinds.map(o => `<option ${k === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-    const acts = `<div class="aor-card-acts">
+    const markSel = `<select class="aor-mk-sel ${mkCls[k] || 'mk-mat'}" title="Costing Marking / Category" data-${opts.fldAttr}="kind" data-${opts.idxAttr}="${idx}">${kinds.map(o => `<option value="${o}" ${k === o ? 'selected' : ''}>${mkLabel[o] || o}</option>`).join('')}</select>`;
+    const rowActs = `<div class="aor-row-acts">
      <button type="button" class="aor-act-btn" title="Move Up" onclick="window.${opts.moveFn}(${idx},-1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
      <button type="button" class="aor-act-btn" title="Move Down" onclick="window.${opts.moveFn}(${idx},1)" ${idx === rows.length - 1 ? 'disabled' : ''}>↓</button>
-     <button type="button" class="aor-act-btn del" title="Remove Row" onclick="window.${opts.delFn}(${idx})">×</button>
+     <button type="button" class="aor-act-btn del" title="Remove row" onclick="window.${opts.delFn}(${idx})">×</button>
     </div>`;
-    if (isNote) {
-     return `<div class="aor-card-row is-note">
-      <div class="aor-card-main">
-       <div class="aor-card-badges">${kindSel}<span class="pill pill-gray" style="font-size:10px;">HEADING / NOTE</span></div>
-       <input class="aor-card-name-inp" data-${opts.fldAttr}="name" data-${opts.idxAttr}="${idx}" value="${esc(rw.name || '')}" placeholder="Enter section heading or working note..." style="font-style:italic;">
-      </div>
-      <div class="aor-card-right">
-       <span class="mu mono" ${opts.amtAttr}="1" style="font-size:12px;">—</span>
-       ${acts}
-      </div>
-     </div>`;
-    }
-    return `<div class="aor-card-row ${kindClsMap[k] || 'is-mat'}${rw.overriddenBy ? ' is-ovr' : ''}" style="${lsSkip ? 'opacity:0.72;' : ''}">
-     <div class="aor-card-main">
-      <div class="aor-card-badges">
-       ${kindSel}
-       <input class="aor-card-code-inp" data-${opts.fldAttr}="code" data-${opts.idxAttr}="${idx}" value="${esc(rw.code || '')}" placeholder="Code">
-       ${k === 'HSR' ? '<span class="pill pill-gray" style="font-size:9.5px;padding:1px 6px;">A (margin-excl)</span>' : ''}
-       ${lsSkip ? '<span class="pill pill-amber" style="font-size:9.5px;padding:1px 6px;">LS excluded</span>' : ''}
-       ${rw.overriddenBy ? `<span class="pill ${inclNote ? 'pill-amber' : 'pill-green'}" style="font-size:9.5px;padding:1px 6px;">Local: ${esc(rw.overriddenBy)}${inclNote}</span>` : ''}
-      </div>
-      <input class="aor-card-name-inp" data-${opts.fldAttr}="name" data-${opts.idxAttr}="${idx}" value="${esc(rw.name || '')}" placeholder="Resource / Component Description">
-     </div>
-     <div class="aor-card-right">
-      <div class="aor-expr-box">
-       <input type="number" step="0.0001" class="aor-expr-num" title="Quantity for Base Qty" data-${opts.fldAttr}="qty" data-${opts.idxAttr}="${idx}" value="${rw.qty}">
-       <input class="aor-expr-unit" title="Unit" data-${opts.fldAttr}="unit" data-${opts.idxAttr}="${idx}" value="${esc(rw.unit || '')}" placeholder="Unit">
-       <span class="aor-expr-op">× ₹</span>
-       <input type="number" step="0.01" class="aor-expr-num" title="Rate (₹)" data-${opts.fldAttr}="rate" data-${opts.idxAttr}="${idx}" value="${rw.rate}" style="${rw.overriddenBy ? 'color:#15803d;' : ''}">
-      </div>
-      <div class="aor-card-amt-box">
-       <div class="aor-card-amt" ${opts.amtAttr}="1"><b>₹${f2(amt)}</b></div>
-      </div>
-      ${acts}
-     </div>
-    </div>`;
-   }).join('');
-  }
 
-  /** Resolves an HSR item by code via quickLookupItem for insertion as nested 'A' row. */
-  async function lookupHsrRowForAor(code) {
-   const c = String(code || '').trim();
-   if (!c) return null;
-   const hit = typeof quickLookupItem === 'function' ? await quickLookupItem(c) : null;
-   if (!hit || hit === 'OPEN_NS_PICKER') { toast(`HSR "${c}" not found`); return null; }
-   const rt = hit.rate !== undefined ? +hit.rate : (+hit.through_rate || 0);
-   return { kind: 'HSR', code: hit.code || hit.item_no || c, name: hit.desc || hit.description || c, unit: hit.unit || 'Unit', qty: 1, rate: rt, hsrRate: rt };
+    if (isNote) {
+     return `<tr class="is-note">
+      <td class="mono mu" style="font-size:11px;padding-left:10px;">NOTE</td>
+      <td colspan="5"><input class="aor-cell-inp" data-${opts.fldAttr}="name" data-${opts.idxAttr}="${idx}" value="${esc(rw.name || '')}" placeholder="Enter section heading or working description note..." style="font-style:italic;font-weight:600;background:#fff;"></td>
+      <td>${markSel}</td>
+      <td class="r">${rowActs}</td>
+     </tr>`;
+    }
+
+    const rc = normCode(rw.code);
+    const hasLinkedAor = (k === 'HSR' || k === 'HSR-W') && rc && AOR_SHEETS_MAP.has(rc);
+    const badges = [
+     hasLinkedAor ? '<span class="pill pill-green" style="font-size:9.5px;padding:0 5px;">AOR linked</span>' : '',
+     lsSkip ? '<span class="pill pill-amber" style="font-size:9.5px;padding:0 5px;">LS excl.</span>' : '',
+     rw.overriddenBy ? `<span class="pill ${inclNote ? 'pill-amber' : 'pill-green'}" style="font-size:9.5px;padding:0 5px;">Market: ${esc(rw.overriddenBy)}${inclNote}</span>` : ''
+    ].filter(Boolean).join(' ');
+
+    return `<tr class="${rw.overriddenBy ? 'is-ovr' : ''}" style="${lsSkip ? 'opacity:0.72;' : ''}">
+     <td><input class="aor-cell-inp mono" style="font-weight:700;font-size:11.5px;" data-${opts.fldAttr}="code" data-${opts.idxAttr}="${idx}" value="${esc(rw.code || '')}" placeholder="NS / —"></td>
+     <td>
+      <input class="aor-cell-inp" data-${opts.fldAttr}="name" data-${opts.idxAttr}="${idx}" value="${esc(rw.name || '')}" placeholder="Resource or item description">
+      ${badges ? `<div style="padding-left:6px;">${badges}</div>` : ''}
+     </td>
+     <td><input type="number" step="0.0001" class="aor-cell-inp aor-cell-num" data-${opts.fldAttr}="qty" data-${opts.idxAttr}="${idx}" value="${rw.qty}"></td>
+     <td><input class="aor-cell-inp c" style="font-size:11.5px;" data-${opts.fldAttr}="unit" data-${opts.idxAttr}="${idx}" value="${esc(rw.unit || '')}" placeholder="Unit"></td>
+     <td><input type="number" step="0.01" class="aor-cell-inp aor-cell-num" data-${opts.fldAttr}="rate" data-${opts.idxAttr}="${idx}" value="${rw.rate}" style="${rw.overriddenBy ? 'color:#15803d;font-weight:700;' : ''}"></td>
+     <td class="r mono" ${opts.amtAttr}="1"><b>₹${f2(amt)}</b></td>
+     <td>${markSel}</td>
+     <td class="r">${rowActs}</td>
+    </tr>`;
+   }).join('');
   }
 
   function updateAdmAorOutputs() {
@@ -980,6 +1054,8 @@
      if (!tr) return;
      const amtCell = tr.querySelector('[data-aaoramt]');
      if (amtCell && String(rw.kind || '').toLowerCase() !== 'note') amtCell.innerHTML = `<b>₹${f2(calcAorRowAmt(rw))}</b>`;
+     const qTxt = tr.querySelector('[data-aorqtxt]');
+     if (qTxt) qTxt.textContent = String(rw.qty ?? 0);
     });
    }
 
@@ -992,43 +1068,40 @@
    });
 
    if ($('admAorHsrRatePill')) {
-    $('admAorHsrRatePill').textContent = admAorState.officialRate ? `HSR Official: ₹${f2(admAorState.officialRate)} / ${admAorState.unit || 'Unit'}` : (admAorState.code ? `Code: ${admAorState.code}` : 'No HSR item loaded');
+    $('admAorHsrRatePill').textContent = admAorState.officialRate ? `Official ₹${f2(admAorState.officialRate)} / ${admAorState.unit || 'Unit'}` : (admAorState.code ? `Code: ${admAorState.code}` : 'No item');
     $('admAorHsrRatePill').className = `pill ${admAorState.officialRate ? 'pill-blue' : 'pill-gray'}`;
    }
 
-   // Official Rate Verification Banner
-   const vb = $('admAorVerifyBar');
    const off = +admAorState.officialRate || 0;
    const diff = off > 0 ? (calc.finalRate - off) : 0;
-   if (vb) {
-    const matchBadge = off > 0
-     ? (Math.abs(diff) <= 1
-      ? `<span class="pill pill-green" style="font-weight:700;">✓ Matches Official HSR (Diff ₹${diff >= 0 ? '+' : ''}${diff})</span>`
-      : `<span class="pill pill-amber" style="font-weight:700;">⚠ Diff vs Official ₹${f2(off)}: ${diff >= 0 ? '+' : ''}₹${f2(diff)}</span>`)
-     : '<span class="pill pill-gray">Enter Official Rate above to verify</span>';
+   if ($('admValW')) $('admValW').textContent = `₹${f2(calc.W)}`;
+   if ($('admAmtWater')) $('admAmtWater').textContent = `₹${f2(calc.waterAmt)}`;
+   if ($('admValX')) $('admValX').textContent = `₹${f2(calc.X)}`;
+   if ($('admAmtGst')) $('admAmtGst').textContent = `₹${f2(calc.gstAmt)}`;
+   if ($('admValY')) $('admValY').textContent = `₹${f2(calc.Y)}`;
+   if ($('admAmtCpoh')) $('admAmtCpoh').textContent = `₹${f2(calc.cpohAmt)}`;
+   if ($('admValZ')) $('admValZ').textContent = `₹${f2(calc.Z)}`;
+   if ($('admAmtCess')) $('admAmtCess').textContent = `₹${f2(calc.cessAmt)}`;
+   if ($('admValSay')) $('admValSay').textContent = `₹${f2(calc.finalRate)}`;
 
-    vb.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-     <div class="mono" style="font-size:11.5px;line-height:1.55;">
-      <span>Mat/Unit: <b>₹${f2(calc.matUnit)}</b> • Mach: <b>₹${f2(calc.machUnit)}</b> • Lab: <b>₹${f2(calc.labUnit)}</b> → <b>W = ₹${f2(calc.W)}</b></span><br>
-      <span>+Water (${calc.waterPct}%): ₹${f2(calc.waterAmt)} → X=₹${f2(calc.X)} | +GST (${calc.gstPct}%): ₹${f2(calc.gstAmt)} → Y=₹${f2(calc.Y)} | +CP&amp;OH (${calc.cpohPct}%): ₹${f2(calc.cpohAmt)} → Z=₹${f2(calc.Z)} | +Cess (${calc.cessPct}%): ₹${f2(calc.cessAmt)}</span>
-     </div>
-     <div style="text-align:right;">
-      <div style="font-size:18px;font-weight:800;color:var(--primary);font-family:'Roboto Mono',monospace;">Computed: ₹${f2(calc.finalRate)} <span class="mu" style="font-size:11px;">/ ${esc(admAorState.unit || 'Unit')}</span></div>
-      <div style="margin-top:3px;">${matchBadge}</div>
-     </div>
-    </div>`;
+   const vb = $('admAorVerifyBar');
+   if (vb) {
+    vb.innerHTML = off > 0
+     ? (Math.abs(diff) <= 1
+      ? `<span class="pill pill-green" style="font-size:10.5px;">✓ Matches Official ₹${f2(off)}</span>`
+      : `<span class="pill pill-amber" style="font-size:10.5px;">Diff vs Official ₹${f2(off)}: ${diff >= 0 ? '+' : ''}₹${f2(diff)}</span>`)
+     : '';
    }
 
-   // MFD, LFD & PMFD Preview Tables
    if ($('admAorMfdCnt')) $('admAorMfdCnt').textContent = calc.mfdRows.length;
    if ($('admAorLfdCnt')) $('admAorLfdCnt').textContent = calc.lfdRows.length;
    if ($('admAorPmfdCnt')) $('admAorPmfdCnt').textContent = calc.pmfdRows.length;
+   if ($('admAorExistingPill')) {
+    $('admAorExistingPill').textContent = `${calc.mfdRows.length} Mat · ${calc.lfdRows.length} Lab · ${calc.pmfdRows.length} Mach`;
+    $('admAorExistingPill').className = `pill ${(calc.mfdRows.length || calc.lfdRows.length || calc.pmfdRows.length) ? 'pill-green' : 'pill-gray'}`;
+   }
 
-   const activeRowsCnt = (admAorState.rows || []).filter(r => String(r.kind || '').toLowerCase() !== 'note').length;
-   const totFac = calc.mfdRows.length + calc.lfdRows.length + calc.pmfdRows.length;
-   if ($('admStickyCounts')) $('admStickyCounts').textContent = `${activeRowsCnt} component(s) • ${totFac} factors`;
-   if ($('admStickyBreakup')) $('admStickyBreakup').textContent = `Mat ₹${f2(calc.matUnit)} • Lab ₹${f2(calc.labUnit)} • Mach ₹${f2(calc.machUnit)} → W ₹${f2(calc.W)}`;
-   if ($('admStickyOfficial')) $('admStickyOfficial').textContent = off > 0 ? `Computed / ${admAorState.unit || 'Unit'} (Official ₹${f2(off)})` : `Computed / ${admAorState.unit || 'Unit'}`;
+   if ($('admStickyOfficial')) $('admStickyOfficial').textContent = off > 0 ? `Say · per ${admAorState.unit || 'Unit'} (Official ₹${f2(off)})` : `Say · per ${admAorState.unit || 'Unit'}`;
    if ($('admStickySay')) $('admStickySay').textContent = `₹${f2(calc.finalRate)}`;
 
    const mkTbl = (arr, idCol) => arr.length
@@ -1051,12 +1124,12 @@
   function renderAdmAorWorksheet() {
    const body = $('admAorRowsBody');
    if (!body) return;
-   body.innerHTML = renderAorCardRowsHtml(admAorState.rows, {
+   body.innerHTML = renderAorTableRowsHtml(admAorState.rows, {
     idxAttr: 'aaori', fldAttr: 'aaorf', amtAttr: 'data-aaoramt',
     moveFn: '_admAorMoveRow', delFn: '_admAorDelRow',
     includeLs: admAorState.includeLs, arMode: 'hsr2021',
     kinds: ['Material', 'Machinery', 'Labour', 'HSR', 'Note'],
-    emptyHtml: 'Search an HSR Item above, click <b>+ Add Resources</b> (Material Ch.2 · Labour LB · Machinery PM), or paste Official AOR text.'
+    emptyHtml: 'Search an HSR Item above or click <b>+ Add ▾</b> (Description · Resources Ch. 1 &amp; 2 · HSR Item) to build this analysis.'
    });
    updateAdmAorOutputs();
   }
@@ -1194,14 +1267,7 @@
    if (!sbClient || !sbSession?.user) return;
    try {
     const { data, error } = await sbClient.from('hsr_aor_sheets').select('hsr_item_code,description,unit,base_qty,mfd_count,lfd_count,computed_rate,official_rate,updated_at').order('updated_at', { ascending: false }).limit(200);
-    if (error) {
-     if ($('admAorSqlNotice')) {
-      $('admAorSqlNotice').style.display = 'block';
-      $('admAorSqlNotice').innerHTML = `<div style="padding:8px 12px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;">Optional <code>hsr_aor_sheets</code> table not yet created — MFD &amp; LFD saves still work if RLS allows Admin write, or run <b>Copy SQL Schema</b> in Supabase SQL Editor.</div>`;
-     }
-     return;
-    }
-    if ($('admAorSqlNotice')) $('admAorSqlNotice').style.display = 'none';
+    if (error) return;
     AOR_SHEETS_CACHE = data || [];
     if ($('admAorSavedCnt')) $('admAorSavedCnt').textContent = AOR_SHEETS_CACHE.length;
     if ($('admAorSavedDrawer')) {
@@ -1232,6 +1298,7 @@
   function bindAdmAorEvents() {
    if (bindAdmAorEvents._done) return;
    bindAdmAorEvents._done = true;
+   bindSharedResModals();
 
    // HSR autocomplete with keyboard navigation
    const hInp = $('admAorHsrSearch'), hDrop = $('admAorHsrDrop');
@@ -1263,13 +1330,13 @@
     document.addEventListener('click', e => { if (e.target !== hInp && !hDrop.contains(e.target)) hDrop.style.display = 'none'; });
    }
 
-   // Resource picker
-   bindResourceSearch('admAorResSearch', 'admAorResDrop', () => 'all', r => {
-    admAorState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate });
+   bindAorAddMenu('btnAdmAddMenu', 'admAddMenuDrop', 'btnAdmOpenHsrPick', 'admHsrPickDrawer', 'admHsrQuickSearch');
+   bindHsrQuickPicker('admHsrQuickSearch', 'admHsrQuickDrop', 'admHsrPickDrawer', rw => {
+    admAorState.rows.push(rw);
     renderAdmAorWorksheet();
    });
 
-   // In-place cell edits — NEVER destroy <tbody> DOM while typing!
+   // In-place card edits — NEVER destroy DOM while typing!
    $('admAorRowsBody')?.addEventListener('input', e => {
     const t = e.target; if (t.dataset.aaori === undefined) return;
     const rw = admAorState.rows[+t.dataset.aaori]; if (!rw) return;
@@ -1327,38 +1394,6 @@
     }
    });
 
-   $('btnAdmAorExportJson')?.addEventListener('click', () => {
-    const queueItems = admAorBatch.length ? admAorBatch.map(b => ({
-     hsr_item_code: b.item.itemNo, description: b.item.description || '', unit: b.item.unit || '',
-     base_qty: b.item.baseQty || 1, official_rate: b.officialRate || 0, computed_rate: b.calc.finalRate,
-     water_pct: b.item.waterPct, gst_pct: b.item.gstPct, cpoh_pct: b.item.cpohPct, cess_pct: b.item.cessPct,
-     rows: b.item.rows || [],
-     derived: { mfd: b.calc.mfdRows, lfd: b.calc.lfdRows, pmfd: b.calc.pmfdRows || [] }
-    })) : null;
-    let payload;
-    if (queueItems?.length) {
-     payload = { format: 'civilmate-hsr-static-aor-v2', exportedAt: new Date().toISOString(), count: queueItems.length, items: queueItems };
-    } else {
-     if (!admAorState.rows.length && !admAorState.code) { toast('Load, parse, or queue HSR AOR items first'); return; }
-     const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021', roundRupee: true });
-     payload = {
-      format: 'civilmate-hsr-static-aor-v2', exportedAt: new Date().toISOString(), count: 1,
-      items: [{
-       hsr_item_code: admAorState.code, description: admAorState.desc, unit: admAorState.unit,
-       base_qty: admAorState.baseQty, official_rate: admAorState.officialRate, computed_rate: calc.finalRate,
-       water_pct: admAorState.waterPct, gst_pct: admAorState.gstPct, cpoh_pct: admAorState.cpohPct, cess_pct: admAorState.cessPct,
-       rows: admAorState.rows,
-       derived: { mfd: calc.mfdRows, lfd: calc.lfdRows, pmfd: calc.pmfdRows || [] }
-      }]
-     };
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    a.download = `hsr_static_aor_${queueItems ? 'batch_' + queueItems.length : (admAorState.code || 'item').replace(/[^a-z0-9._-]/gi, '_')}.json`;
-    a.click();
-    toast(`Exported static HSR AOR dataset (${payload.count} item${payload.count > 1 ? 's' : ''})!`);
-   });
-
    $('btnAdmAorLoadExisting')?.addEventListener('click', () => admLoadHsrCodeForAor($('admAorItemCode')?.value));
    $('btnAdmAorBrowseSaved')?.addEventListener('click', () => {
     const d = $('admAorSavedDrawer'); if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none';
@@ -1372,20 +1407,6 @@
    });
    $('btnAdmAddNote')?.addEventListener('click', () => {
     admAorState.rows.push({ kind: 'Note', code: '', name: 'Working / Sub-Heading Note', unit: '', qty: 0, rate: 0 });
-    renderAdmAorWorksheet();
-   });
-   $('btnAdmAddHsr')?.addEventListener('click', async () => {
-    const rw = await lookupHsrRowForAor($('admAorHsrAddCode')?.value);
-    if (!rw) return;
-    admAorState.rows.push(rw);
-    if ($('admAorHsrAddCode')) $('admAorHsrAddCode').value = '';
-    renderAdmAorWorksheet();
-   });
-   $('admAorHsrAddCode')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); $('btnAdmAddHsr')?.click(); }
-   });
-   $('btnAdmAorAddRow')?.addEventListener('click', () => {
-    admAorState.rows.push({ kind: 'Material', code: '', name: 'Resource Item', unit: 'Unit', qty: 1, rate: 0 });
     renderAdmAorWorksheet();
    });
    $('btnAdmAorClearRows')?.addEventListener('click', () => { admAorState.rows = []; renderAdmAorWorksheet(); });
@@ -1577,25 +1598,6 @@
     det.rows.forEach(r => admAorState.rows.push({ ...r, qty: r6(r.qty * scale) }));
     renderAdmAorWorksheet();
     toast(`Expanded ${det.rows.length} row(s) from ${ref} (×${mult})`);
-   });
-
-   $('btnAdmAorCopySql')?.addEventListener('click', () => {
-    const code = ($('admAorItemCode')?.value || admAorState.code || '').trim();
-    if (!code) { toast('Enter HSR Item Code first'); return; }
-    const calc = window.calcOfficialAor({ ...admAorState, mode: 'hsr2021' });
-    navigator.clipboard?.writeText(buildAdmAorSql(code, calc.mfdRows, calc.lfdRows, calc.pmfdRows));
-    toast('Copied SQL INSERT statements for MFD, LFD & PMFD!');
-   });
-
-   $('btnAdmCopyAorSql')?.addEventListener('click', async () => {
-    try {
-     const [r1, r2] = await Promise.all([
-      fetch('supabase_aor_ratelib.sql').then(r => r.ok ? r.text() : ''),
-      fetch('supabase_aor_first.sql').then(r => r.ok ? r.text() : '').catch(() => '')
-     ]);
-     navigator.clipboard?.writeText([r1, r2].filter(Boolean).join('\n\n'));
-     toast('Copied supabase_aor_ratelib.sql + supabase_aor_first.sql!');
-    } catch (_) { toast('Open supabase_aor_ratelib.sql & supabase_aor_first.sql in workspace and run in Supabase SQL Editor.'); }
    });
 
    $('btnAdmAorSendAr')?.addEventListener('click', () => {
@@ -2611,9 +2613,8 @@
   if ($('arScope')) $('arScope').value = arState.scope;
   $('arModeToggle')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.armode === arState.mode));
   $('arScopeToggle')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.arscope === arState.scope));
-  if ($('arSourceBadge')) $('arSourceBadge').textContent = arState.hsrRef ? `Derived from HSR ${arState.hsrRef}` : (arState.id ? 'Saved AR Sheet' : 'New Analysis Sheet');
-  if ($('arCascadeTitle')) $('arCascadeTitle').textContent = arState.mode === 'hsr2021' ? 'Official Haryana PWD HSR 2021 Cascade' : 'CPWD / Custom Post-GST DAR Cascade';
-  if ($('arBaseQtyPill')) $('arBaseQtyPill').textContent = `Per ${arState.baseQty} ${arState.unit || 'Unit'}`;
+  if ($('arSourceBadge')) $('arSourceBadge').textContent = arState.hsrRef ? `From HSR ${arState.hsrRef}` : (arState.id ? 'Saved AR Sheet' : 'New Analysis');
+  if ($('arBaseQtyPill')) $('arBaseQtyPill').textContent = `${arState.baseQty} ${arState.unit || 'Unit'}`;
   populateArRateLibSelect();
  }
 
@@ -2625,46 +2626,55 @@
     if (!tr) return;
     const amtCell = tr.querySelector('[data-aramt]');
     if (amtCell && String(rw.kind || '').toLowerCase() !== 'note') amtCell.innerHTML = `<b>₹${f2(calcAorRowAmt(rw))}</b>`;
+    const qTxt = tr.querySelector('[data-aorqtxt]');
+    if (qTxt) qTxt.textContent = String(rw.qty ?? 0);
    });
   }
-  if ($('arBaseQtyPill')) $('arBaseQtyPill').textContent = `Per ${arState.baseQty || 1} ${arState.unit || 'Unit'}`;
+  if ($('arBaseQtyPill')) $('arBaseQtyPill').textContent = `${arState.baseQty || 1} ${arState.unit || 'Unit'}`;
 
   const calc = window.calcOfficialAor(arState);
-  if ($('arCascadeBox')) {
-   const row = (lbl, val, cls = '') => `<div class="aor-cascade-row ${cls}"><span>${lbl}</span><span>${val}</span></div>`;
-   const exclTag = (calc.exclNested && calc.A > 0) ? ' <span class="pill pill-gray" style="font-size:9.5px;padding:0 4px;">on (· − A)</span>' : '';
-   $('arCascadeBox').innerHTML =
-    row(`Materials (÷ ${calc.baseQty})`, `₹${f2(calc.matUnit)}`) +
-    row(`Machinery (÷ ${calc.baseQty})`, `₹${f2(calc.machUnit)}`) +
-    row(`Labour (÷ ${calc.baseQty})`, `₹${f2(calc.labUnit)}`) +
-    (calc.A > 0 ? row(`Nested HSR Items (A)`, `₹${f2(calc.A)}`) : '') +
-    row(`Direct Cost / Unit (W)`, `₹${f2(calc.W)}`, 'tot') +
-    (calc.mode === 'hsr2021'
-     ? row(`+ Water (${calc.waterPct}%)${exclTag} → X`, `₹${f2(calc.waterAmt)} → <b>₹${f2(calc.X)}</b>`) +
-       row(`+ GST Factor (${calc.gstPct}%)${exclTag} → Y`, `₹${f2(calc.gstAmt)} → <b>₹${f2(calc.Y)}</b>`) +
-       row(`+ CP&amp;OH (${calc.cpohPct}%)${exclTag} → Z`, `₹${f2(calc.cpohAmt)} → <b>₹${f2(calc.Z)}</b>`) +
-       row(`+ Labour Cess (${calc.cessPct}%)${exclTag}`, `₹${f2(calc.cessAmt)}`)
-     : row(`+ Water (${calc.waterPct}%)${exclTag} → X`, `₹${f2(calc.waterAmt)} → <b>₹${f2(calc.X)}</b>`) +
-       row(`+ CP&amp;OH (${calc.cpohPct}%)${exclTag} → Y`, `₹${f2(calc.cpohAmt)} → <b>₹${f2(calc.Y)}</b>`) +
-       row(`+ Labour Cess (${calc.cessPct}%)${exclTag} → Z`, `₹${f2(calc.cessAmt)} → <b>₹${f2(calc.Z)}</b>`) +
-       (calc.gstPct ? row(`+ GST (${calc.gstPct}%)${exclTag}`, `₹${f2(calc.gstAmt)}`) : '')) +
-    row(`Final Rate / ${esc(arState.unit || 'Unit')}`, `₹${f2(calc.finalRate)}`, 'final');
+  const exclSuffix = (calc.exclNested && calc.A > 0);
+  if ($('arValW')) $('arValW').textContent = `₹${f2(calc.W)}`;
+  if ($('arLblWater')) $('arLblWater').textContent = exclSuffix ? 'on “W-A”' : 'on “W”';
+  if ($('arAmtWater')) $('arAmtWater').textContent = `₹${f2(calc.waterAmt)}`;
+  if ($('arValX')) $('arValX').textContent = `₹${f2(calc.X)}`;
+  if ($('arValY')) $('arValY').textContent = `₹${f2(calc.Y)}`;
+  if ($('arValZ')) $('arValZ').textContent = `₹${f2(calc.Z)}`;
+
+  if (calc.mode === 'hsr2021') {
+   if ($('arRowGst')) $('arRowGst').style.order = '4';
+   if ($('arRowCpoh')) $('arRowCpoh').style.order = '6';
+   if ($('arRowCess')) $('arRowCess').style.order = '8';
+   if ($('arNameGst')) $('arNameGst').textContent = 'Add GST Factor';
+   if ($('arLblGst')) $('arLblGst').textContent = exclSuffix ? 'on “X-A”' : 'on “X”';
+   if ($('arLblCpoh')) $('arLblCpoh').textContent = exclSuffix ? 'on “Y-A”' : 'on “Y”';
+   if ($('arLblCess')) $('arLblCess').textContent = exclSuffix ? 'on “Z-A”' : 'on “Z”';
+  } else {
+   if ($('arRowCpoh')) $('arRowCpoh').style.order = '4';
+   if ($('arRowCess')) $('arRowCess').style.order = '6';
+   if ($('arRowGst')) $('arRowGst').style.order = '8';
+   if ($('arNameGst')) $('arNameGst').textContent = 'Add GST';
+   if ($('arLblCpoh')) $('arLblCpoh').textContent = exclSuffix ? 'on “X-A”' : 'on “X”';
+   if ($('arLblCess')) $('arLblCess').textContent = exclSuffix ? 'on “Y-A”' : 'on “Y”';
+   if ($('arLblGst')) $('arLblGst').textContent = exclSuffix ? 'on “Z-A”' : 'on “Z”';
   }
+  if ($('arAmtGst')) $('arAmtGst').textContent = `₹${f2(calc.gstAmt)}`;
+  if ($('arAmtCpoh')) $('arAmtCpoh').textContent = `₹${f2(calc.cpohAmt)}`;
+  if ($('arAmtCess')) $('arAmtCess').textContent = `₹${f2(calc.cessAmt)}`;
+  if ($('arValRaw')) $('arValRaw').textContent = `₹${f2(calc.rawFinal)}`;
+  if ($('arValSay')) $('arValSay').textContent = `₹${f2(calc.finalRate)}`;
 
   const allFac = [
-   ...(calc.mfdRows || []).map(x => ({ ...x, t: 'MFD', cls: 'pill-blue' })),
-   ...(calc.lfdRows || []).map(x => ({ ...x, t: 'LFD', cls: 'pill-green' })),
-   ...(calc.pmfdRows || []).map(x => ({ ...x, t: 'PMFD', cls: 'pill-amber' }))
+   ...(calc.mfdRows || []).map(x => ({ ...x, t: 'Material', cls: 'pill-blue' })),
+   ...(calc.lfdRows || []).map(x => ({ ...x, t: 'Labour', cls: 'pill-green' })),
+   ...(calc.pmfdRows || []).map(x => ({ ...x, t: 'Machinery', cls: 'pill-amber' }))
   ];
-  if ($('arFactorsCountPill')) $('arFactorsCountPill').textContent = `${allFac.length} factors`;
+  if ($('arFactorsCountPill')) $('arFactorsCountPill').textContent = `${allFac.length} resource(s)`;
   if ($('arFactorsBox')) {
    $('arFactorsBox').innerHTML = allFac.length
-    ? `<table class="std" style="font-size:11px;"><thead><tr><th>Code</th><th>Resource</th><th class="r">Factor / 1</th></tr></thead><tbody>${allFac.map(f => `<tr><td><span class="pill ${f.cls}" style="font-size:9px;padding:0 5px;">${esc(f.resource_id)}</span></td><td>${esc(f.name)}</td><td class="r mono"><b>${f.factor}</b> ${esc(f.unit)}</td></tr>`).join('')}</tbody></table>`
-    : '<div class="mu c" style="padding:10px;font-size:11.5px;">Factors per 1 unit appear automatically here.</div>';
+    ? `<table class="std" style="font-size:11px;"><thead><tr><th>Code</th><th>Category</th><th>Resource</th><th class="r">Qty / 1 ${esc(arState.unit || 'Unit')}</th></tr></thead><tbody>${allFac.map(f => `<tr><td><span class="pill ${f.cls}" style="font-size:9px;padding:0 5px;">${esc(f.resource_id)}</span></td><td class="mu">${esc(f.t)}</td><td>${esc(f.name)}</td><td class="r mono"><b>${f.factor}</b> ${esc(f.unit)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="mu c" style="padding:10px;font-size:11.5px;">Add Chapter 1 &amp; 2 resources or HSR items (AOR-linked) to see resource analysis breakdown.</div>';
   }
-  const activeRowsCnt = (arState.rows || []).filter(r => String(r.kind || '').toLowerCase() !== 'note').length;
-  if ($('arStickyCounts')) $('arStickyCounts').textContent = `${activeRowsCnt} component(s) • ${allFac.length} factors`;
-  if ($('arStickyBreakup')) $('arStickyBreakup').textContent = `Mat ₹${f2(calc.matUnit)} • Lab ₹${f2(calc.labUnit)} • Mach ₹${f2(calc.machUnit)}${calc.A > 0 ? ` • HSR(A) ₹${f2(calc.A)}` : ''} → W ₹${f2(calc.W)}`;
   if ($('arStickyUnit')) $('arStickyUnit').textContent = arState.unit || 'Unit';
   if ($('arStickySay')) $('arStickySay').textContent = `₹${f2(calc.finalRate)}`;
  }
@@ -2679,12 +2689,12 @@
 
  function renderArStudio(refreshSavedList = true) {
   const body = $('arRowsBody'); if (!body) return;
-  body.innerHTML = renderAorCardRowsHtml(arState.rows, {
+  body.innerHTML = renderAorTableRowsHtml(arState.rows, {
    idxAttr: 'ari', fldAttr: 'arf', amtAttr: 'data-aramt',
    moveFn: '_arMoveRow', delFn: '_arDelRow',
    includeLs: true, arMode: arState.mode,
    kinds: ['Material', 'Labour', 'Machinery', 'HSR', 'HSR-W', 'Note'],
-   emptyHtml: 'Click <b>+ Add Resources</b> (Material Ch.2 · Labour LB · Machinery PM), <b>+ Custom Resource</b>, or <b>+ HSR Item</b> to build your Non-SOR analysis.'
+   emptyHtml: 'Click <b>+ Add ▾</b> in the top bar to add a Description, HSR Ch. 1 &amp; 2 Resources (or custom local item), or link an HSR Item (A).'
   });
 
   updateArStudioOutputs();
@@ -2749,16 +2759,10 @@
   bindArStudioEvents._done = true;
 
   bindSharedResModals();
-
-  $('arStepBar')?.addEventListener('click', e => {
-   const b = e.target.closest('[data-arstep]'); if (!b) return;
-   $('arStepBar').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-   const st = b.dataset.arstep;
-   const tgt = st === '1' ? $('arStep1Wrap') : (st === '2' ? $('arStep2Wrap') : $('arStep3Wrap'));
-   tgt?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-   if (st === '1') $('arCode')?.focus();
-   else if (st === '2') $('arResSearch')?.focus();
-   else if (st === '3') $('arRateLibSel')?.focus();
+  bindAorAddMenu('btnArAddMenu', 'arAddMenuDrop', 'btnArOpenHsrPick', 'arHsrPickDrawer', 'arHsrQuickSearch');
+  bindHsrQuickPicker('arHsrQuickSearch', 'arHsrQuickDrop', 'arHsrPickDrawer', rw => {
+   arState.rows.push(rw);
+   renderArStudio(false);
   });
 
   $('btnArToggleClone')?.addEventListener('click', () => {
@@ -2847,23 +2851,6 @@
    toast(`Parsed ${p.rows.length} AOR rows!`);
   });
 
-  bindResourceSearch('arResSearch', 'arResDrop', () => 'all', r => {
-   arState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate, hsrRate: r.rate });
-   if (arState.appliedLibId) applyRateLibraryToArSheet(arState.appliedLibId, true);
-   renderArStudio(false);
-  });
-
-  $('btnArAddHsr')?.addEventListener('click', async () => {
-   const rw = await lookupHsrRowForAor($('arHsrAddCode')?.value);
-   if (!rw) return;
-   arState.rows.push(rw);
-   if ($('arHsrAddCode')) $('arHsrAddCode').value = '';
-   renderArStudio(false);
-  });
-  $('arHsrAddCode')?.addEventListener('keydown', e => {
-   if (e.key === 'Enter') { e.preventDefault(); $('btnArAddHsr')?.click(); }
-  });
-
   $('btnArOpenPicker')?.addEventListener('click', () => {
    openResPickerModal(items => {
     items.forEach(r => arState.rows.push({ kind: r.kind, code: r.code, name: r.name, unit: r.unit, qty: 1, rate: r.rate, hsrRate: r.rate }));
@@ -2873,20 +2860,8 @@
    }, 'all');
   });
 
-  $('btnArOpenCustRes')?.addEventListener('click', () => {
-   openCustResModal(cr => {
-    arState.rows.push({ kind: cr.kind, code: cr.code, name: cr.name, unit: cr.unit, qty: 1, rate: cr.rate, hsrRate: cr.rate });
-    renderArStudio(false);
-   });
-  });
-
   $('btnArAddNote')?.addEventListener('click', () => {
    arState.rows.push({ kind: 'Note', code: '', name: 'Working / Sub-Heading Note', unit: '', qty: 0, rate: 0, hsrRate: 0 });
-   renderArStudio(false);
-  });
-
-  $('btnArAddBlank')?.addEventListener('click', () => {
-   arState.rows.push({ kind: 'Material', code: '', name: 'Custom Resource', unit: 'Unit', qty: 1, rate: 0, hsrRate: 0 });
    renderArStudio(false);
   });
 

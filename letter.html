@@ -166,17 +166,18 @@ button.p{background:var(--primary);color:#fff}button.p:hover{background:#0842a0;
 }
 </style>
 </head><body>
-<header class="bar noprint"><div class="header-top">
-<h1><span class="material-icons">drafts</span> Letter Builder <small id="ver" style="font-weight:400;color:#5f6368;font-size:11px">v12</small></h1>
-<div style="display:flex;align-items:center;gap:8px">
-<a href="index.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--mu);padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;"><span class="material-icons" style="font-size:16px">arrow_back</span> CivilMate Home</a>
-<button class="p" id="prn"><span class="material-icons">print</span> Print</button></div></div>
-<nav class="seg"><button id="t1" class="on">Write</button><button id="t2">Pages <small id="pc"></small></button></nav></header>
-<div class="tools noprint">
-<label>Language<select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
-<label>Paper<select id="paper"><option value="a4">A4</option><option value="legal">Legal</option></select></label>
-<button id="sg"><span class="material-icons">tune</span> More options</button>
+<header class="bar noprint"><div class="header-top" style="gap:8px;flex-wrap:wrap;padding:6px 0">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+<a id="cmHomeTop" href="index.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--mu);padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;"><span class="material-icons" style="font-size:16px">arrow_back</span> CivilMate Home</a>
+<nav class="seg"><button id="t1" class="on">Write</button><button id="t2">Pages <small id="pc"></small></button></nav>
+<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mu);font-weight:500">Language<select id="lang" style="padding:5px 8px"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
+<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mu);font-weight:500">Paper<select id="paper" style="padding:5px 8px"><option value="a4">A4</option><option value="legal">Legal</option></select></label>
+<button id="sg" style="padding:6px 10px"><span class="material-icons" style="font-size:16px">tune</span> More options</button>
 </div>
+<div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+<button type="button" id="btnAddTop"><span class="material-icons">add</span> Add block</button>
+<button class="p" id="prn"><span class="material-icons">print</span> Print</button></div></div>
+</header>
 <div class="drawer noprint" id="dr">
 <label>Indent (mm)<input id="ind" type="number" min="10" max="45"></label>
 <label id="aul" style="display:none"><input type="checkbox" id="aut" checked> Auto English</label>
@@ -1013,7 +1014,7 @@ hi:{from:'प्रेषक',to:'सेवा में',memo:'ज्ञाप�
 const DEF={
  from:{en:{t:'Executive Engineer,\nPWD (B&R) Division, Rohtak'},hi:{t:'कार्यकारी अभियंता,\nलोक निर्माण (भ. एवं सड़कें) मंडल, रोहतक'}},
  to:{en:{n:'a',t:'The Superintending Engineer,\nPWD (B&R) Circle, Rohtak\n\nThe Chief Engineer,\nPWD (B&R), Haryana, Chandigarh'},hi:{n:'a',t:'अधीक्षण अभियंता,\nलोक निर्माण (भ. एवं सड़कें) वृत्त, रोहतक\n\nमुख्य अभियंता,\nलोक निर्माण (भ. एवं सड़कें), हरियाणा, चण्डीगढ़'}},
- memo:{en:{nm:'f',no:'PRC/{yyyy}/',sn:'',dm:'b',d:''},hi:{nm:'f',no:'अनु/{yyyy}/',sn:'',dm:'b',d:''}},
+ memo:{en:{nm:'f',no:'XYZ/{yyyy}/',sn:'',dm:'b',d:''},hi:{nm:'f',no:'अनु/{yyyy}/',sn:'',dm:'b',d:''}},
  salute:{en:{t:'Sir,'},hi:{t:'महोदय,'}},
  subject:{en:{t:'Administrative approval of the estimate for repair of road.'},hi:{t:'सड़क की मरम्मत के अनुमान की प्रशासनिक स्वीकृति बारे।'}},
  ref:{en:{t:'Your letter No. 45 dated 01.10.2026\nThis office letter No. 100 dated 05.10.2026'},hi:{t:'आपका पत्र क्रमांक 45 दिनांक 01.10.2026\nइस कार्यालय का पत्र क्रमांक 100 दिनांक 05.10.2026'}},
@@ -1024,7 +1025,7 @@ const DEF={
  list:{en:{s:'n1',t:'First point\n  Sub point\n  Another sub point\n    Further point\nSecond point, which is long enough to wrap onto a second line so that the alignment can be checked.'},hi:{s:'n1',t:'पहला बिंदु\n  उप बिंदु\n  दूसरा उप बिंदु\n    अगला बिंदु\nदूसरा बिंदु, जो इतना लंबा है कि दूसरी पंक्ति में जाए और संरेखण देखा जा सके।'}},
  sign:{en:{t:'\n(Name)\nExecutive Engineer,\nPWD (B&R) Division, Rohtak'},hi:{t:'\n(नाम)\nकार्यकारी अभियंता,\nलोक निर्माण (भ. एवं सड़कें) मंडल, रोहतक'}},
  da:{en:{y:'1',t:'As above.'},hi:{y:'1',t:'उपरोक्तानुसार।'}},
- endst:{en:{m:'lumped',nm:'f',no:'PRC/{yyyy}/Endst/',sn:'',dm:'b',d:'',t:'The Chief Engineer, Rohtak.\nThe Accounts Officer, Rohtak.'},hi:{m:'lumped',nm:'f',no:'अनु/{yyyy}/पृ./',sn:'',dm:'b',d:'',t:'मुख्य अभियंता, रोहतक।\nलेखा अधिकारी, रोहतक।'}},
+ endst:{en:{m:'lumped',nm:'f',no:'XYZ/{yyyy}/Endst/',sn:'',dm:'b',d:'',t:'The Chief Engineer, Rohtak.\nThe Accounts Officer, Rohtak.'},hi:{m:'lumped',nm:'f',no:'अनु/{yyyy}/पृ./',sn:'',dm:'b',d:'',t:'मुख्य अभियंता, रोहतक।\nलेखा अधिकारी, रोहतक।'}},
  hdr:{en:{t:'DEPARTMENT / ORGANIZATION\nOFFICE NAME'},hi:{t:'विभाग / संस्था का नाम\nकार्यालय का नाम'}},
  ftr:{en:{t:'Office of the Executive Engineer, PWD (B&R) Division, Rohtak'},hi:{t:'कार्यालय कार्यकारी अभियंता, लोक निर्माण (भ. एवं सड़कें) मंडल, रोहतक'}}};
 Object.values(DEF).forEach(o=>['en','hi'].forEach(l=>{const v=o[l];['t','no','sn','d'].forEach(k=>{if(k in v)v[k]=''})}));
@@ -1172,7 +1173,7 @@ const PHV={
  ftr:{t:['Office address · Phone · E-mail','कार्यालय का पता · फोन · ई-मेल'],ih:['15','15']},
  from:{t:['Designation,\nOffice / Division, Place','पदनाम,\nकार्यालय / मंडल, स्थान']},
  to:{t:['The Designation,\nOffice, Place\n\n(leave a blank line between recipients)','पदनाम,\nकार्यालय, स्थान\n\n(प्राप्तकर्ताओं के बीच एक खाली पंक्ति छोड़ें)']},
- memo:{no:['e.g. PRC/{yyyy}/','जैसे अनु/{yyyy}/'],sn:['e.g. 125 (add after signing)','जैसे 125 (हस्ताक्षर के बाद)'],d:['e.g. 16.10.2026','जैसे 16.10.2026']},
+ memo:{no:['e.g. XYZ/{yyyy}/','जैसे अनु/{yyyy}/'],sn:['e.g. 125 (add after signing)','जैसे 125 (हस्ताक्षर के बाद)'],d:['e.g. 16.10.2026','जैसे 16.10.2026']},
  salute:{t:['Sir, / Madam,','महोदय,']},
  subject:{t:['Short subject of the letter','पत्र का संक्षिप्त विषय']},
  ref:{t:['Your letter No. ___ dated ___ (one per line)','आपका पत्र क्रमांक ___ दिनांक ___ (प्रति पंक्ति एक)']},
@@ -1182,7 +1183,7 @@ const PHV={
  close:{t:['Yours faithfully,','भवदीय,']},
  sign:{t:['(Name)\nDesignation,\nOffice','(नाम)\nपदनाम,\nकार्यालय']},
  da:{t:['e.g. Estimate (2 sheets)','जैसे अनुमान (2 पृष्ठ)']},
- endst:{no:['e.g. PRC/{yyyy}/Endst/','जैसे अनु/{yyyy}/पृ./'],sn:['e.g. 126','जैसे 126'],d:['e.g. 16.10.2026','जैसे 16.10.2026'],t:['Recipient name and office (one per line)','प्राप्तकर्ता का नाम व कार्यालय (प्रति पंक्ति एक)']}};
+ endst:{no:['e.g. XYZ/{yyyy}/Endst/','जैसे अनु/{yyyy}/पृ./'],sn:['e.g. 126','जैसे 126'],d:['e.g. 16.10.2026','जैसे 16.10.2026'],t:['Recipient name and office (one per line)','प्राप्तकर्ता का नाम व कार्यालय (प्रति पंक्ति एक)']}};
 const ph=(b,k)=>esc(((PHV[b.t]||{})[k]||['',''])[S.lang==='hi'?1:0]);
 const CAT={from:'#2563eb',to:'#2563eb',memo:'#2563eb',subject:'#0d9488',ref:'#0d9488',salute:'#16a34a',para:'#16a34a',table:'#16a34a',list:'#16a34a',close:'#d97706',sign:'#d97706',da:'#d97706',endst:'#7c3aed',hdr:'#64748b',ftr:'#64748b'};
 function card(b,i,fixed){
@@ -1198,7 +1199,7 @@ const imgf=(b,i)=>`<input type="file" accept="image/*" data-img="${i}">${b.v.img
 const grow=t=>{if(!t.getClientRects().length)return;t.style.height='auto';t.style.height=Math.max(44,t.scrollHeight+2)+'px'};
 const growAll=()=>document.querySelectorAll('#blocks textarea').forEach(grow);
 function ed(){
- $('#blocks').innerHTML=hf('hdr')+S.blocks.map((b,i)=>card(b,i)).join('')+'<button class="addb" data-a="addp">'+mi('add')+' Add block</button>'+hf('ftr');
+ $('#blocks').innerHTML=hf('hdr')+S.blocks.map((b,i)=>card(b,i)).join('')+hf('ftr');
  document.querySelectorAll('#blocks textarea').forEach(grow);note()}
 const get=i=>i==='hdr'||i==='ftr'?S[i]:S.blocks[+i];
 $('#blocks').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;
@@ -1302,15 +1303,140 @@ chk();ed();tab(1,1);
 if(EMBED_FONT)useFont(Uint8Array.from(atob(EMBED_FONT),c=>c.charCodeAt(0)).buffer).catch(()=>{});
 try{const f=localStorage.getItem('cm-font');if(f)useFont(Uint8Array.from(atob(f),c=>c.charCodeAt(0)).buffer)}catch(e){}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{chk();ed()});
+if($('#btnAddTop')) $('#btnAddTop').onclick=()=>openAdd(null);
+if((window.self!==window.top||location.search.indexOf('embed=1')>=0)&&$('#cmHomeTop')) $('#cmHomeTop').style.display='none';
+function fmtInr(n){return Math.round(Number(n)||0).toLocaleString('en-IN')}
+function buildSampleBlocks(key,proj){
+ const p=proj||{};
+ const div=p.division||'Executive Engineer,\nPWD (B&R) Division, Rohtak';
+ const dept=p.dept||'PWD (B&R), Haryana';
+ const work=p.work||'[Name of Work / Road / Building]';
+ const amt=p.amount?`Rs. ${fmtInr(p.amount)}`:'Rs. 18,50,000';
+ const memoNo='XYZ/{yyyy}/';
+ const endstNo='XYZ/{yyyy}/Endst/';
+ const blk=(t,v)=>({t,v:Object.assign({},mk(t).v,v||{})});
+ const sig=`\n(Er. _________)\n${div}`;
+ const makeCompRows=()=>{
+  if(Array.isArray(p.components)&&p.components.length){
+   let tot=0;
+   const rows=p.components.map((c,idx)=>{
+    const a=Math.round(Number(c.amount)||0);tot+=a;
+    return `${idx+1} | ${c.name||'Sub-Head '+(idx+1)} | ${fmtInr(a)}`;
+   });
+   return ['Sr. No. | Component / Sub-Head | Amount (Rs.)',...rows,` | **Total Estimated Cost** | **${fmtInr(p.amount||tot)}**`].join('\n');
+  }
+  return 'Sr. No. | Component / Sub-Head | Amount (Rs.)\n1 | Civil & Earthwork Component (HSR 2021) | 12,40,000\n2 | Bituminous / CC Wearing Course & Allied Works | 4,60,000\n3 | Quality Control, Contingencies & Labour Cess | 1,50,000\n | **Total Estimated Cost** | **18,50,000**';
+ };
+ if(key==='blank'){
+  return[blk('from',{t:div}),blk('to',{t:'The Superintending Engineer,\nPWD (B&R) Circle, ___'}),blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),blk('subject',{t:''}),blk('salute',{t:'Sir,'}),blk('para',{t:''}),blk('close',{t:'Yours faithfully,'}),blk('sign',{t:sig})];
+ }
+ if(key==='rough_cost'){
+  return[
+   blk('from',{t:div}),
+   blk('to',{n:'a',t:`The Superintending Engineer,\n${dept} Circle, ${p.district||'Rohtak'}`}),
+   blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),
+   blk('subject',{t:`Forwarding of Rough Cost Estimate for "${work}" amounting to ${amt} — Administrative Approval regarding.`}),
+   blk('ref',{n:'a',t:'Site Inspection Note / Demand Letter No. ___ dated ___'}),
+   blk('salute',{t:'Sir,'}),
+   blk('para',{t:`On the subject cited above, a Rough Cost Estimate amounting to ${amt} for the work "${work}" has been prepared based on Haryana Schedule of Rates (HSR 2021 with latest amendments) and prevailing market rates, including provision for GST, Quality Control and Contingencies.`}),
+   blk('table',{t:makeCompRows()}),
+   blk('para',{t:'The land/site is free from all encumbrances and belongs to the Department. It is therefore requested that the Rough Cost Estimate may kindly be forwarded / approved for Administrative Approval and funds allocation at an early date.'}),
+   blk('da',{y:'1',t:'Rough Cost Estimate (2 Sets) with Abstract & Index Map.'}),
+   blk('close',{t:'Yours faithfully,'}),
+   blk('sign',{t:sig}),
+   blk('endst',{m:'lumped',nm:'f',no:endstNo,sn:'',dm:'b',d:'',t:'The Sub Divisional Engineer, Provincial Sub Division ___ for information.\nThe Head Draftsman / Accounts Branch for record.'})
+  ];
+ }
+ if(key==='detailed_est'){
+  return[
+   blk('from',{t:div}),
+   blk('to',{n:'a',t:`The Superintending Engineer,\n${dept} Circle, ${p.district||'Rohtak'}`}),
+   blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),
+   blk('subject',{t:`Detailed Estimate for "${work}" amounting to ${amt} — Technical Sanction thereof.`}),
+   blk('ref',{n:'a',t:'Administrative Approval Memo No. ___ dated ___'}),
+   blk('salute',{t:'Sir,'}),
+   blk('para',{t:`In reference to the Administrative Approval cited above, the Detailed Estimate / DNIT for "${work}" amounting to ${amt} is submitted herewith for favour of Technical Sanction. Rates have been adopted strictly as per HSR 2021 (latest amended rates) and proper Analysis of Rates (AOR) for Non-Scheduled items.`}),
+   blk('table',{t:makeCompRows()}),
+   blk('para',{t:'Detailed measurements, structural drawings, lead chart and rate analysis have been checked in this office and found in order. Early Technical Sanction is requested so that e-tenders may be invited.'}),
+   blk('da',{y:'1',t:'Detailed Estimate File (Original + Duplicate), AOR Sheets & Drawings.'}),
+   blk('close',{t:'Yours faithfully,'}),
+   blk('sign',{t:sig}),
+   blk('endst',{m:'lumped',nm:'f',no:endstNo,sn:'',dm:'b',d:'',t:'The Sub Divisional Engineer, Sub Division ___ for information.\nThe Divisional Accountant / HDM for record.'})
+  ];
+ }
+ if(key==='bill_forward'){
+  return[
+   blk('from',{t:`Sub Divisional Engineer,\n${dept} Sub Division, ${p.district||'Rohtak'}`}),
+   blk('to',{n:'a',t:div}),
+   blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),
+   blk('subject',{t:`Forwarding of ___ Running / Final Bill for the work "${work}" (Agreement No. ___ dated ___).`}),
+   blk('ref',{n:'a',t:'Agreement No. ___ dated ___\nMB No. ___ Pages ___ to ___'}),
+   blk('salute',{t:'Sir,'}),
+   blk('para',{t:`Enclosed please find herewith the ___ Running Account / Final Bill of Agency M/s ___ for the work "${work}". The executed quantities have been measured in MB No. ___ (Pages ___ to ___) and checked as per codal provisions. Quality Control test results and site registers are found satisfactory.`}),
+   blk('table',{t:'Particulars | Gross Upto Date (Rs.) | Previous Paid (Rs.) | This Bill / Deduction (Rs.)\n1. Work Done as per Agreement | 12,00,000 | 7,50,000 | 4,50,000\n2. Less Security Deposit @ 5% | 60,000 | 37,500 | (-) 22,500\n3. Less Income Tax & GST TDS | — | — | (-) 18,000\n4. **Net Payable Amount** | — | — | **4,09,500**'}),
+   blk('para',{t:'The bill has been verified mathematically and is submitted for pre-audit and payment authorization.'}),
+   blk('da',{y:'1',t:'Bill Form, MB No. ___, Test Reports, Hindrance & Site Order Register.'}),
+   blk('close',{t:'Yours faithfully,'}),
+   blk('sign',{t:`\n(Er. _________)\nSub Divisional Engineer,\n${dept}`}),
+   blk('endst',{m:'lumped',nm:'f',no:endstNo,sn:'',dm:'b',d:'',t:'M/s ___ (Agency / Contractor) for information.\nDivisional Accountant (Pre-Audit Cell).'})
+  ];
+ }
+ if(key==='contractor_warn'){
+  return[
+   blk('from',{t:div}),
+   blk('to',{n:'n',t:'M/s [Contractor / Agency Name],\n[Full Registered Address]'}),
+   blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),
+   blk('subject',{t:`Show-Cause Notice / Warning for Slow Progress & Poor Site Deployment — Work: "${work}" (Agreement No. ___).`}),
+   blk('ref',{n:'a',t:'Allotment Letter No. ___ dated ___\nThis office Notice Memo No. ___ dated ___'}),
+   blk('salute',{t:'Dear Sir,'}),
+   blk('para',{t:`With reference to Agreement No. ___ for "${work}", the stipulated date of start was ___ and completion is due on ___. During inspection, it has been observed that work is practically stalled / lagging badly (achieved ___% against targeted ___%) and requisite machinery/technical staff are missing at site.`}),
+   blk('list',{s:'n1',t:'You are hereby directed to deploy full machinery, material and labour gangs within 48 hours of receipt of this notice.\nSubmit a realistic weekly bar-chart and rectify all pointed-out defects within 7 days.\nFailing compliance, action under Clause-2 (Compensation for Delay) and Clause-3 (Rescission of Contract at your risk & cost) shall be initiated without further notice.'}),
+   blk('para',{t:'Treat this as Final Warning and report compliance immediately.'}),
+   blk('close',{t:'Yours faithfully,'}),
+   blk('sign',{t:sig}),
+   blk('endst',{m:'lumped',nm:'f',no:endstNo,sn:'',dm:'b',d:'',t:`The Superintending Engineer, ${dept} Circle (for kind information).\nThe Sub Divisional Engineer (to submit daily site progress report).`})
+  ];
+ }
+ if(key==='material_test'){
+  return[
+   blk('from',{t:div}),
+   blk('to',{n:'n',t:`The Executive Engineer / Assistant Research Officer,\nQuality Control & Material Testing Lab, ${dept}`}),
+   blk('memo',{nm:'f',no:memoNo,sn:'',dm:'b',d:''}),
+   blk('subject',{t:`Testing of Construction Material Samples for "${work}" (Agreement No. ___).`}),
+   blk('ref',{n:'a',t:'Joint Sampling Memo dated ___'}),
+   blk('salute',{t:'Sir,'}),
+   blk('para',{t:`Sealed and jointly signed construction material samples collected at site on ___ in the presence of contractor's representative for "${work}" are forwarded herewith for independent Quality Control laboratory testing as per MORT&H / IS specifications:`}),
+   blk('table',{t:'Sample ID | Material Description | Qty / Lot | Source / Challan | Tests Required (IS Code)\nS-01 | OPC 43 Grade Cement | 1 Bag (50 kg) | Lot / Batch #___ | Fineness, Soundness & Compressive Strength (IS 4031)\nS-02 | Coarse Aggregate (20mm & 10mm) | 25 kg each | Approved Crusher | Gradation, Impact Value, Crushing & Flakiness (IS 2386)\nS-03 | Paver Blocks / Concrete Cubes | 6 Nos. | Site Cast / Lot #___ | Compressive Strength & Water Absorption (IS 15658 / IS 516)'}),
+   blk('para',{t:'You are requested to test the above samples on priority and supply the test reports in duplicate to this office. Testing charges may be debited as per departmental rules.'}),
+   blk('da',{y:'1',t:'3 Nos. Sealed Material Samples + Joint Sampling Proforma.'}),
+   blk('close',{t:'Yours faithfully,'}),
+   blk('sign',{t:sig}),
+   blk('endst',{m:'lumped',nm:'f',no:endstNo,sn:'',dm:'b',d:'',t:'The Sub Divisional Engineer, Sub Division ___ along with sample seal impression.\nM/s ___ (Agency) for information.'})
+  ];
+ }
+ return null;
+}
 window.addEventListener('message',ev=>{
- const d=ev.data; if(!d||d.type!=='CM_LETTER_PREFILL')return;
+ const d=ev.data; if(!d)return;
+ if(d.type==='CM_LETTER_SAMPLE'){
+  const bs=buildSampleBlocks(d.sample,d.project);
+  if(bs){
+   S.lang='en';$('#lang').value='en';
+   S.blocks=bs;
+   if(!S.hdr)S.hdr=mk('hdr');
+   if(!S.ftr)S.ftr=mk('ftr');
+   chk();ed();save();pg();
+  }
+  return;
+ }
+ if(d.type!=='CM_LETTER_PREFILL')return;
  const sub=S.blocks.find(b=>b.t==='subject');
  if(sub&&d.work){
   const amtTxt=d.amount?(' (Est. Cost Rs. '+Math.round(d.amount).toLocaleString('en-IN')+')'):'';
-  sub.v.tx=`Administrative / Technical Sanction for "${d.work}"${amtTxt}.`;
+  sub.v.t=`Administrative / Technical Sanction for "${d.work}"${amtTxt}.`;
  }
  const frB=S.blocks.find(b=>b.t==='from');
- if(frB&&(d.division||d.dept)) frB.v.nm=[d.division,d.dept,d.district].filter(Boolean).join(', ');
+ if(frB&&(d.division||d.dept)) frB.v.t=[d.division,d.dept,d.district].filter(Boolean).join(', ');
  ed();save();if(wide())pg();
 });
 window.__cmReady=true;

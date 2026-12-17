@@ -1314,192 +1314,215 @@
         </div>
       </section>
 
-      <!-- VIEW 10B: ANALYSED RATES (AR / DAR) STUDIO (Costimator Document-Card UI) -->
+      <!-- VIEW 10B: NON-SOR ANALYSED RATES (AR / DAR) STUDIO (CivilMate Blended AOR Table UI) -->
       <section class="view" id="view-ar-studio">
         <div class="aor-doc-shell">
+          <!-- Thin Sticky TOP Summary & Action Bar -->
+          <div class="aor-sticky-top" id="arStickyBar">
+            <div class="bar" style="gap:8px; flex-wrap:wrap; align-items:center;">
+              <strong style="font-size:14.5px; color:#0f172a;">Non-SOR AOR</strong>
+              <span class="pill pill-blue" id="arSourceBadge" style="font-size:10.5px;">New Analysis</span>
+              <span class="aor-sticky-say-pill">
+                <span style="font-size:11px; color:#475569; font-weight:600;">Say / <span id="arStickyUnit">Cum</span></span>
+                <strong class="aor-sticky-say" id="arStickySay">₹0.00</strong>
+              </span>
+            </div>
+            <div class="bar" style="gap:5px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArToggleClone" title="Clone from an existing HSR Item AOR"><span class="material-icons" style="font-size:14px;">account_tree</span> Clone HSR</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArTogglePaste" title="Paste AOR block from PDF"><span class="material-icons" style="font-size:14px;">content_paste_go</span> Paste</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArPrint"><span class="material-icons" style="font-size:14px;">print</span> Print</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnArNew"><span class="material-icons" style="font-size:14px;">note_add</span> New</button>
+              <div class="aor-add-wrap">
+                <button type="button" class="btn aor-add-btn" id="btnArAddMenu">+ Add ▾</button>
+                <div class="aor-add-menu" id="arAddMenuDrop">
+                  <button type="button" class="aor-add-opt" id="btnArAddNote">
+                    <span class="material-icons">notes</span>
+                    <span><span class="aor-add-opt-title">Add Description</span><span class="aor-add-opt-sub">Sub-heading or specification note row</span></span>
+                  </button>
+                  <button type="button" class="aor-add-opt" id="btnArOpenPicker">
+                    <span class="material-icons">inventory_2</span>
+                    <span><span class="aor-add-opt-title">Add Resources (Ch. 1 &amp; 2)</span><span class="aor-add-opt-sub">Material, Machinery, Labour or create custom</span></span>
+                  </button>
+                  <button type="button" class="aor-add-opt" id="btnArOpenHsrPick">
+                    <span class="material-icons">account_tree</span>
+                    <span><span class="aor-add-opt-title">Add HSR Item (A)</span><span class="aor-add-opt-sub">Links item AOR (Mat/Lab/Mach only, no double tax)</span></span>
+                  </button>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnArSaveNs"><span class="material-icons" style="font-size:14px;">playlist_add</span> Save &amp; Add to Est.</button>
+            </div>
+          </div>
+
+          <!-- Helper Drawers (Hidden until clicked) -->
+          <div id="arHsrPickDrawer" class="aor-drawer" style="display:none; margin:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <strong style="font-size:12.5px; color:var(--primary);">Search &amp; Link Official HSR Item (inserted as “A” — margin-excl.)</strong>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="$('arHsrPickDrawer').style.display='none';">Close</button>
+            </div>
+            <div style="position:relative;">
+              <div class="proj-search-box" style="background:#fff;">
+                <span class="material-icons">search</span>
+                <input id="arHsrQuickSearch" placeholder="Type HSR code or description (e.g. 2.1.1, earthwork, brick)...">
+              </div>
+              <div id="arHsrQuickDrop" class="aor-ac-drop" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div id="arCloneDrawer" class="aor-drawer" style="display:none; margin:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <strong style="font-size:12.5px; color:var(--primary);">Clone Official HSR Item Recipe</strong>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="$('arCloneDrawer').style.display='none';">Close</button>
+            </div>
+            <div style="position:relative;">
+              <div class="proj-search-box" style="background:#fff;">
+                <span class="material-icons">search</span>
+                <input id="arCloneHsrSearch" placeholder="Type HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword to load its AOR...">
+              </div>
+              <div id="arCloneHsrDrop" class="aor-ac-drop" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div id="arPasteDrawer" class="aor-drawer" style="display:none; margin:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <strong style="font-size:12.5px; color:var(--primary);">Paste Raw Text from Haryana PWD Complete AORs PDF</strong>
+              <div class="bar" style="gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnArParseText"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Auto-Parse</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="$('arPasteDrawer').style.display='none';">Close</button>
+              </div>
+            </div>
+            <textarea id="arPasteInput" rows="3" placeholder="Paste any item block from Complete AORs PDF..."></textarea>
+          </div>
+
+          <!-- Item Info + Details of Cost Strip + Rate Library -->
           <div class="aor-hero-card">
-            <div class="aor-hero-top" style="margin-bottom:10px;">
-              <div class="bar" style="gap:8px; flex-wrap:wrap; align-items:center;">
-                <span class="material-icons" style="font-size:20px; color:var(--primary);">analytics</span>
-                <strong style="font-size:15.5px; color:#0f172a;">Non-SOR Analysed Rate (AOR)</strong>
-                <span class="pill pill-blue" id="arSourceBadge" style="font-size:11px;">New Analysis Sheet</span>
+            <div id="arStep1Wrap" style="display:grid; grid-template-columns:130px minmax(0,1fr) auto; gap:10px; align-items:center;">
+              <input id="arCode" class="mono" style="font-weight:700;" placeholder="NS / AR Code">
+              <input id="arDesc" class="aor-title-inp" placeholder="Item description (e.g. Earthwork + PCC kerb block work)...">
+              <div class="aor-det-right">
+                <span class="mu" style="font-size:12px; font-weight:600; white-space:nowrap;">Details for</span>
+                <input type="number" step="0.001" id="arBaseQty" class="aor-det-qty" value="1">
+                <input id="arUnit" class="aor-det-unit" value="Cum" placeholder="Unit">
               </div>
+            </div>
+            <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
               <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                <div class="seg-toggle" id="arModeToggle">
-                  <button type="button" class="on" data-armode="hsr2021" title="Official Haryana PWD AOR 2021: W → +0.5% Water → X → +13.7% GST → Y → +12.5% CP&OH → Z → +1% Cess">Haryana PWD (HSR 2021)</button>
-                  <button type="button" data-armode="cpwd" title="CPWD / Market Post-GST DAR: W → +Water → +CPOH → +Cess → +GST">CPWD / Custom DAR</button>
-                </div>
-                <button type="button" class="btn btn-soft btn-sm" id="btnArToggleClone"><span class="material-icons" style="font-size:15px;">account_tree</span> Clone HSR</button>
-                <button type="button" class="btn btn-soft btn-sm" id="btnArTogglePaste"><span class="material-icons" style="font-size:15px;">content_paste_go</span> Paste AOR</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnArNew"><span class="material-icons" style="font-size:15px;">note_add</span> New</button>
+                <span style="font-size:12px; font-weight:600; color:#475569;">Rate Library:</span>
+                <select id="arRateLibSel" data-native="1" style="width:auto; min-width:190px; background:#fff;"><option value="">Official HSR Base Rates</option></select>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnArResetRates" style="display:none;"><span class="material-icons" style="font-size:14px;">restart_alt</span> Reset</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('ratelib');">Manage</button>
               </div>
-            </div>
-
-            <!-- Inline Helper Drawers (Clone from HSR / Paste Official AOR) -->
-            <div id="arCloneDrawer" class="aor-drawer" style="display:none; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-                <strong style="font-size:12.5px; color:var(--primary);">Clone Official HSR Item Recipe (Saved AOR Sheet or Live Factors)</strong>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="$('arCloneDrawer').style.display='none';">Close</button>
-              </div>
-              <div style="position:relative;">
-                <div class="proj-search-box" style="background:#fff;">
-                  <span class="material-icons">search</span>
-                  <input id="arCloneHsrSearch" placeholder="Type HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword to load its AOR...">
-                </div>
-                <div id="arCloneHsrDrop" class="aor-ac-drop" style="display:none;"></div>
-              </div>
-            </div>
-
-            <div id="arPasteDrawer" class="aor-drawer" style="display:none; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-                <strong style="font-size:12.5px; color:var(--primary);">Paste Raw Text from Haryana PWD Complete AORs PDF</strong>
-                <div class="bar" style="gap:6px;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnArParseText"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Auto-Parse AOR</button>
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="$('arPasteDrawer').style.display='none';">Close</button>
-                </div>
-              </div>
-              <textarea id="arPasteInput" rows="4" placeholder="Paste any item block from Complete AORs PDF..."></textarea>
-            </div>
-
-            <!-- Step Indicator (Compact Pills) -->
-            <div class="aor-step-strip" id="arStepBar" style="margin-bottom:10px;">
-              <button type="button" class="aor-step on" data-arstep="1"><span class="aor-step-num">1</span> Item Title</button>
-              <button type="button" class="aor-step" data-arstep="2"><span class="aor-step-num">2</span> Cost Components</button>
-              <button type="button" class="aor-step" data-arstep="3"><span class="aor-step-num">3</span> Market Rates &amp; Save</button>
-            </div>
-
-            <!-- Item Code + Title (Document Header Style) -->
-            <div id="arStep1Wrap" style="display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:start;">
-              <label class="fld" style="margin:0;">NS / AR Code<input id="arCode" class="mono" style="font-weight:700;" placeholder="AR-01 / PNS-1"></label>
-              <label class="fld" style="margin:0;">Item Description *<input id="arDesc" class="aor-title-inp" placeholder="Detailed specification of non-schedule / analysed item..."></label>
-            </div>
-
-            <details id="arMetaMore" class="aor-meta-details">
-              <summary><span class="material-icons" style="font-size:15px;">tune</span> Region, Brand, Category &amp; HSR Reference <span class="mu" style="font-weight:400;">(optional)</span></summary>
-              <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding-top:8px;">
-                <label class="fld">Category<input id="arCat" placeholder="e.g. Civil, Road, PH, Elect."></label>
-                <label class="fld">District<input id="arDistrict" list="hrDistrictList" placeholder="e.g. Karnal"></label>
-                <label class="fld">Block / Tehsil<input id="arBlock" placeholder="e.g. Nilokheri"></label>
-                <label class="fld">Brand / Quotation Source<input id="arBrand" placeholder="e.g. Ultratech / Local Mkt"></label>
-                <label class="fld">Based On HSR Ref.<input id="arHsrRef" placeholder="Optional HSR code"></label>
-              </div>
-            </details>
-
-            <!-- Save / Scope / Print Strip -->
-            <div class="bar" id="arStep3Wrap" style="justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid #f1f5f9;">
-              <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                <div class="seg-toggle" id="arScopeToggle">
-                  <button type="button" class="on" data-arscope="personal">Personal NS_DB</button>
-                  <button type="button" data-arscope="shared">Shared NS_DB</button>
-                </div>
-                <input type="hidden" id="arScope" value="personal">
-                <button type="button" class="btn btn-ghost btn-sm" id="btnArResetRates" style="display:none;" title="Reset overridden rows back to HSR Base Rates"><span class="material-icons" style="font-size:14px;">restart_alt</span> Reset to HSR Rates</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('ratelib')"><span class="material-icons" style="font-size:14px;">library_books</span> Rate Libraries</button>
-              </div>
-              <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-soft btn-sm" id="btnArPrint"><span class="material-icons" style="font-size:15px;">print</span> Print AOR</button>
-                <button type="button" class="btn btn-soft btn-sm" id="btnArShareMp"><span class="material-icons" style="font-size:15px;">storefront</span> Share</button>
-                <button type="button" class="btn btn-soft btn-sm" id="btnArSaveSheet"><span class="material-icons" style="font-size:15px;">save</span> Save Draft</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnArSaveNs"><span class="material-icons" style="font-size:15px;">playlist_add</span> Save to NS_DB &amp; Est.</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Signature Costimator Highlight Banner: Details of Cost for [Qty] [Unit] -->
-          <div class="aor-det-banner">
-            <div class="aor-det-banner-main">
-              <span>Details of cost for</span>
-              <input type="number" step="0.001" id="arBaseQty" class="aor-det-qty" value="1">
-              <input id="arUnit" class="aor-det-unit" value="Cum" placeholder="Unit">
-              <div class="bar" style="gap:3px;">
-                <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('arBaseQty').value='1';$('arBaseQty').dispatchEvent(new Event('input'));">1</button>
-                <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('arBaseQty').value='10';$('arBaseQty').dispatchEvent(new Event('input'));">10</button>
-                <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('arBaseQty').value='100';$('arBaseQty').dispatchEvent(new Event('input'));">100</button>
-              </div>
-            </div>
-            <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:6px;">
-              <span style="font-size:11.5px; font-weight:700; white-space:nowrap; color:#1e40af;">Rate Library:</span>
-              <select id="arRateLibSel" data-native="1" style="width:auto; min-width:190px; background:#fff;"><option value="">Official HSR Base Rates</option></select>
-            </label>
-          </div>
-
-          <!-- 2-Column Document Body -->
-          <div class="aor-studio-grid" id="arStep2Wrap">
-            <div style="min-width:0; display:flex; flex-direction:column; gap:10px;">
-              <!-- Calm 4-Action Add Strip -->
-              <div class="aor-add-bar">
-                <div class="aor-quick-search-wrap">
-                  <div class="proj-search-box" style="background:#fff;">
-                    <span class="material-icons">add_circle_outline</span>
-                    <input id="arResSearch" placeholder="Quick search Material / Labour (LB) / Machinery (PM)...">
+              <details id="arMetaMore" style="flex:1; min-width:220px;">
+                <summary style="cursor:pointer; font-size:11.5px; font-weight:600; color:#64748b; text-align:right; list-style:none;">Formula · Scope · Location Metadata ▾</summary>
+                <div style="padding-top:8px;">
+                  <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <div class="seg-toggle" id="arModeToggle">
+                      <button type="button" class="on" data-armode="hsr2021">Haryana PWD (HSR 2021)</button>
+                      <button type="button" data-armode="cpwd">CPWD / Custom DAR</button>
+                    </div>
+                    <div class="seg-toggle" id="arScopeToggle">
+                      <button type="button" class="on" data-arscope="personal">Personal NS_DB</button>
+                      <button type="button" data-arscope="shared">Shared NS_DB</button>
+                    </div>
+                    <input type="hidden" id="arScope" value="personal">
                   </div>
-                  <div id="arResDrop" class="aor-ac-drop" style="display:none;"></div>
+                  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; padding-top:8px;">
+                    <label class="fld">Category<input id="arCat" placeholder="Civil, Road..."></label>
+                    <label class="fld">District<input id="arDistrict" list="hrDistrictList" placeholder="Karnal"></label>
+                    <label class="fld">Block / Tehsil<input id="arBlock" placeholder="Nilokheri"></label>
+                    <label class="fld">Brand / Make<input id="arBrand" placeholder="Optional"></label>
+                    <label class="fld">HSR Ref.<input id="arHsrRef" placeholder="Optional"></label>
+                  </div>
+                  <div class="bar" style="gap:8px; flex-wrap:wrap; padding-top:8px;">
+                    <button type="button" class="btn btn-soft btn-sm" id="btnArSaveSheet"><span class="material-icons" style="font-size:14px;">save</span> Save Draft</button>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnArShareMp"><span class="material-icons" style="font-size:14px;">storefront</span> Share</button>
+                    <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arExclNested" checked> Exclude HSR (W − A)</label>
+                    <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arRoundRupee" checked> Round Say to ₹1</label>
+                  </div>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" id="btnArOpenPicker"><span class="material-icons" style="font-size:15px;">checklist</span> + Add Resources</button>
-                <button type="button" class="btn btn-soft btn-sm" id="btnArOpenCustRes"><span class="material-icons" style="font-size:15px;">add_box</span> + Custom Resource</button>
-                <div class="bar" style="gap:4px;">
-                  <input id="arHsrAddCode" placeholder="HSR Code" style="width:88px; background:#fff;">
-                  <button type="button" class="btn btn-soft btn-sm" id="btnArAddHsr" title="Insert HSR sub-item (marked 'A' — excluded from double margins)">+ HSR Item</button>
-                </div>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnArAddNote">+ Note</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnArAddBlank" title="Insert blank row">+ Blank</button>
-              </div>
-
-              <!-- Document Card List (Replaces cramped 9-col table) -->
-              <div id="arRowsBody" class="aor-card-list"></div>
-            </div>
-
-            <!-- Right Panel: Live Costing Cascade & Derived MFD/LFD/PMFD -->
-            <div style="display:grid; gap:12px; align-content:start;">
-              <div class="aor-cascade-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <strong style="font-size:13px; color:var(--primary);" id="arCascadeTitle">Official HSR 2021 Cascade</strong>
-                  <span class="pill pill-blue" id="arBaseQtyPill">Per 1 Unit</span>
-                </div>
-                <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:8px;">
-                  <label class="fld" style="font-size:10.5px;">Water %<input type="number" step="0.1" id="arWaterPct" value="0.5" style="text-align:right;"></label>
-                  <label class="fld" style="font-size:10.5px;">GST Factor %<input type="number" step="0.1" id="arGstPct" value="13.7" style="text-align:right;"></label>
-                  <label class="fld" style="font-size:10.5px;">CP&amp;OH %<input type="number" step="0.1" id="arCpohPct" value="12.5" style="text-align:right;"></label>
-                  <label class="fld" style="font-size:10.5px;">Labour Cess %<input type="number" step="0.1" id="arCessPct" value="1.0" style="text-align:right;"></label>
-                </div>
-                <div class="bar" style="gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arExclNested" checked> Exclude HSR (W − A)</label>
-                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arRoundRupee" checked> Round to ₹1</label>
-                </div>
-                <div id="arCascadeBox" class="mono" style="font-size:11.5px; line-height:1.55;"></div>
-              </div>
-
-              <div class="aor-cascade-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <strong style="font-size:12.5px; color:#0f172a;">Derived Factors (MFD · LFD · PMFD)</strong>
-                  <span class="pill pill-gray" id="arFactorsCountPill" style="font-size:10px;">0 factors</span>
-                </div>
-                <div id="arFactorsBox" style="max-height:220px; overflow-y:auto;"></div>
-              </div>
+              </details>
             </div>
           </div>
 
-          <!-- Sticky Costimator-Style Live Summary & Say Rate Footer -->
-          <div class="aor-sticky-bar" id="arStickyBar">
-            <div class="bar" style="gap:10px; flex-wrap:wrap;">
-              <span class="pill pill-blue" id="arStickyCounts" style="background:#1e293b; color:#93c5fd; border-color:#334155;">0 components</span>
-              <span class="mono" id="arStickyBreakup" style="font-size:12px; color:#cbd5e1;">Mat ₹0.00 • Lab ₹0.00 • Mach ₹0.00</span>
+          <!-- Full-Width Blended Table -->
+          <div class="aor-sheet-wrap">
+            <table class="aor-sheet-tbl">
+              <thead>
+                <tr>
+                  <th style="width:94px;">Item Code</th>
+                  <th style="min-width:240px;">Description</th>
+                  <th class="r" style="width:88px;">Qty</th>
+                  <th style="width:74px;">Unit</th>
+                  <th class="r" style="width:96px;">Rate (₹)</th>
+                  <th class="r" style="width:108px;">Amount (₹)</th>
+                  <th style="width:116px;">Marking</th>
+                  <th style="width:74px;" class="r"></th>
+                </tr>
+              </thead>
+              <tbody id="arRowsBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Costing Cascade Ledger (W, X, Y, Z, Say) -->
+          <div class="aor-ledger-card" id="arCascadeCard" style="display:flex; flex-direction:column;">
+            <div class="aor-l-row is-tot" style="order:1;">
+              <span class="aor-l-left">Total <span class="aor-l-tag">W</span></span>
+              <span class="aor-l-val" id="arValW">₹0.00</span>
             </div>
-            <div class="bar" style="gap:12px; flex-wrap:wrap;">
-              <div style="text-align:right;">
-                <span style="font-size:11.5px; color:#94a3b8;">Say per <span id="arStickyUnit">Unit</span></span>
-                <strong class="aor-sticky-say" id="arStickySay" style="margin-left:8px;">₹0.00</strong>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" onclick="$('btnArSaveNs')?.click();"><span class="material-icons" style="font-size:15px;">playlist_add</span> Save &amp; Add to Est.</button>
+            <div class="aor-l-row" style="order:2;">
+              <span class="aor-l-left">Add Water Charges <span class="mu" id="arLblWater">on “W-A”</span> <input type="number" step="0.1" id="arWaterPct" class="aor-l-pct" value="0.5">%</span>
+              <span class="aor-l-val" id="arAmtWater">₹0.00</span>
             </div>
+            <div class="aor-l-row is-tot" style="order:3;">
+              <span class="aor-l-left">Total <span class="aor-l-tag">X</span></span>
+              <span class="aor-l-val" id="arValX">₹0.00</span>
+            </div>
+            <div class="aor-l-row" id="arRowGst" style="order:4;">
+              <span class="aor-l-left"><span id="arNameGst">Add GST Factor</span> <span class="mu" id="arLblGst">on “X-A”</span> <input type="number" step="0.1" id="arGstPct" class="aor-l-pct" value="13.7">%</span>
+              <span class="aor-l-val" id="arAmtGst">₹0.00</span>
+            </div>
+            <div class="aor-l-row is-tot" style="order:5;">
+              <span class="aor-l-left">Total <span class="aor-l-tag">Y</span></span>
+              <span class="aor-l-val" id="arValY">₹0.00</span>
+            </div>
+            <div class="aor-l-row" id="arRowCpoh" style="order:6;">
+              <span class="aor-l-left">Add CP&amp;OH <span class="mu" id="arLblCpoh">on “Y-A”</span> <input type="number" step="0.1" id="arCpohPct" class="aor-l-pct" value="12.5">%</span>
+              <span class="aor-l-val" id="arAmtCpoh">₹0.00</span>
+            </div>
+            <div class="aor-l-row is-tot" style="order:7;">
+              <span class="aor-l-left">Total <span class="aor-l-tag">Z</span></span>
+              <span class="aor-l-val" id="arValZ">₹0.00</span>
+            </div>
+            <div class="aor-l-row" id="arRowCess" style="order:8;">
+              <span class="aor-l-left">Add Labour Cess <span class="mu" id="arLblCess">on “Z-A”</span> <input type="number" step="0.1" id="arCessPct" class="aor-l-pct" value="1.0">%</span>
+              <span class="aor-l-val" id="arAmtCess">₹0.00</span>
+            </div>
+            <div class="aor-l-row" style="order:9;">
+              <span class="aor-l-left">Cost of <span id="arBaseQtyPill">1 Cum</span></span>
+              <span class="aor-l-val" id="arValRaw">₹0.00</span>
+            </div>
+            <div class="aor-l-row is-say" style="order:10;">
+              <span>Say <span class="aor-l-tag">Say</span></span>
+              <span class="mono" id="arValSay">₹0.00</span>
+            </div>
+          </div>
+
+          <!-- Linked Resource Analysis Breakdown -->
+          <div class="aor-hero-card">
+            <details>
+              <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#334155; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                <span>Resource Analysis Breakdown (Material · Labour · Machinery from Ch. 1, Ch. 2 &amp; Linked HSR AORs)</span>
+                <span class="pill pill-gray" id="arFactorsCountPill" style="font-size:10.5px;">0 resources</span>
+              </summary>
+              <div id="arFactorsBox" style="margin-top:10px; max-height:240px; overflow-y:auto;"></div>
+            </details>
           </div>
 
           <!-- Saved AR Sheets Shelf -->
           <div class="card" style="margin:0;">
-            <details open>
-              <summary style="cursor:pointer; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:var(--subtext); display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; list-style:none;">
-                <span style="display:inline-flex; align-items:center; gap:6px;"><span class="material-icons" style="font-size:18px; color:var(--primary);">folder_special</span> My Saved Analysed Rate (AR) Sheets <span class="pill pill-gray" id="arSavedCountPill" style="font-size:11px;">0</span></span>
-                <input id="arSavedSearch" placeholder="Filter saved AR sheets..." style="width:230px;" onclick="event.stopPropagation();">
+            <details>
+              <summary style="cursor:pointer; font-size:12.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:var(--subtext); display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; list-style:none;">
+                <span style="display:inline-flex; align-items:center; gap:6px;"><span class="material-icons" style="font-size:17px; color:var(--primary);">folder_special</span> Saved Non-SOR AR Sheets <span class="pill pill-gray" id="arSavedCountPill" style="font-size:11px;">0</span></span>
+                <input id="arSavedSearch" placeholder="Filter saved AR sheets..." style="width:210px;" onclick="event.stopPropagation();">
               </summary>
               <div id="arSavedList" style="display:grid; gap:8px; margin-top:10px;"></div>
             </details>
@@ -1703,11 +1726,20 @@
             </div>
             <div class="bar" style="gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-soft btn-sm" id="btnLetterPrefillProj" title="Send Active Project work name, division &amp; estimate cost into Subject"><span class="material-icons" style="font-size:15px;">drive_file_rename_outline</span> Prefill Active Project</button>
-              <a href="letter.html" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open Full Window</a>
+              <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">arrow_back</span> CivilMate Home</a>
             </div>
           </div>
+          <div class="bar" id="letterSampleBar" style="gap:6px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+            <span class="mu" style="font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px;"><span class="material-icons" style="font-size:14px; color:var(--primary);">bolt</span> Quick Samples:</span>
+            <button type="button" class="btn btn-soft btn-sm" data-lsample="rough_cost">Forward Rough Cost Estimate</button>
+            <button type="button" class="btn btn-soft btn-sm" data-lsample="detailed_est">Forward Detailed Estimate</button>
+            <button type="button" class="btn btn-soft btn-sm" data-lsample="bill_forward">Forward Running / Final Bill</button>
+            <button type="button" class="btn btn-soft btn-sm" data-lsample="contractor_warn">Contractor Warning / Notice</button>
+            <button type="button" class="btn btn-soft btn-sm" data-lsample="material_test">Material Sample Test (Lab)</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-lsample="blank">Blank Letter</button>
+          </div>
         </div>
-        <iframe id="letterHostFrame" title="CivilMate Official Letter Drafter" data-src="letter.html" class="studio-host-frame" style="height:calc(100dvh - 148px); min-height:560px; width:100%; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
+        <iframe id="letterHostFrame" title="CivilMate Official Letter Drafter" data-src="letter.html?embed=1" class="studio-host-frame" style="height:calc(100dvh - 186px); min-height:540px; width:100%; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
       </section>
 
       <!-- VIEW 12: FEEDBACK & SUPPORT -->
@@ -1816,89 +1848,137 @@
             <div id="admMpTableWrap" style="display:grid; gap:8px;"></div>
           </div>
           <div id="adm-pane-aor" style="display:none;">
-            <div id="admAorSqlNotice" style="display:none; margin-bottom:10px;"></div>
             <div class="aor-doc-shell">
-              <!-- Top Calm Hero Card: HSR Search + Code + Description + Secondary Tools -->
-              <div class="aor-hero-card">
-                <div class="aor-hero-top" style="margin-bottom:10px;">
-                  <div class="bar" style="gap:7px; flex-wrap:wrap; align-items:center;">
-                    <strong style="font-size:14.5px; color:#0f172a;">HSR 2021 Official AOR (AOR_HSR_DB)</strong>
-                    <span class="pill pill-gray" id="admAorHsrRatePill">No item</span>
-                    <span class="pill pill-gray" id="admAorExistingPill">MFD: 0 • LFD: 0</span>
-                  </div>
-                  <div class="bar" style="gap:5px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorBrowseSaved"><span class="material-icons" style="font-size:14px;">folder_open</span> Saved (<span id="admAorSavedCnt">0</span>)</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorPrint"><span class="material-icons" style="font-size:14px;">print</span> Print AOR</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmTogglePaste"><span class="material-icons" style="font-size:14px;">content_paste_go</span> Paste / Batch</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmTogglePdf"><span class="material-icons" style="font-size:14px;">picture_as_pdf</span> PDF Import</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmToggleExpand"><span class="material-icons" style="font-size:14px;">playlist_add</span> Expand HSR</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorExportJson" title="Export static Haryana Govt HSR AOR sheet + factors as JSON"><span class="material-icons" style="font-size:14px;">download</span> Static JSON</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmCopyAorSql" title="Copy SQL setup script"><span class="material-icons" style="font-size:14px;">code</span> SQL</button>
-                  </div>
+              <!-- Thin Sticky TOP Summary & Action Bar -->
+              <div class="aor-sticky-top" id="admStickyBar">
+                <div class="bar" style="gap:7px; flex-wrap:wrap; align-items:center;">
+                  <strong style="font-size:14.5px; color:#0f172a;">HSR AOR</strong>
+                  <span class="pill pill-gray" id="admAorHsrRatePill" style="font-size:10.5px;">No item</span>
+                  <span class="pill pill-gray" id="admAorExistingPill" style="font-size:10.5px;">0 Mat · 0 Lab · 0 Mach</span>
+                  <span class="aor-sticky-say-pill">
+                    <span style="font-size:11px; color:#475569; font-weight:600;" id="admStickyOfficial">Say / Unit</span>
+                    <strong class="aor-sticky-say" id="admStickySay">₹0.00</strong>
+                  </span>
                 </div>
+                <div class="bar" style="gap:5px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorBrowseSaved"><span class="material-icons" style="font-size:14px;">folder_open</span> Saved (<span id="admAorSavedCnt">0</span>)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmTogglePaste"><span class="material-icons" style="font-size:14px;">content_paste_go</span> Paste</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmTogglePdf"><span class="material-icons" style="font-size:14px;">picture_as_pdf</span> PDF</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorPrint"><span class="material-icons" style="font-size:14px;">print</span> Print</button>
+                  <div class="aor-add-wrap">
+                    <button type="button" class="btn aor-add-btn" id="btnAdmAddMenu">+ Add ▾</button>
+                    <div class="aor-add-menu" id="admAddMenuDrop">
+                      <button type="button" class="aor-add-opt" id="btnAdmAddNote">
+                        <span class="material-icons">notes</span>
+                        <span><span class="aor-add-opt-title">Add Description</span><span class="aor-add-opt-sub">Sub-heading or specification note row</span></span>
+                      </button>
+                      <button type="button" class="aor-add-opt" id="btnAdmOpenPicker">
+                        <span class="material-icons">inventory_2</span>
+                        <span><span class="aor-add-opt-title">Add Resources (Ch. 1 &amp; 2)</span><span class="aor-add-opt-sub">Material, Machinery, Labour or create custom</span></span>
+                      </button>
+                      <button type="button" class="aor-add-opt" id="btnAdmOpenHsrPick">
+                        <span class="material-icons">account_tree</span>
+                        <span><span class="aor-add-opt-title">Add HSR Item (A)</span><span class="aor-add-opt-sub">Links sub-item AOR (Mat/Lab/Mach only)</span></span>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorSave">Save HSR AOR</button>
+                </div>
+              </div>
+
+              <!-- HSR Lookup, Item Title & Details of Cost Bar -->
+              <div class="aor-hero-card">
                 <div class="bar" style="gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                  <div style="position:relative; flex:1; min-width:240px;">
+                  <div style="position:relative; flex:1; min-width:220px;">
                     <div class="proj-search-box" style="background:#f8fafc;">
                       <span class="material-icons">search</span>
-                      <input id="admAorHsrSearch" placeholder="Search HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword...">
+                      <input id="admAorHsrSearch" placeholder="Load HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword...">
                     </div>
                     <div id="admAorHsrDrop" class="aor-ac-drop" style="display:none;"></div>
                   </div>
-                  <input id="admAorItemCode" class="mono" placeholder="HSR Code" style="width:110px; font-weight:700; color:var(--primary);">
-                  <input type="number" step="0.01" id="admAorOfficialRate" placeholder="Official ₹" style="width:104px; text-align:right;" title="Official HSR Through Rate for verification">
-                  <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorLoadExisting" title="Load from Supabase"><span class="material-icons" style="font-size:14px;">cloud_download</span> Load</button>
+                  <input id="admAorItemCode" class="mono" placeholder="HSR Code" style="width:105px; font-weight:700; color:var(--primary);">
+                  <input type="number" step="0.01" id="admAorOfficialRate" placeholder="Official ₹" style="width:94px; text-align:right;" title="Official HSR Through Rate for verification">
+                  <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorLoadExisting" title="Load saved AOR"><span class="material-icons" style="font-size:14px;">cloud_download</span> Load</button>
+                  <div class="aor-det-right">
+                    <span class="mu" style="font-size:12px; font-weight:600; white-space:nowrap;">Details for</span>
+                    <input type="number" step="0.001" id="admAorBaseQty" class="aor-det-qty" value="1">
+                    <input id="admAorUnit" class="aor-det-unit" value="Cum" placeholder="Unit">
+                  </div>
                 </div>
-                <input id="admAorItemDesc" class="aor-title-inp" placeholder="HSR Item Description (auto-filled on search/parse; editable)...">
+                <input id="admAorItemDesc" class="aor-title-inp" placeholder="HSR Item Description...">
                 <div id="admAorSavedDrawer" style="display:none; margin-top:8px; max-height:180px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:8px; padding:6px;"></div>
+                <details class="aor-meta-details">
+                  <summary><span class="material-icons" style="font-size:15px;">more_horiz</span> Advanced Options (LS Filter · Expand · Clone to Non-SOR Studio · Clear)</summary>
+                  <div class="bar" style="gap:8px; padding-top:8px; flex-wrap:wrap;">
+                    <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="admAorIncludeLs"> Include LS sundries in factors</label>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmToggleExpand">Expand HSR Sub-Item</button>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorSendAr">Clone to Non-SOR Studio</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorClearRows">Clear Rows</button>
+                  </div>
+                </details>
               </div>
 
-              <!-- Collapsible Drawers: 2A Paste/Batch, 2B Expand HSR, 2C Complete AORs PDF Page Extractor -->
-              <div id="admPasteDrawer" class="aor-drawer" style="display:none;">
+              <!-- Inline HSR Sub-Item Picker Drawer -->
+              <div id="admHsrPickDrawer" class="aor-drawer" style="display:none; margin:0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                  <strong style="font-size:12.5px; color:var(--primary);">Search &amp; Link HSR Sub-Item (inserted as “A” — margin-excl.)</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="$('admHsrPickDrawer').style.display='none';">Close</button>
+                </div>
+                <div style="position:relative;">
+                  <div class="proj-search-box" style="background:#fff;">
+                    <span class="material-icons">search</span>
+                    <input id="admHsrQuickSearch" placeholder="Type HSR code or description...">
+                  </div>
+                  <div id="admHsrQuickDrop" class="aor-ac-drop" style="display:none;"></div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawers: Paste/Batch, PDF Extractor, Expand HSR -->
+              <div id="admPasteDrawer" class="aor-drawer" style="display:none; margin:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-                  <strong style="font-size:12px; color:#0f172a;">Paste Single or Multiple Official AOR Blocks (from Complete AORs PDF)</strong>
+                  <strong style="font-size:12px; color:#0f172a;">Paste Single or Multiple Official AOR Blocks</strong>
                   <div class="bar" style="gap:5px;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorParse"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Parse into Worksheet</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorBatchParse"><span class="material-icons" style="font-size:14px;">playlist_add_check</span> Parse All Items to Batch Queue</button>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="$('admAorPaste').value='';">Clear</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorParse">Parse Worksheet</button>
+                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorBatchParse">Parse Batch Queue</button>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="$('admPasteDrawer').style.display='none';">Close</button>
                   </div>
                 </div>
-                <textarea id="admAorPaste" rows="4" placeholder="Paste one or multiple item blocks from Complete AORs PDF..."></textarea>
+                <textarea id="admAorPaste" rows="3" placeholder="Paste one or multiple item blocks from Complete AORs PDF..."></textarea>
               </div>
 
-              <div id="admPdfDrawer" class="aor-drawer" style="display:none;">
+              <div id="admPdfDrawer" class="aor-drawer" style="display:none; margin:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-                  <strong style="font-size:12px; color:var(--primary);">Direct Batch Import from Complete AORs PDF (Client-Side via PDF.js)</strong>
+                  <strong style="font-size:12px; color:var(--primary);">Batch Extract from Complete AORs PDF</strong>
                   <button type="button" class="btn btn-ghost btn-sm" onclick="$('admPdfDrawer').style.display='none';">Close</button>
                 </div>
                 <div class="bar" style="gap:8px; flex-wrap:wrap;">
-                  <input type="file" id="admAorPdfFile" accept="application/pdf,.pdf" style="width:auto; max-width:270px; background:#fff;">
-                  <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:4px; font-size:11.5px;">From Pg<input type="number" id="admAorPdfFrom" value="250" min="1" style="width:72px; text-align:right; background:#fff;"></label>
-                  <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:4px; font-size:11.5px;">To Pg<input type="number" id="admAorPdfTo" value="255" min="1" style="width:72px; text-align:right; background:#fff;"></label>
-                  <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorPdfExtract"><span class="material-icons" style="font-size:14px;">bolt</span> Extract &amp; Queue Items</button>
-                  <span class="mu" id="admAorPdfStatus" style="font-size:11.5px;">Select Complete AORs.pdf and page range (max 40 pages/batch).</span>
+                  <input type="file" id="admAorPdfFile" accept="application/pdf,.pdf" style="width:auto; max-width:250px; background:#fff;">
+                  <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:4px; font-size:11.5px;">From<input type="number" id="admAorPdfFrom" value="250" min="1" style="width:68px; text-align:right; background:#fff;"></label>
+                  <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:4px; font-size:11.5px;">To<input type="number" id="admAorPdfTo" value="255" min="1" style="width:68px; text-align:right; background:#fff;"></label>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorPdfExtract">Extract &amp; Queue</button>
+                  <span class="mu" id="admAorPdfStatus" style="font-size:11.5px;">Select PDF and page range (max 40).</span>
                 </div>
               </div>
 
-              <div id="admExpandDrawer" class="aor-drawer" style="display:none;">
+              <div id="admExpandDrawer" class="aor-drawer" style="display:none; margin:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                  <strong style="font-size:12px; color:#0f172a;">Expand / Import From Another HSR Item (Sub-Item or Composite)</strong>
+                  <strong style="font-size:12px; color:#0f172a;">Expand Scaled Rows From Another HSR Item</strong>
                   <button type="button" class="btn btn-ghost btn-sm" onclick="$('admExpandDrawer').style.display='none';">Close</button>
                 </div>
                 <div class="bar" style="gap:6px; flex-wrap:wrap;">
                   <input id="admAorRefCode" placeholder="Source HSR Code (e.g. 7.9, 6.1.7)" style="flex:1; min-width:160px; background:#fff;">
-                  <input type="number" step="0.001" id="admAorRefMult" value="1" placeholder="Mult" style="width:82px; text-align:right; background:#fff;" title="Multiplier (e.g. 0.22 or 10)">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorExpand"><span class="material-icons" style="font-size:14px;">playlist_add</span> Append Scaled Rows</button>
+                  <input type="number" step="0.001" id="admAorRefMult" value="1" placeholder="Mult" style="width:82px; text-align:right; background:#fff;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorExpand">Append Rows</button>
                 </div>
               </div>
 
               <!-- Batch Verification Queue -->
-              <div id="admAorBatchCard" style="display:none; border:1px solid var(--primary-border); border-radius:12px; padding:12px; background:#f8fafc;">
+              <div id="admAorBatchCard" style="display:none; border:1px solid var(--primary-border); border-radius:10px; padding:12px; background:#f8fafc;">
                 <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                   <strong style="font-size:12.5px; color:var(--primary);">Batch Queue (<span id="admAorBatchCnt">0</span> items extracted)</strong>
                   <div class="bar" style="gap:6px;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorBatchSaveMatched"><span class="material-icons" style="font-size:14px;">cloud_upload</span> Save All Matched (Diff ≤ ₹2)</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorBatchClear">Clear Queue</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorBatchSaveMatched">Save All Matched (Diff ≤ ₹2)</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorBatchClear">Clear</button>
                   </div>
                 </div>
                 <div style="max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:8px;">
@@ -1909,97 +1989,82 @@
                 </div>
               </div>
 
-              <!-- Signature Costimator Highlight Banner: Details of Cost for [Qty] [Unit] -->
-              <div class="aor-det-banner">
-                <div class="aor-det-banner-main">
-                  <span>Details of cost for</span>
-                  <input type="number" step="0.001" id="admAorBaseQty" class="aor-det-qty" value="1">
-                  <input id="admAorUnit" class="aor-det-unit" value="Cum" placeholder="Unit">
-                  <div class="bar" style="gap:3px;">
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('admAorBaseQty').value='1';$('admAorBaseQty').dispatchEvent(new Event('input'));">1</button>
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('admAorBaseQty').value='10';$('admAorBaseQty').dispatchEvent(new Event('input'));">10</button>
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:11px; background:#fff;" onclick="$('admAorBaseQty').value='100';$('admAorBaseQty').dispatchEvent(new Event('input'));">100</button>
-                  </div>
+              <!-- Full-Width Blended Table -->
+              <div class="aor-sheet-wrap">
+                <table class="aor-sheet-tbl">
+                  <thead>
+                    <tr>
+                      <th style="width:94px;">Item Code</th>
+                      <th style="min-width:240px;">Description</th>
+                      <th class="r" style="width:88px;">Qty</th>
+                      <th style="width:74px;">Unit</th>
+                      <th class="r" style="width:96px;">Rate (₹)</th>
+                      <th class="r" style="width:108px;">Amount (₹)</th>
+                      <th style="width:116px;">Marking</th>
+                      <th style="width:74px;" class="r"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="admAorRowsBody"></tbody>
+                </table>
+              </div>
+
+              <!-- Costing Cascade Ledger (W, X, Y, Z, Say) -->
+              <div class="aor-ledger-card" id="admCascadeCard">
+                <div class="aor-l-row is-tot">
+                  <span class="aor-l-left">Total <span class="aor-l-tag">W</span></span>
+                  <span class="aor-l-val" id="admValW">₹0.00</span>
                 </div>
-                <div class="bar" style="gap:8px; flex-wrap:wrap;">
-                  <label class="ck" style="font-size:11px; margin:0; padding:3px 8px; background:#fff;" title="Include LS sundries in MFD/LFD"><input type="checkbox" id="admAorIncludeLs"> LS in MFD/LFD</label>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorClearRows">Clear Rows</button>
+                <div class="aor-l-row">
+                  <span class="aor-l-left">Add Water Charges on “W-A” <input type="number" step="0.1" id="admAorWater" class="aor-l-pct" value="0.5">%</span>
+                  <span class="aor-l-val" id="admAmtWater">₹0.00</span>
+                </div>
+                <div class="aor-l-row is-tot">
+                  <span class="aor-l-left">Total <span class="aor-l-tag">X</span></span>
+                  <span class="aor-l-val" id="admValX">₹0.00</span>
+                </div>
+                <div class="aor-l-row">
+                  <span class="aor-l-left">Add GST Factor on “X-A” <input type="number" step="0.1" id="admAorGst" class="aor-l-pct" value="13.7">%</span>
+                  <span class="aor-l-val" id="admAmtGst">₹0.00</span>
+                </div>
+                <div class="aor-l-row is-tot">
+                  <span class="aor-l-left">Total <span class="aor-l-tag">Y</span></span>
+                  <span class="aor-l-val" id="admValY">₹0.00</span>
+                </div>
+                <div class="aor-l-row">
+                  <span class="aor-l-left">Add CP&amp;OH on “Y-A” <input type="number" step="0.1" id="admAorCpoh" class="aor-l-pct" value="12.5">%</span>
+                  <span class="aor-l-val" id="admAmtCpoh">₹0.00</span>
+                </div>
+                <div class="aor-l-row is-tot">
+                  <span class="aor-l-left">Total <span class="aor-l-tag">Z</span></span>
+                  <span class="aor-l-val" id="admValZ">₹0.00</span>
+                </div>
+                <div class="aor-l-row">
+                  <span class="aor-l-left">Add Labour Cess on “Z-A” <input type="number" step="0.1" id="admAorCess" class="aor-l-pct" value="1.0">%</span>
+                  <span class="aor-l-val" id="admAmtCess">₹0.00</span>
+                </div>
+                <div class="aor-l-row is-say">
+                  <span class="bar" style="gap:8px;"><span>Say <span class="aor-l-tag">Say</span></span> <span id="admAorVerifyBar"></span></span>
+                  <span class="mono" id="admValSay">₹0.00</span>
                 </div>
               </div>
 
-              <!-- 2-Column Document Workspace -->
-              <div class="aor-studio-grid">
-                <div style="min-width:0; display:flex; flex-direction:column; gap:10px;">
-                  <!-- Calm Action Add Bar -->
-                  <div class="aor-add-bar">
-                    <div class="aor-quick-search-wrap">
-                      <div class="proj-search-box" style="background:#fff;">
-                        <span class="material-icons">add_circle_outline</span>
-                        <input id="admAorResSearch" placeholder="Quick search Material / Labour (LB) / Machinery (PM)...">
-                      </div>
-                      <div id="admAorResDrop" class="aor-ac-drop" style="display:none;"></div>
+              <!-- Derived Factors Breakdown -->
+              <div class="aor-hero-card">
+                <details>
+                  <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#334155; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                    <span>Derived Per-1-Unit Resource Factors (Material · Labour · Machinery)</span>
+                    <div class="seg-toggle" id="admAorFacTabBar" style="padding:2px;" onclick="event.stopPropagation();">
+                      <button type="button" class="on" data-factab="mfd" style="padding:3px 7px; font-size:10.5px;">MFD (<span id="admAorMfdCnt">0</span>)</button>
+                      <button type="button" data-factab="lfd" style="padding:3px 7px; font-size:10.5px;">LFD (<span id="admAorLfdCnt">0</span>)</button>
+                      <button type="button" data-factab="pmfd" style="padding:3px 7px; font-size:10.5px;">PMFD (<span id="admAorPmfdCnt">0</span>)</button>
                     </div>
-                    <button type="button" class="btn btn-primary btn-sm" id="btnAdmOpenPicker"><span class="material-icons" style="font-size:15px;">checklist</span> + Add Resources</button>
-                    <div class="bar" style="gap:4px;">
-                      <input id="admAorHsrAddCode" placeholder="HSR Code" style="width:86px; background:#fff;">
-                      <button type="button" class="btn btn-soft btn-sm" id="btnAdmAddHsr">+ HSR Item</button>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAddNote">+ Note</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorAddRow" title="Add custom row">+ Row</button>
-                  </div>
-
-                  <!-- Document Card List (Replaces cramped table) -->
-                  <div id="admAorRowsBody" class="aor-card-list"></div>
-                </div>
-
-                <!-- Right Sticky Panel: Cascade Params + Verification + Derived MFD/LFD/PMFD + Save -->
-                <div style="display:grid; gap:10px; align-content:start;">
-                  <div class="aor-cascade-card">
-                    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:8px;">
-                      <label class="fld" style="font-size:10.5px;">Water %<input type="number" step="0.1" id="admAorWater" value="0.5" style="text-align:right;"></label>
-                      <label class="fld" style="font-size:10.5px;">GST Factor %<input type="number" step="0.1" id="admAorGst" value="13.7" style="text-align:right;"></label>
-                      <label class="fld" style="font-size:10.5px;">CP&amp;OH %<input type="number" step="0.1" id="admAorCpoh" value="12.5" style="text-align:right;"></label>
-                      <label class="fld" style="font-size:10.5px;">Labour Cess %<input type="number" step="0.1" id="admAorCess" value="1.0" style="text-align:right;"></label>
-                    </div>
-                    <div id="admAorVerifyBar"></div>
-                    <div class="bar" style="gap:6px; margin-top:10px; flex-wrap:wrap; justify-content:space-between;">
-                      <div class="bar" style="gap:5px;">
-                        <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorSendAr"><span class="material-icons" style="font-size:14px;">analytics</span> AR Studio</button>
-                        <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorCopySql"><span class="material-icons" style="font-size:14px;">code</span> SQL</button>
-                      </div>
-                      <button type="button" class="btn btn-primary btn-sm" id="btnAdmAorSave"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Save AOR &amp; Factors</button>
-                    </div>
-                  </div>
-
-                  <div class="aor-cascade-card" style="padding:10px;">
-                    <div class="bar" style="justify-content:space-between; gap:6px; margin-bottom:8px;">
-                      <strong style="font-size:12px; color:var(--primary);">Derived Per-1-Unit Factors</strong>
-                      <div class="seg-toggle" id="admAorFacTabBar" style="padding:2px;">
-                        <button type="button" class="on" data-factab="mfd" style="padding:3px 7px; font-size:10.5px;">MFD (<span id="admAorMfdCnt">0</span>)</button>
-                        <button type="button" data-factab="lfd" style="padding:3px 7px; font-size:10.5px;">LFD (<span id="admAorLfdCnt">0</span>)</button>
-                        <button type="button" data-factab="pmfd" style="padding:3px 7px; font-size:10.5px;">PMFD (<span id="admAorPmfdCnt">0</span>)</button>
-                      </div>
-                    </div>
+                  </summary>
+                  <div style="margin-top:8px;">
                     <div id="admAorMfdPreview" style="max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:7px;"></div>
                     <div id="admAorLfdPreview" style="display:none; max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:7px;"></div>
                     <div id="admAorPmfdPreview" style="display:none; max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:7px;"></div>
                   </div>
-                </div>
-              </div>
-
-              <!-- Admin Sticky Bottom Say Summary Bar -->
-              <div class="aor-sticky-bar" id="admStickyBar">
-                <div class="bar" style="gap:10px; flex-wrap:wrap;">
-                  <span class="pill pill-blue" id="admStickyCounts" style="background:#1e293b; color:#93c5fd; border-color:#334155;">0 components</span>
-                  <span class="mono" id="admStickyBreakup" style="font-size:12px; color:#cbd5e1;">Mat ₹0.00 • Lab ₹0.00 • Mach ₹0.00</span>
-                </div>
-                <div class="bar" style="gap:12px; flex-wrap:wrap;">
-                  <div style="text-align:right;">
-                    <span style="font-size:11.5px; color:#94a3b8;" id="admStickyOfficial">Computed per Unit</span>
-                    <strong class="aor-sticky-say" id="admStickySay" style="margin-left:8px;">₹0.00</strong>
-                  </div>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="$('btnAdmAorSave')?.click();"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Save AOR</button>
-                </div>
+                </details>
               </div>
             </div>
           </div>
@@ -2220,12 +2285,12 @@
       <div id="hsrTray" style="display:flex; flex-wrap:wrap; gap:6px; max-height:90px; overflow-y:auto;"></div>
     </div>
     <div class="bar" style="margin-bottom:8px;">
-      <select id="hsrChapFilter" style="width:170px;"><option value="">All Chapters</option></select>
-      <input id="hsrQuery" placeholder='Search code or keyword (use "term1" "term2" for multiple)...' style="flex:1;">
+      <select id="hsrChapFilter" style="width:270px;"><option value="">All Chapters</option></select>
+      <input id="hsrQuery" placeholder="Search code or phrase (separate multiple with ; e.g. concrete ; M25)..." style="flex:1;">
       <button class="btn btn-primary btn-sm" id="btnHsrSearch">Search</button>
     </div>
     <div id="hsrNsFilters" class="bar" style="display:none; margin-bottom:8px; gap:6px; flex-wrap:wrap; align-items:center;"></div>
-    <div id="hsrResults" style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+    <div id="hsrResults" style="max-height:380px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
   </div>
 </div>
 

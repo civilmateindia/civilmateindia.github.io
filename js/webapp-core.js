@@ -1524,25 +1524,58 @@ function compareItemNo(a,b){
 
 // Detailed Estimate (TOC + Sr.No. + Diagonal Ruler + Rate Type + Final Rate + Separate HSR/NS Charges)
 const HSR_RATE_KEYS=[
- ['Through Rate','through_rate','thru'],['Rate','rate','rate'],
- ['Labour Rate','labour','labour_rate'],['Material Rate','material','material_rate'],['Machinery Rate','machinery','machinery_rate'],
+ ['Through Rate','through_rate','Through_Rate','through','Through','thru'],
+ ['Rate','rate','Basic Rate','Basic_Rate','basic_rate'],
+ ['Labour Rate','labour','labour_rate','Labour_Rate','Labour'],
+ ['Material Rate','material','material_rate','Material_Rate','Material'],
+ ['Machinery Rate','machinery','machinery_rate','Machinery_Rate','Machinery'],
  ['1km','km_1'],['2km','km_2'],['3km','km_3'],['4km','km_4'],['5km','km_5'],
- ['Beyond 5km up to 10km per KM','km_5_10','beyond_5_10km'],['Beyond 10km up to 20km per KM','km_10_20','beyond_10_20km'],['Beyond 20km per adl. KM','km_beyond_20','beyond_20km'],
+ ['Beyond 5km up to 10km per KM','km_5_10','beyond_5_10km'],
+ ['Beyond 10km up to 20km per KM','km_10_20','beyond_10_20km'],
+ ['Beyond 20km per adl. KM','km_beyond_20','beyond_20km'],
  ['Cost of carriage including loading, unloading & stacking for first 50 metres','carriage_cost','carriage_50m'],
  ['Every additional lead of 50m or part thereof beyond1st 50 m up to 9 such additional lead','addl_lead_cost','carriage_add_50m']
 ];
+const HSR_META_SKIP=new Set(['id','item_no','chapter','description','item_description','unit','source','date','factor_instr','factor_govt_instruction','premium_pct','page_no','sort_order','created_at','updated_at','scope','isns','is_ns','fromcloud','analysis','rates','rank','score','total_count','district','block','brand','dept','category']);
 function parseHsrNum(v){
  if(typeof v==='number') return isFinite(v)?v:0;
  if(v==null||v==='') return 0;
- const n=parseFloat(String(v).replace(/,/g,'').trim());
+ const s=String(v).replace(/[,₹\s]|rs\.?/gi,'').replace(/%$/,'').trim();
+ if(!s||s==='-'||/^(?:nil|n\/?a)$/i.test(s)) return 0;
+ const n=parseFloat(s);
  return isFinite(n)?n:0;
 }
 window.parseHsrNum=parseHsrNum;
 function extractHsrRates(r){
- const m={};
- HSR_RATE_KEYS.forEach(([lbl,k1,k2])=>{const v=parseHsrNum(r[lbl]??r[k1]??(k2?r[k2]:0)??0);if(v>0)m[lbl]=v;});
+ const m={}, seenKeys=new Set();
+ if(!r||typeof r!=='object') return m;
+ HSR_RATE_KEYS.forEach(keys=>{
+  const lbl=keys[0];
+  let chosen=0;
+  for(const k of keys){
+   seenKeys.add(k.toLowerCase());
+   if(r[k]!==undefined && r[k]!==null && String(r[k]).trim()!==''){
+    const val=parseHsrNum(r[k]);
+    if(Math.abs(val)>1e-9){ chosen=val; break; }
+   }
+  }
+  if(Math.abs(chosen)>1e-9) m[lbl]=chosen;
+ });
+ // Pick up any extra non-zero rate columns returned by DB/amendments not listed above
+ Object.keys(r).forEach(k=>{
+  const kl=k.toLowerCase();
+  if(seenKeys.has(kl)||HSR_META_SKIP.has(kl)) return;
+  const raw=r[k];
+  if(raw==null||typeof raw==='object'||typeof raw==='boolean') return;
+  if(!/(?:rate|km|lead|cost|amt|basic|wage|hire|carriage|through)/i.test(k)) return;
+  const val=parseHsrNum(raw);
+  if(Math.abs(val)>1e-9){
+   const niceLbl=k.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+   if(m[niceLbl]===undefined && m[niceLbl+' Rate']===undefined) m[niceLbl]=val;
+  }
+ });
  const baseR=parseHsrNum(r.rate);
- if(!Object.keys(m).length && baseR>0) m['Rate']=baseR;
+ if(!Object.keys(m).length && Math.abs(baseR)>1e-9) m['Rate']=baseR;
  return m;
 }
 function pickDefaultRateType(it){
@@ -2042,7 +2075,7 @@ async function runInlineQaSearch(inp){
  const items=[];
  (hsrRes||[]).slice(0,12).forEach(x=>{
   const rates=extractHsrRates(x), tmp={code:x.item_no,rates,isNs:false};
-  const rt=pickDefaultRateType(tmp), br=rates[rt]??getHsrRate(x), fac=+(x.factor_instr??1)||1, prm=+(x.premium_pct??0)||0;
+  const rt=pickDefaultRateType(tmp), br=rates[rt]??getHsrRate(x), fac=parseHsrNum(x.factor_instr)||1, prm=parseHsrNum(x.premium_pct)||0;
   items.push({code:x.item_no,source:x.source||'HSR 2021',isNs:false,desc:x.description,unit:x.unit,rates,rateType:rt,baseRate:br,factor:fac,premPct:prm,rate:calcFinalRate({baseRate:br,factor:fac,premPct:prm})});
  });
  (nsMatches||[]).slice(0,6).forEach(x=>{
@@ -2114,28 +2147,43 @@ $('estBulkDel').onclick=()=>{
 };
 window.loadLetterView=function loadLetterView(){
  const fr=$('letterHostFrame'); if(!fr)return;
- if(!fr.getAttribute('src')) fr.setAttribute('src',fr.dataset.src||'letter.html');
+ if(!fr.getAttribute('src')) fr.setAttribute('src',fr.dataset.src||'letter.html?embed=1');
 };
-$('btnLetterPrefillProj')?.addEventListener('click',()=>{
+function collectLetterProjPayload(){
  const p=typeof curProj==='function'?curProj():null;
- if(!p){toast('Open a Project Folder first to prefill its details');return;}
- const fr=$('letterHostFrame');
+ if(!p) return null;
+ const res=typeof calcEst==='function'?calcEst(p):null;
+ const comps=Array.isArray(res?.components)?res.components.map(c=>({name:c.name||'Component',amount:Number(c.total||c.subTotal||0)})):[];
+ return {
+  work:p.meta?.work||'',
+  dept:p.meta?.dept||PREFS?.dept||'',
+  division:p.meta?.division||PREFS?.office||'',
+  district:p.meta?.district||PREFS?.district||'',
+  amount:res?.gt||0,
+  components:comps
+ };
+}
+function postToLetterFrame(msg, toastText){
+ const fr=$('letterHostFrame'); if(!fr)return;
  const send=()=>{
-  const tot=(typeof calcEst==='function'?calcEst(p)?.gt:0)||0;
   try{
-   fr?.contentWindow?.postMessage({
-    type:'CM_LETTER_PREFILL',
-    work:p.meta?.work||'',
-    dept:p.meta?.dept||PREFS?.dept||'',
-    division:p.meta?.division||PREFS?.office||'',
-    district:p.meta?.district||PREFS?.district||'',
-    amount:tot
-   },'*');
-   toast('Prefilled Letter Subject & From from active project!');
+   fr.contentWindow?.postMessage(msg,'*');
+   if(toastText) toast(toastText);
   }catch(_){}
  };
- if(fr&&!fr.getAttribute('src')){fr.addEventListener('load',send,{once:true});window.loadLetterView();}
+ if(!fr.getAttribute('src')){fr.addEventListener('load',send,{once:true});window.loadLetterView();}
  else send();
+}
+$('btnLetterPrefillProj')?.addEventListener('click',()=>{
+ const payload=collectLetterProjPayload();
+ if(!payload){toast('Open a Project Folder first to prefill its details');return;}
+ postToLetterFrame({type:'CM_LETTER_PREFILL',...payload},'Prefilled Letter Subject & From from active project!');
+});
+$('letterSampleBar')?.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-lsample]'); if(!btn)return;
+ const sample=btn.dataset.lsample;
+ const payload=collectLetterProjPayload();
+ postToLetterFrame({type:'CM_LETTER_SAMPLE',sample,project:payload},`Loaded sample: ${btn.textContent.trim()}`);
 });
 window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
 window._nsDbCache=[]; window._nsDbLoadedAt=0; window._nsEditingExisting=false;
@@ -2275,9 +2323,8 @@ async function searchNsDatabase(q, terms=[], filters={}){
  return all.filter(x=>{
   if(filters.scope==='mine'){
    if(!(x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail))) return false;
-  } else if(filters.scope==='cloud'){
-   if(!x.fromCloud) return false;
   }
+  if(filters.dept && (x.dept||'').toLowerCase()!==filters.dept.toLowerCase()) return false;
   if(filters.district && (x.district||'').toLowerCase()!==filters.district.toLowerCase()) return false;
   if(filters.block && (x.block||'').toLowerCase()!==filters.block.toLowerCase()) return false;
   if(filters.brand && (x.brand||'').toLowerCase()!==filters.brand.toLowerCase()) return false;
@@ -4682,10 +4729,129 @@ $('mmDoneBtn').onclick=()=>{
  $('measModal').classList.remove('open'); renderAll(); toast('Measurements updated!');
 };
 
-// Costimator-Inspired HSR / NS Picker with Tray, Natural Sort & Latest Source Priority
+// Haryana PWD HSR Browser Modal: Chapter Names + Icons, Tray, Hierarchical Clubbing & Latest Source Priority
 let hsrCtx={mi:0,si:0}, hsrDbMode='hsr', hsrList=[], hsrTray=[];
-for(let ch=1;ch<=40;ch++) $('hsrChapFilter').innerHTML+=`<option value="${ch}">Chapter ${ch}</option>`;
+const HSR_CHAP_FALLBACK={
+ 1:{name:'Wages and Working Charges of Machinery',icon:'engineering'},
+ 2:{name:'Basic Rate of Materials',icon:'inventory_2'},
+ 3:{name:'Loading, Unloading and Carriage of Materials',icon:'local_shipping'},
+ 4:{name:'Earth Work and Rock Cutting',icon:'landscape'},
+ 5:{name:'Dismantling and Demolition',icon:'delete_sweep'},
+ 6:{name:'Concrete and RCC Work',icon:'foundation'},
+ 7:{name:'Brick Work and Stone Masonry',icon:'grid_view'},
+ 8:{name:'Cladding Work',icon:'layers'},
+ 9:{name:'Hoisting and Roofing',icon:'roofing'},
+ 10:{name:'Flooring and Dados',icon:'texture'},
+ 11:{name:'Finishing Works',icon:'format_paint'},
+ 12:{name:'Wood Work, PVC and Aluminium Door and Windows',icon:'carpenter'},
+ 13:{name:'Steel and Iron Work',icon:'construction'},
+ 14:{name:'Lining and Outlets',icon:'waves'},
+ 15:{name:'Deep Foundations',icon:'vertical_align_bottom'},
+ 16:{name:'River and Canal Protection Works',icon:'water'},
+ 17:{name:'Road Works',icon:'add_road'},
+ 18:{name:'Miscellaneous (Buildings)',icon:'apartment'},
+ 19:{name:'Quantity of Materials',icon:'calculate'},
+ 20:{name:'Water Supply',icon:'water_drop'},
+ 21:{name:'Sewerage and Drainage',icon:'plumbing'},
+ 22:{name:'Sanitary Installations',icon:'bathtub'},
+ 23:{name:'Electrical Installations, Fire Fighting Detection and Alarm System',icon:'bolt'},
+ 24:{name:'Cable Laying and Street Lighting',icon:'lightbulb'},
+ 25:{name:'HVAC',icon:'ac_unit'},
+ 26:{name:'Horticulture and Landscaping',icon:'park'},
+ 27:{name:'Bearings of Bridges & Expansion Joints',icon:'account_balance'},
+ 28:{name:'Water Proofing and Heat Insulation of Buildings',icon:'shield'},
+ 29:{name:'Structural Glazing & Aluminium Glazing',icon:'window'},
+ 30:{name:'Repairs and Maintenance of Buildings',icon:'build'},
+ 31:{name:'Strengthening and Retrofitting of Buildings',icon:'architecture'},
+ 32:{name:'Innovating Technologies, New Materials and Solar Panels',icon:'solar_power'},
+ 33:{name:'Rain Water Harvesting & Tube Wells',icon:'oil_barrel'},
+ 34:{name:'Road Furniture',icon:'signpost'},
+ 35:{name:'Miscellaneous (Roads)',icon:'edit_road'},
+ 36:{name:'Wet Riser & Sprinkler System',icon:'local_fire_department'},
+ 37:{name:'Lifts',icon:'elevator'},
+ 38:{name:'Low Voltage System',icon:'security'},
+ 39:{name:'Building Management System',icon:'settings_remote'}
+};
+let HSR_CHAP_META={};
+Object.keys(HSR_CHAP_FALLBACK).forEach(k=>{ HSR_CHAP_META[k]={...HSR_CHAP_FALLBACK[k],count:0}; });
+window.getHsrChapterMeta=ch=>{
+ const k=String(ch||'').trim(), m=HSR_CHAP_META[k];
+ if(m) return m;
+ return {name:k?`Chapter ${k}`:'Other',icon:'menu_book',count:0};
+};
+let hsrRawResults=[], hsrLastRpcKey=null;
+function refreshHsrChapSelectOptions(sourceList=null){
+ const sel=$('hsrChapFilter'); if(!sel) return;
+ const prev=sel.value;
+ const opts=[];
+ if(Array.isArray(sourceList)){
+  const counts=new Map(), seenItem=new Set();
+  let totalUniq=0;
+  sourceList.forEach(r=>{
+   const idKey=String(r.item_no||''); if(!idKey || seenItem.has(idKey)) return;
+   seenItem.add(idKey); totalUniq++;
+   const ch=(idKey.match(/^(\d+)\./)?.[1])||(r.chapter?String(r.chapter):'');
+   if(ch) counts.set(ch,(counts.get(ch)||0)+1);
+  });
+  opts.push(`<option value="">All Chapters (${totalUniq})</option>`);
+  const chKeys=[...counts.keys()].sort((a,b)=>(+a||999)-(+b||999));
+  if(prev && !counts.has(prev)) chKeys.unshift(prev);
+  chKeys.forEach(ch=>{
+   const m=window.getHsrChapterMeta(ch);
+   opts.push(`<option value="${esc(ch)}">Ch. ${esc(ch)} — ${esc(m.name)} (${counts.get(ch)||0})</option>`);
+  });
+ }else{
+  let tot=0;
+  Object.values(HSR_CHAP_META).forEach(v=>{ tot+=v.count||0; });
+  opts.push(`<option value="">All Chapters${tot?` (${tot})`:''}</option>`);
+  for(let ch=1;ch<=40;ch++){
+   const m=HSR_CHAP_META[String(ch)];
+   if(m){
+    const cntTxt=m.count>0?` (${m.count})`:'';
+    opts.push(`<option value="${ch}">Ch. ${ch} — ${esc(m.name)}${cntTxt}</option>`);
+   }
+  }
+ }
+ sel.innerHTML=opts.join('');
+ sel.value=prev;
+ if(sel._ssSync) sel._ssSync();
+}
+let _hsrChapLoaded=false;
+window.loadHsrChapterMeta=async function loadHsrChapterMeta(force=false){
+ if(_hsrChapLoaded&&!force) return HSR_CHAP_META;
+ _hsrChapLoaded=true;
+ if(!sbClient) return HSR_CHAP_META;
+ try{
+  let res=await sbClient.from('v_hsr_chapter_counts').select('*');
+  if(res.error) res=await sbClient.from('HSR_Chapter_Name').select('*');
+  if(!res.error&&Array.isArray(res.data)&&res.data.length){
+   res.data.forEach(r=>{
+    const k=String(r.chapter_no||'').trim(); if(!k) return;
+    const fb=HSR_CHAP_FALLBACK[k]||{};
+    HSR_CHAP_META[k]={
+     name:String(r.chapter_name||fb.name||`Chapter ${k}`).trim(),
+     icon:fb.icon||'menu_book',
+     count:+r.item_count||0
+    };
+   });
+   if(!hsrRawResults.length) refreshHsrChapSelectOptions(null);
+  }
+ }catch(_){}
+ return HSR_CHAP_META;
+};
+refreshHsrChapSelectOptions(null);
 upgradeSearchableSelect($('hsrChapFilter'));
+$('hsrChapFilter').addEventListener('change',()=>{
+ const ch=$('hsrChapFilter').value;
+ if(hsrDbMode==='hsr' && hsrRawResults.length){
+  const terms=parseSearchTerms($('hsrQuery').value.trim());
+  const base=terms.length>1?hsrRawResults.filter(x=>terms.every(t=>(x.item_no+' '+x.description).toLowerCase().includes(t.toLowerCase()))):hsrRawResults;
+  hsrList=ch?base.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||String(r.chapter||''))===ch):base;
+  renderHsrResults();
+  return;
+ }
+ $('btnHsrSearch').click();
+});
 let nsMode='direct', nsCompRows=[], nsIsLocked=false;
 function findProjectsUsingNsCode(code){
  const c=String(code||'').trim().toLowerCase(); if(!c) return [];
@@ -4932,7 +5098,7 @@ window.openNsCreateModal=(mi,si,existing=null,onSaveCb=null)=>{
  if(!usedIn.length) setTimeout(()=>$('nsDesc').focus(),60);
 };
 $('btnOpenNsCreate').onclick=()=>openNsCreateModal();
-let hsrNsScope='all', hsrNsDist='', hsrNsBlock='', hsrNsBrand='';
+let hsrNsScope='all', hsrNsDept='', hsrNsDist='', hsrNsBlock='', hsrNsBrand='', _hsrNsLastFocusId='';
 function renderHsrNsFiltersBar(allNs){
  const el=$('hsrNsFilters'); if(!el)return;
  if(hsrDbMode!=='ns'){el.style.display='none';el.innerHTML='';return;}
@@ -4940,32 +5106,45 @@ function renderHsrNsFiltersBar(allNs){
  const myEmail=(sbSession?.user?.email||'').toLowerCase();
  const cntAll=allNs.length;
  const cntMine=allNs.filter(x=>x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail)).length;
- const cntCloud=allNs.filter(x=>!!x.fromCloud).length;
  const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b));
- const dists=uniq(allNs.map(x=>x.district));
- const blocks=uniq(allNs.filter(x=>!hsrNsDist||(x.district||'').toLowerCase()===hsrNsDist.toLowerCase()).map(x=>x.block));
+ const depts=uniq(allNs.map(x=>x.dept));
+ const dists=uniq(allNs.filter(x=>!hsrNsDept||(x.dept||'').toLowerCase()===hsrNsDept.toLowerCase()).map(x=>x.district));
+ const blocks=uniq(allNs.filter(x=>(!hsrNsDept||(x.dept||'').toLowerCase()===hsrNsDept.toLowerCase())&&(!hsrNsDist||(x.district||'').toLowerCase()===hsrNsDist.toLowerCase())).map(x=>x.block));
  const brands=uniq(allNs.map(x=>x.brand));
  const chip=(k,l,c)=>`<button type="button" class="f-chip ${hsrNsScope===k?'on':''}" data-hnscope="${k}">${l} (${c})</button>`;
  const opts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${v.toLowerCase()===cur.toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
- const hasActive=hsrNsScope!=='all'||hsrNsDist||hsrNsBlock||hsrNsBrand;
- el.innerHTML=chip('all','All',cntAll)+chip('mine','My Items',cntMine)+chip('cloud','NS_DB',cntCloud)+
-  `<select data-native="1" id="hsrNsDistSel" style="width:auto;min-width:126px;padding:4px 8px;font-size:11.5px;">${opts(dists,hsrNsDist,'All Districts')}</select>`+
-  `<select data-native="1" id="hsrNsBlockSel" style="width:auto;min-width:126px;padding:4px 8px;font-size:11.5px;">${opts(blocks,hsrNsBlock,'All Blocks/Tehsils')}</select>`+
-  `<select data-native="1" id="hsrNsBrandSel" style="width:auto;min-width:120px;padding:4px 8px;font-size:11.5px;">${opts(brands,hsrNsBrand,'All Brands')}</select>`+
-  (hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnHsrNsReset" style="padding:3px 8px;font-size:11px;">Reset</button>`:'');
+ const hasActive=hsrNsScope!=='all'||hsrNsDept||hsrNsDist||hsrNsBlock||hsrNsBrand;
+ el.innerHTML=chip('all','All',cntAll)+chip('mine','My Items',cntMine)+
+  `<select id="hsrNsDeptSel">${opts(depts,hsrNsDept,'All Departments')}</select>`+
+  `<select id="hsrNsDistSel">${opts(dists,hsrNsDist,'All Districts')}</select>`+
+  `<select id="hsrNsBlockSel">${opts(blocks,hsrNsBlock,'All Blocks/Tehsils')}</select>`+
+  `<select id="hsrNsBrandSel">${opts(brands,hsrNsBrand,'All Brands')}</select>`+
+  (hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnHsrNsReset" style="padding:4px 9px;font-size:11px;">Reset</button>`:'');
+ upgradeAllSelects(el);
+ if(_hsrNsLastFocusId){
+  const targetSel=$(_hsrNsLastFocusId);
+  _hsrNsLastFocusId='';
+  targetSel?._ssBtn?.focus();
+ }
 }
 $('hsrNsFilters')?.addEventListener('click',e=>{
  const sc=e.target.closest('[data-hnscope]');
  if(sc){hsrNsScope=sc.dataset.hnscope;$('btnHsrSearch').click();return;}
- if(e.target.closest('#btnHsrNsReset')){hsrNsScope='all';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';$('btnHsrSearch').click();}
+ if(e.target.closest('#btnHsrNsReset')){hsrNsScope='all';hsrNsDept='';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';$('btnHsrSearch').click();}
 });
 $('hsrNsFilters')?.addEventListener('change',e=>{
- if(e.target.id==='hsrNsDistSel'){hsrNsDist=e.target.value;hsrNsBlock='';$('btnHsrSearch').click();}
- else if(e.target.id==='hsrNsBlockSel'){hsrNsBlock=e.target.value;$('btnHsrSearch').click();}
- else if(e.target.id==='hsrNsBrandSel'){hsrNsBrand=e.target.value;$('btnHsrSearch').click();}
+ const id=e.target.id;
+ if(id==='hsrNsDeptSel'){hsrNsDept=e.target.value;hsrNsDist='';hsrNsBlock='';}
+ else if(id==='hsrNsDistSel'){hsrNsDist=e.target.value;hsrNsBlock='';}
+ else if(id==='hsrNsBlockSel'){hsrNsBlock=e.target.value;}
+ else if(id==='hsrNsBrandSel'){hsrNsBrand=e.target.value;}
+ else return;
+ _hsrNsLastFocusId=id;
+ $('btnHsrSearch').click();
 });
 window.openHsrPicker=(mi,si,mode='hsr')=>{
- hsrCtx={mi,si};hsrDbMode=mode;hsrTray=[];hsrNsScope='all';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';syncHsrDbUI();
+ hsrCtx={mi,si};hsrDbMode=mode;hsrTray=[];hsrRawResults=[];hsrLastRpcKey=null;hsrNsScope='all';hsrNsDept='';hsrNsDist='';hsrNsBlock='';hsrNsBrand='';syncHsrDbUI();
+ if(mode==='hsr'){ loadHsrChapterMeta(); refreshHsrChapSelectOptions(null); }
  if(mode==='ns') $('btnHsrSearch').click(); else renderHsrResults();
  renderTray();$('hsrModal').classList.add('open');
 };
@@ -4975,16 +5154,14 @@ function syncHsrDbUI(){
  if($('hsrChapFilter')._ssWrap)$('hsrChapFilter')._ssWrap.style.display=hsrDbMode==='hsr'?'':'none';
  else $('hsrChapFilter').style.display=hsrDbMode==='hsr'?'':'none';
  if($('hsrNsFilters')) $('hsrNsFilters').style.display=hsrDbMode==='ns'?'flex':'none';
- $('hsrQuery').placeholder=hsrDbMode==='hsr'?'Search HSR code or keyword (use "term1" "term2")...':'Search NS items, district, block, brand or click "Create NS Item"...';
+ $('hsrQuery').placeholder=hsrDbMode==='hsr'?'Search code or phrase (use ; to combine, e.g. concrete ; M25)...':'Search NS items, district, block, brand (use ; for multiple)...';
 }
 $('hsrDbToggle').onclick=e=>{const b=e.target.closest('[data-db]');if(!b)return;hsrDbMode=b.dataset.db;syncHsrDbUI();$('btnHsrSearch').click();};
 const getHsrRate=r=>parseHsrNum(r.through_rate)||parseHsrNum(r.rate)||parseHsrNum(r.labour)||parseHsrNum(r.labour_rate)||parseHsrNum(r.material)||parseHsrNum(r.material_rate)||parseHsrNum(r.machinery)||parseHsrNum(r.machinery_rate)||parseHsrNum(r.km_1)||parseHsrNum(r.carriage_cost)||0;
 function parseSearchTerms(q){
- const terms=[]; let m; const re=/"([^"]+)"/g;
- while((m=re.exec(q))!==null) if(m[1].trim()) terms.push(m[1].trim());
- const rem=q.replace(/"[^"]*"/g,' ').trim();
- if(rem) rem.split(/\s+/).forEach(w=>{if(w)terms.push(w);});
- return [...new Set(terms)];
+ const s=String(q||'').trim();
+ if(!s) return [];
+ return [...new Set(s.split(/\s*;\s*/).map(t=>t.trim()).filter(Boolean))];
 }
 function hlText(txt, terms){
  let s=esc(txt||'');
@@ -4994,10 +5171,32 @@ function hlText(txt, terms){
  });
  return s;
 }
+const HSR_SHORT_RATE_LBL={
+ 'Through Rate':'Through',
+ 'Labour Rate':'Lab',
+ 'Material Rate':'Mat',
+ 'Machinery Rate':'Mach',
+ 'Beyond 5km up to 10km per KM':'5–10km',
+ 'Beyond 10km up to 20km per KM':'10–20km',
+ 'Beyond 20km per adl. KM':'>20km',
+ 'Cost of carriage including loading, unloading & stacking for first 50 metres':'1st 50m',
+ 'Every additional lead of 50m or part thereof beyond1st 50 m up to 9 such additional lead':'+50m'
+};
 function buildModalRateChips(r){
- const rates=extractHsrRates(r), chips=Object.entries(rates).map(([k,v])=>`<span class="pill pill-gray" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>${esc(k)}:</b> ₹${f2(v)}</span>`);
- if(r.factor_instr!=null&&r.factor_instr!==''&&+r.factor_instr!==1) chips.push(`<span class="pill pill-amber" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>Factor:</b> ${esc(r.factor_instr)}</span>`);
- if(r.premium_pct!=null&&r.premium_pct!==''&&+r.premium_pct!==0) chips.push(`<span class="pill pill-amber" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>Prem %:</b> ${esc(r.premium_pct)}</span>`);
+ const rates=extractHsrRates(r);
+ const chips=Object.entries(rates).map(([k,v])=>{
+  const short=HSR_SHORT_RATE_LBL[k]||k;
+  const cls=(k==='Through Rate'||k==='Rate')?'pill-blue':(k==='Labour Rate'?'pill-green':(k==='Machinery Rate'?'pill-amber':'pill-gray'));
+  return `<span class="pill ${cls}" title="${esc(k)}" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>${esc(short)}:</b> ₹${f2(v)}</span>`;
+ });
+ const facVal=parseHsrNum(r.factor_instr);
+ if(r.factor_instr!=null&&String(r.factor_instr).trim()!==''&&facVal>0&&Math.abs(facVal-1)>1e-6){
+  chips.push(`<span class="pill pill-amber" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>Factor:</b> ${esc(r.factor_instr)}</span>`);
+ }
+ const premVal=parseHsrNum(r.premium_pct);
+ if(r.premium_pct!=null&&String(r.premium_pct).trim()!==''&&Math.abs(premVal)>1e-6){
+  chips.push(`<span class="pill pill-amber" style="font-size:10.5px;padding:2px 6px;margin:1px;"><b>Prem %:</b> ${esc(r.premium_pct)}</span>`);
+ }
  return chips.join('')||'—';
 }
 function sortHsrList(list, q){
@@ -5012,32 +5211,82 @@ function sortHsrList(list, q){
   return c!==0?c:(getSourcePriority(b.source)-getSourcePriority(a.source));
  });
 }
-function lcpSegments(descs){
- const segLists=descs.map(d=>String(d||'').split(' : '));
- if(segLists.length<2)return '';
- const first=segLists[0], common=[];
- for(let k=0;k<first.length-1;k++){
-  if(segLists.every(s=>s.length>k+1&&s[k]===first[k])) common.push(first[k]);
-  else break;
+function wordLcs(a, b){
+ const m=a.length, n=b.length;
+ const dp=Array.from({length:m+1},()=>new Uint16Array(n+1));
+ for(let i=m-1;i>=0;i--){
+  for(let j=n-1;j>=0;j--){
+   dp[i][j]=a[i]===b[j]?(1+dp[i+1][j+1]):Math.max(dp[i+1][j],dp[i][j+1]);
+  }
  }
- return common.join(' : ');
+ const res=[], matchedA=new Set();
+ let i=0, j=0;
+ while(i<m&&j<n){
+  if(a[i]===b[j]){res.push(a[i]);matchedA.add(i);i++;j++;}
+  else if(dp[i+1][j]>=dp[i][j+1]) i++;
+  else j++;
+ }
+ return {words:res, matchedA};
 }
+function formatDescWithDiff(desc, siblingDescs, terms){
+ const d=String(desc||'').trim();
+ if(!Array.isArray(siblingDescs)||siblingDescs.length<2) return hlText(d,terms);
+ const clean=siblingDescs.map(x=>String(x||'').trim()).filter(Boolean);
+ if(clean.length<2) return hlText(d,terms);
+ const toWords=s=>s.split(/\s+/).filter(Boolean).map(w=>w.toLowerCase());
+ let common=toWords(clean[0]);
+ for(let k=1;k<clean.length;k++){
+  common=wordLcs(common, toWords(clean[k])).words;
+  if(common.length<4) return hlText(d,terms);
+ }
+ const tokens=d.split(/(\s+)/);
+ const myWords=[];
+ tokens.forEach((tok,ti)=>{if(tok && !/^\s+$/.test(tok)) myWords.push({ti,low:tok.toLowerCase()});});
+ if(!myWords.length || common.length/myWords.length < 0.35) return hlText(d,terms);
+ const {matchedA}=wordLcs(myWords.map(x=>x.low), common);
+ const isTokCommon=new Set();
+ myWords.forEach((w,wi)=>{if(matchedA.has(wi)) isTokCommon.add(w.ti);});
+ if(matchedA.size===myWords.length) return hlText(d,terms);
+ let out='', diffBuf='';
+ const flushDiff=()=>{
+  if(diffBuf){
+   out+=`<b style="color:#0f172a;text-decoration:underline;text-underline-offset:2px;">${hlText(diffBuf,terms)}</b>`;
+   diffBuf='';
+  }
+ };
+ tokens.forEach((tok,ti)=>{
+  if(!tok) return;
+  if(/^\s+$/.test(tok)){
+   // Bridge spaces between two non-common words so differing phrases stay cleanly underlined together
+   const prevWordDiff=(ti-1>=0 && !isTokCommon.has(ti-1));
+   const nextWordDiff=(ti+1<tokens.length && !/^\s+$/.test(tokens[ti+1]) && !isTokCommon.has(ti+1));
+   if(prevWordDiff && nextWordDiff && diffBuf){ diffBuf+=tok; }
+   else { flushDiff(); out+=hlText(tok,terms); }
+  }else if(isTokCommon.has(ti)){
+   flushDiff();
+   out+=hlText(tok,terms);
+  }else{
+   diffBuf+=tok;
+  }
+ });
+ flushDiff();
+ return out;
+}
+window.formatHsrDescWithDiff=formatDescWithDiff;
+window.extractHsrRates=extractHsrRates;
 function isInTray(r){return hsrTray.some(x=>x.item_no===r.item_no&&x.source===r.source);}
 let hsrVersionsMap={};
-function renderHsrCodeCell(it, terms, extraPad){
+function renderHsrCodeCell(it, terms){
  const vers=hsrVersionsMap[it.item_no]||[it];
  const verBadge=vers.length>1?` <span class="pill pill-blue" style="font-size:9.5px;padding:0 5px;">${vers.length} ver</span>`:'';
  const codeBtn=vers.length>1
-  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="openHsrVersions('${esc(it.item_no)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
+  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="event.stopPropagation();openHsrVersions('${esc(it.item_no)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
   : `<b>${hlText(it.item_no,terms)}</b>`;
- const analBtn=!it.isNs?`<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="previewHsrBreakup('${esc(it.item_no)}','${esc(it.source||'HSR 2021')}')" title="Preview Rate Breakup / Analysis"><span class="material-icons" style="font-size:13px;color:var(--primary);">analytics</span></button>`:'';
  const srcBadge=it.isNs
-  ?`<span class="pill ${it.scope==='personal'||!it.fromCloud?'pill-green':'pill-blue'}" style="font-size:10px;padding:1px 6px;">${it.scope==='personal'||!it.fromCloud?'Personal':'NS_DB'}</span>`
-   +(it.district?`<span class="pill pill-gray" style="font-size:9.5px;padding:1px 5px;">${esc(it.district)}</span>`:'')
-   +(it.block?`<span class="pill pill-gray" style="font-size:9.5px;padding:1px 5px;">${esc(it.block)}</span>`:'')
-   +(it.brand?`<span class="pill pill-amber" style="font-size:9.5px;padding:1px 5px;">${esc(it.brand)}</span>`:'')
-  :`<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:10px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>`;
- return `<td style="${extraPad?'padding-left:14px;':''}"><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${codeBtn}${analBtn}${srcBadge}${it.date?`<span class="mu mono" style="font-size:10px;">${fmtDMY(it.date)}</span>`:''}</div></td>`;
+  ?((it.scope==='personal'||!it.fromCloud?'<span class="pill pill-green" style="font-size:9.5px;padding:1px 6px;">Personal</span>':'')
+   +(it.brand?`<span class="pill pill-amber" style="font-size:9px;padding:1px 5px;">${esc(it.brand)}</span>`:''))
+  :`<span class="pill ${getSourcePriority(it.source)>20210000?'pill-green':'pill-gray'}" style="font-size:9.5px;padding:1px 6px;">${esc(it.source||'HSR 2021')}</span>`;
+ return `<td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${codeBtn}</div>${srcBadge?`<div style="margin-top:2px;display:flex;gap:3px;flex-wrap:wrap;align-items:center;">${srcBadge}</div>`:''}</td>`;
 }
 window.previewHsrBreakup=async(code,source)=>{
  const item=(hsrVersionsMap[code]||[]).find(x=>(x.source||'HSR 2021')===source)||hsrList.find(x=>x.item_no===code);
@@ -5081,8 +5330,8 @@ window.previewHsrBreakup=async(code,source)=>{
 window.openHsrVersions=code=>{
  const vers=hsrVersionsMap[code]||[]; if(!vers.length)return;
  $('hvTitle').textContent=`Item ${code} — Version History (${vers.length})`;
- $('hvBody').innerHTML=`<table class="std est-tbl"><thead><tr><th style="width:140px;">Source</th><th style="width:92px;">Date</th><th style="width:65px;">Unit</th><th>Rates</th><th>Description</th></tr></thead><tbody>`+
-  vers.map((v,vi)=>`<tr><td><span class="pill ${getSourcePriority(v.source)>20210000?'pill-green':'pill-gray'}">${esc(v.source||'HSR 2021')}</span>${vi===0?' <span class="pill pill-blue" style="font-size:9.5px;">Latest</span>':''}</td><td class="mono">${v.date?fmtDMY(v.date):'—'}</td><td>${esc(v.unit)}</td><td>${buildModalRateChips(v)}</td><td style="font-size:11.5px;line-height:1.38;">${esc(v.description)}</td></tr>`).join('')+`</tbody></table>`;
+ $('hvBody').innerHTML=`<table class="std est-tbl"><thead><tr><th style="width:150px;">Source</th><th style="width:65px;">Unit</th><th style="width:210px;">Rates</th><th>Description</th></tr></thead><tbody>`+
+  vers.map((v,vi)=>`<tr><td><span class="pill ${getSourcePriority(v.source)>20210000?'pill-green':'pill-gray'}">${esc(v.source||'HSR 2021')}</span>${vi===0?' <span class="pill pill-blue" style="font-size:9.5px;">Latest</span>':''}</td><td>${esc(v.unit)}</td><td>${buildModalRateChips(v)}</td><td style="font-size:11.5px;line-height:1.38;">${esc(v.description)}</td></tr>`).join('')+`</tbody></table>`;
  $('hsrVersionsModal').classList.add('open');
 };
 function renderHsrResults(){
@@ -5101,61 +5350,63 @@ function renderHsrResults(){
   sorted.forEach(r=>{hsrVersionsMap[r.item_no]=[r];});
  }
  hsrList=sorted;
- const rowsHtml=[];
- let i=0;
- while(i<sorted.length){
-  const r=sorted[i], parts=String(r.item_no||'').split('.');
-  const parentCode=parts.length>=3?parts.slice(0,-1).join('.'):'';
-  let j=i+1;
-  if(hsrDbMode==='hsr' && parentCode){
-   while(j<sorted.length && String(sorted[j].item_no||'').startsWith(parentCode+'.')) j++;
-  }
-  const grp=sorted.slice(i,j);
-  const distinctCodes=new Set(grp.map(x=>x.item_no));
-  const commonPref=(grp.length>=2 && distinctCodes.size>=2)?lcpSegments(grp.map(x=>x.description)):'';
-  if(commonPref && commonPref.length>=15){
-   rowsHtml.push(`<tr style="background:#eef4ff;"><td colspan="4" style="font-size:11.5px; color:var(--primary); font-weight:600; padding:6px 8px;"><span class="pill pill-blue" style="margin-right:6px;">${esc(parentCode)}</span>${hlText(commonPref,terms)}</td></tr>`);
-   for(let k=i;k<j;k++){
-    const it=sorted[k], tail=String(it.description||'').slice(commonPref.length).replace(/^[\s:–-]+/,'')||it.description;
-    rowsHtml.push(`<tr class="item-desc-row">
-     <td class="c" rowspan="2" style="vertical-align:middle;"><input type="checkbox" class="hsr-row-ck" data-hi="${k}" ${isInTray(it)?'checked':''}></td>
-     ${renderHsrCodeCell(it,terms,true)}
-     <td>${esc(it.unit)}</td>
-     <td>${buildModalRateChips(it)}</td>
-    </tr>
-    <tr class="item-data-row"><td colspan="3" style="font-size:11.5px; line-height:1.38; color:var(--subtext); padding-left:14px;">${hlText(tail,terms)}</td></tr>`);
+
+ // Group sibling descriptions by parent code prefix solely to underline the non-common differences inline
+ const sibMap=new Map();
+ if(hsrDbMode==='hsr'){
+  sorted.forEach(it=>{
+   const segs=String(it.item_no||'').split('.');
+   if(segs.length>=3){
+    const pk=segs.slice(0,-1).join('.');
+    if(!sibMap.has(pk)) sibMap.set(pk,[]);
+    sibMap.get(pk).push(it.description||'');
    }
-   i=j;
-  } else {
-   rowsHtml.push(`<tr class="item-desc-row">
-    <td class="c" rowspan="2" style="vertical-align:middle;"><input type="checkbox" class="hsr-row-ck" data-hi="${i}" ${isInTray(r)?'checked':''}></td>
-    ${renderHsrCodeCell(r,terms,false)}
-    <td>${esc(r.unit)}</td>
-    <td>${buildModalRateChips(r)}</td>
-   </tr>
-   <tr class="item-data-row"><td colspan="3" style="font-size:11.5px; line-height:1.38; color:var(--subtext);">${hlText(r.description,terms)}</td></tr>`);
-   i++;
-  }
- }
- const allChecked=sorted.length>0 && sorted.every(isInTray);
- $('hsrResults').innerHTML=`<table class="std est-tbl"><thead><tr><th class="c" style="width:36px;"><input type="checkbox" id="hsrCheckAll" ${allChecked?'checked':''} title="Select / Deselect All"></th><th style="width:240px;">Code &amp; Source</th><th style="width:68px;">Unit</th><th>Available Rates</th></tr></thead><tbody>`+
-  (rowsHtml.join('')||'<tr><td colspan="4" class="mu c">No items found.</td></tr>')+'</tbody></table>';
-}
-$('hsrResults').onchange=e=>{
- if(e.target.id==='hsrCheckAll'){
-  const chk=e.target.checked;
-  hsrList.forEach(r=>{
-   if(chk){if(!isInTray(r))hsrTray.push(r);}
-   else hsrTray=hsrTray.filter(x=>!(x.item_no===r.item_no&&x.source===r.source));
   });
-  $('hsrResults').querySelectorAll('.hsr-row-ck').forEach(c=>c.checked=chk);
-  renderTray(); return;
  }
- const ck=e.target.closest('.hsr-row-ck'); if(!ck)return;
- const r=hsrList[+ck.dataset.hi]; if(!r)return;
- if(ck.checked){if(!isInTray(r))hsrTray.push(r);}
- else hsrTray=hsrTray.filter(x=>!(x.item_no===r.item_no&&x.source===r.source));
- const allCk=$('hsrCheckAll'); if(allCk) allCk.checked=hsrList.length>0 && hsrList.every(isInTray);
+
+ const isNsMode=hsrDbMode==='ns';
+ const rowsHtml=sorted.map((it, idx)=>{
+  const sel=isInTray(it);
+  const segs=String(it.item_no||'').split('.');
+  const pk=segs.length>=3?segs.slice(0,-1).join('.'):'';
+  const sibDescs=pk?(sibMap.get(pk)||[]):[];
+  if(isNsMode){
+   const nsRate=+(it.rate||getHsrRate(it)||0);
+   return `<tr class="hsr-pick-row${sel?' is-selected':''}" data-hi="${idx}" title="Click row to select / deselect">
+    ${renderHsrCodeCell(it,terms)}
+    <td style="font-size:12px;line-height:1.45;color:var(--text);">${hlText(it.description,terms)}</td>
+    <td style="font-size:11.5px;">${esc(it.dept||'—')}</td>
+    <td style="font-size:11.5px;">${esc(it.district||'—')}</td>
+    <td style="font-size:11.5px;">${esc(it.block||'—')}</td>
+    <td>${esc(it.unit)}</td>
+    <td class="r"><b style="color:var(--primary);white-space:nowrap;">₹${f2(nsRate)}</b></td>
+   </tr>`;
+  }
+  return `<tr class="hsr-pick-row${sel?' is-selected':''}" data-hi="${idx}" title="Click row to select / deselect">
+   ${renderHsrCodeCell(it,terms)}
+   <td style="font-size:12px;line-height:1.45;color:var(--text);">${formatDescWithDiff(it.description,sibDescs,terms)}</td>
+   <td>${esc(it.unit)}</td>
+   <td>${buildModalRateChips(it)}</td>
+  </tr>`;
+ });
+
+ $('hsrResults').innerHTML=isNsMode
+  ?`<table class="std est-tbl"><thead><tr><th style="width:95px;">Code</th><th>Description</th><th style="width:110px;">Department</th><th style="width:105px;">District</th><th style="width:115px;">Block / Tehsil</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">Rate</th></tr></thead><tbody>`+
+   (rowsHtml.join('')||'<tr><td colspan="7" class="mu c" style="padding:18px;">No Non-Schedule items match the selected filters.</td></tr>')+'</tbody></table>'
+  :`<table class="std est-tbl"><thead><tr><th style="width:155px;">Code &amp; Source</th><th>Description</th><th style="width:64px;">Unit</th><th style="width:205px;">Rates</th></tr></thead><tbody>`+
+   (rowsHtml.join('')||'<tr><td colspan="4" class="mu c" style="padding:18px;">Pick a Chapter or search an HSR code / keyword.</td></tr>')+'</tbody></table>';
+}
+$('hsrResults').onclick=e=>{
+ if(e.target.closest('button')) return;
+ const tr=e.target.closest('.hsr-pick-row'); if(!tr) return;
+ const idx=+tr.dataset.hi, r=hsrList[idx]; if(!r) return;
+ if(isInTray(r)){
+  hsrTray=hsrTray.filter(x=>!(x.item_no===r.item_no&&x.source===r.source));
+  tr.classList.remove('is-selected');
+ }else{
+  hsrTray.push(r);
+  tr.classList.add('is-selected');
+ }
  renderTray();
 };
 window.addToTray=i=>{const r=hsrList[i];if(!r)return;if(!hsrTray.some(x=>x.item_no===r.item_no&&x.source===r.source))hsrTray.push(r);renderTray();};
@@ -5163,37 +5414,86 @@ let trayOpenIdx=null;
 window.toggleTrayDesc=i=>{trayOpenIdx=(trayOpenIdx===i?null:i);renderTray();};
 function renderTray(){
  $('trayCount').textContent=hsrTray.length;
- $('hsrTray').innerHTML=hsrTray.map((r,i)=>`<div style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; background:#fff; border:1px solid var(--border); border-radius:99px; font-size:11.5px;" title="${esc(r.description)}">
-  <b>${esc(r.item_no)}</b><span class="mu">(${esc(r.unit)})</span>
-  <button type="button" class="btn btn-danger btn-sm" style="padding:0 5px; border-radius:99px; line-height:1.3;" onclick="hsrTray.splice(${i},1);renderTray()">×</button>
- </div>`).join('')||'<span class="mu" style="font-size:11.5px;">Tick checkboxes on items below to collect them in your tray.</span>';
+ $('hsrTray').innerHTML=hsrTray.map((r,i)=>`<div style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; background:#fff; border:1px solid var(--border); border-radius:99px; font-size:11.5px;" title="${esc(r.description)}">
+  <b>${esc(r.item_no)}</b>
+  <button type="button" class="btn btn-danger btn-sm" style="padding:0 5px; border-radius:99px; line-height:1.3;" onclick="hsrTray.splice(${i},1);renderTray();renderHsrResults();">×</button>
+ </div>`).join('')||'<span class="mu" style="font-size:11.5px;">Click any row below to select items into your tray.</span>';
+}
+async function hydrateHsrSearchRates(rows){
+ if(!sbClient||!sbSession?.user||!Array.isArray(rows)||!rows.length) return;
+ const codes=[...new Set(rows.map(r=>String(r.item_no||'').trim()).filter(Boolean))].slice(0,120);
+ if(!codes.length) return;
+ let hydrated=false;
+ try{
+  const {data,error}=await sbClient.from('HSR_DB').select('*').in('Item_No',codes);
+  if(!error&&Array.isArray(data)&&data.length){
+   const byKey=new Map();
+   data.forEach(d=>{
+    const c=String(d.Item_No||d.item_no||'').trim(), s=String(d.Source||d.source||'HSR 2021').trim();
+    byKey.set(c+'|'+s, d);
+    if(!byKey.has(c)) byKey.set(c, d);
+   });
+   rows.forEach(r=>{
+    const c=String(r.item_no||'').trim(), s=String(r.source||'HSR 2021').trim();
+    const full=byKey.get(c+'|'+s)||byKey.get(c);
+    if(!full) return;
+    hydrated=true;
+    Object.keys(full).forEach(k=>{
+     if(full[k]!==undefined && full[k]!==null && String(full[k]).trim()!=='' && (r[k]===undefined || r[k]===null || String(r[k]).trim()==='')) r[k]=full[k];
+    });
+   });
+  }
+ }catch(_){}
+ // Fallback: populate Labour / Material / Machinery via get_hsr_item_breakup for rows still missing component rates
+ const needBk=rows.filter(r=>!hydrated || (!parseHsrNum(r.labour??r.Labour) && !parseHsrNum(r.material??r.Material) && !parseHsrNum(r.machinery??r.Machinery))).slice(0,30);
+ if(needBk.length){
+  await Promise.all(needBk.map(async r=>{
+   try{
+    const {data}=await sbClient.rpc('get_hsr_item_breakup',{p_item_no:r.item_no,p_source:r.source||'HSR 2021'});
+    const b=data&&data[0];
+    if(b){
+     if(+b.labour>0 && !parseHsrNum(r.labour)) r.labour=+b.labour;
+     if(+b.material>0 && !parseHsrNum(r.material)) r.material=+b.material;
+     if(+b.machinery>0 && !parseHsrNum(r.machinery)) r.machinery=+b.machinery;
+    }
+   }catch(_){}
+  }));
+ }
 }
 $('btnHsrSearch').onclick=async()=>{
  const q=$('hsrQuery').value.trim(), ch=$('hsrChapFilter').value, terms=parseSearchTerms(q);
  if(hsrDbMode==='ns'){
   const allNs=await searchNsDatabase(q,terms);
   renderHsrNsFiltersBar(allNs);
-  hsrList=await searchNsDatabase(q,terms,{scope:hsrNsScope,district:hsrNsDist,block:hsrNsBlock,brand:hsrNsBrand});
+  hsrList=await searchNsDatabase(q,terms,{scope:hsrNsScope,dept:hsrNsDept,district:hsrNsDist,block:hsrNsBlock,brand:hsrNsBrand});
   renderHsrResults(); return;
  }
  const rpcQ=terms[0]||q, codeChap=(!ch&&/^(\d+)\./.test(rpcQ))?rpcQ.match(/^(\d+)\./)[1]:ch;
  if(sbClient){
   try{
-   const pages=(codeChap&&rpcQ.length<=4)?[1,2,3]:[1];
-   const resps=await Promise.all(pages.map(pg=>sbClient.rpc('search_hsr_public_v2',{p_query:rpcQ,p_chapters:codeChap?[codeChap]:null,p_sources:null,p_page:pg})));
+   const pages=rpcQ?[1,2,3]:(codeChap?[1,2,3]:[1]);
+   const fetchChap=rpcQ?null:(codeChap?[codeChap]:null);
+   const resps=await Promise.all(pages.map(pg=>sbClient.rpc('search_hsr_public_v2',{p_query:rpcQ,p_chapters:fetchChap,p_sources:null,p_page:pg})));
    const merged=[]; const seen=new Set();
    resps.forEach(({data,error})=>{if(!error&&Array.isArray(data))data.forEach(r=>{const k=r.item_no+'|'+(r.source||'');if(!seen.has(k)){seen.add(k);merged.push(r);}});});
-   if(merged.length){hsrList=terms.length>1?merged.filter(x=>terms.every(t=>(x.item_no+' '+x.description).toLowerCase().includes(t.toLowerCase()))):merged;renderHsrResults();return;}
+   const termFiltered=terms.length>1?merged.filter(x=>terms.every(t=>(x.item_no+' '+x.description).toLowerCase().includes(t.toLowerCase()))):merged;
+   hsrRawResults=termFiltered;
+   refreshHsrChapSelectOptions(hsrRawResults);
+   hsrList=ch?termFiltered.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||String(r.chapter||''))===ch):termFiltered;
+   renderHsrResults();
+   await hydrateHsrSearchRates(hsrList);
+   renderHsrResults();
+   return;
   }catch(_){}
  }
- hsrList=[]; renderHsrResults();
+ hsrRawResults=[]; hsrList=[]; refreshHsrChapSelectOptions(null); renderHsrResults();
 };
 $('btnAddTrayToEst').onclick=()=>{
  const p=curProj(); if(!hsrTray.length)return;
  hsrTray.forEach(r=>{
   const isNs=!!r.isNs, rates=extractHsrRates(r), tmp={code:r.item_no,rates,isNs};
   const rtType=pickDefaultRateType(tmp), rt=rates[rtType]??getHsrRate(r);
-  const fac=isNs?1:(+(r.factor_instr??1)||1), prm=isNs?0:(+(r.premium_pct??0)||0);
+  const fac=isNs?1:(parseHsrNum(r.factor_instr)||1), prm=isNs?0:(parseHsrNum(r.premium_pct)||0);
   const fRate=isNs?rt:calcFinalRate({baseRate:rt,factor:fac,premPct:prm});
   if(hsrCtx.mi<0){
    const tab=p.activeBillTab;
