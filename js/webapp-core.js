@@ -66,7 +66,219 @@ function syncSidebarContext(v){
  document.querySelectorAll('.nav-item, .nav-sub-item, .mob-nav-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===hlView));
  document.querySelectorAll('#topProfileMenu [data-profview]').forEach(b=>b.classList.toggle('active',b.dataset.profview===v));
 }
-function switchView(v){
+let CM_NAV_BOOTED=false, CM_IN_POPSTATE=false, CM_IN_SWITCH_VIEW=false;
+window.setIframeSrcNoHistory=function(frame,url,preferClone=false){
+ if(!frame||!url) return;
+ if(!preferClone){
+  try{
+   if(frame.contentWindow&&frame.contentWindow.location){
+    frame.contentWindow.location.replace(url);
+    return;
+   }
+  }catch(_){}
+ }
+ if(frame.parentNode){
+  const clone=frame.cloneNode(false);
+  clone.setAttribute('src',url);
+  frame.parentNode.replaceChild(clone,frame);
+ } else {
+  frame.setAttribute('src',url);
+ }
+};
+function isAuthGateBlocking(){
+ const ov=$('authGateOverlay');
+ return !!ov&&ov.classList.contains('open')&&!ov.classList.contains('exiting');
+}
+function buildNavSnapshot(view){
+ const v=view||ACTIVE_VIEW||'projects';
+ const p=curProj();
+ const snap={cmNav:true,v,p:p?p.id:''};
+ if(v==='bill'&&p){
+  snap.bt=p.activeBillTab||'dnit';
+  snap.bi=p.activeBillIdx||0;
+  snap.vi=p.activeVarIdx||0;
+ } else if(v==='reports'){
+  snap.rt=typeof ACTIVE_REP_TAB==='string'?ACTIVE_REP_TAB:'overview';
+  snap.rs=typeof ACTIVE_REP_SCOPE==='string'?ACTIVE_REP_SCOPE:'estimate';
+ } else if(v==='bbs'&&p&&typeof getBbsStore==='function'){
+  snap.bm=getBbsStore(p).steelMode||'basic';
+  snap.bs=p.estimate?.activeBbsScope||'estimate';
+ } else if(v==='studio'){
+  snap.sid=typeof window.getActiveStudioId==='function'?window.getActiveStudioId():'electrical';
+  snap.ss=typeof window.getActiveStudioScopeKey==='function'?window.getActiveStudioScopeKey():'estimate';
+  snap.sp=typeof window.getActiveStudioPage==='function'?window.getActiveStudioPage():'boq';
+  } else if(v==='admin'){
+   snap.at=$('admTabBar')?.querySelector('button.on')?.dataset?.atab||'users';
+  } else if(v==='hsr'){
+   snap.lm=typeof window.getLibMode==='function'?window.getLibMode():'hsr';
+  } else if(v==='marketplace'){
+   snap.mv=typeof window.getMpSubView==='function'?window.getMpSubView():'explore';
+  }
+  return snap;
+}
+function buildNavHash(snap){
+ if(!snap||!snap.v) return '#v=projects';
+ const qs=new URLSearchParams();
+ qs.set('v',snap.v);
+ if(isProjectStageView(snap.v)&&snap.p) qs.set('p',snap.p);
+ if(snap.v==='bill'){
+  if(snap.bt) qs.set('bt',snap.bt);
+  if(snap.bt==='bill'&&snap.bi!=null) qs.set('bi',String(snap.bi));
+  if(snap.bt==='variation'&&snap.vi!=null) qs.set('vi',String(snap.vi));
+ } else if(snap.v==='reports'){
+  if(snap.rt) qs.set('rt',snap.rt);
+  if(snap.rs) qs.set('rs',snap.rs);
+ } else if(snap.v==='bbs'){
+  if(snap.bm) qs.set('bm',snap.bm);
+  if(snap.bs) qs.set('bs',snap.bs);
+ } else if(snap.v==='studio'){
+  if(snap.sid) qs.set('sid',snap.sid);
+  if(snap.ss) qs.set('ss',snap.ss);
+  if(snap.sp) qs.set('sp',snap.sp);
+ } else if(snap.v==='admin'&&snap.at){
+  qs.set('at',snap.at);
+ } else if(snap.v==='hsr'&&snap.lm&&snap.lm!=='hsr'){
+  qs.set('lm',snap.lm);
+ } else if(snap.v==='marketplace'&&snap.mv&&snap.mv!=='explore'){
+  qs.set('mv',snap.mv);
+ }
+ return '#'+qs.toString();
+}
+function parseNavHash(){
+ const h=String(window.location.hash||'');
+ if(!h.startsWith('#v=')) return null;
+ const qs=new URLSearchParams(h.slice(1));
+ const v=qs.get('v');
+ if(!v||!document.getElementById('view-'+v)) return null;
+ return {
+  cmNav:true,
+  v,
+  p:qs.get('p')||'',
+  bt:qs.get('bt')||'',
+  bi:qs.has('bi')?+qs.get('bi'):undefined,
+  vi:qs.has('vi')?+qs.get('vi'):undefined,
+  rt:qs.get('rt')||'',
+  rs:qs.get('rs')||'',
+  bm:qs.get('bm')||'',
+  bs:qs.get('bs')||'',
+  sid:qs.get('sid')||'',
+  ss:qs.get('ss')||'',
+  sp:qs.get('sp')||'',
+  at:qs.get('at')||'',
+  lm:qs.get('lm')||'',
+  mv:qs.get('mv')||''
+ };
+}
+function pushNavHistory(){
+ if(!CM_NAV_BOOTED||CM_IN_POPSTATE||CM_IN_SWITCH_VIEW||isAuthGateBlocking()) return;
+ const snap=buildNavSnapshot();
+ const cur=window.history.state;
+ const curProjKey=(cur&&isProjectStageView(cur.v))?(cur.p||''):'';
+ const nextProjKey=isProjectStageView(snap.v)?(snap.p||''):'';
+ try{
+  if(cur&&cur.cmNav&&cur.v===snap.v&&curProjKey===nextProjKey){
+   window.history.replaceState(snap,'',buildNavHash(snap));
+  } else {
+   window.history.pushState(snap,'',buildNavHash(snap));
+  }
+ }catch(_){}
+}
+function replaceNavHistory(){
+ if(!CM_NAV_BOOTED||CM_IN_POPSTATE||CM_IN_SWITCH_VIEW||isAuthGateBlocking()) return;
+ const snap=buildNavSnapshot();
+ try{window.history.replaceState(snap,'',buildNavHash(snap));}catch(_){}
+}
+window.replaceNavHistory=replaceNavHistory;
+function applyNavSnapshot(snap){
+ if(!snap||!snap.v) return;
+ document.querySelectorAll('.ss-menu.open, .studio-menu.open, .attn-menu.open, .qa-dropdown.open, #topProfileMenu.open').forEach(el=>el.classList.remove('open'));
+ [...document.querySelectorAll('.modal-bg.open')].filter(m=>m.id!=='authGateOverlay').forEach(m=>m.classList.remove('open'));
+ if(snap.p&&PROJECTS.some(x=>x.id===snap.p)){
+  ACTIVE_ID=snap.p;
+  if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_active_proj',sbSession.user.id),ACTIVE_ID);}catch(_){}
+ }
+ const p=curProj();
+ if(snap.v==='bill'&&p){
+  if(typeof ensureBills==='function') ensureBills(p);
+  if(snap.bt) p.activeBillTab=snap.bt;
+  if(snap.bi!=null&&p.bills?.[snap.bi]){p.activeBillIdx=snap.bi;p.bill=p.bills[snap.bi];}
+  if(snap.vi!=null&&p.variations?.[snap.vi]) p.activeVarIdx=snap.vi;
+ } else if(snap.v==='reports'){
+  if(snap.rt) ACTIVE_REP_TAB=snap.rt;
+  if(snap.rs) ACTIVE_REP_SCOPE=snap.rs;
+ } else if(snap.v==='bbs'&&p){
+  if(snap.bs&&p.estimate) p.estimate.activeBbsScope=snap.bs;
+  if(snap.bm&&typeof getBbsStore==='function') getBbsStore(p).steelMode=snap.bm;
+ } else if(snap.v==='studio'&&typeof window.applyStudioNavState==='function'){
+  window.applyStudioNavState(snap);
+ } else if(snap.v==='admin'&&snap.at&&$('admTabBar')){
+  const btn=$('admTabBar').querySelector(`[data-atab="${snap.at}"]`);
+  if(btn){
+   $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));
+   ['users','docs','feedback','marketplace','aor'].forEach(t=>{const pane=$('adm-pane-'+t);if(pane)pane.style.display=snap.at===t?'block':'none';});
+   if($('admStatsGrid')) $('admStatsGrid').style.display=snap.at==='aor'?'none':'grid';
+  }
+ } else if(snap.v==='hsr'&&typeof window.setLibMode==='function'){
+  window.setLibMode(snap.lm||'hsr');
+ } else if(snap.v==='marketplace'&&typeof window.setMpSubView==='function'){
+  window.setMpSubView(snap.mv||'explore',true);
+ }
+ switchView(snap.v,{historyMode:'none'});
+}
+function initAppHistory(){
+ if(CM_NAV_BOOTED||isAuthGateBlocking()) return;
+ CM_NAV_BOOTED=true;
+ const st=window.history.state;
+ const fromHash=parseNavHash();
+ const basePath=window.location.pathname;
+ const validSt=!!(st&&st.cmNav&&st.v&&document.getElementById('view-'+st.v));
+ try{
+  if(validSt){
+   CM_IN_POPSTATE=true;
+   try{applyNavSnapshot(st);}finally{CM_IN_POPSTATE=false;}
+   const finalSnap=buildNavSnapshot();
+   window.history.replaceState(finalSnap,'',basePath+buildNavHash(finalSnap));
+  } else if(fromHash){
+   CM_IN_POPSTATE=true;
+   try{applyNavSnapshot(fromHash);}finally{CM_IN_POPSTATE=false;}
+   const finalSnap=buildNavSnapshot();
+   if(finalSnap.v!=='projects'){
+    const baseSnap={cmNav:true,v:'projects',p:ACTIVE_ID||''};
+    window.history.replaceState(baseSnap,'',basePath+'#v=projects');
+    window.history.pushState(finalSnap,'',basePath+buildNavHash(finalSnap));
+   } else {
+    window.history.replaceState(finalSnap,'',basePath+'#v=projects');
+   }
+  } else if(ACTIVE_VIEW&&ACTIVE_VIEW!=='projects'&&document.getElementById('view-'+ACTIVE_VIEW)){
+   CM_IN_POPSTATE=true;
+   try{switchView(ACTIVE_VIEW,{historyMode:'none'});}finally{CM_IN_POPSTATE=false;}
+   const finalSnap=buildNavSnapshot();
+   if(finalSnap.v!=='projects'){
+    const baseSnap={cmNav:true,v:'projects',p:ACTIVE_ID||''};
+    window.history.replaceState(baseSnap,'',basePath+'#v=projects');
+    window.history.pushState(finalSnap,'',basePath+buildNavHash(finalSnap));
+   } else {
+    window.history.replaceState(finalSnap,'',basePath+'#v=projects');
+   }
+  } else {
+   CM_IN_POPSTATE=true;
+   try{switchView('projects',{historyMode:'none'});}finally{CM_IN_POPSTATE=false;}
+   const snap=buildNavSnapshot('projects');
+   window.history.replaceState(snap,'',basePath+buildNavHash(snap));
+  }
+ }catch(_){}
+}
+window.addEventListener('popstate',e=>{
+ if(!CM_NAV_BOOTED||isAuthGateBlocking()) return;
+ let snap=(e.state&&e.state.cmNav)?e.state:parseNavHash();
+ if(!snap&&(!window.location.hash||window.location.hash==='#')){
+  snap={cmNav:true,v:'projects',p:ACTIVE_ID||''};
+ }
+ if(!snap) return;
+ CM_IN_POPSTATE=true;
+ try{applyNavSnapshot(snap);}finally{CM_IN_POPSTATE=false;}
+});
+function switchView(v,opts){
  if(v==='project'){
   if(!curProj()){toast('Create or select a Project Folder first');v='projects';}
   else v=LAST_PROJ_STAGE||'rce';
@@ -98,15 +310,11 @@ function switchView(v){
   bill:['account_tree','Project Workspace — Running / Final Bill'],
   reports:['assessment','Project Workspace — Reports & Analytics'],
   extractor:['document_scanner','PDF BoQ Extractor'],
-  'pdf-tools':['picture_as_pdf','PDF Utilities (Merge / Split / Extract)'],
   hewp:['cloud_upload','HEWP Sync Queue'],
   integrations:['extension','Sheets Add-On & Extensions'],
   hsr:['menu_book','HSR 2021 & NS Library'],
-  'ar-studio':['analytics','Analysed Rates (AR / DAR) Studio'],
-  ratelib:['library_books','Local Rate Library'],
   marketplace:['storefront','Community Marketplace'],
   docs:['folder_shared','PWD Documents Hub'],
-  letter:['edit_document','Official Letter & Memo Drafter'],
   profile:['manage_accounts','Profile & Office Defaults'],
   support:['rate_review','Feedback & Support'],
   admin:['admin_panel_settings','Admin Console']
@@ -120,21 +328,26 @@ function switchView(v){
  if($('topStageLbl')) $('topStageLbl').textContent=v==='rce'?'Rough Cost (PAR)':(v==='bill'?'Running / Final Bill':(v==='bbs'?'Steel BBS Studio':(v==='studio'?(stMeta?.shortName||'Studio'):(v==='reports'?'Reports & Analytics':'Detailed Estimate'))));
  $('workspaceScroll').scrollTop=0;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.remove('scrolled'));
- if(v==='bbs'){if(typeof renderBbsWorkspace==='function')renderBbsWorkspace(); else if(typeof pushProjectToBbsFrame==='function')pushProjectToBbsFrame();}
- else if(v==='studio'&&typeof renderStudioHostView==='function') renderStudioHostView();
- else if(v==='reports'&&typeof renderReportsView==='function') renderReportsView();
- else if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
- else if(v==='hewp'&&typeof loadHewpQueue==='function') loadHewpQueue();
- else if(v==='integrations'&&typeof renderIntegrations==='function') renderIntegrations();
- else if(v==='hsr'&&typeof renderLibView==='function') renderLibView();
- else if(v==='ar-studio'&&typeof loadArStudioView==='function') loadArStudioView();
- else if(v==='ratelib'&&typeof loadRateLibView==='function') loadRateLibView();
- else if(v==='marketplace'&&typeof loadMarketplaceView==='function') loadMarketplaceView();
- else if(v==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
- else if(v==='letter'&&typeof loadLetterView==='function') loadLetterView();
- else if(v==='support'&&typeof loadUserFeedback==='function') loadUserFeedback();
- else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
- renderAll();
+ CM_IN_SWITCH_VIEW=true;
+ try{
+  if(v==='bbs'){if(typeof renderBbsWorkspace==='function')renderBbsWorkspace(); else if(typeof pushProjectToBbsFrame==='function')pushProjectToBbsFrame();}
+  else if(v==='studio'&&typeof renderStudioHostView==='function') renderStudioHostView();
+  else if(v==='reports'&&typeof renderReportsView==='function') renderReportsView();
+  else if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
+  else if(v==='hewp'&&typeof loadHewpQueue==='function') loadHewpQueue();
+  else if(v==='integrations'&&typeof renderIntegrations==='function') renderIntegrations();
+  else if(v==='hsr'&&typeof renderLibView==='function') renderLibView();
+  else if(v==='marketplace'&&typeof loadMarketplaceView==='function') loadMarketplaceView();
+  else if(v==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
+  else if(v==='support'&&typeof loadUserFeedback==='function') loadUserFeedback();
+  else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
+  renderAll();
+ }finally{
+  CM_IN_SWITCH_VIEW=false;
+ }
+ const hm=opts?.historyMode||'push';
+ if(hm==='push') pushNavHistory();
+ else if(hm==='replace') replaceNavHistory();
 }
 $('workspaceScroll').addEventListener('scroll',()=>{
  const sc=$('workspaceScroll').scrollTop>24;
@@ -612,8 +825,7 @@ $('projViewToggle')?.addEventListener('click',e=>{
 // Dashboard Quick Actions: Create NS Item, Rate Library, Marketplace
 $('btnDashCreateNs')?.addEventListener('click',()=>openNsCreateModal(null,null));
 
-// Custom Rate Library Builder
-let activeRateLibKey='';
+// Custom Rate Library Storage (kept for Marketplace compatibility)
 function getRateLibraries(){
  const k=sbSession?.user?.id?uKey('cm_rate_libraries',sbSession.user.id):'cm_rate_libraries';
  try{return JSON.parse(localStorage.getItem(k)||'{}');}catch(_){return {};}
@@ -624,64 +836,6 @@ function saveRateLibraries(libs){
  PREFS={...PREFS,rateLibraries:libs};
  if(sbClient&&sbSession?.user) sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
 }
-function renderRateLibModal(){
- const libs=getRateLibraries(), keys=Object.keys(libs);
- if(!keys.length){
-  activeRateLibKey='';
-  $('rlLibList').innerHTML='<div class="mu" style="padding:8px 4px;font-size:11.5px;">No libraries yet. Click <b>+ New Library</b> to create one.</div>';
-  $('rlActiveName').value=''; $('rlActiveName').disabled=true;
-  $('rlItemsBody').innerHTML=`<tr><td colspan="5" style="padding:18px;">${renderEmptyState({icon:'library_books',title:'No Rate Libraries Yet',subtitle:'Create a regional market rate library to reuse rates across Resource Abstracts and estimates.',ctaLabel:'+ New Library',ctaOnclick:"$('btnRlNewLib').click()"})}</td></tr>`;
-  return;
- }
- $('rlActiveName').disabled=false;
- if(!activeRateLibKey||!libs[activeRateLibKey]) activeRateLibKey=keys[0];
- $('rlLibList').innerHTML=keys.map(k=>`<button type="button" class="btn ${k===activeRateLibKey?'btn-primary':'btn-ghost'} btn-sm" style="justify-content:space-between; width:100%;" onclick="activeRateLibKey='${esc(k).replace(/'/g,"\\'")}';renderRateLibModal();"><span style="overflow:hidden;text-overflow:ellipsis;">${esc(k)}</span><span class="pill ${k===activeRateLibKey?'pill-blue':'pill-gray'}" style="padding:1px 6px;font-size:10px;">${(libs[k]||[]).length}</span></button>`).join('');
- $('rlActiveName').value=activeRateLibKey;
- const items=libs[activeRateLibKey]||[];
- $('rlItemsBody').innerHTML=items.length?items.map((it,idx)=>`<tr><td><b>${esc(it.code)}</b></td><td>${esc(it.desc)}</td><td>${esc(it.unit)}</td><td class="r mono">₹${f2(it.rate)}</td><td><button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="delRateLibItem(${idx})">×</button></td></tr>`).join(''):'<tr><td colspan="5" class="c mu">No items in this rate library yet. Add your first item above.</td></tr>';
-}
-window.delRateLibItem=idx=>{const libs=getRateLibraries();if(libs[activeRateLibKey]){libs[activeRateLibKey].splice(idx,1);saveRateLibraries(libs);renderRateLibModal();}};
-$('btnDashRateLib')?.addEventListener('click',()=>switchView('ratelib'));
-$('btnRlNewLib')?.addEventListener('click',()=>{
- const n=prompt('Enter new Rate Library name:','Division Market Rates 2026');
- if(!n||!n.trim())return;
- const libs=getRateLibraries();
- if(!libs[n.trim()]) libs[n.trim()]=[];
- activeRateLibKey=n.trim();
- saveRateLibraries(libs); renderRateLibModal(); toast(`Created library "${activeRateLibKey}"`);
-});
-$('rlActiveName')?.addEventListener('change',()=>{
- const nn=$('rlActiveName').value.trim(); if(!nn||nn===activeRateLibKey)return;
- const libs=getRateLibraries();
- libs[nn]=libs[activeRateLibKey]||[]; delete libs[activeRateLibKey];
- activeRateLibKey=nn; saveRateLibraries(libs); renderRateLibModal();
-});
-$('btnRlAddItem')?.addEventListener('click',()=>{
- const desc=$('rlItemDesc').value.trim(); if(!desc){toast('Enter item description');return;}
- const libs=getRateLibraries(), list=libs[activeRateLibKey]||[];
- const code=$('rlItemCode').value.trim()||`RL-${String(list.length+1).padStart(2,'0')}`;
- list.push({code,desc,unit:$('rlItemUnit').value.trim()||'Unit',rate:+$('rlItemRate').value||0});
- libs[activeRateLibKey]=list; saveRateLibraries(libs);
- $('rlItemCode').value=''; $('rlItemDesc').value=''; $('rlItemRate').value='';
- renderRateLibModal(); toast(`Added ${code} to ${activeRateLibKey}`);
-});
-$('btnRlExportJson')?.addEventListener('click',()=>{
- const libs=getRateLibraries(), items=libs[activeRateLibKey]||[];
- const pack={title:activeRateLibKey,category:'Custom Rate Library',exportedAt:new Date().toISOString(),items};
- const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));
- a.download=activeRateLibKey.replace(/[^a-z0-9_-]/gi,'_')+'.cmlib.json'; a.click();
-});
-$('btnRlSaveToNs')?.addEventListener('click',()=>{
- const libs=getRateLibraries(), items=libs[activeRateLibKey]||[];
- if(!items.length){toast('Add items to this library first');return;}
- items.forEach(it=>saveLocalNsLib({item_no:it.code,category:activeRateLibKey,description:it.desc,unit:it.unit,rate:it.rate,date:new Date().toISOString().slice(0,10),source:activeRateLibKey,isNs:true}));
- toast(`Synced ${items.length} item(s) to your NS Library!`);
-});
-$('btnRlDeleteLib')?.addEventListener('click',()=>{
- if(!confirm(`Delete rate library "${activeRateLibKey}"?`))return;
- const libs=getRateLibraries(); delete libs[activeRateLibKey]; activeRateLibKey='';
- saveRateLibraries(libs); renderRateLibModal();
-});
 
 // CivilMate Community Marketplace trigger (implemented in js/webapp-marketplace.js)
 $('btnDashMarketplace')?.addEventListener('click',()=>switchView('marketplace'));
@@ -1780,7 +1934,7 @@ function renderEstimate(){
  renderEstAttn(p);
 
  let tocSr=1;
- $('estTocBody').innerHTML=p.estimate.components.map((mc,mi)=>`<a href="#mc_${mi}" class="toc-mc" onclick="flashSection('mc_${mi}')">${esc(mc.name)}</a>`+mc.subs.map((sc,si)=>`<a href="#sc_${mi}_${si}" class="toc-sc" onclick="flashSection('sc_${mi}_${si}')">${esc(sc.name)}</a>`+sc.items.map(it=>`<a href="#sc_${mi}_${si}" class="toc-it" onclick="jumpToItem('${esc(it.id)}');return false;"><span class="toc-sr">#${tocSr++}</span><span class="toc-code">${esc(it.isNs?'NS':it.code)}</span></a>`).join('')).join('')).join('');
+ $('estTocBody').innerHTML=p.estimate.components.map((mc,mi)=>`<a href="#mc_${mi}" class="toc-mc" onclick="flashSection('mc_${mi}');return false;">${esc(mc.name)}</a>`+mc.subs.map((sc,si)=>`<a href="#sc_${mi}_${si}" class="toc-sc" onclick="flashSection('sc_${mi}_${si}');return false;">${esc(sc.name)}</a>`+sc.items.map(it=>`<a href="#sc_${mi}_${si}" class="toc-it" onclick="jumpToItem('${esc(it.id)}');return false;"><span class="toc-sr">#${tocSr++}</span><span class="toc-code">${esc(it.isNs?'NS':it.code)}</span></a>`).join('')).join('')).join('');
 
  let srNo=1;
  const itemMetaMap={}; let mSr=1;
@@ -2145,47 +2299,7 @@ $('estBulkDel').onclick=()=>{
  coords.forEach(([mi,si,ii])=>p.estimate.components[mi]?.subs[si]?.items.splice(ii,1));
  renderAll(); toast(`Deleted ${coords.length} item(s)`);
 };
-window.loadLetterView=function loadLetterView(){
- const fr=$('letterHostFrame'); if(!fr)return;
- if(!fr.getAttribute('src')) fr.setAttribute('src',fr.dataset.src||'letter.html?embed=1');
-};
-function collectLetterProjPayload(){
- const p=typeof curProj==='function'?curProj():null;
- if(!p) return null;
- const res=typeof calcEst==='function'?calcEst(p):null;
- const comps=Array.isArray(res?.components)?res.components.map(c=>({name:c.name||'Component',amount:Number(c.total||c.subTotal||0)})):[];
- return {
-  work:p.meta?.work||'',
-  dept:p.meta?.dept||PREFS?.dept||'',
-  division:p.meta?.division||PREFS?.office||'',
-  district:p.meta?.district||PREFS?.district||'',
-  amount:res?.gt||0,
-  components:comps
- };
-}
-function postToLetterFrame(msg, toastText){
- const fr=$('letterHostFrame'); if(!fr)return;
- const send=()=>{
-  try{
-   fr.contentWindow?.postMessage(msg,'*');
-   if(toastText) toast(toastText);
-  }catch(_){}
- };
- if(!fr.getAttribute('src')){fr.addEventListener('load',send,{once:true});window.loadLetterView();}
- else send();
-}
-$('btnLetterPrefillProj')?.addEventListener('click',()=>{
- const payload=collectLetterProjPayload();
- if(!payload){toast('Open a Project Folder first to prefill its details');return;}
- postToLetterFrame({type:'CM_LETTER_PREFILL',...payload},'Prefilled Letter Subject & From from active project!');
-});
-$('letterSampleBar')?.addEventListener('click',e=>{
- const btn=e.target.closest('[data-lsample]'); if(!btn)return;
- const sample=btn.dataset.lsample;
- const payload=collectLetterProjPayload();
- postToLetterFrame({type:'CM_LETTER_SAMPLE',sample,project:payload},`Loaded sample: ${btn.textContent.trim()}`);
-});
-window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
+window.flashSection=id=>{const el=document.getElementById(id);if(!el)return;el.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>{el.classList.add('item-flash');setTimeout(()=>el.classList.remove('item-flash'),1400);},80);};
 window._nsDbCache=[]; window._nsDbLoadedAt=0; window._nsEditingExisting=false;
 async function fetchCloudNsDb(force=false){
  if(!sbClient) return window._nsDbCache;
@@ -2268,27 +2382,18 @@ window.deleteLocalNsLib=code=>{
   if(sbClient&&sbSession?.user) Promise.resolve(sbClient.rpc('save_rce_preferences',{p_prefs:PREFS})).catch(()=>{});
  }
 };
-function getNextNsCode(scope='shared'){
- if(scope==='personal'){
-  const pNums=[];
-  const scanP=c=>{const m=String(c||'').match(/^PNS[-_]?(\d+)$/i);if(m)pNums.push(parseInt(m[1],10));};
-  getLocalNsLib().forEach(x=>scanP(x.item_no));
-  (PROJECTS||[]).forEach(pr=>{
-   (pr.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(x=>{if(x.isNs)scanP(x.code);})));
-   (pr.bill?.items||[]).forEach(bi=>{if(bi.isNs)scanP(bi.code);});
-  });
-  const usedP=new Set(pNums);
-  let pn=pNums.length?Math.max(...pNums)+1:1;
-  while(usedP.has(pn)) pn++;
-  return 'PNS-'+pn;
- }
- const cloudNums=[];
- (window._nsDbCache||[]).forEach(x=>{
-  const m=String(x.item_no||'').match(/^NS[-_]?(\d+)$/i);
-  if(m) cloudNums.push(parseInt(m[1],10));
+function getNextNsCode(){
+ const nums=[];
+ const scan=c=>{const m=String(c||'').match(/^NS[-_]?(\d+)$/i);if(m)nums.push(parseInt(m[1],10));};
+ (window._nsDbCache||[]).forEach(x=>scan(x.item_no));
+ getLocalNsLib().forEach(x=>scan(x.item_no));
+ (PROJECTS||[]).forEach(pr=>{
+  (pr.estimate?.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(x=>{if(x.isNs)scan(x.code);})));
+  (pr.bill?.items||[]).forEach(bi=>{if(bi.isNs)scan(bi.code);});
+  (pr.dnit?.items||[]).forEach(di=>{if(di.isNs)scan(di.code);});
  });
- const used=new Set(cloudNums);
- let n=cloudNums.length?Math.max(...cloudNums)+1:1;
+ const used=new Set(nums);
+ let n=nums.length?Math.max(...nums)+1:1;
  while(used.has(n)) n++;
  return 'NS-'+n;
 }
@@ -3090,6 +3195,7 @@ $('repScopeSel')?.addEventListener('change',e=>{
  ACTIVE_REP_SCOPE=e.target.value||'estimate';
  renderReportsView();
  syncSidebarContext('reports');
+ replaceNavHistory();
 });
 $('btnRepBack')?.addEventListener('click',()=>{
  const p=curProj(); if(!p){switchView('projects');return;}
@@ -3100,7 +3206,7 @@ $('btnRepBack')?.addEventListener('click',()=>{
  else if(sc.kind==='bill'){p.activeBillTab='bill';p.activeBillIdx=sc.billIdx||0;p.bill=p.bills[p.activeBillIdx];switchView('bill');}
  else switchView('estimate');
 });
-$('repTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-reptab]');if(!b)return;ACTIVE_REP_TAB=b.dataset.reptab;renderReportsView();});
+$('repTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-reptab]');if(!b)return;ACTIVE_REP_TAB=b.dataset.reptab;renderReportsView();replaceNavHistory();});
 ['repHideZero','repIncEi','repIncBbs'].forEach(id=>$(id)?.addEventListener('change',()=>renderReportsView()));
 $('btnRceReports')?.addEventListener('click',()=>openReportsView('rce','rce'));
 $('btnEstReports')?.addEventListener('click',()=>openReportsView('overview','estimate'));
@@ -4011,13 +4117,14 @@ $('billTabsBar').onclick=e=>{
   return;
  }
  const dbtn=e.target.closest('[data-btab="dnit"]');
- if(dbtn){p.activeBillTab='dnit';billFilter='all';renderBill();return;}
+ if(dbtn){p.activeBillTab='dnit';billFilter='all';renderBill();replaceNavHistory();return;}
  const vbtn=e.target.closest('[data-vidx]');
- if(vbtn){p.activeBillTab='variation';p.activeVarIdx=+vbtn.dataset.vidx;billFilter='all';renderBill();return;}
+ if(vbtn){p.activeBillTab='variation';p.activeVarIdx=+vbtn.dataset.vidx;billFilter='all';renderBill();replaceNavHistory();return;}
  const btn=e.target.closest('[data-bidx]');
  if(!btn)return;
  p.activeBillTab='bill'; p.activeBillIdx=+btn.dataset.bidx; p.bill=p.bills[p.activeBillIdx]; billFilter='all';
  renderBill();
+ replaceNavHistory();
 };
 $('btnDnitSyncToBill')?.addEventListener('click',()=>syncDnitToActiveBill(false));
 $('btnVarApplyDnit')?.addEventListener('click',()=>applyVariationToDnit());
@@ -4780,8 +4887,8 @@ window.getHsrChapterMeta=ch=>{
  return {name:k?`Chapter ${k}`:'Other',icon:'menu_book',count:0};
 };
 let hsrRawResults=[], hsrLastRpcKey=null;
-function refreshHsrChapSelectOptions(sourceList=null){
- const sel=$('hsrChapFilter'); if(!sel) return;
+function refreshHsrChapSelectOptions(sourceList=null, sel=$('hsrChapFilter')){
+ if(!sel) return;
  const prev=sel.value;
  const opts=[];
  if(Array.isArray(sourceList)){
@@ -4816,6 +4923,7 @@ function refreshHsrChapSelectOptions(sourceList=null){
  sel.value=prev;
  if(sel._ssSync) sel._ssSync();
 }
+window.refreshHsrChapSelectOptions=refreshHsrChapSelectOptions;
 let _hsrChapLoaded=false;
 window.loadHsrChapterMeta=async function loadHsrChapterMeta(force=false){
  if(_hsrChapLoaded&&!force) return HSR_CHAP_META;
@@ -4834,7 +4942,8 @@ window.loadHsrChapterMeta=async function loadHsrChapterMeta(force=false){
      count:+r.item_count||0
     };
    });
-   if(!hsrRawResults.length) refreshHsrChapSelectOptions(null);
+   if(!hsrRawResults.length) refreshHsrChapSelectOptions(null,$('hsrChapFilter'));
+   if(!window._libRawResults?.length) refreshHsrChapSelectOptions(null,$('libChapFilter'));
   }
  }catch(_){}
  return HSR_CHAP_META;
@@ -4852,7 +4961,7 @@ $('hsrChapFilter').addEventListener('change',()=>{
  }
  $('btnHsrSearch').click();
 });
-let nsMode='direct', nsCompRows=[], nsIsLocked=false;
+let nsIsLocked=false;
 function findProjectsUsingNsCode(code){
  const c=String(code||'').trim().toLowerCase(); if(!c) return [];
  const used=[];
@@ -4880,176 +4989,26 @@ function setNsModalLocked(locked, usedProjects=[]){
    if($('btnNsUnlock')) $('btnNsUnlock').textContent=nsIsLocked?'Unlock Editing':'Re-Lock';
   }
  }
- ['nsCat','nsSource','nsDesc','nsUnit','nsDate','nsDept','nsDistrict','nsBlock','nsBrand','nsWaterPct','nsOhPct','nsCessPct','nsGstPct','nsExcludeNested','nsHsrCodeInp'].forEach(id=>{
+ ['nsCat','nsSource','nsDesc','nsUnit','nsDate','nsDept','nsDistrict','nsBlock','nsBrand'].forEach(id=>{
   if($(id)) $(id).disabled=nsIsLocked;
  });
- $('nsScopeToggle')?.querySelectorAll('button').forEach(b=>b.disabled=nsIsLocked);
+ if($('nsShareToggle')) $('nsShareToggle').disabled=nsIsLocked;
  if($('nsRate')) $('nsRate').disabled=nsIsLocked;
- ['btnNsAddRes','btnNsAddHsr','btnAddNsItem'].forEach(id=>{if($(id))$(id).disabled=nsIsLocked;});
- $('nsBuilderBody')?.querySelectorAll('input,select,button').forEach(el=>el.disabled=nsIsLocked);
+ if($('btnAddNsItem')) $('btnAddNsItem').disabled=nsIsLocked;
 }
 $('btnNsUnlock')?.addEventListener('click',()=>{setNsModalLocked(!nsIsLocked, findProjectsUsingNsCode($('nsCode')?.value));});
-let nsFormulaMode='cpwd';
-function calcNsAnalysis(){
- let resAmt=0, hsrAmt=0;
- nsCompRows.forEach(r=>{const amt=(+r.qty||0)*(+r.rate||0); if(r.kind==='HSR')hsrAmt+=amt; else resAmt+=amt;});
- const W=resAmt+hsrAmt, A=hsrAmt;
- const excl=$('nsExcludeNested')?$('nsExcludeNested').checked:true;
- const waterPct=+$('nsWaterPct')?.value||0, ohPct=+$('nsOhPct')?.value||0, cessPct=+$('nsCessPct')?.value||0, gstPct=+$('nsGstPct')?.value||0;
- const baseW=excl?Math.max(0,W-A):W;
- const waterAmt=baseW*(waterPct/100), X=W+waterAmt;
- const baseX=excl?Math.max(0,X-A):X;
- let Y=X, Z=X, ohAmt=0, cessAmt=0, gstAmt=0, finalRate=X;
- if(nsFormulaMode==='hsr2021'){
-  const effGst=Math.abs(gstPct-13.7)<1e-6?(13.5/0.985):gstPct;
-  gstAmt=baseX*(effGst/100); Y=X+gstAmt;
-  const baseY=excl?Math.max(0,Y-A):Y;
-  ohAmt=baseY*(ohPct/100); Z=Y+ohAmt;
-  const baseZ=excl?Math.max(0,Z-A):Z;
-  cessAmt=baseZ*(cessPct/100);
-  finalRate=Math.round(Z+cessAmt);
- } else {
-  ohAmt=baseX*(ohPct/100); Y=X+ohAmt;
-  const baseY=excl?Math.max(0,Y-A):Y;
-  cessAmt=baseY*(cessPct/100); Z=Y+cessAmt;
-  const baseZ=excl?Math.max(0,Z-A):Z;
-  gstAmt=baseZ*(gstPct/100);
-  finalRate=Math.round((Z+gstAmt)*100)/100;
- }
- if($('nsBuilderSummary')){
-  const tag=excl&&A>0?' <span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">on (· - A)</span>':'';
-  $('nsBuilderSummary').innerHTML=`<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;line-height:1.45;">
-   <span>Direct Cost <b>(W)</b> <span class="mu">(Res ₹${f2(resAmt)} + HSR A: ₹${f2(A)})</span></span><span class="r"><b>₹${f2(W)}</b></span>
-   <span>+ Water Charges (${waterPct}%)${tag} → <b>(X)</b></span><span class="r">₹${f2(waterAmt)} → <b>₹${f2(X)}</b></span>
-   ${nsFormulaMode==='hsr2021'
-    ?`<span>+ GST Factor (${gstPct}%)${tag} → <b>(Y)</b></span><span class="r">₹${f2(gstAmt)} → <b>₹${f2(Y)}</b></span>
-      <span>+ CP&amp;OH (${ohPct}%)${tag} → <b>(Z)</b></span><span class="r">₹${f2(ohAmt)} → <b>₹${f2(Z)}</b></span>
-      <span>+ Labour Cess (${cessPct}%)${tag}</span><span class="r">₹${f2(cessAmt)}</span>`
-    :`<span>+ CPOH (${ohPct}%)${tag} → <b>(Y)</b></span><span class="r">₹${f2(ohAmt)} → <b>₹${f2(Y)}</b></span>
-      <span>+ Labour Cess (${cessPct}%)${tag} → <b>(Z)</b></span><span class="r">₹${f2(cessAmt)} → <b>₹${f2(Z)}</b></span>
-      ${gstPct?`<span>+ GST (${gstPct}%)${tag}</span><span class="r">₹${f2(gstAmt)}</span>`:''}`}
-   <span style="border-top:1px solid var(--border);padding-top:3px;color:var(--primary);font-weight:700;">Final Analyzed Rate</span><span class="r" style="border-top:1px solid var(--border);padding-top:3px;color:var(--primary);font-weight:700;font-size:12.5px;">₹${f2(finalRate)}</span>
-  </div>`;
- }
- if(nsMode==='builder') $('nsRate').value=finalRate.toFixed(2);
- return {mode:nsFormulaMode,resAmt,hsrAmt:A,W,waterPct,waterAmt,X,ohPct,ohAmt,Y,cessPct,cessAmt,Z,gstPct,gstAmt,excl,finalRate};
-}
-function renderNsBuilder(){
- $('nsBuilderBody').innerHTML=nsCompRows.map((r,i)=>`<tr>
-  <td><select data-nsi="${i}" data-nsf="kind" style="padding:2px 4px;font-size:11px;" ${nsIsLocked?'disabled':''}><option ${r.kind==='Material'?'selected':''}>Material</option><option ${r.kind==='Labour'?'selected':''}>Labour</option><option ${r.kind==='Machinery'?'selected':''}>Machinery</option><option ${r.kind==='HSR'?'selected':''}>HSR</option></select></td>
-  <td><input data-nsi="${i}" data-nsf="name" value="${esc(r.name)}" placeholder="Resource / Item name" style="padding:2px 5px;font-size:11.5px;" ${nsIsLocked?'disabled':''}></td>
-  <td><input data-nsi="${i}" data-nsf="unit" value="${esc(r.unit)}" placeholder="Unit" style="padding:2px 5px;font-size:11.5px;" ${nsIsLocked?'disabled':''}></td>
-  <td class="r"><input type="number" step="0.001" data-nsi="${i}" data-nsf="qty" value="${r.qty}" style="text-align:right;padding:2px 5px;font-size:11.5px;" ${nsIsLocked?'disabled':''}></td>
-  <td class="r"><input type="number" step="0.01" data-nsi="${i}" data-nsf="rate" value="${r.rate}" style="text-align:right;padding:2px 5px;font-size:11.5px;" ${nsIsLocked?'disabled':''}></td>
-  <td class="r mono"><b>₹${f2((+r.qty||0)*(+r.rate||0))}</b></td>
-  <td><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" ${nsIsLocked?'disabled':''} onclick="nsCompRows.splice(${i},1);renderNsBuilder();">×</button></td>
- </tr>`).join('')||'<tr><td colspan="7" class="c mu">Add Material/Labour/Machinery resources or Nested HSR items to build DAR.</td></tr>';
- calcNsAnalysis();
-}
-function setNsMode(m){
- nsMode=m;
- $('nsModeToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.nsmode===m));
- $('nsBuilderBox').style.display=m==='builder'?'block':'none';
- if($('btnNsPrintDar')) $('btnNsPrintDar').style.display=m==='builder'?'inline-flex':'none';
- $('nsRate').readOnly=(m==='builder');
- $('nsRate').style.background=(m==='builder')?'var(--surface-2)':'';
- if(m==='builder') renderNsBuilder();
-}
-$('nsModeToggle').onclick=e=>{if(nsIsLocked)return;const b=e.target.closest('[data-nsmode]');if(b)setNsMode(b.dataset.nsmode);};
-$('nsFormulaToggle')?.addEventListener('click',e=>{
- const b=e.target.closest('[data-nsfmode]'); if(!b||nsIsLocked)return;
- nsFormulaMode=b.dataset.nsfmode;
- $('nsFormulaToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- if(nsFormulaMode==='hsr2021'){
-  $('nsWaterPct').value=0.5; $('nsGstPct').value=13.7; $('nsOhPct').value=12.5; $('nsCessPct').value=1.0;
- } else {
-  $('nsWaterPct').value=1; $('nsOhPct').value=15; $('nsCessPct').value=1; $('nsGstPct').value=0;
- }
- calcNsAnalysis();
-});
-$('btnNsOpenArStudio')?.addEventListener('click',()=>{
- const rows=nsCompRows.map(r=>({kind:r.kind||'Material',code:r.hsrCode||'',name:r.name||'',unit:r.unit||'Unit',qty:+r.qty||0,rate:+r.rate||0}));
- $('nsCreateModal')?.classList.remove('open');
- if(typeof openArStudioWithSheet==='function'){
-  const numV=(id,d)=>{const raw=$(id)?.value; return (raw!==undefined&&raw!==''&&!Number.isNaN(+raw))?+raw:d;};
-  openArStudioWithSheet({code:$('nsCode')?.value||'',desc:$('nsDesc')?.value||'',unit:$('nsUnit')?.value||'Cum',baseQty:1,mode:nsFormulaMode,waterPct:numV('nsWaterPct',0.5),gstPct:numV('nsGstPct',13.7),cpohPct:numV('nsOhPct',12.5),cessPct:numV('nsCessPct',1),district:$('nsDistrict')?.value||'',block:$('nsBlock')?.value||'',brand:$('nsBrand')?.value||'',rows});
- }
- switchView('ar-studio');
-});
-$('nsBuilderBody').oninput=e=>{const t=e.target;if(t.dataset.nsi===undefined)return;const r=nsCompRows[+t.dataset.nsi];r[t.dataset.nsf]=t.type==='number'?(+t.value||0):t.value;if(t.dataset.nsf==='qty'||t.dataset.nsf==='rate'){t.closest('tr').children[5].innerHTML='<b>₹'+f2((+r.qty||0)*(+r.rate||0))+'</b>';calcNsAnalysis();}};
-$('nsBuilderBody').onchange=e=>{const t=e.target;if(t.dataset.nsi!==undefined&&t.dataset.nsf==='kind'){nsCompRows[+t.dataset.nsi].kind=t.value;calcNsAnalysis();}};
-['nsWaterPct','nsOhPct','nsCessPct','nsGstPct','nsExcludeNested'].forEach(id=>{if($(id))$(id).oninput=calcNsAnalysis;});
-$('btnNsPrintDar')?.addEventListener('click',()=>{
- const a=calcNsAnalysis(), code=$('nsCode').value||'NS', desc=$('nsDesc').value||'Non-Schedule Item', unit=$('nsUnit').value||'Unit';
- const compRows=nsCompRows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${f3(r.qty)}</td><td class="r mono">₹${f2(r.rate)}</td><td class="r mono"><b>₹${f2((+r.qty||0)*(+r.rate||0))}</b></td></tr>`).join('')||'<tr><td colspan="7" class="c mu">No resources added</td></tr>';
- const darHtml=`<div style="margin-bottom:10px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;"><b>Item Code:</b> ${esc(code)} &nbsp;|&nbsp; <b>Unit:</b> ${esc(unit)} &nbsp;|&nbsp; <b>Source:</b> ${esc($('nsSource').value||'Local Market')}<div style="margin-top:4px;"><b>Description:</b> ${esc(desc)}</div></div>
- <table class="std"><thead><tr><th style="width:40px;">S.No</th><th style="width:80px;">Kind</th><th>Resource / HSR Component</th><th style="width:60px;">Unit</th><th class="r" style="width:74px;">Qty/Fac</th><th class="r" style="width:82px;">Rate (₹)</th><th class="r" style="width:90px;">Amount (₹)</th></tr></thead><tbody>${compRows}</tbody></table>
- <table class="std" style="max-width:520px;margin-left:auto;">
-  <tbody>
-   <tr><td>Material / Labour / Machinery Total</td><td class="r mono">₹ ${f2(a.resAmt)}</td></tr>
-   <tr><td>Nested HSR Item(s) Total (A)</td><td class="r mono">₹ ${f2(a.hsrAmt)}</td></tr>
-   <tr class="tot"><td>Direct Cost Total (W)</td><td class="r mono">₹ ${f2(a.W)}</td></tr>
-   <tr><td>Add Water Charges @ ${a.waterPct}% ${a.excl?'on (W - A)':'on W'}</td><td class="r mono">₹ ${f2(a.waterAmt)}</td></tr>
-   <tr class="tot"><td>Sub-Total (X)</td><td class="r mono">₹ ${f2(a.X)}</td></tr>
-   <tr><td>Add CPOH @ ${a.ohPct}% ${a.excl?'on (X - A)':'on X'}</td><td class="r mono">₹ ${f2(a.ohAmt)}</td></tr>
-   <tr class="tot"><td>Sub-Total (Y)</td><td class="r mono">₹ ${f2(a.Y)}</td></tr>
-   <tr><td>Add Labour Cess @ ${a.cessPct}% ${a.excl?'on (Y - A)':'on Y'}</td><td class="r mono">₹ ${f2(a.cessAmt)}</td></tr>
-   <tr class="tot"><td>Sub-Total (Z)</td><td class="r mono">₹ ${f2(a.Z)}</td></tr>
-   ${a.gstPct?`<tr><td>Add GST @ ${a.gstPct}% ${a.excl?'on (Z - A)':'on Z'}</td><td class="r mono">₹ ${f2(a.gstAmt)}</td></tr>`:''}
-   <tr class="gt"><td>Final Analyzed Rate per ${esc(unit)}</td><td class="r mono">₹ ${f2(a.finalRate)}</td></tr>
-  </tbody>
- </table>`;
- printDocument(`DAR Analysis — ${code}`, darHtml);
-});
-$('btnNsAddRes').onclick=async()=>{
- let added=false;
- if(sbClient&&sbSession?.user){
-  const q=prompt('Search Cloud MCD/LCD resource (leave blank for custom row):','Cement');
-  if(q===null)return;
-  if(q.trim()){
-   try{
-    const qSafe=q.trim();
-    const [m,l,pmRes]=await Promise.all([
-     sbClient.from('mcd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5),
-     sbClient.from('lcd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5),
-     sbClient.from('pmd').select('*').ilike('Item_Description','%'+qSafe+'%').limit(5).then(r=>r).catch(()=>({data:[]}))
-    ]);
-    const row=(m.data&&m.data[0])||(pmRes.data&&pmRes.data[0])||(l.data&&l.data[0]);
-    if(row){
-     const code=String(row.Item_No||row.item_no||'').toUpperCase();
-     const kind=(m.data&&m.data[0])?'Material':(/^PM/i.test(code)||(pmRes.data&&pmRes.data[0])?'Machinery':'Labour');
-     nsCompRows.push({kind,code,name:row.Item_Description||row.description||q,unit:row.Unit||row.unit||'Unit',qty:1,rate:+(row.Rate||row.rate||0)});
-     added=true;
-    }
-   }catch(_){}
-  }
- }
- if(!added) nsCompRows.push({kind:'Material',name:'Material / Labour Resource',unit:'Unit',qty:1,rate:0});
- renderNsBuilder();
-};
-$('btnNsAddHsr').onclick=async()=>{
- const code=$('nsHsrCodeInp').value.trim(); if(!code){toast('Enter an HSR code first');return;}
- const hit=await quickLookupItem(code);
- if(hit&&hit!=='OPEN_NS_PICKER'){
-  const r=hit.rate!==undefined?+hit.rate:getHsrRate(hit);
-  const hCode=hit.code||hit.item_no||code, hDesc=hit.desc||hit.description||'';
-  nsCompRows.push({kind:'HSR',name:`${hCode} — ${String(hDesc).slice(0,70)}`,unit:hit.unit||'Unit',qty:1,rate:r,hsrCode:hCode});
-  $('nsHsrCodeInp').value=''; renderNsBuilder();
- } else toast(`HSR "${code}" not found`);
-};
 function setNsScope(sc){
  const v=sc==='personal'?'personal':'shared';
  if($('nsScope')) $('nsScope').value=v;
- $('nsScopeToggle')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.nsscope===v));
+ if($('nsShareToggle')) $('nsShareToggle').checked=(v==='shared');
  if($('nsScopeHint')) $('nsScopeHint').textContent=v==='personal'
-  ?'Private to your account — synced to your profile, never published to shared NS_DB.'
-  :'Shared with office / community NS_DB (with your District, Block & Brand metadata).';
- if(!window._nsEditingExisting && $('nsCode')) $('nsCode').value=getNextNsCode(v);
+  ?'Private to your account — not shared to Community Marketplace.'
+  :'Shared to Community Marketplace (with District, Block & Brand metadata).';
+ if(!window._nsEditingExisting && $('nsCode') && !$('nsCode').value.trim()) $('nsCode').value=getNextNsCode();
 }
-$('nsScopeToggle')?.addEventListener('click',e=>{
- if(nsIsLocked)return;
- const b=e.target.closest('[data-nsscope]');
- if(b) setNsScope(b.dataset.nsscope);
+$('nsShareToggle')?.addEventListener('change',e=>{
+ if(nsIsLocked){e.target.checked=($('nsScope')?.value||'shared')==='shared';return;}
+ setNsScope(e.target.checked?'shared':'personal');
 });
 window.openNsCreateModal=(mi,si,existing=null,onSaveCb=null)=>{
  if(mi!==undefined) hsrCtx={mi,si};
@@ -5072,60 +5031,50 @@ window.openNsCreateModal=(mi,si,existing=null,onSaveCb=null)=>{
  if($('nsDistrict')) $('nsDistrict').value=existing?.district||(existing?'':(pm.district||PREFS.district||''));
  if($('nsBlock')) $('nsBlock').value=existing?.block||(existing?'':(pm.tehsil||pm.loc||''));
  if($('nsBrand')) $('nsBrand').value=existing?.brand||'';
- nsCompRows=existing?.analysis?.rows?JSON.parse(JSON.stringify(existing.analysis.rows)):[];
+ window._nsExistingAnalysis=existing?.analysis?JSON.parse(JSON.stringify(existing.analysis)):null;
  const usedIn=existing?.item_no?findProjectsUsingNsCode(existing.item_no):[];
  setNsModalLocked(usedIn.length>0, usedIn);
- if(existing?.analysis){
-  nsFormulaMode=existing.analysis.mode==='hsr2021'?'hsr2021':'cpwd';
-  $('nsFormulaToggle')?.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.nsfmode===nsFormulaMode));
-  if($('nsWaterPct')) $('nsWaterPct').value=existing.analysis.waterPct??(nsFormulaMode==='hsr2021'?0.5:1);
-  if($('nsOhPct')) $('nsOhPct').value=existing.analysis.ohPct??(nsFormulaMode==='hsr2021'?12.5:15);
-  if($('nsCessPct')) $('nsCessPct').value=existing.analysis.cessPct??1;
-  if($('nsGstPct')) $('nsGstPct').value=existing.analysis.gstPct??(nsFormulaMode==='hsr2021'?13.7:0);
-  if($('nsExcludeNested')) $('nsExcludeNested').checked=existing.analysis.excl!==false;
-  setNsMode('builder');
- } else {
-  nsFormulaMode='cpwd';
-  $('nsFormulaToggle')?.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.nsfmode==='cpwd'));
-  if($('nsWaterPct')) $('nsWaterPct').value=1;
-  if($('nsOhPct')) $('nsOhPct').value=15;
-  if($('nsCessPct')) $('nsCessPct').value=1;
-  if($('nsGstPct')) $('nsGstPct').value=0;
-  if($('nsExcludeNested')) $('nsExcludeNested').checked=true;
-  setNsMode('direct');
- }
  $('nsCreateModal').classList.add('open');
  if(!usedIn.length) setTimeout(()=>$('nsDesc').focus(),60);
 };
 $('btnOpenNsCreate').onclick=()=>openNsCreateModal();
 let hsrNsScope='all', hsrNsDept='', hsrNsDist='', hsrNsBlock='', hsrNsBrand='', _hsrNsLastFocusId='';
-function renderHsrNsFiltersBar(allNs){
- const el=$('hsrNsFilters'); if(!el)return;
- if(hsrDbMode!=='ns'){el.style.display='none';el.innerHTML='';return;}
+function buildNsFiltersBar(el, allNs, state, opts={}){
+ if(!el)return;
  el.style.display='flex';
  const myEmail=(sbSession?.user?.email||'').toLowerCase();
  const cntAll=allNs.length;
  const cntMine=allNs.filter(x=>x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail)).length;
  const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  const depts=uniq(allNs.map(x=>x.dept));
- const dists=uniq(allNs.filter(x=>!hsrNsDept||(x.dept||'').toLowerCase()===hsrNsDept.toLowerCase()).map(x=>x.district));
- const blocks=uniq(allNs.filter(x=>(!hsrNsDept||(x.dept||'').toLowerCase()===hsrNsDept.toLowerCase())&&(!hsrNsDist||(x.district||'').toLowerCase()===hsrNsDist.toLowerCase())).map(x=>x.block));
+ const dists=uniq(allNs.filter(x=>!state.dept||(x.dept||'').toLowerCase()===state.dept.toLowerCase()).map(x=>x.district));
+ const blocks=uniq(allNs.filter(x=>(!state.dept||(x.dept||'').toLowerCase()===state.dept.toLowerCase())&&(!state.district||(x.district||'').toLowerCase()===state.district.toLowerCase())).map(x=>x.block));
  const brands=uniq(allNs.map(x=>x.brand));
- const chip=(k,l,c)=>`<button type="button" class="f-chip ${hsrNsScope===k?'on':''}" data-hnscope="${k}">${l} (${c})</button>`;
- const opts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${v.toLowerCase()===cur.toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
- const hasActive=hsrNsScope!=='all'||hsrNsDept||hsrNsDist||hsrNsBlock||hsrNsBrand;
- el.innerHTML=chip('all','All',cntAll)+chip('mine','My Items',cntMine)+
-  `<select id="hsrNsDeptSel">${opts(depts,hsrNsDept,'All Departments')}</select>`+
-  `<select id="hsrNsDistSel">${opts(dists,hsrNsDist,'All Districts')}</select>`+
-  `<select id="hsrNsBlockSel">${opts(blocks,hsrNsBlock,'All Blocks/Tehsils')}</select>`+
-  `<select id="hsrNsBrandSel">${opts(brands,hsrNsBrand,'All Brands')}</select>`+
-  (hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnHsrNsReset" style="padding:4px 9px;font-size:11px;">Reset</button>`:'');
+ const scopeAttr=opts.scopeAttr||'data-hnscope';
+ const ids=opts.ids||{dept:'hsrNsDeptSel',dist:'hsrNsDistSel',block:'hsrNsBlockSel',brand:'hsrNsBrandSel',reset:'btnHsrNsReset'};
+ const chip=(k,l,c)=>`<button type="button" class="f-chip ${state.scope===k?'on':''}" ${scopeAttr}="${k}">${l} (${c})</button>`;
+ const selOpts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${(v||'').toLowerCase()===(cur||'').toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
+ const hasActive=state.scope!=='all'||state.dept||state.district||state.block||state.brand;
+ el.innerHTML=`<div class="bar" style="gap:6px;flex-wrap:wrap;flex:1;">`+
+  chip('all','All',cntAll)+chip('mine','My Items',cntMine)+
+  `<select id="${ids.dept}">${selOpts(depts,state.dept,'All Departments')}</select>`+
+  `<select id="${ids.dist}">${selOpts(dists,state.district,'All Districts')}</select>`+
+  `<select id="${ids.block}">${selOpts(blocks,state.block,'All Blocks/Tehsils')}</select>`+
+  `<select id="${ids.brand}">${selOpts(brands,state.brand,'All Brands')}</select>`+
+  (hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="${ids.reset}" style="padding:4px 9px;font-size:11px;">Reset</button>`:'')+
+  `</div>`+(opts.extraHtml||'');
  upgradeAllSelects(el);
- if(_hsrNsLastFocusId){
-  const targetSel=$(_hsrNsLastFocusId);
-  _hsrNsLastFocusId='';
+ if(opts.focusId){
+  const targetSel=$(opts.focusId);
   targetSel?._ssBtn?.focus();
  }
+}
+window.buildNsFiltersBar=buildNsFiltersBar;
+function renderHsrNsFiltersBar(allNs){
+ const el=$('hsrNsFilters'); if(!el)return;
+ if(hsrDbMode!=='ns'){el.style.display='none';el.innerHTML='';return;}
+ const focusId=_hsrNsLastFocusId; _hsrNsLastFocusId='';
+ buildNsFiltersBar(el,allNs,{scope:hsrNsScope,dept:hsrNsDept,district:hsrNsDist,block:hsrNsBlock,brand:hsrNsBrand},{focusId});
 }
 $('hsrNsFilters')?.addEventListener('click',e=>{
  const sc=e.target.closest('[data-hnscope]');
@@ -5276,11 +5225,11 @@ window.formatHsrDescWithDiff=formatDescWithDiff;
 window.extractHsrRates=extractHsrRates;
 function isInTray(r){return hsrTray.some(x=>x.item_no===r.item_no&&x.source===r.source);}
 let hsrVersionsMap={};
-function renderHsrCodeCell(it, terms){
- const vers=hsrVersionsMap[it.item_no]||[it];
+function renderHsrCodeCell(it, terms, verMap=hsrVersionsMap, mapScope='modal'){
+ const vers=verMap[it.item_no]||[it];
  const verBadge=vers.length>1?` <span class="pill pill-blue" style="font-size:9.5px;padding:0 5px;">${vers.length} ver</span>`:'';
  const codeBtn=vers.length>1
-  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="event.stopPropagation();openHsrVersions('${esc(it.item_no)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
+  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="event.stopPropagation();openHsrVersions('${esc(it.item_no)}','${mapScope}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
   : `<b>${hlText(it.item_no,terms)}</b>`;
  const srcBadge=it.isNs
   ?((it.scope==='personal'||!it.fromCloud?'<span class="pill pill-green" style="font-size:9.5px;padding:1px 6px;">Personal</span>':'')
@@ -5289,7 +5238,7 @@ function renderHsrCodeCell(it, terms){
  return `<td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${codeBtn}</div>${srcBadge?`<div style="margin-top:2px;display:flex;gap:3px;flex-wrap:wrap;align-items:center;">${srcBadge}</div>`:''}</td>`;
 }
 window.previewHsrBreakup=async(code,source)=>{
- const item=(hsrVersionsMap[code]||[]).find(x=>(x.source||'HSR 2021')===source)||hsrList.find(x=>x.item_no===code);
+ const item=(hsrVersionsMap[code]||[]).find(x=>(x.source||'HSR 2021')===source)||(window._libVersionsMap?.[code]||[]).find(x=>(x.source||'HSR 2021')===source)||hsrList.find(x=>x.item_no===code)||(window._libList||[]).find(x=>x.item_no===code);
  if(!item)return;
  $('hvTitle').textContent=`Rate Breakup — ${code} (${source})`;
  const rates=extractHsrRates(item);
@@ -5327,33 +5276,30 @@ window.previewHsrBreakup=async(code,source)=>{
  $('hvBody').innerHTML=`<p style="font-size:12.5px;">${esc(item.description)}</p><div class="bar">${buildModalRateChips(item)}</div>${extra}`;
  $('hsrVersionsModal').classList.add('open');
 };
-window.openHsrVersions=code=>{
- const vers=hsrVersionsMap[code]||[]; if(!vers.length)return;
+window.openHsrVersions=(code, mapScope='modal')=>{
+ const map=(mapScope==='lib'?window._libVersionsMap:hsrVersionsMap)||{};
+ const vers=map[code]||[]; if(!vers.length)return;
  $('hvTitle').textContent=`Item ${code} — Version History (${vers.length})`;
  $('hvBody').innerHTML=`<table class="std est-tbl"><thead><tr><th style="width:150px;">Source</th><th style="width:65px;">Unit</th><th style="width:210px;">Rates</th><th>Description</th></tr></thead><tbody>`+
   vers.map((v,vi)=>`<tr><td><span class="pill ${getSourcePriority(v.source)>20210000?'pill-green':'pill-gray'}">${esc(v.source||'HSR 2021')}</span>${vi===0?' <span class="pill pill-blue" style="font-size:9.5px;">Latest</span>':''}</td><td>${esc(v.unit)}</td><td>${buildModalRateChips(v)}</td><td style="font-size:11.5px;line-height:1.38;">${esc(v.description)}</td></tr>`).join('')+`</tbody></table>`;
  $('hsrVersionsModal').classList.add('open');
 };
-function renderHsrResults(){
- const q=$('hsrQuery').value.trim(), terms=parseSearchTerms(q);
- const rawSorted=hsrDbMode==='hsr'?sortHsrList(hsrList, terms[0]||q):hsrList;
- hsrVersionsMap={};
+function buildHsrDisplayGroups(rawSorted, isHsrMode){
+ const versionsMap={};
  let sorted=[];
- if(hsrDbMode==='hsr'){
+ if(isHsrMode){
   rawSorted.forEach(r=>{
    const k=String(r.item_no||'');
-   if(!hsrVersionsMap[k]){hsrVersionsMap[k]=[r]; sorted.push(r);}
-   else hsrVersionsMap[k].push(r);
+   if(!versionsMap[k]){versionsMap[k]=[r]; sorted.push(r);}
+   else versionsMap[k].push(r);
   });
- } else {
-  sorted=rawSorted;
-  sorted.forEach(r=>{hsrVersionsMap[r.item_no]=[r];});
+ }else{
+  sorted=[...rawSorted];
+  sorted.forEach(r=>{versionsMap[r.item_no]=[r];});
  }
- hsrList=sorted;
-
  // Group sibling descriptions by parent code prefix solely to underline the non-common differences inline
  const sibMap=new Map();
- if(hsrDbMode==='hsr'){
+ if(isHsrMode){
   sorted.forEach(it=>{
    const segs=String(it.item_no||'').split('.');
    if(segs.length>=3){
@@ -5363,38 +5309,65 @@ function renderHsrResults(){
    }
   });
  }
-
- const isNsMode=hsrDbMode==='ns';
+ return {sorted,versionsMap,sibMap};
+}
+function renderHsrNsTableHtml(opts){
+ const {sorted,isNsMode,terms,versionsMap,sibMap,mapScope='modal',rowClass='',isSelectedFn=null,extraTh='',extraTdFn=null,emptyHtml=''}=opts;
  const rowsHtml=sorted.map((it, idx)=>{
-  const sel=isInTray(it);
-  const segs=String(it.item_no||'').split('.');
-  const pk=segs.length>=3?segs.slice(0,-1).join('.'):'';
-  const sibDescs=pk?(sibMap.get(pk)||[]):[];
+  const sel=isSelectedFn?isSelectedFn(it):false;
+  const cls=[rowClass,sel?'is-selected':''].filter(Boolean).join(' ');
+  const trAttrs=`${cls?` class="${cls}"`:''} data-hi="${idx}"${rowClass?' title="Click row to select / deselect"':''}`;
+  const extraTd=extraTdFn?extraTdFn(it,idx):'';
   if(isNsMode){
    const nsRate=+(it.rate||getHsrRate(it)||0);
-   return `<tr class="hsr-pick-row${sel?' is-selected':''}" data-hi="${idx}" title="Click row to select / deselect">
-    ${renderHsrCodeCell(it,terms)}
+   return `<tr${trAttrs}>
+    ${renderHsrCodeCell(it,terms,versionsMap,mapScope)}
     <td style="font-size:12px;line-height:1.45;color:var(--text);">${hlText(it.description,terms)}</td>
     <td style="font-size:11.5px;">${esc(it.dept||'—')}</td>
     <td style="font-size:11.5px;">${esc(it.district||'—')}</td>
     <td style="font-size:11.5px;">${esc(it.block||'—')}</td>
     <td>${esc(it.unit)}</td>
     <td class="r"><b style="color:var(--primary);white-space:nowrap;">₹${f2(nsRate)}</b></td>
+    ${extraTd}
    </tr>`;
   }
-  return `<tr class="hsr-pick-row${sel?' is-selected':''}" data-hi="${idx}" title="Click row to select / deselect">
-   ${renderHsrCodeCell(it,terms)}
+  const segs=String(it.item_no||'').split('.');
+  const pk=segs.length>=3?segs.slice(0,-1).join('.'):'';
+  const sibDescs=pk?(sibMap.get(pk)||[]):[];
+  return `<tr${trAttrs}>
+   ${renderHsrCodeCell(it,terms,versionsMap,mapScope)}
    <td style="font-size:12px;line-height:1.45;color:var(--text);">${formatDescWithDiff(it.description,sibDescs,terms)}</td>
    <td>${esc(it.unit)}</td>
    <td>${buildModalRateChips(it)}</td>
+   ${extraTd}
   </tr>`;
  });
-
- $('hsrResults').innerHTML=isNsMode
-  ?`<table class="std est-tbl"><thead><tr><th style="width:95px;">Code</th><th>Description</th><th style="width:110px;">Department</th><th style="width:105px;">District</th><th style="width:115px;">Block / Tehsil</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">Rate</th></tr></thead><tbody>`+
-   (rowsHtml.join('')||'<tr><td colspan="7" class="mu c" style="padding:18px;">No Non-Schedule items match the selected filters.</td></tr>')+'</tbody></table>'
-  :`<table class="std est-tbl"><thead><tr><th style="width:155px;">Code &amp; Source</th><th>Description</th><th style="width:64px;">Unit</th><th style="width:205px;">Rates</th></tr></thead><tbody>`+
-   (rowsHtml.join('')||'<tr><td colspan="4" class="mu c" style="padding:18px;">Pick a Chapter or search an HSR code / keyword.</td></tr>')+'</tbody></table>';
+ if(isNsMode){
+  const cols=7+(extraTh?1:0);
+  return `<table class="std est-tbl"><thead><tr><th style="width:95px;">Code</th><th>Description</th><th style="width:110px;">Department</th><th style="width:105px;">District</th><th style="width:115px;">Block / Tehsil</th><th style="width:60px;">Unit</th><th class="r" style="width:95px;">Rate</th>${extraTh}</tr></thead><tbody>`+
+   (rowsHtml.join('')||emptyHtml||`<tr><td colspan="${cols}" class="mu c" style="padding:18px;">No Non-Schedule items match the selected filters.</td></tr>`)+'</tbody></table>';
+ }
+ const cols=4+(extraTh?1:0);
+ return `<table class="std est-tbl"><thead><tr><th style="width:155px;">Code &amp; Source</th><th>Description</th><th style="width:64px;">Unit</th><th style="width:205px;">Rates</th>${extraTh}</tr></thead><tbody>`+
+  (rowsHtml.join('')||emptyHtml||`<tr><td colspan="${cols}" class="mu c" style="padding:18px;">Pick a Chapter or search an HSR code / keyword.</td></tr>`)+'</tbody></table>';
+}
+window.parseHsrSearchTerms=parseSearchTerms;
+window.sortHsrList=sortHsrList;
+window.getHsrRate=getHsrRate;
+window.hydrateHsrSearchRates=hydrateHsrSearchRates;
+window.buildHsrDisplayGroups=buildHsrDisplayGroups;
+window.renderHsrNsTableHtml=renderHsrNsTableHtml;
+function renderHsrResults(){
+ const q=$('hsrQuery').value.trim(), terms=parseSearchTerms(q);
+ const isNsMode=hsrDbMode==='ns';
+ const rawSorted=!isNsMode?sortHsrList(hsrList, terms[0]||q):hsrList;
+ const {sorted,versionsMap,sibMap}=buildHsrDisplayGroups(rawSorted, !isNsMode);
+ hsrVersionsMap=versionsMap;
+ hsrList=sorted;
+ $('hsrResults').innerHTML=renderHsrNsTableHtml({
+  sorted,isNsMode,terms,versionsMap,sibMap,mapScope:'modal',
+  rowClass:'hsr-pick-row',isSelectedFn:isInTray
+ });
 }
 $('hsrResults').onclick=e=>{
  if(e.target.closest('button')) return;
@@ -5460,6 +5433,17 @@ async function hydrateHsrSearchRates(rows){
   }));
  }
 }
+async function fetchHsrSearchRows(q, ch, terms=parseSearchTerms(q)){
+ const rpcQ=terms[0]||q, codeChap=(!ch&&/^(\d+)\./.test(rpcQ))?rpcQ.match(/^(\d+)\./)[1]:ch;
+ if(!sbClient) return [];
+ const pages=rpcQ?[1,2,3]:(codeChap?[1,2,3]:[1]);
+ const fetchChap=rpcQ?null:(codeChap?[codeChap]:null);
+ const resps=await Promise.all(pages.map(pg=>sbClient.rpc('search_hsr_public_v2',{p_query:rpcQ,p_chapters:fetchChap,p_sources:null,p_page:pg})));
+ const merged=[], seen=new Set();
+ resps.forEach(({data,error})=>{if(!error&&Array.isArray(data))data.forEach(r=>{const k=r.item_no+'|'+(r.source||'');if(!seen.has(k)){seen.add(k);merged.push(r);}});});
+ return terms.length>1?merged.filter(x=>terms.every(t=>(x.item_no+' '+x.description).toLowerCase().includes(t.toLowerCase()))):merged;
+}
+window.fetchHsrSearchRows=fetchHsrSearchRows;
 $('btnHsrSearch').onclick=async()=>{
  const q=$('hsrQuery').value.trim(), ch=$('hsrChapFilter').value, terms=parseSearchTerms(q);
  if(hsrDbMode==='ns'){
@@ -5468,15 +5452,9 @@ $('btnHsrSearch').onclick=async()=>{
   hsrList=await searchNsDatabase(q,terms,{scope:hsrNsScope,dept:hsrNsDept,district:hsrNsDist,block:hsrNsBlock,brand:hsrNsBrand});
   renderHsrResults(); return;
  }
- const rpcQ=terms[0]||q, codeChap=(!ch&&/^(\d+)\./.test(rpcQ))?rpcQ.match(/^(\d+)\./)[1]:ch;
  if(sbClient){
   try{
-   const pages=rpcQ?[1,2,3]:(codeChap?[1,2,3]:[1]);
-   const fetchChap=rpcQ?null:(codeChap?[codeChap]:null);
-   const resps=await Promise.all(pages.map(pg=>sbClient.rpc('search_hsr_public_v2',{p_query:rpcQ,p_chapters:fetchChap,p_sources:null,p_page:pg})));
-   const merged=[]; const seen=new Set();
-   resps.forEach(({data,error})=>{if(!error&&Array.isArray(data))data.forEach(r=>{const k=r.item_no+'|'+(r.source||'');if(!seen.has(k)){seen.add(k);merged.push(r);}});});
-   const termFiltered=terms.length>1?merged.filter(x=>terms.every(t=>(x.item_no+' '+x.description).toLowerCase().includes(t.toLowerCase()))):merged;
+   const termFiltered=await fetchHsrSearchRows(q,ch,terms);
    hsrRawResults=termFiltered;
    refreshHsrChapSelectOptions(hsrRawResults);
    hsrList=ch?termFiltered.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||String(r.chapter||''))===ch):termFiltered;
@@ -5488,26 +5466,42 @@ $('btnHsrSearch').onclick=async()=>{
  }
  hsrRawResults=[]; hsrList=[]; refreshHsrChapSelectOptions(null); renderHsrResults();
 };
+function appendCatalogItemToProject(r, targetType, p, opts={}){
+ if(!p||!r) return false;
+ const isNs=!!r.isNs, rates=extractHsrRates(r), tmp={code:r.item_no,rates,isNs};
+ const rtType=pickDefaultRateType(tmp), rt=rates[rtType]??getHsrRate(r);
+ const fac=isNs?1:(parseHsrNum(r.factor_instr)||1), prm=isNs?0:(parseHsrNum(r.premium_pct)||0);
+ const fRate=isNs?rt:calcFinalRate({baseRate:rt,factor:fac,premPct:prm});
+ if(targetType==='dnit'||targetType==='bill'||targetType==='variation'){
+  if(!p.dnit) p.dnit={items:[]};
+  if(!p.bill) p.bill={items:[]};
+  const arr=targetType==='dnit'?p.dnit.items:(targetType==='variation'?p.variations?.[opts.varIdx||0]?.items:p.bill.items);
+  const tgt=getBillDefaultTarget(p,arr);
+  const targetObj={id:(targetType==='dnit'?'di_':(targetType==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,propQty:0,rate:fRate,rateType:rtType,rateLocked:false,rateSource:isNs?(r.source||'NS'):(r.source||'HSR 2021'),pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
+  if(targetType==='dnit') p.dnit.items.push(targetObj);
+  else if(targetType==='variation'&&p.variations?.[opts.varIdx||0]) p.variations[opts.varIdx||0].items.push(targetObj);
+  else p.bill.items.push(targetObj);
+  return true;
+ }
+ if(!p.estimate) p.estimate={components:[]};
+ if(!p.estimate.components.length) p.estimate.components.push({id:'mc_'+Date.now(),name:'Main Component',subs:[{id:'sc_'+Date.now(),name:'Sub-Component',items:[]}]});
+ const mi=Math.min(Math.max(0,opts.mi||0),p.estimate.components.length-1);
+ if(!p.estimate.components[mi].subs.length) p.estimate.components[mi].subs.push({id:'sc_'+Date.now(),name:'Sub-Component',items:[]});
+ const si=Math.min(Math.max(0,opts.si||0),p.estimate.components[mi].subs.length-1);
+ const newIt={id:'it_'+Date.now()+'_'+Math.random(),code:r.item_no||'NS',source:isNs?(r.source||'NS Rate'):(r.source||'HSR 2021'),isNs,desc:r.description,unit:r.unit,rates,rateType:rtType,baseRate:rt,factor:fac,premPct:prm,rate:fRate,date:r.date||'',unitSys:PREFS.deUnit||'metric',meas:[]};
+ p.estimate.components[mi].subs[si].items.push(newIt);
+ fetchItemBreakup(newIt);
+ return true;
+}
+window.appendCatalogItemToProject=appendCatalogItemToProject;
 $('btnAddTrayToEst').onclick=()=>{
  const p=curProj(); if(!hsrTray.length)return;
  hsrTray.forEach(r=>{
-  const isNs=!!r.isNs, rates=extractHsrRates(r), tmp={code:r.item_no,rates,isNs};
-  const rtType=pickDefaultRateType(tmp), rt=rates[rtType]??getHsrRate(r);
-  const fac=isNs?1:(parseHsrNum(r.factor_instr)||1), prm=isNs?0:(parseHsrNum(r.premium_pct)||0);
-  const fRate=isNs?rt:calcFinalRate({baseRate:rt,factor:fac,premPct:prm});
   if(hsrCtx.mi<0){
    const tab=p.activeBillTab;
-   const arr=tab==='dnit'?p.dnit.items:(tab==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
-   const tgt=getBillDefaultTarget(p,arr);
-   const targetObj={id:(tab==='dnit'?'di_':(tab==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:r.item_no||'NS',isNs,desc:r.description,unit:r.unit,dnitQty:0,prevQty:0,propQty:0,rate:fRate,rateType:rtType,rateLocked:false,rateSource:isNs?(r.source||'NS'):(r.source||'HSR 2021'),pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
-   if(tab==='dnit') p.dnit.items.push(targetObj);
-   else if(tab==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(targetObj);
-   else p.bill.items.push(targetObj);
-  }
-  else{
-   const newIt={id:'it_'+Date.now()+'_'+Math.random(),code:r.item_no||'NS',source:isNs?(r.source||'NS Rate'):(r.source||'HSR 2021'),isNs,desc:r.description,unit:r.unit,rates,rateType:rtType,baseRate:rt,factor:fac,premPct:prm,rate:fRate,date:r.date||'',unitSys:PREFS.deUnit||'metric',meas:[]};
-   p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push(newIt);
-   fetchItemBreakup(newIt);
+   appendCatalogItemToProject(r, tab==='dnit'?'dnit':(tab==='variation'?'variation':'bill'), p, {varIdx:p.activeVarIdx||0});
+  }else{
+   appendCatalogItemToProject(r, 'estimate', p, {mi:hsrCtx.mi, si:hsrCtx.si});
   }
  });
  $('hsrModal').classList.remove('open'); renderAll(); toast(`Added ${hsrTray.length} item(s)!`);
@@ -5517,8 +5511,8 @@ $('btnAddNsItem').onclick=async()=>{
  const scope=$('nsScope')?.value||'shared';
  const dept=$('nsDept')?.value.trim()||'', district=$('nsDistrict')?.value.trim()||'', block=$('nsBlock')?.value.trim()||'', brand=$('nsBrand')?.value.trim()||'';
  const createdBy=(sbSession?.user?.email||'').toLowerCase();
- const analysis=nsMode==='builder'?{...calcNsAnalysis(),rows:JSON.parse(JSON.stringify(nsCompRows))}:null;
- const rate=analysis?analysis.finalRate:(+$('nsRate').value||0);
+ const analysis=window._nsExistingAnalysis||null;
+ const rate=+$('nsRate').value||0;
  if(!desc){toast('Enter NS Item description');return;}
  const nsObj={item_no:code,category:cat,description:desc,unit,rate,date,source,dept,district,block,brand,scope,createdBy,isNs:true,fromCloud:scope==='shared',analysis};
  saveLocalNsLib(nsObj);
@@ -5555,9 +5549,9 @@ $('btnAddNsItem').onclick=async()=>{
   else if(p.estimate.components[hsrCtx.mi]?.subs?.[hsrCtx.si]) p.estimate.components[hsrCtx.mi].subs[hsrCtx.si].items.push(addedNs);
   toast(`Saved & added ${code}!`);
  } else {
-  toast(scope==='personal'?`Saved ${code} to your Personal NS Library!`:`Saved ${code} to Cloud NS_DB!`);
+  toast(scope==='personal'?`Saved ${code} to your Personal NS Library!`:`Saved ${code} & shared to Community Marketplace!`);
  }
- $('nsDesc').value=''; $('nsCode').value=''; nsCompRows=[]; $('nsCreateModal').classList.remove('open');
+ $('nsDesc').value=''; $('nsCode').value=''; window._nsExistingAnalysis=null; $('nsCreateModal').classList.remove('open');
  if(hsrCtx && hsrCtx.mi!=null && p) $('hsrModal').classList.remove('open');
  if(typeof window._nsOnSaveCallback==='function'){
   const cb=window._nsOnSaveCallback; window._nsOnSaveCallback=null;
@@ -5639,7 +5633,6 @@ $('prefTabBar').onclick=e=>{
 };
 function renderProfile(){
  const nsCnt=getLocalNsLib().length;
- let libCnt=0; try{libCnt=Object.keys(JSON.parse(localStorage.getItem('cm_rate_libraries')||'{}')).length;}catch(_){}
  const user=sbSession?.user, meta=user?.user_metadata||{}, email=user?.email;
  const fullName=(PREFS.firstName||PREFS.lastName)?`${PREFS.firstName||''} ${PREFS.lastName||''}`.trim():(meta.full_name||meta.name||(email?email.split('@')[0]:'Guest Engineer'));
  const parts=fullName.split(' ');
@@ -5677,7 +5670,7 @@ function renderProfile(){
   const deCnt=PROJECTS.filter(x=>x.estimate&&x.estimate.components&&x.estimate.components.some(mc=>mc.subs.some(sc=>sc.items.length))).length;
   const billCnt=PROJECTS.filter(x=>x.bill&&x.bill.items&&x.bill.items.length).length;
   const box=(lbl,val,cls)=>`<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);"><div class="mu" style="font-size:10.5px;">${lbl}</div><div style="font-size:16px;font-weight:700;color:${cls};">${val}</div></div>`;
-  $('profUsagePills').innerHTML=box('Projects',PROJECTS.length,'var(--primary)')+box('Rough Cost Est.',rceCnt,'#0f766e')+box('Detailed Est.',deCnt,'#1d4ed8')+box('Bills',billCnt,'#7c3aed')+box('NS Items',nsCnt,'#b45309')+box('Rate Libraries',libCnt,'var(--text)');
+  $('profUsagePills').innerHTML=box('Projects',PROJECTS.length,'var(--primary)')+box('Rough Cost Est.',rceCnt,'#0f766e')+box('Detailed Est.',deCnt,'#1d4ed8')+box('Bills',billCnt,'#7c3aed')+box('NS Items',nsCnt,'#b45309');
  }
  if($('pfOrgType')) $('pfOrgType').value=PREFS.orgType||'Government';
  if($('pfDesignation')) $('pfDesignation').value=PREFS.designation||'';
@@ -5839,9 +5832,11 @@ const ADMIN_EMAILS=['civilmateindia@gmail.com'];
 function setAuthGateView(mode){
  const ov=$('authGateOverlay'); if(!ov)return;
  if(!mode){
-  if(!ov.classList.contains('open')) return;
-  ov.classList.add('exiting');
-  setTimeout(()=>{ov.classList.remove('open','exiting');},320);
+  if(ov.classList.contains('open')){
+   ov.classList.add('exiting');
+   setTimeout(()=>{ov.classList.remove('open','exiting');},320);
+  }
+  initAppHistory();
   return;
  }
  ov.classList.remove('exiting');
@@ -6039,6 +6034,7 @@ async function handleGateEmailSubmit(e){
    }
   }
   await refreshAuthSession();
+  if(!isAuthGateBlocking()&&!CM_NAV_BOOTED) initAppHistory();
   if(sbSession?.user && !$('authGateOverlay').classList.contains('open')){switchView('projects');toast('Welcome back to CivilMate India!');}
  }finally{
   btn.disabled=false;
@@ -6346,10 +6342,7 @@ async function initCloud(){
   sbClient=typeof getCivilMateClient==='function'?getCivilMateClient():null;
   if(!sbClient){setAuthGateView('login');return;}
   await refreshAuthSession();
-  if(ACTIVE_VIEW==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
-  else if(ACTIVE_VIEW==='hewp'&&typeof loadHewpQueue==='function') loadHewpQueue();
-  else if(ACTIVE_VIEW==='marketplace'&&typeof loadMarketplaceView==='function') loadMarketplaceView();
-  else if(ACTIVE_VIEW==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
+  if(!isAuthGateBlocking()&&!CM_NAV_BOOTED) initAppHistory();
   fetchCloudNsDb(true).catch(()=>{});
   const {data:catData}=await sbClient.rpc('get_par_catalog');
   if(catData?.civil_rates?.length){

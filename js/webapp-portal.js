@@ -1027,44 +1027,6 @@ window.loadStagedImports=async()=>{
 };
 window.deleteStagedImport=async id=>{if(!sbClient)return;try{await sbClient.from('staged_imports').delete().eq('id',id);loadStagedImports();toast('Removed saved extraction');}catch(_){}};
 
-// Sidebar PDF Utilities (reuses ensurePdfLib + downloadBytes)
-let sbPdfMergeItems=[];
-$('sbPdfModeToggle').onclick=e=>{
- const b=e.target.closest('[data-spdf]'); if(!b)return;
- $('sbPdfModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- ['merge','split','extract'].forEach(m=>$('spdf-box-'+m).style.display=b.dataset.spdf===m?'block':'none');
-};
-function renderSbPdfMergeList(){
- $('sbPdfMergeList').innerHTML=sbPdfMergeItems.length?sbPdfMergeItems.map((it,i)=>`<tr>
-  <td class="c">${i+1}</td><td>${esc(it.name)}</td><td class="r mono">${it.pages||'—'}</td><td class="r mono">${(it.bytes.byteLength/1024).toFixed(1)} KB</td>
-  <td style="white-space:nowrap;">
-   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}>0){const t=sbPdfMergeItems[${i}];sbPdfMergeItems[${i}]=sbPdfMergeItems[${i}-1];sbPdfMergeItems[${i}-1]=t;renderSbPdfMergeList();}">↑</button>
-   <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="if(${i}<sbPdfMergeItems.length-1){const t=sbPdfMergeItems[${i}];sbPdfMergeItems[${i}]=sbPdfMergeItems[${i}+1];sbPdfMergeItems[${i}+1]=t;renderSbPdfMergeList();}">↓</button>
-   <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="sbPdfMergeItems.splice(${i},1);renderSbPdfMergeList();">×</button>
-  </td></tr>`).join(''):'<tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr>';
-}
-$('sbPdfMergeFiles').onchange=async e=>{
- try{const {PDFDocument}=await ensurePdfLib();for(const f of [...e.target.files]){const buf=new Uint8Array(await f.arrayBuffer());const doc=await PDFDocument.load(buf);sbPdfMergeItems.push({name:f.name,bytes:buf,pages:doc.getPageCount()});}renderSbPdfMergeList();}
- catch(err){toast(err.message||'Invalid PDF');}
- e.target.value='';
-};
-$('btnSbPdfMergeClear').onclick=()=>{sbPdfMergeItems=[];renderSbPdfMergeList();};
-$('btnSbPdfMergeRun').onclick=async()=>{
- if(sbPdfMergeItems.length<2){toast('Add at least 2 PDFs to merge');return;}
- try{const {PDFDocument}=await ensurePdfLib(), out=await PDFDocument.create();for(const it of sbPdfMergeItems){const src=await PDFDocument.load(it.bytes);(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}downloadBytes(await out.save(),'CivilMate_Merged.pdf');toast(`Merged ${sbPdfMergeItems.length} PDFs!`);}
- catch(err){toast(err.message||'Merge failed');}
-};
-$('sbPdfSplitFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const {PDFDocument}=await ensurePdfLib(),doc=await PDFDocument.load(await f.arrayBuffer());$('sbPdfSplitInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}catch(_){$('sbPdfSplitInfo').textContent='Invalid PDF';}};
-$('btnSbPdfSplitRun').onclick=async()=>{
- const f=$('sbPdfSplitFile').files[0]; if(!f){toast('Select a PDF first');return;}
- try{const {PDFDocument}=await ensurePdfLib(),src=await PDFDocument.load(await f.arrayBuffer()),total=src.getPageCount(),step=$('sbPdfSplitMode').value==='single'?1:Math.max(1,+$('sbPdfSplitN').value||2);let part=1;for(let s=0;s<total;s+=step){const out=await PDFDocument.create(),idxs=[];for(let j=s;j<Math.min(total,s+step);j++)idxs.push(j);(await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_part${part++}.pdf`);}toast(`Split into ${part-1} PDF(s)!`);}catch(err){toast(err.message||'Split failed');}
-};
-$('sbPdfExtFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const {PDFDocument}=await ensurePdfLib(),doc=await PDFDocument.load(await f.arrayBuffer());$('sbPdfExtInfo').textContent=`${f.name} — ${doc.getPageCount()} pages`;}catch(_){$('sbPdfExtInfo').textContent='Invalid PDF';}};
-$('btnSbPdfExtRun').onclick=async()=>{
- const f=$('sbPdfExtFile').files[0], raw=$('sbPdfExtRange').value.trim(); if(!f||!raw){toast('Select PDF & page range');return;}
- try{const {PDFDocument}=await ensurePdfLib(),src=await PDFDocument.load(await f.arrayBuffer()),total=src.getPageCount(),idxs=[];raw.split(',').forEach(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return;const a=Math.max(1,+m[1]),b=Math.min(total,+(m[2]||m[1]));for(let k=a;k<=b;k++)if(!idxs.includes(k-1))idxs.push(k-1);});if(!idxs.length){toast('No valid pages');return;}const out=await PDFDocument.create();(await out.copyPages(src,idxs)).forEach(p=>out.addPage(p));downloadBytes(await out.save(),`${f.name.replace(/\.pdf$/i,'')}_extracted.pdf`);toast(`Extracted ${idxs.length} page(s)!`);}catch(err){toast(err.message||'Extract failed');}
-};
-
 // HEWP Portal Upload Queue (Preview + Type + Generated/Valid Upto + Admin-Only Copy JSON)
 function getHewpExportKind(r){
  const dt=String(r?.doc_type||r?.export_type||''), pl=r?.payload||{}, wn=String(r?.work_name||r?.title||'');
@@ -1179,133 +1141,254 @@ window.updateAddonStatus=async newSt=>{
  }catch(e){toast('Update failed: '+(e.message||'Error'));}
 };
 
-// HSR 2021, Resources (MCD/LCD) & NS Library View with Right-Hand Count Rail
-let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDist='', libNsBlock='', libNsBrand='';
+// HSR 2021 & NS Library View (Aligned with Add HSR Modal + Chapter Count Rail)
+let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDept='', libNsDist='', libNsBlock='', libNsBrand='', _libNsLastFocusId='', _libLastQuery='';
+window._libRawResults=[]; window._libVersionsMap={}; window._libList=[];
 $('dashGlobalSearch')?.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
  e.preventDefault();
  $('libQuery').value=($('dashGlobalSearch').value||'').trim();
+ libSubFilter='all';
+ if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
  switchView('hsr');
+});
+function syncLibDbUI(){
+ if(libMode!=='ns') libMode='hsr';
+ $('libDbToggle')?.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.ldb===libMode));
+ const chapEl=$('libChapFilter');
+ if(chapEl){
+  if(chapEl._ssWrap) chapEl._ssWrap.style.display=libMode==='hsr'?'':'none';
+  else chapEl.style.display=libMode==='hsr'?'':'none';
+ }
+ if($('libNsFilters')) $('libNsFilters').style.display=libMode==='ns'?'flex':'none';
+ if($('libQuery')) $('libQuery').placeholder=libMode==='hsr'
+  ?'Search code or phrase (use ; to combine, e.g. concrete ; M25)...'
+  :'Search NS items, district, block, brand (use ; for multiple)...';
+}
+window.getLibMode=()=>libMode;
+window.setLibMode=m=>{libMode=(m==='ns'?'ns':'hsr');libSubFilter='all';syncLibDbUI();};
+if($('libChapFilter') && typeof upgradeSearchableSelect==='function'){
+ if(typeof refreshHsrChapSelectOptions==='function') refreshHsrChapSelectOptions(null,$('libChapFilter'));
+ upgradeSearchableSelect($('libChapFilter'));
+}
+syncLibDbUI();
+$('libChapFilter')?.addEventListener('change',()=>{
+ const ch=$('libChapFilter').value;
+ libSubFilter=ch||'all';
+ if(libMode==='hsr' && window._libRawResults.length && _libLastQuery){
+  renderLibView({skipFetch:true});
+  return;
+ }
+ renderLibView();
 });
 $('libDbToggle').onclick=e=>{
  const b=e.target.closest('[data-ldb]'); if(!b)return;
- libMode=b.dataset.ldb; libSubFilter='all'; libNsScope='all'; libNsDist=''; libNsBlock=''; libNsBrand='';
- $('libDbToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ libMode=b.dataset.ldb==='ns'?'ns':'hsr';
+ libSubFilter='all'; libNsScope='all'; libNsDept=''; libNsDist=''; libNsBlock=''; libNsBrand='';
+ if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
+ syncLibDbUI();
  renderLibView();
+ if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 };
 $('libNsFilters')?.addEventListener('click',e=>{
  const sc=e.target.closest('[data-lnsscope]');
  if(sc){libNsScope=sc.dataset.lnsscope;libSubFilter='all';renderLibView();return;}
- if(e.target.closest('#btnLibNsReset')){libNsScope='all';libNsDist='';libNsBlock='';libNsBrand='';libSubFilter='all';renderLibView();}
+ if(e.target.closest('#btnLibNsReset')){libNsScope='all';libNsDept='';libNsDist='';libNsBlock='';libNsBrand='';libSubFilter='all';renderLibView();}
 });
 $('libNsFilters')?.addEventListener('change',e=>{
- if(e.target.id==='libNsDistSel'){libNsDist=e.target.value;libNsBlock='';libSubFilter='all';renderLibView();}
- else if(e.target.id==='libNsBlockSel'){libNsBlock=e.target.value;libSubFilter='all';renderLibView();}
- else if(e.target.id==='libNsBrandSel'){libNsBrand=e.target.value;libSubFilter='all';renderLibView();}
+ const id=e.target.id;
+ if(id==='libNsDeptSel'){libNsDept=e.target.value;libNsDist='';libNsBlock='';libSubFilter='all';}
+ else if(id==='libNsDistSel'){libNsDist=e.target.value;libNsBlock='';libSubFilter='all';}
+ else if(id==='libNsBlockSel'){libNsBlock=e.target.value;libSubFilter='all';}
+ else if(id==='libNsBrandSel'){libNsBrand=e.target.value;libSubFilter='all';}
+ else return;
+ _libNsLastFocusId=id;
+ renderLibView();
 });
-$('btnLibSearch').onclick=()=>{libSubFilter='all';renderLibView();};
-$('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){libSubFilter='all';renderLibView();}});
-window.addLibItemToActiveEstimate=async(code,source)=>{
- const p=curProj(); if(!p){toast('Select a Project Folder first');return;}
- if(!p.estimate.components.length) p.estimate.components.push({id:'mc_'+Date.now(),name:'Main Component',subs:[{id:'sc_'+Date.now(),name:'Sub-Component',items:[]}]});
- if(!p.estimate.components[0].subs.length) p.estimate.components[0].subs.push({id:'sc_'+Date.now(),name:'Sub-Component',items:[]});
- const it=await quickLookupItem(code);
- if(!it||it==='OPEN_NS_PICKER'){toast('Could not resolve item rate');return;}
- if(source) it.source=source;
- p.estimate.components[0].subs[0].items.push(it);
- saveProjectsLocal(); renderAll();
- toast(`Added ${it.code} to "${p.estimate.components[0].name}"!`);
+$('btnLibSearch').onclick=()=>{libSubFilter=$('libChapFilter')?.value||'all';renderLibView();};
+$('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();libSubFilter=$('libChapFilter')?.value||'all';renderLibView();}});
+let libTray=[];
+const isInLibTray=r=>libTray.some(x=>x.item_no===r.item_no&&(x.source||'')===(r.source||''));
+function renderLibTray(){
+ const p=curProj(), hasProj=!!p;
+ if($('libTrayCount')) $('libTrayCount').textContent=libTray.length;
+ const badge=$('libTrayProjBadge');
+ if(badge){
+  badge.className=`pill ${hasProj?'pill-blue':'pill-gray'}`;
+  badge.innerHTML=hasProj
+   ? `<span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:3px;">folder</span>${esc(p.meta?.work||'Untitled Project')}`
+   : 'No Project Selected';
+ }
+ const tgtWrap=$('libTrayTargetWrap');
+ if(tgtWrap) tgtWrap.style.display=hasProj?'inline-flex':'none';
+ const tgtSel=$('libAddTarget'), subSel=$('libEstSubTarget');
+ if(hasProj && tgtSel && subSel){
+  const tgt=tgtSel.value||'estimate';
+  const comps=p.estimate?.components||[];
+  const subOpts=[];
+  comps.forEach((mc,mi)=>(mc.subs||[]).forEach((sc,si)=>subOpts.push({v:`${mi}:${si}`,l:`${mc.name||'Main'} › ${sc.name||'Sub'}`})));
+  if(tgt==='estimate' && subOpts.length>1){
+   const prevSub=subSel.value;
+   subSel.innerHTML=subOpts.map(o=>`<option value="${o.v}">${esc(o.l)}</option>`).join('');
+   if(subOpts.some(o=>o.v===prevSub)) subSel.value=prevSub;
+   subSel.style.display='';
+  }else{
+   subSel.style.display='none';
+  }
+ }
+ if($('btnAddLibTrayToProj')) $('btnAddLibTrayToProj').disabled=!hasProj||!libTray.length;
+ if($('libTray')){
+  $('libTray').innerHTML=libTray.map((r,i)=>`<div style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; background:#fff; border:1px solid var(--border); border-radius:99px; font-size:11.5px;" title="${esc(r.description||'')}">
+   <b>${esc(r.item_no)}</b>
+   <button type="button" class="btn btn-danger btn-sm" style="padding:0 5px; border-radius:99px; line-height:1.3;" title="Remove from tray" onclick="window.removeLibTrayAt(${i})">×</button>
+  </div>`).join('')||'<span class="mu" style="font-size:11.5px;">Click any row below to select items into your tray.</span>';
+ }
+}
+window.renderLibTray=renderLibTray;
+window.removeLibTrayAt=i=>{
+ libTray.splice(i,1);
+ renderLibTray();
+ renderLibView({skipFetch:true});
 };
+$('libAddTarget')?.addEventListener('change',()=>renderLibTray());
+$('btnAddLibTrayToProj')?.addEventListener('click',()=>{
+ const p=curProj();
+ if(!p){toast('Select or open a Project first');return;}
+ if(!libTray.length){toast('Select at least one row to add');return;}
+ const tgt=$('libAddTarget')?.value||'estimate';
+ const [miStr,siStr]=($('libEstSubTarget')?.value||'0:0').split(':');
+ const mi=parseInt(miStr,10)||0, si=parseInt(siStr,10)||0;
+ let added=0;
+ libTray.forEach(r=>{
+  if(typeof appendCatalogItemToProject==='function' && appendCatalogItemToProject(r,tgt,p,{mi,si})) added++;
+ });
+ const tgtLbl=tgt==='dnit'?'DNIT':(tgt==='bill'?'Bill':'Detailed Estimate');
+ libTray=[];
+ saveProjectsLocal();
+ renderAll();
+ renderLibTray();
+ renderLibView({skipFetch:true});
+ toast(`Added ${added} item(s) to ${tgtLbl} of "${p.meta?.work||'Untitled Project'}"!`);
+});
+$('libResultsWrap')?.addEventListener('click',e=>{
+ if(e.target.closest('button')) return;
+ const tr=e.target.closest('.hsr-pick-row'); if(!tr) return;
+ const idx=+tr.dataset.hi, r=(window._libList||[])[idx]; if(!r) return;
+ if(isInLibTray(r)){
+  libTray=libTray.filter(x=>!(x.item_no===r.item_no&&(x.source||'')===(r.source||'')));
+  tr.classList.remove('is-selected');
+ }else{
+  libTray.push(r);
+  tr.classList.add('is-selected');
+ }
+ renderLibTray();
+});
 function renderLibRail(title, buckets, totalCnt){
  const rail=$('libSideRail'); if(!rail)return;
  const mkBtn=(k,lbl,cnt)=>`<button type="button" class="lib-rail-item ${libSubFilter===k?'on':''}" data-lrf="${esc(k)}"><span>${esc(lbl)}</span><span class="lib-rail-cnt">${cnt}</span></button>`;
  rail.innerHTML=`<div class="lib-rail-hdr">${esc(title)}</div>`+mkBtn('all','All Results',totalCnt)+buckets.map(b=>mkBtn(b.k,b.l,b.c)).join('');
- rail.onclick=e=>{const b=e.target.closest('[data-lrf]');if(!b)return;libSubFilter=b.dataset.lrf;renderLibView();};
-}
-window.renderLibView=async()=>{
- const el=$('libResultsWrap'), q=$('libQuery').value.trim(); if(!el)return;
- const hasProj=!!curProj();
- if($('libNsFilters')) $('libNsFilters').style.display=(libMode==='ns')?'flex':'none';
- el.innerHTML=renderSkeletonRows(5,'list');
- if(libMode==='res'){
-  let allRes=window._resLibCache||[];
-  if(!allRes.length){
-   if(typeof window.ensureResCatalogLoaded==='function'){
-    const list=await window.ensureResCatalogLoaded();
-    allRes=(list||[]).map(r=>({type:r.kind||'Material',code:r.code||'',desc:r.name||'',unit:r.unit||'',rate:+r.rate||0,source:r.source||'HSR 2021'}));
-    if(allRes.length) window._resLibCache=allRes;
-   } else if(sbClient&&sbSession){
-    try{
-     const fetchTbl=typeof fetchAllSupabaseTableRows==='function'?fetchAllSupabaseTableRows:null;
-     const [mRows,lRows]=fetchTbl
-      ? await Promise.all([fetchTbl('mcd',1000,10),fetchTbl('lcd',1000,5)])
-      : await Promise.all([sbClient.from('mcd').select('*').limit(5000).then(r=>r.data||[]),sbClient.from('lcd').select('*').limit(2000).then(r=>r.data||[])]);
-     const normRow=(r,defType)=>{const code=String(r.Item_No||r.item_no||r.id||'').trim().toUpperCase();return code?{type:/^PM/i.test(code)?'Machinery':(/^(LB|JB)/i.test(code)?'Labour':defType),code,desc:r.Item_Description||r.description||r.name||'',unit:r.Unit||r.unit||'',rate:+(r.Rate||r.rate||0),source:r.Source||'HSR 2021'}:null;};
-     allRes=[...(mRows||[]).map(r=>normRow(r,'Material')),...(lRows||[]).map(r=>normRow(r,'Labour'))].filter(Boolean);
-     if(allRes.length) window._resLibCache=allRes;
-    }catch(_){}
-   }
+ rail.onclick=e=>{
+  const b=e.target.closest('[data-lrf]'); if(!b)return;
+  libSubFilter=b.dataset.lrf;
+  if(libMode==='hsr' && $('libChapFilter')){
+   $('libChapFilter').value=(libSubFilter==='all'||libSubFilter==='Other')?'':libSubFilter;
+   $('libChapFilter')._ssSync?.();
   }
-  const ql=q.toLowerCase();
-  const qMatched=ql?allRes.filter(r=>(r.code+' '+r.desc+' '+r.unit+' '+r.type+' '+(r.source||'')).toLowerCase().includes(ql)):allRes;
-  const matCnt=qMatched.filter(r=>r.type==='Material').length, labCnt=qMatched.filter(r=>r.type==='Labour').length, machCnt=qMatched.filter(r=>r.type==='Machinery').length;
-  renderLibRail('Resource Subheads',[{k:'Material',l:'01 Material (Ch.2)',c:matCnt},{k:'Labour',l:'02 Labour (LB/JB)',c:labCnt},{k:'Machinery',l:'03 Machinery (PM)',c:machCnt}],qMatched.length);
-  const shown=(libSubFilter==='all'?qMatched:qMatched.filter(r=>r.type===libSubFilter)).slice(0,80);
-  const pillCls=t=>t==='Material'?'pill-blue':(t==='Labour'?'pill-green':'pill-amber');
-  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Category</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th></tr></thead><tbody>${shown.map(r=>`<tr><td><b>${esc(r.code||'—')}</b>${getSourcePriority(r.source)>20210000?`<div><span class="pill pill-green" style="font-size:9px;padding:0 4px;">${esc(r.source)}</span></div>`:''}</td><td><span class="pill ${pillCls(r.type)}" style="font-size:10px;">${esc(r.type)}</span></td><td style="font-size:12px;">${esc(r.desc)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td></tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'inventory_2',title:'No Resources Found',subtitle:sbSession?'Try another keyword such as Cement, Steel, Mason (LB), or Excavator (PM).':'Sign in to load Cloud Haryana Chapter 1 & 2 resource databases.'});
-  return;
- }
- window.deleteNsLibItem=code=>{
-  const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(code):[];
-  if(used.length){toast(`Cannot delete ${code}: in use in ${used[0]}`);return;}
-  if(typeof deleteLocalNsLib==='function') deleteLocalNsLib(code);
-  renderLibView();
-  toast(`Removed ${code} from NS Library`);
+  renderLibView({skipFetch:true});
  };
+}
+window.deleteNsLibItem=code=>{
+ const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(code):[];
+ if(used.length){toast(`Cannot delete ${code}: in use in ${used[0]}`);return;}
+ if(typeof deleteLocalNsLib==='function') deleteLocalNsLib(code);
+ libTray=libTray.filter(x=>x.item_no!==code);
+ renderLibView();
+ toast(`Removed ${code} from NS Library`);
+};
+window.renderLibView=async(opts={})=>{
+ const el=$('libResultsWrap'), q=($('libQuery')?.value||'').trim(); if(!el)return;
+ const terms=typeof parseHsrSearchTerms==='function'?parseHsrSearchTerms(q):(q?[q]:[]);
+ syncLibDbUI();
+ renderLibTray();
+ if(!opts.skipFetch) el.innerHTML=renderSkeletonRows(5,'list');
  if(libMode==='ns'){
-  const allRows=await searchNsDatabase(q);
+  const allRows=opts.skipFetch&&window._libNsRowsCache?window._libNsRowsCache:await searchNsDatabase(q,terms);
   window._libNsRowsCache=allRows;
   const fBar=$('libNsFilters');
-  if(fBar){
-   const myEmail=(sbSession?.user?.email||'').toLowerCase();
-   const cntAll=allRows.length;
-   const cntMine=allRows.filter(x=>x.scope==='personal'||!x.fromCloud||(myEmail&&(x.createdBy||'').toLowerCase()===myEmail)).length;
-   const cntCloud=allRows.filter(x=>!!x.fromCloud).length;
-   const uniq=arr=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-   const dists=uniq(allRows.map(x=>x.district));
-   const blocks=uniq(allRows.filter(x=>!libNsDist||(x.district||'').toLowerCase()===libNsDist.toLowerCase()).map(x=>x.block));
-   const brands=uniq(allRows.map(x=>x.brand));
-   const chip=(k,l,c)=>`<button type="button" class="f-chip ${libNsScope===k?'on':''}" data-lnsscope="${k}">${l} (${c})</button>`;
-   const opts=(arr,cur,allLbl)=>`<option value="">${allLbl}</option>`+arr.map(v=>`<option value="${esc(v)}" ${v.toLowerCase()===cur.toLowerCase()?'selected':''}>${esc(v)}</option>`).join('');
-   const hasActive=libNsScope!=='all'||libNsDist||libNsBlock||libNsBrand;
-   fBar.innerHTML=`<div class="bar" style="gap:6px;flex-wrap:wrap;flex:1;">
-    ${chip('all','All',cntAll)}${chip('mine','My Items',cntMine)}${chip('cloud','Cloud NS_DB',cntCloud)}
-    <select data-native="1" id="libNsDistSel" style="width:auto;min-width:136px;padding:4px 8px;font-size:12px;">${opts(dists,libNsDist,'All Districts')}</select>
-    <select data-native="1" id="libNsBlockSel" style="width:auto;min-width:142px;padding:4px 8px;font-size:12px;">${opts(blocks,libNsBlock,'All Blocks / Tehsils')}</select>
-    <select data-native="1" id="libNsBrandSel" style="width:auto;min-width:128px;padding:4px 8px;font-size:12px;">${opts(brands,libNsBrand,'All Brands')}</select>
-    ${hasActive?`<button type="button" class="btn btn-ghost btn-sm" id="btnLibNsReset" style="padding:3px 8px;font-size:11.5px;">Reset</button>`:''}
-   </div>
-   <button type="button" class="btn btn-primary btn-sm" onclick="openNsCreateModal(undefined,undefined)"><span class="material-icons" style="font-size:15px;">add_circle</span> Create NS Item</button>`;
+  if(fBar && typeof buildNsFiltersBar==='function'){
+   const focusId=_libNsLastFocusId; _libNsLastFocusId='';
+   buildNsFiltersBar(fBar,allRows,{scope:libNsScope,dept:libNsDept,district:libNsDist,block:libNsBlock,brand:libNsBrand},{
+    scopeAttr:'data-lnsscope',
+    ids:{dept:'libNsDeptSel',dist:'libNsDistSel',block:'libNsBlockSel',brand:'libNsBrandSel',reset:'btnLibNsReset'},
+    extraHtml:'<button type="button" class="btn btn-primary btn-sm" onclick="openNsCreateModal(undefined,undefined)"><span class="material-icons" style="font-size:15px;">add_circle</span> Create NS Item</button>',
+    focusId
+   });
   }
-  const filteredRows=await searchNsDatabase(q,[],{scope:libNsScope,district:libNsDist,block:libNsBlock,brand:libNsBrand});
+  const filteredRows=await searchNsDatabase(q,terms,{scope:libNsScope,dept:libNsDept,district:libNsDist,block:libNsBlock,brand:libNsBrand});
   const catCounts={}; filteredRows.forEach(r=>{const c=r.category||'Uncategorized';catCounts[c]=(catCounts[c]||0)+1;});
   const buckets=Object.entries(catCounts).map(([k,c])=>({k,l:k,c}));
   renderLibRail('NS Categories',buckets,filteredRows.length);
   const shown=libSubFilter==='all'?filteredRows:filteredRows.filter(r=>(r.category||'Uncategorized')===libSubFilter);
-  el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Category / Location / Brand</th><th>Description</th><th>Unit</th><th class="r">Rate (₹)</th><th style="width:168px;"></th></tr></thead><tbody>${shown.map(r=>{const idx=allRows.indexOf(r);const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(r.item_no):[];const isPersonal=r.scope==='personal'||!r.fromCloud;const srcBadge=isPersonal?`<span class="pill pill-green" style="font-size:9.5px;padding:0 5px;">Personal</span>`:`<span class="pill pill-blue" style="font-size:9.5px;padding:0 5px;">NS_DB</span>`;const metaPills=[r.district?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.district)}</span>`:'',r.block?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.block)}</span>`:'',r.brand?`<span class="pill pill-amber" style="font-size:9.5px;padding:0 5px;">${esc(r.brand)}</span>`:'',r.dept?`<span class="pill pill-gray" style="font-size:9.5px;padding:0 5px;">${esc(r.dept)}</span>`:''].filter(Boolean).join(' ');const delDisabled=used.length||!isPersonal;const delTitle=used.length?`In use in ${used[0]}`:(!isPersonal?'Shared Cloud NS_DB entry':'Delete from Personal NS Library');return `<tr><td><b>${esc(r.item_no)}</b></td><td class="mu" style="font-size:11.5px;line-height:1.45;"><div>${srcBadge} <b>${esc(r.category||'NS')}</b> • ${esc(r.source||'Local')}</div>${metaPills?`<div style="margin-top:3px;display:flex;gap:3px;flex-wrap:wrap;">${metaPills}</div>`:''}</td><td>${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(r.rate)}</b></td><td class="r" style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])">Edit / DAR</button>${hasProj?` <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addLibItemToActiveEstimate('${esc(r.item_no)}')">+ Add</button>`:''} <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" ${delDisabled?`disabled title="${esc(delTitle)}"`:`title="${esc(delTitle)}"`} onclick="deleteNsLibItem('${esc(r.item_no)}')">×</button></td></tr>`;}).join('')}</tbody></table>`:renderEmptyState({icon:'add_box',title:'No Matching NS Items Found',subtitle:'Adjust your Scope / District / Block / Brand filters or create a new Personal or Shared NS item.',ctaLabel:'+ Create NS Item',ctaOnclick:'openNsCreateModal(undefined,undefined)'});
+  const {sorted,versionsMap,sibMap}=buildHsrDisplayGroups(shown,false);
+  window._libVersionsMap=versionsMap; window._libList=sorted;
+  el.innerHTML=sorted.length
+   ? renderHsrNsTableHtml({
+      sorted,isNsMode:true,terms,versionsMap,sibMap,mapScope:'lib',
+      rowClass:'hsr-pick-row',isSelectedFn:isInLibTray,
+      extraTh:'<th style="width:74px;"></th>',
+      extraTdFn:r=>{
+       const idx=allRows.indexOf(r);
+       const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(r.item_no):[];
+       const isPersonal=r.scope==='personal'||!r.fromCloud;
+       const delDisabled=used.length||!isPersonal;
+       const delTitle=used.length?`In use in ${used[0]}`:(!isPersonal?'Shared Cloud NS_DB entry':'Delete from Personal NS Library');
+       return `<td class="r" style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" style="padding:3px 5px;line-height:1;" title="Edit NS Item" aria-label="Edit NS Item" onclick="event.stopPropagation();openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])"><span class="material-icons" style="font-size:15px;">edit</span></button> <button type="button" class="btn btn-danger btn-sm" style="padding:3px 6px;font-size:11px;line-height:1;" ${delDisabled?`disabled title="${esc(delTitle)}"`:`title="${esc(delTitle)}"`} onclick="event.stopPropagation();deleteNsLibItem('${esc(r.item_no)}')">×</button></td>`;
+      }
+     })
+   : renderEmptyState({icon:'add_box',title:'No Matching NS Items Found',subtitle:'Adjust your Department / District / Block / Brand filters or create a new Personal or Shared NS item.',ctaLabel:'+ Create NS Item',ctaOnclick:'openNsCreateModal(undefined,undefined)'});
   return;
  }
  if(typeof loadHsrChapterMeta==='function') await loadHsrChapterMeta();
- let rows=[];
- if(sbClient){try{const{data}=await sbClient.rpc('search_hsr_public_v2',{p_query:q||'',p_chapters:null,p_sources:null,p_page:1});if(Array.isArray(data)&&data.length)rows=data;}catch(_){}}
- const chCounts={}; rows.forEach(r=>{const ch=(String(r.item_no||'').match(/^(\d+)\./)?.[1])||'Other';chCounts[ch]=(chCounts[ch]||0)+1;});
+ const ch=$('libChapFilter')?.value||'';
+ if(!opts.skipFetch){
+  _libLastQuery=q;
+  let rows=[];
+  if(typeof fetchHsrSearchRows==='function'){
+   try{ rows=await fetchHsrSearchRows(q,ch,terms); }catch(_){}
+  }
+  window._libRawResults=rows;
+  if(typeof refreshHsrChapSelectOptions==='function') refreshHsrChapSelectOptions(rows.length?rows:null,$('libChapFilter'));
+ }
+ const rawSorted=typeof sortHsrList==='function'?sortHsrList(window._libRawResults||[],terms[0]||q):(window._libRawResults||[]);
+ const allGrouped=buildHsrDisplayGroups(rawSorted,true);
+ const chCounts={};
+ allGrouped.sorted.forEach(r=>{const c=(String(r.item_no||'').match(/^(\d+)\./)?.[1])||'Other';chCounts[c]=(chCounts[c]||0)+1;});
  const buckets=Object.keys(chCounts).sort((a,b)=>(+a||999)-(+b||999)).map(k=>{
   const m=typeof getHsrChapterMeta==='function'?getHsrChapterMeta(k):{name:`Chapter ${k}`};
   return {k,l:k==='Other'?'Other':`${k}. ${m.name}`,c:chCounts[k]};
  });
- renderLibRail('Chapters in Results',buckets,rows.length);
- const shown=(libSubFilter==='all'?rows:rows.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||'Other')===libSubFilter)).slice(0,80);
- el.innerHTML=shown.length?`<table class="std"><thead><tr><th>Code</th><th>Source</th><th>Description</th><th>Unit</th><th class="r">Through/Rate</th>${hasProj?'<th style="width:74px;"></th>':''}</tr></thead><tbody>${shown.map(r=>`<tr><td><b>${esc(r.item_no)}</b></td><td class="mu">${esc(r.source||'HSR 2021')}</td><td style="font-size:12px;">${esc(r.description)}</td><td>${esc(r.unit)}</td><td class="r mono"><b>₹${f2(getHsrRate(r))}</b></td>${hasProj?`<td class="r"><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="addLibItemToActiveEstimate('${esc(r.item_no)}','${esc(r.source||'HSR 2021')}')">+ Add</button></td>`:''}</tr>`).join('')}</tbody></table>`:renderEmptyState({icon:'menu_book',title:'No Matching HSR Items',subtitle:'Try searching by HSR code (e.g. 6.1.8) or keyword (e.g. Brick, Concrete, Plaster).'});
+ renderLibRail('Chapters in Results',buckets,allGrouped.sorted.length);
+ const activeChap=libSubFilter!=='all'?libSubFilter:ch;
+ const filteredSorted=activeChap
+  ? allGrouped.sorted.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||String(r.chapter||'Other'))===activeChap)
+  : allGrouped.sorted;
+ const shown=filteredSorted.slice(0,120);
+ const disp=buildHsrDisplayGroups(shown,true);
+ window._libVersionsMap=allGrouped.versionsMap;
+ window._libList=shown;
+ const paintHsr=()=>{
+  el.innerHTML=shown.length
+   ? renderHsrNsTableHtml({
+      sorted:shown,isNsMode:false,terms,versionsMap:allGrouped.versionsMap,sibMap:disp.sibMap,mapScope:'lib',
+      rowClass:'hsr-pick-row',isSelectedFn:isInLibTray
+     })
+   : renderEmptyState({icon:'menu_book',title:'No Matching HSR Items',subtitle:'Pick a Chapter or search by HSR code (e.g. 6.1.8) or keyword (e.g. concrete ; M25).'});
+ };
+ paintHsr();
+ if(!opts.skipFetch && shown.length && typeof hydrateHsrSearchRates==='function'){
+  await hydrateHsrSearchRates(shown);
+  paintHsr();
+ }
 };
 
 // PWD Documents Hub (Real doc_url / get_document_link + Preview + Filters)
@@ -1363,7 +1446,10 @@ window.previewPwdDoc=async(docId,btnEl)=>{
   const dt=doc?.issue_date?fmtDMY(String(doc.issue_date).slice(0,10)):(doc?.created_at?fmtDMY(String(doc.created_at).slice(0,10)):'');
   if($('docPrevMeta')) $('docPrevMeta').textContent=[doc?.category,doc?.department,doc?.reference_no?`Ref: ${doc.reference_no}`:'',dt].filter(Boolean).join(' • ');
   if($('btnDocPrevExt')) $('btnDocPrevExt').href=url;
-  if($('docPrevFrame')) $('docPrevFrame').src=toEmbedPreviewUrl(url);
+  if($('docPrevFrame')){
+   if(typeof window.setIframeSrcNoHistory==='function') window.setIframeSrcNoHistory($('docPrevFrame'),toEmbedPreviewUrl(url),true);
+   else $('docPrevFrame').src=toEmbedPreviewUrl(url);
+  }
   $('docPreviewModal')?.classList.add('open');
  }catch(err){
   toast('Could not preview document: '+(err.message||'Sign in or check link'));
@@ -1386,7 +1472,10 @@ $('btnDocPrevCopy')?.addEventListener('click',()=>{
  toast('Document link copied!');
 });
 document.querySelector('[data-close="docPreviewModal"]')?.addEventListener('click',()=>{
- if($('docPrevFrame')) $('docPrevFrame').src='about:blank';
+ if($('docPrevFrame')){
+  if(typeof window.setIframeSrcNoHistory==='function') window.setIframeSrcNoHistory($('docPrevFrame'),'about:blank',true);
+  else $('docPrevFrame').src='about:blank';
+ }
 });
 
 function renderDocsHub(){
@@ -1525,6 +1614,7 @@ $('admTabBar').onclick=e=>{
  if($('admStatsGrid')) $('admStatsGrid').style.display=b.dataset.atab==='aor'?'none':'grid';
  if(b.dataset.atab==='marketplace'&&typeof loadAdmMarketplace==='function') loadAdmMarketplace();
  if(b.dataset.atab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio();
+ if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 };
 $('btnAdmRefresh').onclick=()=>loadAdminConsole();
 $('admUserSearch').oninput=()=>renderAdmUsersTable();
@@ -1753,7 +1843,6 @@ window.loadAdminConsole=async()=>{
  }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
 
-function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();upgradeAllSelects();}
+function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();if(typeof renderLibTray==='function')renderLibTray();upgradeAllSelects();}
 setAuthGateView('loading');
-switchView(ACTIVE_VIEW);
 initCloud();

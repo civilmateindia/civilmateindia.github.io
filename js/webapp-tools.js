@@ -591,6 +591,7 @@ function switchBbsMode(mode){
  getBbsStore(p).steelMode=mode;
  saveProjectsLocal();
  renderBbsWorkspace();
+ if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 }
 function getActiveBbsTargetItem(p){
  const store=getBbsStore(p);
@@ -772,6 +773,7 @@ $('bbsWsScope')?.addEventListener('change',()=>{
  const p=curProj(); if(!p)return;
  p.estimate.activeBbsScope=$('bbsWsScope').value||'estimate';
  saveProjectsLocal(); renderBbsWorkspace();
+ if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 });
 $('btnBbsWsBack')?.addEventListener('click',()=>{
  const p=curProj(); if(!p){switchView('projects');return;}

@@ -39,7 +39,7 @@ function renderCivilMateChrome() {
     if (headerEl) {
         headerEl.innerHTML = `
             <div class="logo">
-                <img src="logo.jpg" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
+                <img src="logo.png" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
                 <a href="index.html" style="color: inherit;">CivilMate</a>
             </div>
             <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu" onclick="toggleMobileNav()">
@@ -53,7 +53,6 @@ function renderCivilMateChrome() {
                         <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
                         <a href="index.html#tools-suite">Engineering Calculators</a>
                         <a href="rough-cost.html"${isActive('rough-cost.html')}>Rough Cost Estimate (Free)</a>
-                        <a href="letter.html"${isActive('letter.html')}>Official Letter Builder</a>
                         <div class="dropdown-divider"></div>
                         <div class="dropdown-group">Legal</div>
                         <a href="addon-privacy.html"${isActive('addon-privacy.html')}>Add-on Privacy Policy</a>

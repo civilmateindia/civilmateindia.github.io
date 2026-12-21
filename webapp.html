@@ -259,16 +259,12 @@
 
         <div class="nav-group-lbl">Rates &amp; Community</div>
         <button class="nav-item" data-view="hsr" title="HSR 2021 &amp; NS Rate Library" aria-label="HSR 2021 &amp; NS Library"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
-        <button class="nav-item" data-view="ar-studio" title="Analysed Rates (AR / DAR) Studio" aria-label="AR / DAR Studio"><span class="material-icons">analytics</span><span class="nav-label">AR / DAR Studio</span></button>
-        <button class="nav-item" data-view="ratelib" title="Local Rate Library (MCD/LCD &amp; NS)" aria-label="Rate Library"><span class="material-icons">library_books</span><span class="nav-label">Rate Library</span></button>
         <button class="nav-item" data-view="marketplace" title="CivilMate Community Marketplace" aria-label="Community Marketplace"><span class="material-icons">storefront</span><span class="nav-label">Marketplace</span></button>
 
         <div class="nav-group-lbl">HEWP &amp; Documents</div>
         <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge nav-hewp-badge" id="navHewpBadge">0</span></button>
         <button class="nav-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor" aria-label="PDF BoQ Extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
-        <button class="nav-item" data-view="pdf-tools" title="PDF Utilities (Merge, Split, Extract)" aria-label="PDF Utilities"><span class="material-icons">picture_as_pdf</span><span class="nav-label">PDF Utilities</span></button>
         <button class="nav-item" data-view="docs" title="PWD Documents &amp; Circulars Hub" aria-label="PWD Documents Hub"><span class="material-icons">folder_shared</span><span class="nav-label">PWD Documents Hub</span></button>
-        <button class="nav-item" data-view="letter" title="Official PWD Letter &amp; Memo Drafter (EN / हिन्दी)" aria-label="Letter Drafter"><span class="material-icons">edit_document</span><span class="nav-label">Letter Drafter</span></button>
       </div>
 
       <!-- CONTEXT B: INSIDE AN ACTIVE PROJECT STAGE -->
@@ -287,16 +283,12 @@
         <div class="nav-group-lbl">Rates &amp; Sync</div>
         <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge nav-hewp-badge" id="navHewpBadgeProj">0</span></button>
         <button class="nav-item" data-view="hsr" title="HSR 2021 &amp; NS Rate Library" aria-label="HSR 2021 &amp; NS Library"><span class="material-icons">menu_book</span><span class="nav-label">HSR 2021 &amp; NS Library</span></button>
-        <button class="nav-item" data-view="ar-studio" title="Analysed Rates (AR / DAR) Studio" aria-label="AR / DAR Studio"><span class="material-icons">analytics</span><span class="nav-label">AR / DAR Studio</span></button>
-        <button class="nav-item" data-view="ratelib" title="Local Rate Library (MCD/LCD &amp; NS)" aria-label="Rate Library"><span class="material-icons">library_books</span><span class="nav-label">Rate Library</span></button>
 
         <button type="button" class="nav-item" id="navProjMoreBtn" title="More Utilities"><span class="material-icons">apps</span><span class="nav-label">More Tools</span><span class="material-icons nav-caret">expand_more</span></button>
         <div class="nav-sub-list" id="navProjMoreList">
           <button class="nav-sub-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor"><span class="material-icons">document_scanner</span><span>PDF BoQ Extractor</span></button>
-          <button class="nav-sub-item" data-view="pdf-tools" title="PDF Utilities"><span class="material-icons">picture_as_pdf</span><span>PDF Utilities</span></button>
           <button class="nav-sub-item" data-view="marketplace" title="Marketplace"><span class="material-icons">storefront</span><span>Marketplace</span></button>
           <button class="nav-sub-item" data-view="docs" title="PWD Documents Hub"><span class="material-icons">folder_shared</span><span>PWD Documents Hub</span></button>
-          <button class="nav-sub-item" data-view="letter" title="Official Letter &amp; Memo Drafter"><span class="material-icons">edit_document</span><span>Letter Drafter</span></button>
         </div>
       </div>
     </nav>
@@ -462,9 +454,9 @@
                 </div>
               </div>
               <div class="dash-hero-actions">
-                <div class="proj-search-box dash-hero-search" title="Press Enter to search HSR 2021, Resources (MCD/LCD), or NS Library">
+                <div class="proj-search-box dash-hero-search" title="Press Enter to search HSR 2021 or NS Library">
                   <span class="material-icons">search</span>
-                  <input id="dashGlobalSearch" placeholder="Search HSR 2021, MCD/LCD resources or NS... (Enter)">
+                  <input id="dashGlobalSearch" placeholder="Search HSR 2021 or NS Library... (Enter)">
                 </div>
                 <div class="bar" style="gap:8px; flex-shrink:0;">
                   <label class="btn btn-ghost btn-sm dash-hero-imp" style="cursor:pointer; padding:8px 12px;" title="Import Encrypted Project Vault (.civilmate)">
@@ -522,7 +514,6 @@
             <span class="mu" style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">Quick Libraries &amp; Tools</span>
             <div class="bar" style="gap:8px; flex-wrap:wrap;">
               <button type="button" class="dash-tool-pill" id="btnDashCreateNs"><span class="material-icons">add_box</span> Create NS Item</button>
-              <button type="button" class="dash-tool-pill" id="btnDashRateLib"><span class="material-icons">library_books</span> Rate Libraries</button>
               <button type="button" class="dash-tool-pill" id="btnDashMarketplace"><span class="material-icons">storefront</span> Marketplace</button>
               <button type="button" class="dash-tool-pill" onclick="switchView('integrations')"><span class="material-icons">extension</span> Install Extensions</button>
             </div>
@@ -1078,53 +1069,6 @@
         </div>
       </section>
 
-      <!-- VIEW 7: PDF UTILITIES (SIDEBAR) -->
-      <section class="view" id="view-pdf-tools">
-        <div class="card">
-          <h2>
-            <span>PDF Utilities (Merge, Split &amp; Extract)</span>
-            <div class="seg-toggle" id="sbPdfModeToggle">
-              <button type="button" class="on" data-spdf="merge">Merge PDFs</button>
-              <button type="button" data-spdf="split">Split PDF</button>
-              <button type="button" data-spdf="extract">Extract Pages</button>
-            </div>
-          </h2>
-          <div id="spdf-box-merge">
-            <div class="bar" style="justify-content:space-between; margin-bottom:10px;">
-              <input type="file" id="sbPdfMergeFiles" accept="application/pdf" multiple style="max-width:300px;">
-              <div class="bar">
-                <button type="button" class="btn btn-ghost btn-sm" id="btnSbPdfMergeClear">Clear</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfMergeRun"><span class="material-icons" style="font-size:15px;">merge_type</span> Merge &amp; Download</button>
-              </div>
-            </div>
-            <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
-              <table class="std"><thead><tr><th style="width:40px;">#</th><th>File Name</th><th class="r" style="width:80px;">Pages</th><th class="r" style="width:90px;">Size</th><th style="width:90px;">Order</th></tr></thead><tbody id="sbPdfMergeList"><tr><td colspan="5" class="c mu">Select 2 or more PDF files to merge.</td></tr></tbody></table>
-            </div>
-          </div>
-          <div id="spdf-box-split" style="display:none;">
-            <div class="grid" style="grid-template-columns:1fr 180px 180px; align-items:end;">
-              <label class="fld">Select PDF File<input type="file" id="sbPdfSplitFile" accept="application/pdf"></label>
-              <label class="fld">Split Mode<select id="sbPdfSplitMode"><option value="single">Every Page (1 each)</option><option value="chunk">Every N Pages</option></select></label>
-              <label class="fld">Pages per Chunk<input type="number" id="sbPdfSplitN" value="2" min="1"></label>
-            </div>
-            <div class="bar" style="justify-content:space-between; margin-top:12px;">
-              <span class="mu" id="sbPdfSplitInfo">No file loaded</span>
-              <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfSplitRun"><span class="material-icons" style="font-size:15px;">content_cut</span> Split &amp; Download</button>
-            </div>
-          </div>
-          <div id="spdf-box-extract" style="display:none;">
-            <div class="grid" style="grid-template-columns:1fr 1fr; align-items:end;">
-              <label class="fld">Select PDF File<input type="file" id="sbPdfExtFile" accept="application/pdf"></label>
-              <label class="fld">Page Ranges (e.g. 1-3, 5, 8-10)<input id="sbPdfExtRange" placeholder="1-3, 5"></label>
-            </div>
-            <div class="bar" style="justify-content:space-between; margin-top:12px;">
-              <span class="mu" id="sbPdfExtInfo">No file loaded</span>
-              <button type="button" class="btn btn-primary btn-sm" id="btnSbPdfExtRun"><span class="material-icons" style="font-size:15px;">file_download</span> Extract &amp; Download</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- VIEW 8: HEWP UPLOAD QUEUE -->
       <section class="view" id="view-hewp">
         <div class="card">
@@ -1209,14 +1153,34 @@
       <!-- VIEW 10: HSR 2021 & NS LIBRARY -->
       <section class="view" id="view-hsr">
         <div class="card">
-          <h2><span>HSR 2021, Amendments, Resources &amp; Non-Schedule (NS) Library</span>
-            <div class="seg-toggle" id="libDbToggle"><button type="button" class="on" data-ldb="hsr">HSR Schedule</button><button type="button" data-ldb="res">Resources (MCD/LCD)</button><button type="button" data-ldb="ns">NS Library</button></div>
+          <h2><span>HSR 2021, Amendments &amp; Non-Schedule (NS) Library</span>
+            <div class="seg-toggle" id="libDbToggle"><button type="button" class="on" data-ldb="hsr">HSR Schedule</button><button type="button" data-ldb="ns">NS Library</button></div>
           </h2>
-          <div class="bar" style="margin-bottom:12px;">
-            <input id="libQuery" placeholder="Search code, description, unit or keyword..." style="flex:1; min-width:220px;">
+          <div id="libTrayBox" style="border:1px solid var(--primary-border); border-radius:8px; padding:8px 10px; background:#f8fafc; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <div class="bar" style="gap:8px; flex-wrap:wrap; align-items:center;">
+                <span style="font-size:12px; font-weight:700; color:var(--primary);">SELECTED ITEMS TRAY (<span id="libTrayCount">0</span>)</span>
+                <span class="pill pill-gray" id="libTrayProjBadge" style="font-size:11px; padding:2px 8px;">No Project Active</span>
+                <label class="bar" id="libTrayTargetWrap" style="gap:5px; font-size:11.5px; color:var(--subtext);">
+                  <span>Add to:</span>
+                  <select id="libAddTarget" data-native="1" style="width:auto; min-width:142px; padding:3px 8px; font-size:11.5px;">
+                    <option value="estimate">Detailed Estimate</option>
+                    <option value="dnit">DNIT</option>
+                    <option value="bill">Bill (RA / Final)</option>
+                  </select>
+                  <select id="libEstSubTarget" data-native="1" style="display:none; width:auto; min-width:150px; max-width:240px; padding:3px 8px; font-size:11.5px;"></select>
+                </label>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddLibTrayToProj"><span class="material-icons" style="font-size:15px;">done_all</span> Add Selected Items</button>
+            </div>
+            <div id="libTray" style="display:flex; flex-wrap:wrap; gap:6px; max-height:90px; overflow-y:auto;"></div>
+          </div>
+          <div class="bar" style="margin-bottom:8px;">
+            <select id="libChapFilter" style="width:270px;"><option value="">All Chapters</option></select>
+            <input id="libQuery" placeholder="Search code or phrase (use ; to combine, e.g. concrete ; M25)..." style="flex:1; min-width:220px;">
             <button type="button" class="btn btn-primary btn-sm" id="btnLibSearch"><span class="material-icons" style="font-size:15px;">search</span> Search</button>
           </div>
-          <div id="libNsFilters" class="bar" style="display:none; margin-bottom:10px; gap:8px; flex-wrap:wrap; align-items:center; padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;"></div>
+          <div id="libNsFilters" class="bar" style="display:none; margin-bottom:10px; gap:6px; flex-wrap:wrap; align-items:center; padding:7px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;"></div>
           <div class="lib-split-grid">
             <div id="libResultsWrap" style="overflow-x:auto; max-height:64vh; overflow-y:auto;"></div>
             <aside class="lib-rail" id="libSideRail"><div class="lib-rail-hdr">Filter Summary</div><div class="mu" style="font-size:11.5px;padding:4px;">Run a search to view counts.</div></aside>
@@ -1314,381 +1278,6 @@
         </div>
       </section>
 
-      <!-- VIEW 10B: NON-SOR ANALYSED RATES (AR / DAR) STUDIO (CivilMate Blended AOR Table UI) -->
-      <section class="view" id="view-ar-studio">
-        <div class="aor-doc-shell">
-          <!-- Thin Sticky TOP Summary & Action Bar -->
-          <div class="aor-sticky-top" id="arStickyBar">
-            <div class="bar" style="gap:8px; flex-wrap:wrap; align-items:center;">
-              <strong style="font-size:14.5px; color:#0f172a;">Non-SOR AOR</strong>
-              <span class="pill pill-blue" id="arSourceBadge" style="font-size:10.5px;">New Analysis</span>
-              <span class="aor-sticky-say-pill">
-                <span style="font-size:11px; color:#475569; font-weight:600;">Say / <span id="arStickyUnit">Cum</span></span>
-                <strong class="aor-sticky-say" id="arStickySay">₹0.00</strong>
-              </span>
-            </div>
-            <div class="bar" style="gap:5px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnArToggleClone" title="Clone from an existing HSR Item AOR"><span class="material-icons" style="font-size:14px;">account_tree</span> Clone HSR</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnArTogglePaste" title="Paste AOR block from PDF"><span class="material-icons" style="font-size:14px;">content_paste_go</span> Paste</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnArPrint"><span class="material-icons" style="font-size:14px;">print</span> Print</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnArNew"><span class="material-icons" style="font-size:14px;">note_add</span> New</button>
-              <div class="aor-add-wrap">
-                <button type="button" class="btn aor-add-btn" id="btnArAddMenu">+ Add ▾</button>
-                <div class="aor-add-menu" id="arAddMenuDrop">
-                  <button type="button" class="aor-add-opt" id="btnArAddNote">
-                    <span class="material-icons">notes</span>
-                    <span><span class="aor-add-opt-title">Add Description</span><span class="aor-add-opt-sub">Sub-heading or specification note row</span></span>
-                  </button>
-                  <button type="button" class="aor-add-opt" id="btnArOpenPicker">
-                    <span class="material-icons">inventory_2</span>
-                    <span><span class="aor-add-opt-title">Add Resources (Ch. 1 &amp; 2)</span><span class="aor-add-opt-sub">Material, Machinery, Labour or create custom</span></span>
-                  </button>
-                  <button type="button" class="aor-add-opt" id="btnArOpenHsrPick">
-                    <span class="material-icons">account_tree</span>
-                    <span><span class="aor-add-opt-title">Add HSR Item (A)</span><span class="aor-add-opt-sub">Links item AOR (Mat/Lab/Mach only, no double tax)</span></span>
-                  </button>
-                </div>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnArSaveNs"><span class="material-icons" style="font-size:14px;">playlist_add</span> Save &amp; Add to Est.</button>
-            </div>
-          </div>
-
-          <!-- Helper Drawers (Hidden until clicked) -->
-          <div id="arHsrPickDrawer" class="aor-drawer" style="display:none; margin:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-              <strong style="font-size:12.5px; color:var(--primary);">Search &amp; Link Official HSR Item (inserted as “A” — margin-excl.)</strong>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="$('arHsrPickDrawer').style.display='none';">Close</button>
-            </div>
-            <div style="position:relative;">
-              <div class="proj-search-box" style="background:#fff;">
-                <span class="material-icons">search</span>
-                <input id="arHsrQuickSearch" placeholder="Type HSR code or description (e.g. 2.1.1, earthwork, brick)...">
-              </div>
-              <div id="arHsrQuickDrop" class="aor-ac-drop" style="display:none;"></div>
-            </div>
-          </div>
-
-          <div id="arCloneDrawer" class="aor-drawer" style="display:none; margin:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-              <strong style="font-size:12.5px; color:var(--primary);">Clone Official HSR Item Recipe</strong>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="$('arCloneDrawer').style.display='none';">Close</button>
-            </div>
-            <div style="position:relative;">
-              <div class="proj-search-box" style="background:#fff;">
-                <span class="material-icons">search</span>
-                <input id="arCloneHsrSearch" placeholder="Type HSR Code (e.g. 6.23.2.1, 12.162.1) or keyword to load its AOR...">
-              </div>
-              <div id="arCloneHsrDrop" class="aor-ac-drop" style="display:none;"></div>
-            </div>
-          </div>
-
-          <div id="arPasteDrawer" class="aor-drawer" style="display:none; margin:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-              <strong style="font-size:12.5px; color:var(--primary);">Paste Raw Text from Haryana PWD Complete AORs PDF</strong>
-              <div class="bar" style="gap:6px;">
-                <button type="button" class="btn btn-primary btn-sm" id="btnArParseText"><span class="material-icons" style="font-size:14px;">auto_fix_high</span> Auto-Parse</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="$('arPasteDrawer').style.display='none';">Close</button>
-              </div>
-            </div>
-            <textarea id="arPasteInput" rows="3" placeholder="Paste any item block from Complete AORs PDF..."></textarea>
-          </div>
-
-          <!-- Item Info + Details of Cost Strip + Rate Library -->
-          <div class="aor-hero-card">
-            <div id="arStep1Wrap" style="display:grid; grid-template-columns:130px minmax(0,1fr) auto; gap:10px; align-items:center;">
-              <input id="arCode" class="mono" style="font-weight:700;" placeholder="NS / AR Code">
-              <input id="arDesc" class="aor-title-inp" placeholder="Item description (e.g. Earthwork + PCC kerb block work)...">
-              <div class="aor-det-right">
-                <span class="mu" style="font-size:12px; font-weight:600; white-space:nowrap;">Details for</span>
-                <input type="number" step="0.001" id="arBaseQty" class="aor-det-qty" value="1">
-                <input id="arUnit" class="aor-det-unit" value="Cum" placeholder="Unit">
-              </div>
-            </div>
-            <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-              <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                <span style="font-size:12px; font-weight:600; color:#475569;">Rate Library:</span>
-                <select id="arRateLibSel" data-native="1" style="width:auto; min-width:190px; background:#fff;"><option value="">Official HSR Base Rates</option></select>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnArResetRates" style="display:none;"><span class="material-icons" style="font-size:14px;">restart_alt</span> Reset</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('ratelib');">Manage</button>
-              </div>
-              <details id="arMetaMore" style="flex:1; min-width:220px;">
-                <summary style="cursor:pointer; font-size:11.5px; font-weight:600; color:#64748b; text-align:right; list-style:none;">Formula · Scope · Location Metadata ▾</summary>
-                <div style="padding-top:8px;">
-                  <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                    <div class="seg-toggle" id="arModeToggle">
-                      <button type="button" class="on" data-armode="hsr2021">Haryana PWD (HSR 2021)</button>
-                      <button type="button" data-armode="cpwd">CPWD / Custom DAR</button>
-                    </div>
-                    <div class="seg-toggle" id="arScopeToggle">
-                      <button type="button" class="on" data-arscope="personal">Personal NS_DB</button>
-                      <button type="button" data-arscope="shared">Shared NS_DB</button>
-                    </div>
-                    <input type="hidden" id="arScope" value="personal">
-                  </div>
-                  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; padding-top:8px;">
-                    <label class="fld">Category<input id="arCat" placeholder="Civil, Road..."></label>
-                    <label class="fld">District<input id="arDistrict" list="hrDistrictList" placeholder="Karnal"></label>
-                    <label class="fld">Block / Tehsil<input id="arBlock" placeholder="Nilokheri"></label>
-                    <label class="fld">Brand / Make<input id="arBrand" placeholder="Optional"></label>
-                    <label class="fld">HSR Ref.<input id="arHsrRef" placeholder="Optional"></label>
-                  </div>
-                  <div class="bar" style="gap:8px; flex-wrap:wrap; padding-top:8px;">
-                    <button type="button" class="btn btn-soft btn-sm" id="btnArSaveSheet"><span class="material-icons" style="font-size:14px;">save</span> Save Draft</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnArShareMp"><span class="material-icons" style="font-size:14px;">storefront</span> Share</button>
-                    <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arExclNested" checked> Exclude HSR (W − A)</label>
-                    <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="arRoundRupee" checked> Round Say to ₹1</label>
-                  </div>
-                </div>
-              </details>
-            </div>
-          </div>
-
-          <!-- Full-Width Blended Table -->
-          <div class="aor-sheet-wrap">
-            <table class="aor-sheet-tbl">
-              <thead>
-                <tr>
-                  <th style="width:94px;">Item Code</th>
-                  <th style="min-width:240px;">Description</th>
-                  <th class="r" style="width:88px;">Qty</th>
-                  <th style="width:74px;">Unit</th>
-                  <th class="r" style="width:96px;">Rate (₹)</th>
-                  <th class="r" style="width:108px;">Amount (₹)</th>
-                  <th style="width:116px;">Marking</th>
-                  <th style="width:74px;" class="r"></th>
-                </tr>
-              </thead>
-              <tbody id="arRowsBody"></tbody>
-            </table>
-          </div>
-
-          <!-- Costing Cascade Ledger (W, X, Y, Z, Say) -->
-          <div class="aor-ledger-card" id="arCascadeCard" style="display:flex; flex-direction:column;">
-            <div class="aor-l-row is-tot" style="order:1;">
-              <span class="aor-l-left">Total <span class="aor-l-tag">W</span></span>
-              <span class="aor-l-val" id="arValW">₹0.00</span>
-            </div>
-            <div class="aor-l-row" style="order:2;">
-              <span class="aor-l-left">Add Water Charges <span class="mu" id="arLblWater">on “W-A”</span> <input type="number" step="0.1" id="arWaterPct" class="aor-l-pct" value="0.5">%</span>
-              <span class="aor-l-val" id="arAmtWater">₹0.00</span>
-            </div>
-            <div class="aor-l-row is-tot" style="order:3;">
-              <span class="aor-l-left">Total <span class="aor-l-tag">X</span></span>
-              <span class="aor-l-val" id="arValX">₹0.00</span>
-            </div>
-            <div class="aor-l-row" id="arRowGst" style="order:4;">
-              <span class="aor-l-left"><span id="arNameGst">Add GST Factor</span> <span class="mu" id="arLblGst">on “X-A”</span> <input type="number" step="0.1" id="arGstPct" class="aor-l-pct" value="13.7">%</span>
-              <span class="aor-l-val" id="arAmtGst">₹0.00</span>
-            </div>
-            <div class="aor-l-row is-tot" style="order:5;">
-              <span class="aor-l-left">Total <span class="aor-l-tag">Y</span></span>
-              <span class="aor-l-val" id="arValY">₹0.00</span>
-            </div>
-            <div class="aor-l-row" id="arRowCpoh" style="order:6;">
-              <span class="aor-l-left">Add CP&amp;OH <span class="mu" id="arLblCpoh">on “Y-A”</span> <input type="number" step="0.1" id="arCpohPct" class="aor-l-pct" value="12.5">%</span>
-              <span class="aor-l-val" id="arAmtCpoh">₹0.00</span>
-            </div>
-            <div class="aor-l-row is-tot" style="order:7;">
-              <span class="aor-l-left">Total <span class="aor-l-tag">Z</span></span>
-              <span class="aor-l-val" id="arValZ">₹0.00</span>
-            </div>
-            <div class="aor-l-row" id="arRowCess" style="order:8;">
-              <span class="aor-l-left">Add Labour Cess <span class="mu" id="arLblCess">on “Z-A”</span> <input type="number" step="0.1" id="arCessPct" class="aor-l-pct" value="1.0">%</span>
-              <span class="aor-l-val" id="arAmtCess">₹0.00</span>
-            </div>
-            <div class="aor-l-row" style="order:9;">
-              <span class="aor-l-left">Cost of <span id="arBaseQtyPill">1 Cum</span></span>
-              <span class="aor-l-val" id="arValRaw">₹0.00</span>
-            </div>
-            <div class="aor-l-row is-say" style="order:10;">
-              <span>Say <span class="aor-l-tag">Say</span></span>
-              <span class="mono" id="arValSay">₹0.00</span>
-            </div>
-          </div>
-
-          <!-- Linked Resource Analysis Breakdown -->
-          <div class="aor-hero-card">
-            <details>
-              <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#334155; display:flex; align-items:center; justify-content:space-between; list-style:none;">
-                <span>Resource Analysis Breakdown (Material · Labour · Machinery from Ch. 1, Ch. 2 &amp; Linked HSR AORs)</span>
-                <span class="pill pill-gray" id="arFactorsCountPill" style="font-size:10.5px;">0 resources</span>
-              </summary>
-              <div id="arFactorsBox" style="margin-top:10px; max-height:240px; overflow-y:auto;"></div>
-            </details>
-          </div>
-
-          <!-- Saved AR Sheets Shelf -->
-          <div class="card" style="margin:0;">
-            <details>
-              <summary style="cursor:pointer; font-size:12.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:var(--subtext); display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; list-style:none;">
-                <span style="display:inline-flex; align-items:center; gap:6px;"><span class="material-icons" style="font-size:17px; color:var(--primary);">folder_special</span> Saved Non-SOR AR Sheets <span class="pill pill-gray" id="arSavedCountPill" style="font-size:11px;">0</span></span>
-                <input id="arSavedSearch" placeholder="Filter saved AR sheets..." style="width:210px;" onclick="event.stopPropagation();">
-              </summary>
-              <div id="arSavedList" style="display:grid; gap:8px; margin-top:10px;"></div>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- VIEW 10C: LOCAL RATE LIBRARY MANAGER (MCD/LCD + NS/AR) -->
-      <section class="view" id="view-ratelib">
-        <div class="rl2-shell">
-          <div class="card rl2-rail" style="margin:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:10px;">
-              <strong style="font-size:14px; color:#0f172a;">Rate Libraries</strong>
-              <div class="bar" style="gap:4px;">
-                <label class="btn btn-ghost btn-sm" style="cursor:pointer; padding:4px 7px;" title="Import .cmlib.json">
-                  <span class="material-icons" style="font-size:15px;">upload_file</span>
-                  <input type="file" id="rl2ImportFile" accept=".json,.cmlib.json" style="display:none;">
-                </label>
-                <button type="button" class="btn btn-primary btn-sm" id="btnRl2New"><span class="material-icons" style="font-size:15px;">add</span> New</button>
-              </div>
-            </div>
-            <div class="proj-search-box" style="margin-bottom:8px; background:var(--surface-2);">
-              <span class="material-icons">search</span>
-              <input id="rl2Search" placeholder="Search library or district...">
-            </div>
-            <div id="rl2List" style="display:grid; gap:6px; max-height:66vh; overflow-y:auto;"></div>
-          </div>
-
-          <div class="card" id="rl2Canvas" style="margin:0; min-width:0;">
-            <div id="rl2EmptyWrap" style="display:none;"></div>
-            <div id="rl2EditorWrap">
-              <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px;">
-                  <span class="material-icons" style="color:var(--primary);">library_books</span>
-                  <input id="rl2Name" placeholder="Library Name (e.g. Karnal Division Rates 2026)" style="font-size:15px; font-weight:700; flex:1;">
-                </div>
-                <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnRl2ApplyEst" title="Apply MCD/LCD rates to Active Estimate Resource Abstract"><span class="material-icons" style="font-size:15px;">bolt</span> Apply to Estimate</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2UseAr" title="Open in AR Studio with this library"><span class="material-icons" style="font-size:15px;">analytics</span> Use in AR</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2SyncNs" title="Sync custom NS items into personal NS library"><span class="material-icons" style="font-size:15px;">playlist_add_check</span> Sync NS</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2Print" title="Print Market Rate Schedule &amp; NS Items"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2ShareMp"><span class="material-icons" style="font-size:15px;">storefront</span> Share</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btnRl2Export"><span class="material-icons" style="font-size:15px;">download</span> Export</button>
-                  <button type="button" class="btn btn-danger btn-sm" id="btnRl2Delete" title="Delete Library"><span class="material-icons" style="font-size:15px;">delete_outline</span></button>
-                </div>
-              </div>
-
-              <!-- Rich Location & Market Metadata -->
-              <details class="aor-more-meta" open style="margin-bottom:10px;">
-                <summary>District, Block, Department, GST &amp; Effective Date</summary>
-                <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; padding-top:8px;">
-                  <label class="fld">District<input id="rl2District" list="hrDistrictList" placeholder="e.g. Karnal"></label>
-                  <label class="fld">Block / Tehsil<input id="rl2Block" placeholder="e.g. Gharaunda"></label>
-                  <label class="fld">Area Type<select id="rl2Area" data-native="1"><option value="rural">Rural</option><option value="urban">Urban</option><option value="both">Both</option></select></label>
-                  <label class="fld">Department / Div.<input id="rl2Dept" placeholder="Haryana PWD (B&amp;R)"></label>
-                  <label class="fld">Effective Date<input type="date" id="rl2Date"></label>
-                  <label class="fld">GST Status<select id="rl2GstMode" data-native="1"><option value="excl">Excl. GST (Base)</option><option value="incl">Incl. GST (Market)</option></select></label>
-                  <label class="fld">Remarks / Quotation Ref<input id="rl2Remarks" placeholder="e.g. DC Rate / Vendor Quote"></label>
-                </div>
-              </details>
-
-              <!-- Sub-Tabs: MCD/LCD/PMD Resource Rates vs Custom NS & AR Items -->
-              <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-                <div class="seg-toggle" id="rl2TabBar">
-                  <button type="button" class="on" data-rltab="mcd_lcd">Material · Labour · Machinery (<span id="rl2ResCnt">0</span>)</button>
-                  <button type="button" data-rltab="ns">Custom NS &amp; AR Items (<span id="rl2NsCnt">0</span>)</button>
-                </div>
-                <span class="mu" id="rl2SyncStatus" style="font-size:11.5px;"></span>
-              </div>
-
-              <div id="rl2-pane-mcd_lcd">
-                <div class="bar" style="gap:8px; margin-bottom:8px; flex-wrap:wrap; justify-content:space-between;">
-                  <div class="seg-toggle" id="rl2CatPills">
-                    <button type="button" class="on" data-rlcat="all">All</button>
-                    <button type="button" data-rlcat="Material">Material (Ch.2)</button>
-                    <button type="button" data-rlcat="Labour">Labour (LB)</button>
-                    <button type="button" data-rlcat="Machinery">Machinery (PM)</button>
-                  </div>
-                  <div class="proj-search-box" style="max-width:230px; background:#fff;">
-                    <span class="material-icons">filter_alt</span>
-                    <input id="rl2TableSearch" placeholder="Filter rows in this library...">
-                  </div>
-                </div>
-                <div class="bar" style="gap:7px; margin-bottom:8px; flex-wrap:wrap;">
-                  <div style="position:relative; flex:1; min-width:220px;">
-                    <div class="proj-search-box" style="background:#fff;">
-                      <span class="material-icons">search</span>
-                      <input id="rl2ResSearch" placeholder="Quick search Material (MCD), Labour (LB), or Machinery (PM)...">
-                    </div>
-                    <div id="rl2ResDrop" class="aor-ac-drop" style="display:none;"></div>
-                  </div>
-                  <select id="rl2ResKindFilter" data-native="1" style="width:auto; min-width:130px;">
-                    <option value="all">All Resources</option>
-                    <option value="Material">Material (Ch.2)</option>
-                    <option value="Labour">Labour (LB/JB)</option>
-                    <option value="Machinery">Machinery (PM)</option>
-                  </select>
-                  <button type="button" class="btn btn-primary btn-sm" id="btnRl2OpenPicker" title="Multi-select resources by category or create custom resource"><span class="material-icons" style="font-size:15px;">checklist</span> + Add Resources</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2SeedCommon" title="Quick-add essential civil materials, labour &amp; machinery"><span class="material-icons" style="font-size:15px;">auto_awesome</span> + Common</button>
-                  <button type="button" class="btn btn-soft btn-sm" id="btnRl2PullEst" title="Import resources already overridden in active project"><span class="material-icons" style="font-size:15px;">sync</span> Pull Est.</button>
-                </div>
-                <!-- Costimator-style Bulk Action Bar (shown when rows checked) -->
-                <div id="rl2BulkBar" class="rl2-bulk-bar" style="display:none;">
-                  <div class="bar" style="gap:8px; flex-wrap:wrap;">
-                    <strong style="font-size:12px; color:var(--primary);"><span id="rl2BulkSelCnt">0</span> selected</strong>
-                    <input type="number" step="0.01" id="rl2BulkRateInp" placeholder="Bulk Local ₹" style="width:110px; text-align:right; background:#fff; padding:3px 6px; font-size:12px;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnRl2BulkApply">Set Rate</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnRl2BulkReset">Reset to HSR Base</button>
-                    <button type="button" class="btn btn-danger btn-sm" id="btnRl2BulkDel">Delete Selected</button>
-                  </div>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btnRl2BulkClear">Clear Selection</button>
-                </div>
-                <div style="border:1px solid var(--border); border-radius:9px; overflow-x:auto; background:#fff;">
-                  <table class="std est-tbl aor-tbl">
-                    <thead>
-                      <tr>
-                        <th style="width:28px;" class="c"><input type="checkbox" id="rl2SelectAll" title="Select all visible rows"></th>
-                        <th style="min-width:190px;">Code &amp; Resource</th>
-                        <th style="width:94px;">HSR Base</th>
-                        <th style="width:175px;">Local Unit &amp; Conv. Factor</th>
-                        <th class="r" style="width:98px;">Local Rate (₹)</th>
-                        <th class="r" style="width:108px;">Eff. HSR / Var</th>
-                        <th style="width:136px;">Brand / Date</th>
-                        <th style="width:30px;"></th>
-                      </tr>
-                    </thead>
-                    <tbody id="rl2ResBody"></tbody>
-                  </table>
-                </div>
-                <div id="rl2FooterCounts" class="bar mu" style="margin-top:8px; font-size:11.5px; justify-content:space-between; flex-wrap:wrap;"></div>
-              </div>
-
-              <div id="rl2-pane-ns" style="display:none;">
-                <div class="grid" style="grid-template-columns:105px 1fr 78px 94px 125px 120px auto; gap:6px; align-items:end; margin-bottom:10px;">
-                  <label class="fld">Code<input id="rl2NsCode" placeholder="RL-01"></label>
-                  <label class="fld">Description *<input id="rl2NsDesc" placeholder="Custom Non-Schedule / Local item..."></label>
-                  <label class="fld">Unit<input id="rl2NsUnit" value="Cum"></label>
-                  <label class="fld">Rate (₹)<input type="number" step="0.01" id="rl2NsRate" placeholder="0"></label>
-                  <label class="fld">Brand / Make<input id="rl2NsBrand" placeholder="ISI / Brand"></label>
-                  <label class="fld">Source / Date<input id="rl2NsSource" placeholder="Local Mkt"></label>
-                  <div class="bar" style="gap:4px;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnRl2AddNs" style="height:33px;"><span class="material-icons" style="font-size:15px;">add</span> Add</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnRl2NewAr" style="height:33px;" title="Build Rate Analysis in AR Studio"><span class="material-icons" style="font-size:15px;">analytics</span></button>
-                  </div>
-                </div>
-                <div style="border:1px solid var(--border); border-radius:9px; overflow-x:auto; background:#fff;">
-                  <table class="std est-tbl">
-                    <thead>
-                      <tr>
-                        <th style="width:95px;">Code</th>
-                        <th>Description</th>
-                        <th style="width:68px;">Unit</th>
-                        <th class="r" style="width:96px;">Rate (₹)</th>
-                        <th style="width:130px;">Brand / Source</th>
-                        <th style="width:128px;">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="rl2NsBody"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- VIEW 11: PWD DOCUMENTS HUB -->
       <section class="view" id="view-docs">
         <div class="card">
@@ -1713,33 +1302,6 @@
           <div class="bar" id="docsCatChips" style="gap:5px; flex-wrap:wrap; margin-bottom:12px;"></div>
           <div id="docsHubList" class="docs-grid"></div>
         </div>
-      </section>
-
-      <!-- VIEW 11B: OFFICIAL LETTER DRAFTER (EMBEDDED) -->
-      <section class="view" id="view-letter">
-        <div class="card" style="padding:10px 12px; margin-bottom:10px;">
-          <div class="bar" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <div class="bar" style="gap:8px; flex-wrap:wrap;">
-              <span class="material-icons" style="color:var(--primary); font-size:20px;">edit_document</span>
-              <strong style="font-size:14px;">Official Letter &amp; Memo Drafter</strong>
-              <span class="pill pill-blue" style="font-size:10.5px;">EN / हिन्दी (Kruti Dev / Mangal)</span>
-            </div>
-            <div class="bar" style="gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-soft btn-sm" id="btnLetterPrefillProj" title="Send Active Project work name, division &amp; estimate cost into Subject"><span class="material-icons" style="font-size:15px;">drive_file_rename_outline</span> Prefill Active Project</button>
-              <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">arrow_back</span> CivilMate Home</a>
-            </div>
-          </div>
-          <div class="bar" id="letterSampleBar" style="gap:6px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
-            <span class="mu" style="font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px;"><span class="material-icons" style="font-size:14px; color:var(--primary);">bolt</span> Quick Samples:</span>
-            <button type="button" class="btn btn-soft btn-sm" data-lsample="rough_cost">Forward Rough Cost Estimate</button>
-            <button type="button" class="btn btn-soft btn-sm" data-lsample="detailed_est">Forward Detailed Estimate</button>
-            <button type="button" class="btn btn-soft btn-sm" data-lsample="bill_forward">Forward Running / Final Bill</button>
-            <button type="button" class="btn btn-soft btn-sm" data-lsample="contractor_warn">Contractor Warning / Notice</button>
-            <button type="button" class="btn btn-soft btn-sm" data-lsample="material_test">Material Sample Test (Lab)</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-lsample="blank">Blank Letter</button>
-          </div>
-        </div>
-        <iframe id="letterHostFrame" title="CivilMate Official Letter Drafter" data-src="letter.html?embed=1" class="studio-host-frame" style="height:calc(100dvh - 186px); min-height:540px; width:100%; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
       </section>
 
       <!-- VIEW 12: FEEDBACK & SUPPORT -->
@@ -1908,11 +1470,10 @@
                 <input id="admAorItemDesc" class="aor-title-inp" placeholder="HSR Item Description...">
                 <div id="admAorSavedDrawer" style="display:none; margin-top:8px; max-height:180px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:8px; padding:6px;"></div>
                 <details class="aor-meta-details">
-                  <summary><span class="material-icons" style="font-size:15px;">more_horiz</span> Advanced Options (LS Filter · Expand · Clone to Non-SOR Studio · Clear)</summary>
+                  <summary><span class="material-icons" style="font-size:15px;">more_horiz</span> Advanced Options (LS Filter · Expand · Clear)</summary>
                   <div class="bar" style="gap:8px; padding-top:8px; flex-wrap:wrap;">
                     <label class="ck" style="font-size:11px; margin:0; padding:3px 8px;"><input type="checkbox" id="admAorIncludeLs"> Include LS sundries in factors</label>
                     <button type="button" class="btn btn-soft btn-sm" id="btnAdmToggleExpand">Expand HSR Sub-Item</button>
-                    <button type="button" class="btn btn-soft btn-sm" id="btnAdmAorSendAr">Clone to Non-SOR Studio</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="btnAdmAorClearRows">Clear Rows</button>
                   </div>
                 </details>
@@ -2078,7 +1639,7 @@
     <div class="mob-nav-strip" id="mobNavGlobal">
       <button type="button" class="mob-nav-btn active" data-view="projects"><span class="material-icons">dashboard</span><span>Projects</span></button>
       <button type="button" class="mob-nav-btn" data-view="hsr"><span class="material-icons">menu_book</span><span>HSR/NS</span></button>
-      <button type="button" class="mob-nav-btn" data-view="ratelib"><span class="material-icons">library_books</span><span>Rates</span></button>
+      <button type="button" class="mob-nav-btn" data-view="marketplace"><span class="material-icons">storefront</span><span>Market</span></button>
       <button type="button" class="mob-nav-btn" data-view="hewp"><span class="material-icons">cloud_upload</span><span>HEWP</span></button>
       <button type="button" class="mob-nav-btn" data-mobmenu="1"><span class="material-icons">menu</span><span>More</span></button>
     </div>
@@ -2294,18 +1855,12 @@
   </div>
 </div>
 
-<!-- MODAL: CREATE / SAVE NS ITEM & RATE ANALYSIS BUILDER -->
+<!-- MODAL: CREATE / SAVE NS ITEM -->
 <div class="modal-bg" id="nsCreateModal">
-  <div class="modal" style="max-width:820px;">
+  <div class="modal" style="max-width:760px;">
     <div class="modal-hdr">
-      <h3><span class="material-icons">add_box</span> Create / Analyze NS Item</h3>
-      <div class="bar">
-        <div class="seg-toggle" id="nsModeToggle">
-          <button type="button" class="on" data-nsmode="direct">Direct Rate</button>
-          <button type="button" data-nsmode="builder">Rate Analysis Builder (DAR)</button>
-        </div>
-        <button class="btn btn-ghost btn-sm" data-close="nsCreateModal">Close</button>
-      </div>
+      <h3><span class="material-icons">add_box</span> Create NS Item</h3>
+      <button class="btn btn-ghost btn-sm" data-close="nsCreateModal">Close</button>
     </div>
     <div id="nsLockBanner" style="display:none; margin-bottom:10px; padding:9px 12px; border-radius:8px; background:var(--warning-bg); border:1px solid #fde68a; color:#92400e; font-size:12px; justify-content:space-between; align-items:center; gap:10px;">
       <div style="display:flex;align-items:center;gap:8px;"><span class="material-icons" style="font-size:18px;color:#b45309;">lock</span><span id="nsLockMsg">Locked — this item is referenced in an active estimate.</span></div>
@@ -2316,15 +1871,13 @@
     </datalist>
     <div style="display:grid; gap:10px;">
       <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px; padding:7px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;">
-        <div class="bar" style="gap:8px; flex-wrap:wrap;">
-          <span style="font-size:11.5px; font-weight:700; color:var(--text);">Visibility:</span>
-          <div class="seg-toggle" id="nsScopeToggle">
-            <button type="button" class="on" data-nsscope="shared">Shared NS_DB</button>
-            <button type="button" data-nsscope="personal">Personal Only (Private)</button>
-          </div>
-          <input type="hidden" id="nsScope" value="shared">
-        </div>
-        <span id="nsScopeHint" class="mu" style="font-size:11.5px;">Shared with office / community NS_DB (with your District, Block &amp; Brand metadata).</span>
+        <label class="cm-switch" id="nsScopeToggle">
+          <input type="checkbox" id="nsShareToggle" checked>
+          <span class="cm-switch-track"></span>
+          <span>Share to Community Marketplace</span>
+        </label>
+        <input type="hidden" id="nsScope" value="shared">
+        <span id="nsScopeHint" class="mu" style="font-size:11.5px;">Shared to Community Marketplace (with District, Block &amp; Brand metadata).</span>
       </div>
       <div class="grid" style="grid-template-columns:160px 1fr 1fr;">
         <label class="fld">NS Code (Auto-Assigned)<input id="nsCode" readonly style="background:var(--surface-2); font-weight:700; color:var(--primary);"></label>
@@ -2343,81 +1896,8 @@
         <label class="fld">Block / Tehsil<input id="nsBlock" placeholder="e.g. Gharaunda / Site"></label>
         <label class="fld">Brand / Make / Spec<input id="nsBrand" placeholder="e.g. Ultratech, Havells, ISI"></label>
       </div>
-      <div id="nsBuilderBox" style="display:none; border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--surface-2);">
-        <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-          <div class="bar" style="gap:6px; flex-wrap:wrap;">
-            <strong style="font-size:12px; color:var(--primary);">NS RATE ANALYSIS BUILDER (DAR)</strong>
-            <div class="seg-toggle" id="nsFormulaToggle">
-              <button type="button" class="on" data-nsfmode="cpwd">CPWD / Custom</button>
-              <button type="button" data-nsfmode="hsr2021" title="W → +0.5% Water → X → +13.7% GST → Y → +12.5% CP&amp;OH → Z → +1% Cess">Haryana PWD 2021</button>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnNsOpenArStudio" style="font-size:11px; padding:2px 7px;" title="Open in Full-Canvas AR Studio"><span class="material-icons" style="font-size:13px;">open_in_new</span> Full AR Studio</button>
-          </div>
-          <div class="bar" style="gap:6px;">
-            <button type="button" class="btn btn-soft btn-sm" id="btnNsAddRes">+ Resource (MCD/LCD)</button>
-            <input id="nsHsrCodeInp" placeholder="HSR Code (e.g. 6.1.8)" style="width:145px; padding:3px 7px; font-size:11.5px;">
-            <button type="button" class="btn btn-soft btn-sm" id="btnNsAddHsr">+ Nested HSR</button>
-          </div>
-        </div>
-        <div style="max-height:220px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:6px;">
-          <table class="std est-tbl" style="font-size:11.5px;">
-            <thead><tr><th style="width:86px;">Kind</th><th>Resource / HSR Item Description</th><th style="width:68px;">Unit</th><th class="r" style="width:76px;">Qty/Fac</th><th class="r" style="width:84px;">Rate (₹)</th><th class="r" style="width:88px;">Amount</th><th style="width:30px;"></th></tr></thead>
-            <tbody id="nsBuilderBody"></tbody>
-          </table>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
-          <div class="bar" style="gap:8px; flex-wrap:wrap;">
-            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">Water % <input type="number" step="0.5" id="nsWaterPct" value="1" style="width:48px;padding:2px 5px;text-align:right;"></label>
-            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">CPOH % <input type="number" step="0.5" id="nsOhPct" value="15" style="width:48px;padding:2px 5px;text-align:right;"></label>
-            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">Cess % <input type="number" step="0.5" id="nsCessPct" value="1" style="width:48px;padding:2px 5px;text-align:right;"></label>
-            <label class="fld" style="flex-direction:row;align-items:center;gap:4px;margin:0;font-size:11px;">GST % <input type="number" step="0.5" id="nsGstPct" value="0" style="width:48px;padding:2px 5px;text-align:right;"></label>
-            <label class="ck" style="padding:3px 7px;font-size:11px;margin:0;" title="Exclude Nested HSR (A) before applying Water / CPOH / Cess / GST on (W - A)"><input type="checkbox" id="nsExcludeNested" checked> Exclude Nested HSR (W - A)</label>
-          </div>
-          <div id="nsBuilderSummary" class="mono" style="font-size:11px; min-width:300px; flex:1; background:#fff; border:1px solid var(--border); border-radius:6px; padding:6px 8px;"></div>
-        </div>
-      </div>
       <div class="bar" style="justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn btn-soft btn-sm" id="btnNsPrintDar" style="display:none;"><span class="material-icons" style="font-size:15px;">print</span> Print DAR Sheet</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnAddNsItem"><span class="material-icons" style="font-size:15px;">save</span> Save &amp; Add NS</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: CUSTOM RATE LIBRARY BUILDER -->
-<div class="modal-bg" id="rateLibModal">
-  <div class="modal" style="max-width:860px;">
-    <div class="modal-hdr">
-      <h3><span class="material-icons">library_books</span> Custom Rate Libraries</h3>
-      <div class="bar" style="gap:6px;">
-        <button type="button" class="btn btn-soft btn-sm" id="btnRlNewLib"><span class="material-icons" style="font-size:15px;">add</span> New Library</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-close="rateLibModal">Close</button>
-      </div>
-    </div>
-    <div style="display:grid; grid-template-columns:220px 1fr; gap:14px; align-items:start;">
-      <div style="border-right:1px solid var(--border); padding-right:10px;">
-        <div class="mu" style="font-size:11px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">My Libraries</div>
-        <div id="rlLibList" style="display:grid; gap:6px;"></div>
-      </div>
-      <div id="rlEditorWrap">
-        <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-          <input id="rlActiveName" placeholder="Library Name (e.g. Karnal Division Rates 2026)" style="flex:1; font-weight:600;">
-          <div class="bar" style="gap:6px;">
-            <button type="button" class="btn btn-soft btn-sm" id="btnRlExportJson" title="Export Library JSON"><span class="material-icons" style="font-size:15px;">download</span> Export</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnRlSaveToNs" title="Import all items into your NS Library"><span class="material-icons" style="font-size:15px;">playlist_add_check</span> Sync to NS</button>
-            <button type="button" class="btn btn-danger btn-sm" id="btnRlDeleteLib" title="Delete Library"><span class="material-icons" style="font-size:15px;">delete_outline</span></button>
-          </div>
-        </div>
-        <div class="grid" style="grid-template-columns:110px 1fr 76px 96px auto; gap:6px; align-items:end; margin-bottom:10px;">
-          <label class="fld">Code<input id="rlItemCode" placeholder="RL-01"></label>
-          <label class="fld">Item Description<input id="rlItemDesc" placeholder="Description of item..."></label>
-          <label class="fld">Unit<input id="rlItemUnit" value="Cum"></label>
-          <label class="fld">Rate (₹)<input type="number" step="0.01" id="rlItemRate" placeholder="0"></label>
-          <button type="button" class="btn btn-primary btn-sm" id="btnRlAddItem" style="height:33px;"><span class="material-icons" style="font-size:16px;">add</span> Add</button>
-        </div>
-        <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
-          <table class="std"><thead><tr><th style="width:90px;">Code</th><th>Description</th><th style="width:64px;">Unit</th><th class="r" style="width:90px;">Rate (₹)</th><th style="width:36px;"></th></tr></thead><tbody id="rlItemsBody"></tbody></table>
-        </div>
       </div>
     </div>
   </div>

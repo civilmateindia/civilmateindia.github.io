@@ -6,11 +6,11 @@
     <title>HSR Items &amp; Schedule of Rates Viewer - CivilMate</title>
     <meta name="description" content="Search Haryana Schedule of Rates (HSR 2021 &amp; Amendments) by Item Number, Chapter, or Keyword. Compare latest amendments with HSR 2021 and view non-zero rates.">
     <link rel="canonical" href="https://civilmateindia.github.io/hsr-rates.html">
-    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <link rel="icon" type="image/png" href="logo.png">
     <meta property="og:type" content="website">
     <meta property="og:title" content="HSR Items &amp; Schedule of Rates Viewer - CivilMate">
     <meta property="og:description" content="Multi-select HSR 2021 &amp; Amendment rate search with side-by-side version comparison for civil engineers and contractors.">
-    <meta property="og:image" content="https://civilmateindia.github.io/logo.jpg">
+    <meta property="og:image" content="https://civilmateindia.github.io/logo.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -140,6 +140,8 @@
         }
         .ms-opt:hover { background: #f1f3f4; }
         .ms-opt input { width: auto; margin: 0; cursor: pointer; }
+        #msChaptersMenu { min-width: 320px; max-width: min(400px, 90vw); }
+        .ms-opt-cnt { margin-left: auto; font-size: 11px; color: var(--text-secondary); background: #f1f3f4; padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
 
         .hsr-results-meta {
             display: flex;
@@ -328,7 +330,7 @@
 <body>
     <header>
         <div class="logo">
-            <img src="logo.jpg" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
+            <img src="logo.png" alt="CivilMate Logo" width="32" height="32" style="border-radius:4px;">
             <a href="index.html" style="color: inherit;">CivilMate</a>
         </div>
         <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu" onclick="toggleMobileNav()">
@@ -342,7 +344,6 @@
                     <a href="index.html#ecosystem">Sheets Add-On &amp; Extension</a>
                     <a href="index.html#tools-suite">Engineering Calculators</a>
                     <a href="rough-cost.html">Rough Cost Estimate (Free)</a>
-                    <a href="letter.html">Official Letter Builder</a>
                     <div class="dropdown-divider"></div>
                     <div class="dropdown-group">Legal</div>
                     <a href="addon-privacy.html">Add-on Privacy Policy</a>
@@ -451,6 +452,7 @@
         let selectedSources = [];
         let availableChapters = Array.from({length: 40}, (_, i) => String(i + 1));
         let availableSources = ['HSR 2021'];
+        let chapterMetaMap = {};
 
         function getSbClient() {
             return typeof window.getCivilMateClient === 'function'
@@ -481,10 +483,18 @@
             return true;
         }
 
+        function parseHsrNum(val) {
+            if (typeof val === 'number') return isFinite(val) ? val : 0;
+            if (val === null || val === undefined || val === '') return 0;
+            const n = parseFloat(String(val).replace(/,/g, '').trim());
+            return isFinite(n) ? n : 0;
+        }
+
         function formatRateVal(val) {
-            const s = String(val).trim();
-            const n = Number(s.replace(/,/g, ''));
-            if (!isNaN(n) && s.match(/^[\d.,-]+$/)) {
+            const s = String(val ?? '').trim();
+            if (!s) return '';
+            if (/^[\d.,\s-]+$/.test(s)) {
+                const n = parseHsrNum(s);
                 return '&#8377; ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
             return escapeHtml(s);
@@ -507,12 +517,17 @@
             const chList = document.getElementById('msChaptersList');
             const srcList = document.getElementById('msSourcesList');
             if (chList) {
-                chList.innerHTML = availableChapters.map(ch => `
-                    <label class="ms-opt">
+                chList.innerHTML = availableChapters.map(ch => {
+                    const meta = chapterMetaMap[String(ch).trim()];
+                    const chLabel = meta?.name ? `Ch. ${ch} — ${meta.name}` : `Chapter ${ch}`;
+                    const cntBadge = meta?.count > 0 ? `<span class="ms-opt-cnt">${meta.count}</span>` : '';
+                    return `
+                    <label class="ms-opt" title="${escapeHtml(chLabel)}">
                         <input type="checkbox" value="${escapeHtml(ch)}" ${selectedChapters.includes(ch) ? 'checked' : ''} onchange="onFilterToggle('chapters', this)">
-                        <span>Chapter ${escapeHtml(ch)}</span>
-                    </label>
-                `).join('') || '<div style="padding:10px; font-size:12px; color:var(--text-secondary);">No chapters</div>';
+                        <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(chLabel)}</span>
+                        ${cntBadge}
+                    </label>`;
+                }).join('') || '<div style="padding:10px; font-size:12px; color:var(--text-secondary);">No chapters</div>';
             }
             if (srcList) {
                 srcList.innerHTML = availableSources.map(src => `
@@ -531,6 +546,25 @@
             document.getElementById('msSourcesCount').textContent = `${availableSources.length} available`;
             chTrig.classList.toggle('has-val', selectedChapters.length > 0);
             srcTrig.classList.toggle('has-val', selectedSources.length > 0);
+        }
+
+        async function loadChapterMeta() {
+            const client = getSbClient();
+            if (!client) return;
+            try {
+                let res = await client.from('v_hsr_chapter_counts').select('*');
+                if (res.error) res = await client.from('HSR_Chapter_Name').select('*');
+                if (!res.error && Array.isArray(res.data) && res.data.length) {
+                    const next = {};
+                    res.data.forEach(r => {
+                        const k = String(r.chapter_no || '').trim();
+                        if (!k) return;
+                        next[k] = { name: String(r.chapter_name || '').trim(), count: +r.item_count || 0 };
+                    });
+                    chapterMetaMap = next;
+                    renderMultiSelects();
+                }
+            } catch (_) {}
         }
 
         async function refreshDependentFilters() {
@@ -714,11 +748,14 @@
                         `;
                     }).join('');
 
+                    const chKey = String(first.chapter || '').trim();
+                    const chMeta = chapterMetaMap[chKey];
+                    const chChipLabel = chMeta?.name ? `Ch. ${chKey} — ${chMeta.name}` : `Chapter ${chKey || '-'}`;
                     card.innerHTML = `
                         <div class="hsr-item-head">
                             <div class="hsr-item-head-left">
                                 <span class="hsr-code-pill">${highlightText(itemNo, q)}</span>
-                                <span class="hsr-meta-chip">Chapter ${escapeHtml(first.chapter || '-')}</span>
+                                <span class="hsr-meta-chip" title="${escapeHtml(chChipLabel)}">${escapeHtml(chChipLabel)}</span>
                                 <span class="hsr-meta-chip">Unit: ${escapeHtml(first.unit || '-')}</span>
                             </div>
                             <span style="font-size:12px; color:var(--text-secondary); font-weight:500;">${versions.length} ${versions.length === 1 ? 'source' : 'sources (Latest on top)'}</span>
@@ -770,9 +807,9 @@
                     return;
                 }
                 const cards = [
-                    { lbl: 'Labour', val: Number(row.labour || 0), color: '#1a73e8' },
-                    { lbl: 'Material', val: Number(row.material || 0), color: '#137333' },
-                    { lbl: 'Machinery', val: Number(row.machinery || 0), color: '#b06000' }
+                    { lbl: 'Labour', val: parseHsrNum(row.labour), color: '#1a73e8' },
+                    { lbl: 'Material', val: parseHsrNum(row.material), color: '#137333' },
+                    { lbl: 'Machinery', val: parseHsrNum(row.machinery), color: '#b06000' }
                 ].filter(c => c.val > 0);
 
                 if (!cards.length) {
@@ -818,6 +855,7 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             checkAuthBadge();
+            loadChapterMeta();
             refreshDependentFilters();
         });
     </script>

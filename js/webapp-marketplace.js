@@ -578,7 +578,7 @@ function renderMpMine() {
  }).join('')}</tbody></table>`;
 }
 
-function setMpSubView(mode) {
+function setMpSubView(mode, skipHistory = false) {
  mpActiveSubView = mode || 'explore';
  $('mpSubNav')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mpview === mpActiveSubView));
  if ($('mp-pane-explore')) $('mp-pane-explore').style.display = mpActiveSubView === 'explore' ? 'block' : 'none';
@@ -587,7 +587,10 @@ function setMpSubView(mode) {
  if (mpActiveSubView === 'explore') renderMarketplaceExplore();
  else if (mpActiveSubView === 'leaderboard') renderMpLeaderboard();
  else if (mpActiveSubView === 'mine') renderMpMine();
+ if (!skipHistory && typeof window.replaceNavHistory === 'function') window.replaceNavHistory();
 }
+window.getMpSubView = () => mpActiveSubView;
+window.setMpSubView = setMpSubView;
 
 function renderMpPreviewContents(it) {
  const t = it.item_type, pl = it.payload || {};
@@ -921,7 +924,7 @@ window.toggleMpApproval = async (itemId) => {
     if (data.approved) mpMyApprovals.add(itemId); else mpMyApprovals.delete(itemId);
     item.approvals_count = Number(data.approvals_count) || 0;
     openMpPreview(item);
-    setMpSubView(mpActiveSubView);
+    setMpSubView(mpActiveSubView, true);
     toast(data.approved ? 'Approved & endorsed this item!' : 'Removed approval');
     return;
    }
@@ -936,7 +939,7 @@ window.toggleMpApproval = async (itemId) => {
  }
  saveMpLocalCache(mpItemsCache);
  openMpPreview(item);
- setMpSubView(mpActiveSubView);
+ setMpSubView(mpActiveSubView, true);
 };
 
 window.downloadMpPack = (idOrObj) => {
@@ -1007,7 +1010,7 @@ window.loadMarketplaceView = async () => {
  } else {
   mpItemsCache = loadMpLocalCache();
  }
- setMpSubView(mpActiveSubView);
+ setMpSubView(mpActiveSubView, true);
 };
 
 // Admin Console Marketplace Moderation + SQL Setup Copy
@@ -1270,7 +1273,7 @@ $('btnMpConfirmImport')?.addEventListener('click', async () => {
  if (!res.ok) { toast(res.msg || 'Import failed'); return; }
  await recordMpImport(mpPreviewItem.id, mode);
  $('mpPreviewModal')?.classList.remove('open');
- setMpSubView(mpActiveSubView);
+ setMpSubView(mpActiveSubView, true);
  if (res.navView && res.navView !== 'projects' && typeof switchView === 'function') switchView(res.navView);
  toast(`Imported "${mpPreviewItem.title}"!`);
 });
@@ -1298,7 +1301,7 @@ $('btnMpSubmitReview')?.addEventListener('click', async () => {
     if ($('mpRevComment')) $('mpRevComment').value = '';
     openMpPreview(mpPreviewItem);
     $('mpPrevTabs')?.querySelector('[data-mpptab="reviews"]')?.click();
-    setMpSubView(mpActiveSubView);
+    setMpSubView(mpActiveSubView, true);
     toast('Review submitted!');
     return;
    }

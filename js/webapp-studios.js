@@ -256,6 +256,21 @@
     wrap.innerHTML = tabs.map(t => `<button type="button" class="${STUDIO_ACTIVE_PAGE === t.id ? 'on' : ''}" data-studiopage="${esc(t.id)}"><span class="material-icons" style="font-size:14px;vertical-align:-3px;margin-right:3px;">${esc(t.icon || 'tab')}</span>${esc(t.label)}</button>`).join('');
   }
 
+  window.getActiveStudioId = () => ACTIVE_STUDIO_ID;
+  window.getActiveStudioScopeKey = () => ACTIVE_STUDIO_SCOPE;
+  window.getActiveStudioPage = () => STUDIO_ACTIVE_PAGE;
+  window.applyStudioNavState = function (snap) {
+    if (!snap) return;
+    if (snap.sid) ACTIVE_STUDIO_ID = snap.sid;
+    if (snap.ss) ACTIVE_STUDIO_SCOPE = snap.ss;
+    if (snap.sp) STUDIO_ACTIVE_PAGE = snap.sp;
+    const p = curProj();
+    if (p?.estimate) {
+      p.estimate.activeStudioId = ACTIVE_STUDIO_ID;
+      p.estimate.activeStudioScope = ACTIVE_STUDIO_SCOPE;
+    }
+  };
+
   window.renderStudioHostView = function () {
     const p = curProj();
     if (!p) return;
@@ -288,7 +303,8 @@
       if (STUDIO_LOADED_SRC !== def.src) {
         STUDIO_FRAME_READY = false;
         STUDIO_LOADED_SRC = def.src;
-        frame.src = def.src;
+        if (typeof window.setIframeSrcNoHistory === 'function') window.setIframeSrcNoHistory(frame, def.src);
+        else frame.src = def.src;
       } else if (STUDIO_FRAME_READY) {
         postInitToStudioFrame();
       }
@@ -389,6 +405,7 @@
     if (!btn) return;
     STUDIO_ACTIVE_PAGE = btn.dataset.studiopage;
     $('studioSubTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    if (typeof window.replaceNavHistory === 'function') window.replaceNavHistory();
     const frame = $('studioHostFrame');
     if (frame?.contentWindow) {
       try {
@@ -404,6 +421,7 @@
     if (p?.estimate) p.estimate.activeStudioScope = ACTIVE_STUDIO_SCOPE;
     renderStudioHostView();
     if (typeof syncSidebarContext === 'function') syncSidebarContext('studio');
+    if (typeof window.replaceNavHistory === 'function') window.replaceNavHistory();
   });
 
   $('btnStudioSync')?.addEventListener('click', () => {
@@ -643,6 +661,7 @@
     if (m.type === 'CM_STUDIO_PAGE_CHANGED' && m.page) {
       STUDIO_ACTIVE_PAGE = m.page;
       $('studioSubTabs')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.studiopage === m.page));
+      if (typeof window.replaceNavHistory === 'function') window.replaceNavHistory();
       return;
     }
     if (m.type === 'CM_ELC_SAVE' || m.type === 'CM_STUDIO_SAVE') {
