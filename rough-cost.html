@@ -988,11 +988,16 @@ function estTable(r){const n=v=>v===''||v==null?'':v;
  r.T.forEach(t=>h+=`<tr class="tot ${t[2]||''}"><td></td><td colspan="8" class="c">${esc(t[0])}</td><td class="r">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`);
  return h+'</table>'}
 
-function upd(){
+function upd(skipTaxRebuild){
  const r=calc();
  $('out').innerHTML=estTable(r);
  $('topTotal').innerHTML=`&#8377; ${f2(r.grand)} (${f2(r.grand/1e5)} lakh)`;
- renderTaxes(r);
+ const txRows=$('taxRows');
+ if((skipTaxRebuild||document.activeElement?.closest('#taxRows'))&&txRows&&txRows.querySelectorAll('[data-txcard]').length===S.charges.length){
+  updateTaxCardDisplays(r);
+ } else {
+  renderTaxes(r);
+ }
  const parts=[];
  if(r.ex.all.length) parts.push('All-Floor: '+r.ex.all.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.allAdd}/sqm</b>)`);
  if(r.ex.gf.length) parts.push('GF-Only: '+r.ex.gf.map(x=>`${esc(x[0])} &#8377;${x[1]}`).join('; ')+` (&rarr; <b>+&#8377;${r.ex.gfAdd}/sqm GF</b>)`);
@@ -1021,6 +1026,22 @@ function items(){
   <label style="margin-bottom: 8px;">Description (blank = category name)<input data-i="${i}" data-f="d" value="${esc(it.d)}"></label><div class="g">${g}</div>${k==='b'?elBlock(i):''}</div>`}).join('')||'<p class="mu" style="text-align: center; padding: 20px; background: #f8f9fa; border: 1px dashed #dadce0; border-radius: 8px;">No items yet. Add one below.</p>';
 }
 
+function updateTaxCardDisplays(r){
+ r = r || calc();
+ $('taxBaseRef').innerHTML = `(A: &#8377;${f2(r.sub)})`;
+ (S.charges||[]).forEach((ch,idx)=>{
+  const card=document.querySelector(`[data-txcard="${idx}"]`); if(!card) return;
+  const isLs=(ch.mode||'pct')==='ls';
+  const info=(r.taxInfo&&r.taxInfo[idx])||{letter:'',amt:0,expr:''};
+  const letter=info.letter||'Off';
+  const amtTxt=ch.on?`${ch.op==='-'?'-':''}\u20B9${f2(Math.abs(info.amt))}`:'Disabled';
+  const descTxt=ch.on?(info.expr||''):(isLs?'Lump Sum':(ch.autoSlab&&ch.pct===''?'Auto Slab':`${ch.pct||0}%`));
+  card.classList.toggle('off',!ch.on);
+  const ltr=card.querySelector(`[data-txltr="${idx}"]`); if(ltr) ltr.textContent=letter;
+  const ex=card.querySelector(`[data-txexpr="${idx}"]`); if(ex) ex.textContent=`(${ch.op==='-'?'Less':'Add'} \u2022 ${descTxt})`;
+  const am=card.querySelector(`[data-txamt="${idx}"]`); if(am) am.textContent=amtTxt;
+ });
+}
 function renderTaxes(r){
  migrateCharges(S);
  r = r || calc();
@@ -1031,18 +1052,18 @@ function renderTaxes(r){
   const letter=info.letter||'Off';
   const amtTxt=ch.on?`${ch.op==='-'?'-':''}&#8377;${f2(Math.abs(info.amt))}`:'Disabled';
   const descTxt=ch.on?esc(info.expr):(isLs?'Lump Sum':(ch.autoSlab&&ch.pct===''?'Auto Slab':`${ch.pct||0}%`));
-  return `<div class="tax-card ${ch.on?'':'off'}" style="padding:8px 12px; margin-bottom:8px;">
+  return `<div class="tax-card ${ch.on?'':'off'}" data-txcard="${idx}" style="padding:8px 12px; margin-bottom:8px;">
    <div class="tax-top" style="justify-content:space-between;">
     <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:190px;">
      <input type="checkbox" data-tx="${idx}" data-tf="on" ${ch.on?'checked':''} aria-label="Enable charge">
-     <span class="tax-letter">${letter}</span>
+     <span class="tax-letter" data-txltr="${idx}">${letter}</span>
      <strong>${esc(ch.name)}</strong>
-     <span class="mu">(${ch.op==='-'?'Less':'Add'} &bull; ${descTxt})</span>
+     <span class="mu" data-txexpr="${idx}">(${ch.op==='-'?'Less':'Add'} &bull; ${descTxt})</span>
     </div>
     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
      <button type="button" class="tax-pill" data-txmode="${idx}" title="Quick toggle % or Lump Sum" style="padding:4px 8px;">${isLs?'&#8377; L.S.':'%'}</button>
      <input type="number" step="0.01" data-tx="${idx}" data-tf="pct" value="${esc(ch.pct)}" placeholder="${isLs?'Amount ₹':(ch.autoSlab?'Auto %':'%')}" style="width:84px; padding:5px 7px;">
-     <span class="tax-preview" style="min-width:86px; text-align:right;">${amtTxt}</span>
+     <span class="tax-preview" data-txamt="${idx}" style="min-width:86px; text-align:right;">${amtTxt}</span>
      <button type="button" class="b s sm" data-txedit="${idx}"><span class="material-icons" style="font-size:14px;">edit</span> Edit</button>
      <button type="button" class="b x sm" data-txdel="${idx}" title="Remove tax/charge" style="padding:5px 7px;"><span class="material-icons" style="font-size:14px;">close</span></button>
     </div>
@@ -1324,7 +1345,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.k){const v=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?0:+t.value):t.value;setPath(t.dataset.k,v);if(t.dataset.k==='meta.area'||t.dataset.k==='ext.storeys')items();upd()}
  else if(t.dataset.f){const i=+t.dataset.i,f=t.dataset.f;if(f==='cat'){S.items[i]={...it0(t.value),d:S.items[i].d,n:S.items[i].n};items()}else S.items[i][f]=t.type==='number'&&t.value!==''?+t.value:t.value;upd()}
  else if(t.dataset.c){const it=S.items[+t.dataset.i];it.el=it.el||{};const e=it.el[t.dataset.c]=it.el[t.dataset.c]||{on:false,q:'',r:''},f=t.dataset.e;e[f]=f==='on'?t.checked:(t.value===''?'':+t.value);if(f!=='on'&&t.value!==''&&!e.on){e.on=true;t.closest('tr').querySelector('[data-e=on]').checked=true}upd()}
- else if(t.dataset.tx!==undefined){const ch=S.charges[+t.dataset.tx],f=t.dataset.tf;ch[f]=f==='on'?t.checked:(f==='pct'?(t.value===''?'':+t.value):t.value);if(f==='mode')renderTaxes();upd()}
+ else if(t.dataset.tx!==undefined){const ch=S.charges[+t.dataset.tx],f=t.dataset.tf;if(f==='on')ch[f]=t.checked;else if(f==='pct'){const raw=t.value;ch[f]=raw===''?'':(Number.isFinite(+raw)?+raw:ch[f]);}else ch[f]=t.value;if(f==='mode')renderTaxes();upd(f!=='mode')}
  else if(t.id==='rf')ratesTab()});
 
 document.addEventListener('click', e => {

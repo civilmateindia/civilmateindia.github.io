@@ -537,35 +537,126 @@
             <button class="btn btn-primary btn-sm" id="btnRcePrint"><span class="material-icons" style="font-size:15px;">print</span> Print RCE</button>
           </div>
         </div>
-        <details class="card"><summary style="cursor:pointer; font-weight:700; color:var(--primary); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span>Global Rate Conditions <span class="mu">(Ground-Floor-only vs All-Floor extras)</span></span><span id="rceCondBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap;vertical-align:middle;"></span></summary>
-          <div class="grid" style="margin-top:12px;">
-            <label class="fld">Number of storeys <span class="mu" style="font-weight:400;">(excl. Mumty; ≤3 = ₹0)</span><input type="number" min="1" id="rceStoreys"></label>
-            <label class="fld">Fire fighting<select id="rceFire"><option value="0">Not provided</option><option value="500">₹500 – wet riser not req.</option><option value="1000">₹1000 – wet riser</option><option value="1500">₹1500 – wet riser + sprinkler</option></select></label>
-            <label class="fld">Floor height (m)<input type="number" step="0.05" id="rceHeight"></label>
-            <label class="fld">Foundation depth (m)<input type="number" step="0.05" id="rceDepth"></label>
-            <label class="fld">Low SBC extra (₹/sqm GF)<input type="number" id="rceSbc"></label>
-            <label class="fld">P.H. % Applied On<select id="rcePhBase" data-native="1"><option value="base">Base Plinth Cost (Rec.)</option><option value="civil">Civil Cost (incl. Extras)</option></select></label>
-          </div>
-          <div class="bar" style="margin-top:10px;">
-            <label class="ck"><input type="checkbox" id="rceRaft">Raft +₹4200 (GF)</label>
-            <label class="ck"><input type="checkbox" id="rcePile">Pile +₹13000 (GF)</label>
-            <label class="ck"><input type="checkbox" id="rceSulph">Sulphate +₹300 (GF)</label>
-            <label class="ck"><input type="checkbox" id="rceHeavy">Heavy load +₹1800</label>
-          </div>
-          <div id="rceExSum" class="mu" style="margin-top:6px;"></div>
-          <div id="rceWarn" style="display:none; margin-top:8px; padding:8px 11px; border-radius:8px; background:var(--warning-bg); color:var(--warning); border:1px solid #fde68a; font-size:12px; font-weight:500;"></div>
-        </details>
-        <div class="card">
-          <h2><span>Building &amp; Site Items (Haryana PWD PAR + E.I.)</span><button class="btn btn-primary btn-sm" id="btnRceAddItem"><span class="material-icons" style="font-size:15px;">add</span> Add Building / Item</button></h2>
-          <div id="rceItemsList"></div>
-          <div class="bar" id="rceQuickBar"></div>
+        <!-- 4-Step Unified RCE Stepper -->
+        <div class="rce-stepper" id="rceStepperBar" role="tablist" aria-label="Rough Cost Estimate Steps">
+          <button type="button" class="rce-step-btn active" data-rcestep="1" role="tab">
+            <span class="rce-step-num" id="rceStepNum1">1</span>
+            <span class="rce-step-meta">
+              <span class="rce-step-title">Buildings &amp; Disciplines</span>
+              <span class="rce-step-sub" id="rceStepSub1">Civil • P.H. • E.I.</span>
+            </span>
+          </button>
+          <button type="button" class="rce-step-btn" data-rcestep="2" role="tab">
+            <span class="rce-step-num" id="rceStepNum2">2</span>
+            <span class="rce-step-meta">
+              <span class="rce-step-title">Site &amp; Structural Rules</span>
+              <span class="rce-step-sub" id="rceStepSub2">Fire • Foundation • Soil</span>
+            </span>
+          </button>
+          <button type="button" class="rce-step-btn" data-rcestep="3" role="tab">
+            <span class="rce-step-num" id="rceStepNum3">3</span>
+            <span class="rce-step-meta">
+              <span class="rce-step-title">Campus &amp; External Works</span>
+              <span class="rce-step-sub" id="rceStepSub3">Walls • Roads • Street Light</span>
+            </span>
+          </button>
+          <button type="button" class="rce-step-btn" data-rcestep="4" role="tab">
+            <span class="rce-step-num" id="rceStepNum4">4</span>
+            <span class="rce-step-meta">
+              <span class="rce-step-title">Financials &amp; Abstract</span>
+              <span class="rce-step-sub" id="rceStepSub4">Charges • Split • Print</span>
+            </span>
+          </button>
         </div>
-        <div class="card">
-          <h2><span>Financials &amp; Taxes <span id="rceTaxRef" style="color:var(--primary); text-transform:none;"></span></span><div class="bar" style="gap:6px;"><button type="button" class="btn btn-ghost btn-sm" id="btnRceSaveTaxDef" title="Save current RCE taxes &amp; charges as default for new projects"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Tax Defaults</button><button class="btn btn-soft btn-sm" id="btnRceAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button></div></h2>
-          <div id="rceTaxRows"></div>
-          <div class="bar" id="rceChargeQuickBar" style="margin-top:8px;gap:6px;flex-wrap:wrap;"></div>
+
+        <!-- STEP 1: BUILDINGS & DISCIPLINES -->
+        <div class="rce-step-pane active" id="rcePane1">
+          <div class="card">
+            <h2>
+              <span style="display:inline-flex;align-items:center;gap:4px;">Step 1 — Buildings &amp; Included Disciplines <button type="button" class="info-tip-btn" data-tip="Each building block can include any combination of Civil Work, Public Health (P.H.), and Electrical (E.I.) based on Haryana PWD Memo No. 85806-85818/WI (Civil) &amp; Memo No. 97580-97594 (Electrical). Turn Civil &amp; P.H. off for an Electrical-Only building estimate." aria-label="About Step 1"><span class="material-icons">info_outline</span></button></span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRceAddBldg"><span class="material-icons" style="font-size:15px;">domain_add</span> Add Building</button>
+            </h2>
+            <div id="rceBldgList"></div>
+            <div class="rce-step-nav">
+              <span class="mu" style="font-size:12px;" id="rceStep1Hint">Tip: Add all building blocks here, or skip straight to Step 3 for Road / Boundary Wall / Street Light works.</span>
+              <button type="button" class="btn btn-primary btn-sm" onclick="setRceStep(2)">Next: Site &amp; Structural Rules <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+            </div>
+          </div>
         </div>
-        <div class="card"><h2><span>RCE Abstract</span></h2><div style="overflow-x:auto;" id="rceAbstractOut"></div></div>
+
+        <!-- STEP 2: SITE & STRUCTURAL CONDITIONS -->
+        <div class="rce-step-pane" id="rcePane2">
+          <div class="card">
+            <h2>
+              <span style="display:inline-flex;align-items:center;gap:4px;">Step 2 — Site &amp; Structural Rate Conditions <button type="button" class="info-tip-btn" data-tip="Haryana PWD Memo 85806-85818/WI rate additions. Fire Fighting, Floor Height &amp; Heavy Load apply on Total Plinth Area; >3 Storeys, Raft, Pile, Deeper Foundation, Sulphate &amp; Low SBC apply on Ground Floor area only. For 2+ Civil buildings, you can keep Common Campus defaults or customize any individual building." aria-label="About Step 2"><span class="material-icons">info_outline</span></button></span>
+              <span id="rceCondBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap;vertical-align:middle;"></span>
+            </h2>
+            <div id="rceCondScopeBar" style="display:none;"></div>
+            <div id="rceExSum" class="rce-impact-wrap"></div>
+            <div id="rceCondCardsBody"></div>
+            <div id="rceWarn" style="display:none; margin-top:10px; padding:8px 11px; border-radius:8px; background:var(--warning-bg); color:var(--warning); border:1px solid #fde68a; font-size:12px; font-weight:500;"></div>
+            <div class="rce-step-nav">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setRceStep(1)"><span class="material-icons" style="font-size:15px;">arrow_back</span> Back to Buildings</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="setRceStep(3)">Next: Campus &amp; External Works <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: CAMPUS, SITE & EXTERNAL WORKS -->
+        <div class="rce-step-pane" id="rcePane3">
+          <div class="card">
+            <h2>
+              <span style="display:inline-flex;align-items:center;gap:4px;">Step 3 — Campus, Site &amp; External Works <button type="button" class="info-tip-btn" data-tip="Everything outside a single building footprint: Boundary Walls, Approach Roads, Parking, Rain Water Harvesting, Earth Filling, External P.H., Estate Street Lighting (on campus area), Solar Plant, A.C.D. Charges, Metering Panel, DG Set, Substation, Modular Accessories &amp; Furniture." aria-label="About Step 3"><span class="material-icons">info_outline</span></button></span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRceAddSite"><span class="material-icons" style="font-size:15px;">add</span> Add Custom Item</button>
+            </h2>
+            <div id="rceSmartHints" class="rce-hint-strip" style="display:none;"></div>
+            <div class="rce-preset-box">
+              <div class="rce-preset-hdr">
+                <div>
+                  <div class="rce-preset-title"><span class="material-icons" style="font-size:16px;color:var(--primary);">bolt</span> Quick-Add Presets</div>
+                  <div class="rce-preset-sub">Pick a preset category, then click any chip to add it directly to your Campus &amp; External Works list below.</div>
+                </div>
+                <div class="seg-toggle" id="rceSiteQuickTabs">
+                  <button type="button" data-rsqtab="civil" class="on"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">foundation</span> Civil Site Presets (11)</button>
+                  <button type="button" data-rsqtab="ei"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">bolt</span> Electrical &amp; Utility Presets (9)</button>
+                </div>
+              </div>
+              <div class="rce-preset-grid" id="rceQuickBar"></div>
+            </div>
+            <div id="rceSiteList"></div>
+            <div class="rce-step-nav">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setRceStep(2)"><span class="material-icons" style="font-size:15px;">arrow_back</span> Back to Conditions</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="setRceStep(4)">Next: Financials &amp; Abstract <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: FINANCIALS, ABSTRACT & PRINT -->
+        <div class="rce-step-pane" id="rcePane4">
+          <div class="card">
+            <h2><span>Financials, Overheads &amp; Taxes <span id="rceTaxRef" style="color:var(--primary); text-transform:none;"></span></span><div class="bar" style="gap:6px;"><button type="button" class="btn btn-ghost btn-sm" id="btnRceSaveTaxDef" title="Save current RCE taxes &amp; charges as default for new projects"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Tax Defaults</button><button class="btn btn-soft btn-sm" id="btnRceAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button></div></h2>
+            <div id="rceTaxRows"></div>
+            <div class="bar" id="rceChargeQuickBar" style="margin-top:8px;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+          <div class="card">
+            <h2 style="flex-wrap:wrap; gap:8px;">
+              <span>RCE Abstract</span>
+              <div class="bar" style="gap:8px; flex-wrap:wrap;">
+                <label class="ck" style="font-size:11.5px; text-transform:none; font-weight:600;" title="Group Abstract into Part I — Building Works and Part II — Campus, Site &amp; External Works"><input type="checkbox" id="rceGroupPartToggle" checked> Group by Part</label>
+                <label class="ck" style="font-size:11.5px; text-transform:none; font-weight:600;" title="Split every item and charge proportionally into EI with Civil vs Balance Amount (PWD Electrical Wing format)"><input type="checkbox" id="rceSplitToggle"> Split: E.I. with Civil vs Balance</label>
+              </div>
+            </h2>
+            <div id="rceCostShareWrap"></div>
+            <div style="overflow-x:auto;" id="rceAbstractOut"></div>
+            <div class="rce-step-nav">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setRceStep(3)"><span class="material-icons" style="font-size:15px;">arrow_back</span> Back to Campus Works</button>
+              <div class="bar" style="gap:6px;">
+                <button type="button" class="btn btn-soft btn-sm" onclick="$('btnRcePreview').click()"><span class="material-icons" style="font-size:15px;">visibility</span> Preview</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="$('btnRcePrint').click()"><span class="material-icons" style="font-size:15px;">print</span> Print RCE</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- VIEW 3: HIERARCHICAL DETAILED ESTIMATE -->

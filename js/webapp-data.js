@@ -40,6 +40,7 @@ let PAR_CIVIL=[
  ['oth','10-12. Other buildings','All other buildings not in above categories (RCC)',16000,'sqm','b',12,10,7,'oth'],
  ['lb','10-12. Other buildings','All load-bearing structures up to 3 storeys',13000,'sqm','b',0,0,0,'oth'],
  ['stilt','10-12. Other buildings','Stilt portion of multi-storey RCC (up to 3.60 m height)',9000,'sqm','b',0,0,0,'oth'],
+ ['ei_pkg','Electrical (E.I.) Standalone (No Civil / P.H.)','Electrical (E.I.) Building Package — Haryana PWD Memo 97580-97594',0,'sqm','ei',0,0,0,'res_all'],
  ['bw','13-15. Boundary walls & roads','Boundary wall 5\'-11.5" high, 9" thick, CM 1:4 - brick work (per m)',8000,'rmt','l',0,0,0],
  ['bwc','13-15. Boundary walls & roads','Boundary wall - beam and column (per m)',10000,'rmt','l',0,0,0],
  ['hsw','13-15. Boundary walls & roads','High security boundary wall 8\'6" high, 25 mm MS bars (per m)',13000,'rmt','l',0,0,0],
@@ -315,6 +316,38 @@ let PAR_EI_PKGS={}, PAR_EI_CM=[];
 (()=>{let cur=null;PAR_EI_RAW.trim().split('\n').forEach(s=>{s=s.trim();if(!s)return;if(s[0]==='#'){const[idRaw,g,n]=s.slice(1).split('|');const id=idRaw.trim();if(id==='*')cur=PAR_EI_CM;else{PAR_EI_PKGS[id]={id,g,n,lines:[]};cur=PAR_EI_PKGS[id].lines;}}else{const[c,l,r,b]=s.split('|');if(cur)cur.push({c,l,r:/L$/.test(r)?parseFloat(r)*1e5:+r,b});}});})();
 const RCE_EI_U={S:'Sqm.',A:'Sqm.',N:'Nos.',K:'KW',T:'TR',H:'HP',B:'Bed'};
 const RCE_QUICK=[['Provision of ramp',20000],['Provision of recharge pit for rain water harvesting system',20000],['Earth filling in campus (as per site)',0],['External P.H. estate services (as per site)',0],['Furniture (not in plinth rate)',0],['Special electrical / false ceiling / sound system',0]];
+const RCE_QUICK_EI=[
+ {cat:'ca',d:'Provision for Estate Ele. Security / Street Light',u:'sqm',rate:70,split:'balance'},
+ {cat:'ls',d:'Provision for Solar Light / Solar Power Plant',u:'ls',rate:0,split:'balance'},
+ {cat:'ls',d:'Provision for A.C.D. / Service Connection Charges',u:'ls',rate:0,split:'balance'},
+ {cat:'ls',d:'Provision for Metering Panel, Cabling, Earthing etc.',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',d:'Provision for Modular Accessories',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',d:'Provision for Independent Feeder / HT Substation',u:'ls',rate:0,split:'balance'}
+];
+const RCE_CAMPUS_CIVIL_QUICK=[
+ {cat:'bw',lbl:'Boundary Wall (Brick 5\'-11.5")',d:'Boundary wall 5\'-11.5" high, 9" thick, CM 1:4 - brick work',u:'rmt',rate:8000,split:'civil'},
+ {cat:'bwc',lbl:'Boundary Wall (Beam & Col.)',d:'Boundary wall - beam and column',u:'rmt',rate:10000,split:'civil'},
+ {cat:'hsw',lbl:'High Security Wall (8\'-6")',d:'High security boundary wall 8\'6" high, 25 mm MS bars',u:'rmt',rate:13000,split:'civil'},
+ {cat:'rd_f',lbl:'Road / Parking (Flexible BT)',d:'Approach road / internal roads / parking - flexible (black top)',u:'sqm',rate:1500,split:'civil'},
+ {cat:'rd_r',lbl:'Road / Parking (Rigid CC)',d:'Approach road / internal roads / parking - rigid (cement concrete)',u:'sqm',rate:2650,split:'civil'},
+ {cat:'rd_p',lbl:'Paver Block / Parking',d:'Approach road / internal roads / parking - paver block',u:'sqm',rate:1700,split:'civil'},
+ {cat:'ls',lbl:'Rain Water Harvesting',d:'Provision of recharge pit for rain water harvesting system',u:'ls',rate:20000,split:'civil'},
+ {cat:'ls',lbl:'Provision of Ramp',d:'Provision of ramp',u:'ls',rate:20000,split:'civil'},
+ {cat:'ls',lbl:'Earth Filling in Campus',d:'Earth filling in campus (as per site)',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',lbl:'External P.H. Estate Services',d:'External P.H. estate services (as per site)',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',lbl:'Furniture (excl. from PAR)',d:'Furniture (not in plinth rate)',u:'ls',rate:0,split:'civil'}
+];
+const RCE_CAMPUS_EI_QUICK=[
+ {cat:'ca',lbl:'Estate E.I. / Street Light (₹70/sqm)',d:'Provision for Estate Ele. Security / Street Light',u:'sqm',rate:70,split:'balance'},
+ {cat:'ls',lbl:'Solar Light / Solar Plant',d:'Provision for Solar Light / Solar Power Plant',u:'ls',rate:0,split:'balance'},
+ {cat:'ls',lbl:'A.C.D. / Service Connection',d:'Provision for A.C.D. / Service Connection Charges',u:'ls',rate:0,split:'balance'},
+ {cat:'ls',lbl:'Metering Panel, Cabling & Earthing',d:'Provision for Metering Panel, Cabling, Earthing etc.',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',lbl:'Modular Accessories',d:'Provision for Modular Accessories',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',lbl:'DG Set / Generator w/ AMF',d:'Provision for DG Set / Generator with AMF',u:'ls',rate:500000,split:'balance'},
+ {cat:'ls',lbl:'Substation / Transformer',d:'Provision for Substation / Transformer',u:'ls',rate:0,split:'balance'},
+ {cat:'ls',lbl:'2 Nos. High Mast Light',d:'Provision for 2 Nos. High Mast Light',u:'ls',rate:800000,split:'balance'},
+ {cat:'ls',lbl:'Independent Feeder / 33 kV SS',d:'Provision for Independent Feeder / 33 kV Substation',u:'ls',rate:0,split:'balance'}
+];
 let PAR_CONDS=[
  '(i) Rates are applicable for normal site conditions up to three storeys.',
  '(ii) More than 3 storeys: extra rate for foundation @ Rs.800/sqm of Ground Floor area per additional storey. Mumty shall not be considered as an additional storey.',
