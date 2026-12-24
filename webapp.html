@@ -311,6 +311,11 @@
         </div>
       </div>
       <div class="bar" style="gap:10px; flex-shrink:0;">
+        <div class="top-global-search" id="topGlobalSearchWrap" title="Search HSR 2021 or NS Library (Press / to focus, Enter to search)">
+          <button type="button" class="top-search-btn" id="btnTopSearchToggle" aria-label="Search HSR 2021 or NS Library"><span class="material-icons">search</span></button>
+          <input id="dashGlobalSearch" placeholder="Search HSR / NS..." autocomplete="off">
+          <kbd class="top-search-kbd">/</kbd>
+        </div>
         <button type="button" class="sync-status-pill is-synced" id="globalSyncPill" title="Cloud Sync Status — Click to sync now" aria-live="polite">
           <span class="material-icons sync-ic" id="globalSyncIcon">cloud_done</span>
           <span class="sync-lbl" id="globalSyncLbl">Synced</span>
@@ -454,10 +459,6 @@
                 </div>
               </div>
               <div class="dash-hero-actions">
-                <div class="proj-search-box dash-hero-search" title="Press Enter to search HSR 2021 or NS Library">
-                  <span class="material-icons">search</span>
-                  <input id="dashGlobalSearch" placeholder="Search HSR 2021 or NS Library... (Enter)">
-                </div>
                 <div class="bar" style="gap:8px; flex-shrink:0;">
                   <label class="btn btn-ghost btn-sm dash-hero-imp" style="cursor:pointer; padding:8px 12px;" title="Import Encrypted Project Vault (.civilmate)">
                     <span class="material-icons" style="font-size:16px;">upload_file</span> Import
@@ -579,7 +580,7 @@
             <div id="rceBldgList"></div>
             <div class="rce-step-nav">
               <span class="mu" style="font-size:12px;" id="rceStep1Hint">Tip: Add all building blocks here, or skip straight to Step 3 for Road / Boundary Wall / Street Light works.</span>
-              <button type="button" class="btn btn-primary btn-sm" onclick="setRceStep(2)">Next: Site &amp; Structural Rules <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRceStep1Next" onclick="setRceStep(2)">Next: Site &amp; Structural Rules <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
             </div>
           </div>
         </div>
@@ -634,7 +635,7 @@
         <!-- STEP 4: FINANCIALS, ABSTRACT & PRINT -->
         <div class="rce-step-pane" id="rcePane4">
           <div class="card">
-            <h2><span>Financials, Overheads &amp; Taxes <span id="rceTaxRef" style="color:var(--primary); text-transform:none;"></span></span><div class="bar" style="gap:6px;"><button type="button" class="btn btn-ghost btn-sm" id="btnRceSaveTaxDef" title="Save current RCE taxes &amp; charges as default for new projects"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Tax Defaults</button><button class="btn btn-soft btn-sm" id="btnRceAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button></div></h2>
+            <h2 aria-label="Financials, Overheads and Taxes"><span>Financials, Overheads &amp; Taxes <span id="rceTaxRef" style="color:var(--primary); text-transform:none;"></span></span><div class="bar" style="gap:6px;"><button type="button" class="btn btn-ghost btn-sm" id="btnRceSaveTaxDef" title="Save current RCE taxes &amp; charges as default for new projects"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save Tax Defaults</button><button class="btn btn-soft btn-sm" id="btnRceAddTax"><span class="material-icons" style="font-size:15px;">add</span> Add Tax / Charge</button></div></h2>
             <div id="rceTaxRows"></div>
             <div class="bar" id="rceChargeQuickBar" style="margin-top:8px;gap:6px;flex-wrap:wrap;"></div>
           </div>
@@ -665,54 +666,68 @@
           <div class="est-toc-hdr"><span class="material-icons" style="font-size:18px;">toc</span><span>Contents</span></div>
           <div class="est-toc-body" id="estTocBody"></div>
         </div>
-        <div class="kpi-bar">
-          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-            <div class="kpi-cell"><div class="kpi-label">HSR Items Total</div><div class="kpi-val" id="estKpiHsr">₹ 0.00</div></div>
-            <div class="kpi-cell"><div class="kpi-label">NS Items Total</div><div class="kpi-val" id="estKpiNs">₹ 0.00</div></div>
-            <div class="kpi-cell"><div class="kpi-label">Grand Total (incl. Charges)</div><div class="kpi-val is-primary" id="estKpiGrand">₹ 0.00</div></div>
-          </div>
-          <div class="bar">
-            <button class="btn btn-ghost btn-sm" id="btnEstReports" title="Detailed Estimate Reports (DOQ, AOC, Resources &amp; Analytics)"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
-            <div class="studio-wrap">
-              <button class="btn btn-soft btn-sm" type="button" id="btnEstStudios" title="Engineering Discipline Studios (Steel BBS, Electrical &amp; ELV, EI Matrix, Quick Eng. Tools)"><span class="material-icons" style="font-size:15px;">architecture</span> Eng. Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
-              <div class="studio-menu" id="estStudiosMenu"></div>
+        <div class="kpi-bar est-kpi-bar">
+          <div class="est-kpi-top">
+            <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+              <div class="kpi-cell"><div class="kpi-label">HSR Items Total</div><div class="kpi-val" id="estKpiHsr">₹ 0.00</div></div>
+              <div class="kpi-cell"><div class="kpi-label">NS Items Total</div><div class="kpi-val" id="estKpiNs">₹ 0.00</div></div>
+              <div class="kpi-cell"><div class="kpi-label">Grand Total (incl. Charges)</div><div class="kpi-val is-primary" id="estKpiGrand">₹ 0.00</div></div>
             </div>
-            <span style="display:none;" aria-hidden="true">
-              <button type="button" id="btnToolSuite"></button>
-              <button type="button" id="btnToolEi"></button>
-              <button type="button" id="btnToolBbs"></button>
-            </span>
-            <button class="btn btn-soft btn-sm" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons" style="font-size:15px;">upload_file</span> Import PDF</button>
-            <input type="file" id="estPdfInput" accept="application/pdf" style="display:none;">
-            <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
-            <button class="btn btn-ghost btn-sm" id="btnOpenUnitDiv" title="Derive Unit Rate &amp; Push to Rough Cost (RCE)"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
-            <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
-            <button class="btn btn-primary btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
+            <div class="est-inline-tools-wrap">
+              <div id="estInlineTools" class="est-inline-tools">
+                <div style="display:inline-flex; align-items:center; gap:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:1px 5px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnEstSearchToggle" title="Search items by code or description" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">search</span></button>
+                  <input id="estSearch" placeholder="Search code or description..." style="width:0; opacity:0; padding:0; border:none; background:transparent; transition:width 0.2s ease, opacity 0.2s ease;">
+                </div>
+                <div style="display:inline-flex; align-items:center; gap:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:1px 5px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnEstFilterToggle" title="Filter by Component" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
+                  <select id="estCompFilter" style="display:none; width:auto; min-width:155px; border:none; background:transparent; padding:3px 4px;"><option value="">All Components</option></select>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnEstSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnEstZeroOnly" title="Show only unmeasured (0.000 qty) items" style="display:none; padding:4px 9px; font-size:11.5px;">0-qty only</button>
+              </div>
+              <div class="attn-wrap" id="estAttnWrap"></div>
+            </div>
+          </div>
+          <div class="est-kpi-actions">
+            <div class="est-tb-groups">
+              <div class="est-tb-group" role="group" aria-label="Build and Entry">
+                <button class="btn btn-primary btn-sm" id="btnAddMainComp"><span class="material-icons" style="font-size:15px;">add</span> Main Component</button>
+                <button class="btn btn-soft btn-sm" type="button" id="btnEstFlashMode" title="Flash Entry Mode — rapid item code &amp; inline measurement entry (Alt+F)"><span class="material-icons" style="font-size:15px;">bolt</span> Flash Entry</button>
+                <div class="studio-wrap">
+                  <button class="btn btn-soft btn-sm" type="button" id="btnEstStudios" title="Engineering Discipline Studios (Steel BBS, Electrical &amp; ELV, EI Matrix, Quick Eng. Tools)"><span class="material-icons" style="font-size:15px;">architecture</span> Eng. Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+                  <div class="studio-menu" id="estStudiosMenu"></div>
+                </div>
+                <span style="display:none;" aria-hidden="true">
+                  <button type="button" id="btnToolSuite"></button>
+                  <button type="button" id="btnToolEi"></button>
+                  <button type="button" id="btnToolBbs"></button>
+                </span>
+              </div>
+              <span class="tb-sep" aria-hidden="true"></span>
+              <div class="est-tb-group" role="group" aria-label="Rates and Overheads">
+                <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges" title="Configure GST, Contingency &amp; Departmental Charges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
+                <button class="btn btn-ghost btn-sm" id="btnOpenUnitDiv" title="Derive Unit Rate &amp; Push to Rough Cost (RCE)"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
+              </div>
+              <span class="tb-sep" aria-hidden="true"></span>
+              <div class="est-tb-group" role="group" aria-label="Import, Export and Reports">
+                <button class="btn btn-ghost btn-sm" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons" style="font-size:15px;">upload_file</span> Import PDF</button>
+                <input type="file" id="estPdfInput" accept="application/pdf" style="display:none;">
+                <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
+                <button class="btn btn-soft btn-sm" id="btnEstReports" title="Detailed Estimate Reports (DOQ, AOC, Resources &amp; Analytics)"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
+              </div>
+            </div>
+            <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
+              <strong id="estBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
+              <select id="estBulkRt" style="width:auto; padding:3px 6px; font-size:11.5px;"><option value="Through Rate">Through Rate</option><option value="Labour Rate">Labour Rate</option><option value="Material Rate">Material Rate</option><option value="Machinery Rate">Machinery Rate</option></select>
+              <button type="button" class="btn btn-primary btn-sm" id="estBulkApplyRt">Set Rate Type</button>
+              <button type="button" class="btn btn-danger btn-sm" id="estBulkDel">Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="estBulkClr">Clear</button>
+            </div>
           </div>
         </div>
-        <div class="bar" style="margin-bottom:10px; padding:6px 12px; background:#fff; border:1px solid var(--border); border-radius:10px; justify-content:space-between;">
-          <div class="bar" style="flex:1; gap:6px;">
-            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnEstSearchToggle" title="Search items by code or description" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">search</span></button>
-              <input id="estSearch" placeholder="Search code or description..." style="width:0; opacity:0; padding:0; border:none; background:transparent; transition:width 0.2s ease, opacity 0.2s ease;">
-            </div>
-            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnEstFilterToggle" title="Filter by Component" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
-              <select id="estCompFilter" style="display:none; width:auto; min-width:170px; border:none; background:transparent; padding:3px 4px;"><option value="">All Components</option></select>
-            </div>
-            <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:5px 8px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnEstSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:5px 8px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnEstZeroOnly" title="Show only unmeasured (0.000 qty) items" style="display:none; padding:4px 9px; font-size:11.5px;">0-qty only</button>
-            <div class="attn-wrap" id="estAttnWrap" style="margin-left:auto;"></div>
-          </div>
-          <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
-            <strong id="estBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
-            <select id="estBulkRt" style="width:auto; padding:3px 6px; font-size:11.5px;"><option value="Through Rate">Through Rate</option><option value="Labour Rate">Labour Rate</option><option value="Material Rate">Material Rate</option><option value="Machinery Rate">Machinery Rate</option></select>
-            <button type="button" class="btn btn-primary btn-sm" id="estBulkApplyRt">Set Rate Type</button>
-            <button type="button" class="btn btn-danger btn-sm" id="estBulkDel">Delete</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="estBulkClr">Clear</button>
-          </div>
-        </div>
+        <div id="estFlashWrap" class="est-flash-wrap" style="display:none;"></div>
         <div id="estTree"></div>
       </section>
 
@@ -1893,6 +1908,7 @@
     <div class="modal-hdr">
       <h3><span class="material-icons">receipt_long</span> Amount &amp; Charges</h3>
       <div class="bar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnDeGstOnly" title="Turn off Contingency &amp; Departmental Charges (keep GST only for pure Unit Rate Analysis)"><span class="material-icons" style="font-size:15px;">tune</span> Rate Analysis (GST Only)</button>
         <button class="btn btn-soft btn-sm" id="btnDeSaveDefault" title="Save current HSR &amp; NS charges as default for all new Detailed Estimates"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save as Default</button>
         <button class="btn btn-ghost btn-sm" data-close="deChargesModal">Close</button>
       </div>
@@ -1963,12 +1979,12 @@
     <div style="display:grid; gap:10px;">
       <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px; padding:7px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;">
         <label class="cm-switch" id="nsScopeToggle">
-          <input type="checkbox" id="nsShareToggle" checked>
+          <input type="checkbox" id="nsShareToggle">
           <span class="cm-switch-track"></span>
           <span>Share to Community Marketplace</span>
         </label>
-        <input type="hidden" id="nsScope" value="shared">
-        <span id="nsScopeHint" class="mu" style="font-size:11.5px;">Shared to Community Marketplace (with District, Block &amp; Brand metadata).</span>
+        <input type="hidden" id="nsScope" value="personal">
+        <span id="nsScopeHint" class="mu" style="font-size:11.5px;">Private to your account — not shared to Community Marketplace.</span>
       </div>
       <div class="grid" style="grid-template-columns:160px 1fr 1fr;">
         <label class="fld">NS Code (Auto-Assigned)<input id="nsCode" readonly style="background:var(--surface-2); font-weight:700; color:var(--primary);"></label>
@@ -2485,7 +2501,7 @@
       </div>
       <div id="tmSlabWrap" style="display:none; padding:8px 10px; border:1px solid #fde68a; border-radius:8px; background:#fffbeb; font-size:12px; gap:6px; flex-direction:column;">
         <label class="ck" style="background:transparent; border:none; padding:2px 0; font-weight:600; color:#92400e;"><input type="checkbox" id="tmAutoSlabChk"> Auto PWD Contingency Slab (1% &le;1Cr, 0.75% &le;5Cr, 0.5% &le;20Cr, 0.25% &gt;20Cr)</label>
-        <label class="ck" id="tmSlabFloorWrap" style="background:transparent; border:none; padding:2px 0; font-size:11.5px; color:#92400e;"><input type="checkbox" id="tmSlabFloorChk"> Apply PWD Continuity Minimum Floor (&#8377;1L / &#8377;3.75L / &#8377;10L)</label>
+        <label class="ck" id="tmSlabFloorWrap" style="background:transparent; border:none; padding:2px 0; font-size:11.5px; color:#92400e;"><input type="checkbox" id="tmSlabFloorChk"> Apply PWD Contingency Minimum Floor (&#8377;1L / &#8377;3.75L / &#8377;10L)</label>
       </div>
       <div id="tmPreview" class="pill pill-blue" style="padding:8px 12px;"></div>
       <div class="bar" style="justify-content:flex-end;"><button class="btn btn-ghost" data-close="taxModal">Cancel</button><button class="btn btn-primary" id="tmSaveBtn">Save</button></div>
@@ -2758,7 +2774,6 @@
     </div>
     <div id="estDivOut" style="margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); font-size:12.5px;" class="mono">Enter reference qty to derive per-unit cost.</div>
     <div class="bar" style="justify-content:flex-end; margin-top:14px;">
-      <button type="button" class="btn btn-ghost btn-sm" data-close="unitDivModal">Close</button>
       <button type="button" class="btn btn-primary btn-sm" id="btnPushRateToRce"><span class="material-icons" style="font-size:15px;">arrow_forward</span> Push Derived Rate to RCE</button>
     </div>
   </div>

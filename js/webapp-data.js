@@ -333,7 +333,8 @@ const RCE_CAMPUS_CIVIL_QUICK=[
  {cat:'rd_p',lbl:'Paver Block / Parking',d:'Approach road / internal roads / parking - paver block',u:'sqm',rate:1700,split:'civil'},
  {cat:'ls',lbl:'Rain Water Harvesting',d:'Provision of recharge pit for rain water harvesting system',u:'ls',rate:20000,split:'civil'},
  {cat:'ls',lbl:'Provision of Ramp',d:'Provision of ramp',u:'ls',rate:20000,split:'civil'},
- {cat:'ls',lbl:'Earth Filling in Campus',d:'Earth filling in campus (as per site)',u:'ls',rate:0,split:'civil'},
+ {cat:'ls',lbl:'Main Gate / Entry Gate',d:'Provision for Main Gate / Entry Gate',u:'ls',rate:25000,split:'civil'},
+ {cat:'m',lbl:'Earth Filling in Campus (cum)',d:'Earth filling in campus (as per site)',u:'cum',rate:133,split:'civil'},
  {cat:'ls',lbl:'External P.H. Estate Services',d:'External P.H. estate services (as per site)',u:'ls',rate:0,split:'civil'},
  {cat:'ls',lbl:'Furniture (excl. from PAR)',d:'Furniture (not in plinth rate)',u:'ls',rate:0,split:'civil'}
 ];
@@ -384,9 +385,9 @@ const DEFAULT_PREFS={dept:'',circle:'',division:'',subdiv:'',office:'',area:'rur
 let PREFS={...DEFAULT_PREFS};
 try{const savedDef=JSON.parse(localStorage.getItem('cm_de_default_charges')||'null');if(savedDef){PREFS.defHsrCharges=savedDef.hsr;PREFS.defNsCharges=savedDef.ns;}}catch(_){}
 const defRceCharges=()=>PREFS.defRceCharges?JSON.parse(JSON.stringify(PREFS.defRceCharges)):[
- {id:'land',on:false,name:'Landscaping',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'},
- {id:'cons',on:false,name:'Consultancy Services',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'BLDG'},
- {id:'gst',on:true,name:'GST Differential (12% → 18%)',op:'+',mode:'pct',pct:PREFS.rceGst||5.35,autoRunning:true,expr:'A'},
+ {id:'land',on:false,name:'Landscaping',op:'+',mode:'pct',pct:2,autoRunning:false,expr:'CIVIL'},
+ {id:'cons',on:false,name:'Consultancy Services',op:'+',mode:'pct',pct:1,autoRunning:false,expr:'CIVIL'},
+ {id:'gst',on:true,name:'GST Differential (12% → 18%)',op:'+',mode:'pct',pct:PREFS.rceGst||5.35,autoRunning:false,expr:'A'},
  {id:'cont',on:true,name:'Contingency',op:'+',mode:'pct',pct:'',autoRunning:false,expr:'A',autoSlab:true,useSlabFloor:true}
 ];
 const defDeHsrCharges=()=>PREFS.defHsrCharges?JSON.parse(JSON.stringify(PREFS.defHsrCharges)):[

@@ -1147,6 +1147,7 @@ window._libRawResults=[]; window._libVersionsMap={}; window._libList=[];
 $('dashGlobalSearch')?.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
  e.preventDefault();
+ $('topGlobalSearchWrap')?.classList.remove('mob-open');
  $('libQuery').value=($('dashGlobalSearch').value||'').trim();
  libSubFilter='all';
  if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
