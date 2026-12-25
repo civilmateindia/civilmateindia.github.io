@@ -352,6 +352,7 @@ function switchView(v,opts){
 $('workspaceScroll').addEventListener('scroll',()=>{
  const sc=$('workspaceScroll').scrollTop>24;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.toggle('scrolled',sc));
+ if(typeof closeAllSsMenus==='function') closeAllSsMenus();
  if(ACTIVE_VIEW==='estimate' && typeof syncEstStickyOffsets==='function') syncEstStickyOffsets();
 });
 document.querySelectorAll('.nav-item[data-view], .nav-sub-item[data-view]').forEach(b=>b.onclick=()=>{
@@ -1224,13 +1225,18 @@ function evalExpr(expr,vals){
 const upStep=x=>Math.ceil(+Number(x||0).toFixed(6));
 function rceExtras(e){
  const gf=[],all=[];
- const storeys=+(e?.storeys||1), height=+(e?.height||3.6), depth=+(e?.depth||1.2), sbc=+(e?.sbc||0), fire=+(e?.fire||0);
+ const storeys=+(e?.storeys||1), height=+(e?.height||3.6), depth=+(e?.depth||1.2), sbc=+(e?.sbc||0), sbcVal=+(e?.sbcVal||0), fire=+(e?.fire||0);
  const storeyExtra=storeys>3?(storeys-3)*800:0;
  if(storeyExtra>0)gf.push([`Extra for multi-storey foundation (>3 storeys: ${storeys-3} addl. storey${storeys-3>1?'s':''} @ ₹800/sqm on GF area, PWD Cond. ii)`,storeyExtra,'storey']);
  if(e?.raft)gf.push(['Extra for Raft foundation on Ground Floor area (PWD Cond. iii)',4200,'raft']);
  if(e?.pile)gf.push(['Extra for Pile foundation on Ground Floor area (PWD Cond. iv)',13000,'pile']);
  if(e?.sulph)gf.push(['Extra for Sulphate / chloride prone soil protection on GF area (PWD Cond. viii)',300,'sulph']);
- if(sbc>0)gf.push(['Extra for Low Safe Bearing Capacity (<10 T/sqm) on GF area (PWD Cond. ix)',sbc,'sbc']);
+ if(sbc>0){
+  const sbcLbl=(sbcVal>0&&sbcVal<10)
+   ?`Extra for Low Safe Bearing Capacity (Site SBC ${sbcVal} T/sqm < 10 T/sqm) on GF area (PWD Cond. ix)`
+   :'Extra for Low Safe Bearing Capacity (<10 T/sqm) on GF area (PWD Cond. ix)';
+  gf.push([sbcLbl,sbc,'sbc']);
+ }
  if(depth>1.2){const st=upStep((depth-1.2)/0.3);gf.push([`Extra for deeper foundation (${depth}m: ${st}×0.3m above 1.2m @ ₹125/sqm on GF area, PWD Cond. xiii)`,st*125,'depth']);}
  if(fire>0){
   const fireDesc=fire===500?'Wet riser not required':(fire===1000?'Wet riser system':(fire===1500?'Wet riser + sprinkler system':'As selected'));
@@ -1263,12 +1269,15 @@ function getBuildingExt(p,it){
  if(useCustom&&!it.cond.soilCustom){
   src.sulph=!!base.sulph;
   src.sbc=+(base.sbc||0);
+  src.sbcVal=+(base.sbcVal||0);
+  src.sbcOn=!!base.sbcOn;
  }
  src.storeys=+((it&&it.storeys!==undefined&&it.storeys!==''&&it.storeys!=null)?it.storeys:(useCustom&&it.cond.storeys!=null?it.cond.storeys:(base.storeys||1)))||1;
  src.fire=String(src.fire??'0');
  src.height=+(src.height||3.6)||3.6;
  src.depth=+(src.depth||1.2)||1.2;
  src.sbc=+(src.sbc||0)||0;
+ src.sbcVal=+(src.sbcVal||0)||0;
  src.raft=!!src.raft;
  src.pile=!!src.pile;
  src.sulph=!!src.sulph;
@@ -1530,7 +1539,7 @@ function renderRceAbstractTableHtml(p,r){
   ?`<tr class="tot ${t[2]||''}"><td></td><td colspan="4">${esc(t[0])}</td><td class="r mono">${typeof t[1]==='number'?f2(t[1]):t[1]}</td><td class="r mono">${typeof t[3]==='number'?f2(t[3]):(t[3]||'')}</td><td class="r mono">${typeof t[4]==='number'?f2(t[4]):(t[4]||'')}</td></tr>`
   :`<tr class="tot ${t[2]||''}"><td></td><td colspan="4">${esc(t[0])}</td><td class="r mono">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`).join('');
  const thead=split
-  ?`<thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r" style="white-space:nowrap;">Amount (₹)</th><th class="r" style="white-space:nowrap;">EI with Civil (₹)</th><th class="r" style="white-space:nowrap;min-width:118px;">Balance Amount (₹)</th></tr></thead>`
+  ?`<thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r" style="white-space:nowrap;">Amount (₹)</th><th class="r" style="white-space:nowrap;">With Civil Work (₹)</th><th class="r" style="white-space:nowrap;min-width:128px;">Separate E.I. Work (₹)</th></tr></thead>`
   :`<thead><tr><th>S.No.</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount (₹)</th></tr></thead>`;
  return `<table class="std">${thead}<tbody>${bodyRows}${totRows}</tbody></table>`;
 }
@@ -1687,7 +1696,7 @@ function getActiveCondObj(p){
  }
  const civIdxs=getCivilBuildingIndices(p);
  const effStoreys=(civIdxs.length===1 && !p.rce.items[civIdxs[0]]?.condCustom)?getBuildingExt(p,p.rce.items[civIdxs[0]]).storeys:+(base.storeys||1);
- return {idx:-1,it:null,isCommon:true,isCustom:true,ext:{...base,storeys:effStoreys,fire:String(base.fire??'0'),height:+(base.height||3.6),depth:+(base.depth||1.2),sbc:+(base.sbc||0),raft:!!base.raft,pile:!!base.pile,sulph:!!base.sulph,heavy:!!base.heavy,phBase:base.phBase==='civil'?'civil':'base'},base};
+ return {idx:-1,it:null,isCommon:true,isCustom:true,ext:{...base,storeys:effStoreys,fire:String(base.fire??'0'),height:+(base.height||3.6),depth:+(base.depth||1.2),sbc:+(base.sbc||0),sbcVal:+(base.sbcVal||0),sbcOn:!!(base.sbcOn||(+base.sbc||0)>0),raft:!!base.raft,pile:!!base.pile,sulph:!!base.sulph,heavy:!!base.heavy,phBase:base.phBase==='civil'?'civil':'base'},base};
 }
 function formatRceRateEqHtml(st){
  const fmtInt=v=>f2(v).replace(/\.00$/,'');
@@ -1714,26 +1723,40 @@ function syncRceGlobalMetaUI(p, r){
  const exEl=$('rceExSum');
  if(exEl){
   const fmtInt=v=>f2(v).replace(/\.00$/,'');
+  const shortTag={storey:'Extra Storeys',raft:'Raft Found.',pile:'Pile Found.',sulph:'Sulphate Soil',sbc:'Low SBC',depth:'Deeper Found.',fire:'Fire Fighting',height:'Floor Height',heavy:'Heavy Load'};
   const civIdxs=tgt.isCommon?getCivilBuildingIndices(p):[tgt.idx];
   const cards=civIdxs.map(idx=>{
    const it=p.rce.items[idx], st=r.itemStats?.[idx], c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
    if(!it||!st||!st.disc?.civil) return '';
+   const bx=getBuildingExt(p,it);
    const lbl=it.d||c.n;
    const delta=(st.allA||0)+(st.gfA||0);
    const isClean=delta<=0 && !st.itemAllAdd && !st.itemGfRate;
    const areaTxt=st.q>0?`${f2(st.q).replace(/\.00$/,'')} sqm`:'0 sqm';
-   return `<div class="rce-impact-card ${isClean?'is-clean':''}">
-    <div class="rce-impact-main">
-     <div class="rce-impact-title"><span class="material-icons" style="font-size:15px;color:${isClean?'#16a34a':'var(--primary)'};">${isClean?'check_circle':'trending_up'}</span> ${esc(lbl)} <span class="mu" style="font-weight:500;">(${areaTxt})</span></div>
-     <div class="rce-impact-eq">${formatRceRateEqHtml(st)}</div>
+   const gfTxt=st.gfQ>0?`${f2(st.gfQ).replace(/\.00$/,'')} sqm GF`:'0 sqm GF';
+   const allRows=(st.itemAllExtras||[]).map(x=>`<div class="rce-bk-row"><span>${esc(shortTag[x[2]]||x[0])}</span><strong>+₹${fmtInt(x[1])}/sqm</strong></div>`).join('');
+   const gfRows=(st.itemGfExtras||[]).map(x=>{
+    const extraLbl=x[2]==='sbc'&&bx.sbcVal>0?`Low SBC (${bx.sbcVal} T/sqm)`:(shortTag[x[2]]||x[0]);
+    return `<div class="rce-bk-row"><span>${esc(extraLbl)}</span><strong>+₹${fmtInt(x[1])}/sqm</strong></div>`;
+   }).join('');
+   return `<div class="rce-breakup-card ${isClean?'is-clean':''}">
+    <div class="rce-breakup-hdr">
+     <div class="rce-breakup-title"><span class="material-icons" style="font-size:16px;color:${isClean?'#16a34a':'var(--primary)'};margin-top:1px;">${isClean?'verified':'receipt_long'}</span><span>${esc(lbl)}</span></div>
+     <div class="rce-breakup-meta">${areaTxt} • ${bx.storeys} storey${bx.storeys>1?'s':''} • ${gfTxt}</div>
     </div>
-    <div class="rce-impact-delta">
-     <strong>${delta>0?'+ '+fmtCompactRs(delta):'₹0 extra'}</strong>
-     <span>${delta>0?`Base ${fmtCompactRs(st.baseCiv)} → ${fmtCompactRs(st.civ)}`:'Standard PWD rate'}</span>
+    <div class="rce-breakup-body">
+     <div class="rce-bk-row"><span>Base Plinth Rate</span><strong>₹${fmtInt(st.baseRate||0)}/sqm</strong></div>
+     ${allRows?`<div class="rce-bk-sec-lbl">All-Floor Additions</div>${allRows}<div class="rce-bk-sub"><span>Effective Rate</span><span>₹${fmtInt(st.effAllRate)}/sqm (+${fmtCompactRs(st.allA||0)})</span></div>`:''}
+     ${gfRows?`<div class="rce-bk-sec-lbl is-gf">Ground Floor Only</div>${gfRows}<div class="rce-bk-sub is-gf"><span>GF Impact</span><span>+₹${fmtInt(st.itemGfRate)}/sqm (+${fmtCompactRs(st.gfA||0)})</span></div>`:''}
+     ${isClean?'<div class="mu" style="font-size:11px;padding-top:2px;">Standard PWD site conditions active — no extra additions applied.</div>':''}
+    </div>
+    <div class="rce-breakup-foot">
+     <div class="rce-breakup-foot-lbl"><strong>${delta>0?'Total Additions':'No Extra Cost'}</strong>${delta>0?`Base ${fmtCompactRs(st.baseCiv)} → ${fmtCompactRs(st.civ)}`:'Standard PWD rate'}</div>
+     <div class="rce-breakup-foot-val">${delta>0?'+ '+fmtCompactRs(delta):'₹0'}</div>
     </div>
    </div>`;
   }).filter(Boolean);
-  exEl.innerHTML=cards.length?cards.join(''):'<div class="rce-impact-card is-clean"><span class="rce-impact-title"><span class="material-icons" style="font-size:15px;color:#16a34a;">check_circle</span>Standard Plinth Area Rates active — no Civil buildings selected.</span></div>';
+  exEl.innerHTML=cards.length?cards.join(''):'<div class="rce-breakup-card is-clean"><div class="rce-breakup-body"><div class="mu" style="font-size:11.5px;">No Civil buildings active for rate breakup.</div></div></div>';
  }
  if($('rceCondBadges')){
   const b=[];
@@ -1748,7 +1771,7 @@ function syncRceGlobalMetaUI(p, r){
   if(e.raft) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Raft +₹4200 GF</span>');
   if(e.pile) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Pile +₹13000 GF</span>');
   if(e.sulph) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Sulphate +₹300 GF</span>');
-  if(+e.sbc>0) b.push(`<span class="pill pill-amber" style="font-size:10.5px;">Low SBC +₹${e.sbc} GF</span>`);
+  if(+e.sbc>0) b.push(`<span class="pill pill-amber" style="font-size:10.5px;">Low SBC${+e.sbcVal>0?` ${e.sbcVal} T/sqm`:''} +₹${e.sbc} GF</span>`);
   if(e.heavy) b.push('<span class="pill pill-amber" style="font-size:10.5px;">Heavy Load +₹1800</span>');
   if(r.civBldgCnt===0) $('rceCondBadges').innerHTML='<span class="pill pill-gray" style="font-size:10.5px;">Auto-Skipped (No Civil Bldg)</span>';
   else $('rceCondBadges').innerHTML=b.length?b.join(''):'<span class="pill pill-gray" style="font-size:10.5px;">Normal Site (≤3 Storeys)</span>';
@@ -1898,7 +1921,7 @@ window.toggleRceCondCustom=(idx,on)=>{
  if(on){
   const base=p.rce.ext||{};
   it.condCustom=true;
-  it.cond=it.cond||{storeys:+(it.storeys||base.storeys||1),fire:String(base.fire??'0'),height:+(base.height||3.6),depth:+(base.depth||1.2),raft:!!base.raft,pile:!!base.pile,heavy:!!base.heavy,soilCustom:false,sulph:!!base.sulph,sbc:+(base.sbc||0)};
+  it.cond=it.cond||{storeys:+(it.storeys||base.storeys||1),fire:String(base.fire??'0'),height:+(base.height||3.6),depth:+(base.depth||1.2),raft:!!base.raft,pile:!!base.pile,heavy:!!base.heavy,soilCustom:false,sulph:!!base.sulph,sbc:+(base.sbc||0),sbcVal:+(base.sbcVal||0),sbcOn:!!(base.sbcOn||(+base.sbc||0)>0)};
  } else {
   it.condCustom=false;
  }
@@ -1921,16 +1944,38 @@ window.setRceCondField=(field,val)=>{
   else { obj.sbc=0; }
  } else if(field==='heavy'||field==='sulph'||field==='soilCustom'){
   obj[field]=!!val;
-  if(field==='soilCustom'&&val){obj.sulph=!!p.rce.ext.sulph;obj.sbc=+(p.rce.ext.sbc||0);obj.sbcOn=!!(obj.sbc>0||p.rce.ext.sbcOn);}
- } else if(field==='height'||field==='depth'||field==='sbc'||field==='storeys'){
+  if(field==='soilCustom'&&val){obj.sulph=!!p.rce.ext.sulph;obj.sbc=+(p.rce.ext.sbc||0);obj.sbcVal=+(p.rce.ext.sbcVal||0);obj.sbcOn=!!(obj.sbc>0||p.rce.ext.sbcOn);}
+ } else if(field==='height'||field==='depth'||field==='sbc'||field==='sbcVal'||field==='storeys'){
   obj[field]=val===''?0:+val;
-  if(field==='sbc'&&+val>0) obj.sbcOn=true;
+  if((field==='sbc'||field==='sbcVal')&&+val>0) obj.sbcOn=true;
   if(field==='storeys'){
    if(!tgt.isCommon) tgt.it.storeys=+(val||1);
    else {
     const civIdxs=getCivilBuildingIndices(p);
     if(civIdxs.length===1) p.rce.items[civIdxs[0]].storeys=+(val||1);
    }
+  }
+  const exNow=rceExtras(obj);
+  if(field==='height'&&$('rceHtHint')){
+   const hv=+(obj.height||3.6);
+   $('rceHtHint').textContent=hv>3.6?`+₹${upStep((hv-3.6)/0.3)*300}/sqm extra active`:'Standard: 3.6 m (₹0 extra)';
+   $('rceHtHint').className='rce-metric-hint'+(hv>3.6?' is-warn':'');
+  }
+  if(field==='storeys'&&$('rceStHint')){
+   const sv=+(obj.storeys||1);
+   $('rceStHint').textContent=sv>3?`+₹${exNow.storeyExtra}/sqm GF active`:'≤3 storeys = ₹0 extra';
+   $('rceStHint').className='rce-metric-hint'+(sv>3?' is-warn':'');
+   if($('rceStUnit')) $('rceStUnit').textContent=sv===1?'storey':'storeys';
+  }
+  if(field==='depth'&&$('rceDepHint')){
+   const dv=+(obj.depth||1.2);
+   $('rceDepHint').textContent=dv>1.2?`+₹${upStep((dv-1.2)/0.3)*125}/sqm GF active`:'Standard: 1.2 m (₹0 extra)';
+   $('rceDepHint').className='rce-metric-hint'+(dv>1.2?' is-warn':'');
+  }
+  if(field==='sbcVal'&&$('rceSbcHint')){
+   const sv=+(obj.sbcVal||0);
+   $('rceSbcHint').textContent=sv>=10?'≥10 T/sqm covered by standard rate':(sv>0?'Below 10 T/sqm standard':'Enter soil report value');
+   $('rceSbcHint').className='rce-metric-hint'+(sv>=10?' is-warn':(sv>0?' is-ok':''));
   }
  } else {
   obj[field]=val;
@@ -1962,7 +2007,6 @@ window.rceAddStarter=preset=>{
   el:preset==='ei_only'?{ei:{on:true,q:'',r:'',split:'civil'}}:{ei:{on:true,q:'',r:''}},
   customEl:[]
  };
- if(preset==='ei_only' && p.rce.splitEiCivil===undefined) p.rce.splitEiCivil=true;
  p.rce.items.push(bldg);
  rceStep=1;
  saveProjectsLocal(); renderAll();
@@ -2009,6 +2053,10 @@ function updateRceComputedOnly(skipTaxRebuild=false){
  saveProjectsLocal();
  renderProjects();
 }
+function rceSplitSelHtml(val, extraAttrs=''){
+ const isSep=(val==='balance');
+ return `<select ${extraAttrs} class="rce-split-sel ${isSep?'is-sep':'is-civ'}" style="width:auto;" title="Choose whether this Electrical item is executed along with Civil work or tendered separately"><option value="civil" ${!isSep?'selected':''}>With Civil</option><option value="balance" ${isSep?'selected':''}>Separate E.I.</option></select>`;
+}
 function renderRceStep1(p,r){
  const wrap=$('rceBldgList'); if(!wrap)return;
  const bldgIdxs=getRceBldgIndices(p);
@@ -2043,7 +2091,7 @@ function renderRceStep1(p,r){
  const civGrpMap=new Map(); bldgCats.forEach(x=>{if(!civGrpMap.has(x.g))civGrpMap.set(x.g,[]);civGrpMap.get(x.g).push(x);});
  const eiGrpMap=new Map(); Object.values(PAR_EI_PKGS).forEach(pk=>{if(!eiGrpMap.has(pk.g))eiGrpMap.set(pk.g,[]);eiGrpMap.get(pk.g).push(pk);});
  const splitOn=!!p.rce.splitEiCivil;
- const splitSelHtml=(val,onchangeAttr,dataAttrs)=>`<select ${dataAttrs||''} ${onchangeAttr||''} data-native="1" style="width:auto;padding:2px 6px;font-size:10.5px;border-radius:6px;background:${val==='balance'?'#fffbeb':'#eff6ff'};color:${val==='balance'?'#92400e':'var(--primary)'};border-color:${val==='balance'?'#fde68a':'var(--primary-border)'};font-weight:600;"><option value="civil" ${val!=='balance'?'selected':''}>EI w/ Civil</option><option value="balance" ${val==='balance'?'selected':''}>Balance</option></select>`;
+ const splitSelHtml=(val,onchangeAttr,dataAttrs)=>rceSplitSelHtml(val,`${dataAttrs||''} ${onchangeAttr||''}`);
  wrap.innerHTML=bldgIdxs.map((i,pos)=>{
   const it=p.rce.items[i], c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL[0];
   const disc=getRceBldgDisciplines(it,c);
@@ -2075,7 +2123,7 @@ function renderRceStep1(p,r){
   const elBlockHtml=disc.ei?`<div class="rce-sub-panel is-ei"><details ${eiOpenAttr} ontoggle="if(curProj()?.rce?.items[${i}])curProj().rce.items[${i}].eiOpen=this.open;"><summary style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; list-style:none;"><span class="rce-sub-panel-title"><span class="material-icons">bolt</span>Electrical (E.I.) Services <span class="mu" style="font-weight:500;">${pkg?`(${esc(pkg.n)})`:'(Custom / None)'}</span></span><span class="rce-sub-panel-amt" data-rceeisum="${i}">${st.eiActiveCount?`${st.eiActiveCount} active • ₹${f2(st.itemEi)}`:'None selected'}</span></summary><div style="margin-top:10px;"><div class="grid" style="grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${bmtBanner}${liftWarnBanner}${(pkg||custEls.length)?`<div data-rceeiscroll="${i}" style="max-height:240px; overflow-y:auto; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:118px;">Qty</th><th style="width:58px;">Unit</th><th style="width:108px;">Rate (₹)</th>${splitOn?'<th style="width:96px;">Split</th>':''}</tr></thead><tbody>${eiRowsHtml}${customEiRows}</tbody></table></div>`:''}<div class="bar" style="margin-top:8px;gap:5px;flex-wrap:wrap;">${elQuickBtns}</div></div></details></div>`:'';
   const mLen=(it.meas||[]).length, hasMeas=mLen>0;
   const unitOptsHtml=`<option value="sqm" ${it.u==='sqm'?'selected':''}>sqm</option><option value="sft" ${it.u==='sft'?'selected':''}>sft</option>`;
-  const rceQtyHtml=`<label class="fld"><span>${disc.civil?'Plinth Area':'Plinth Area (for E.I.)'}${hasMeas?'<span class="rce-sheet-tag">Sheet</span>':''}</span><div class="rce-area-combo"><button type="button" class="btn-icon ${hasMeas?'meas-on':''}" onclick="openMeasModal('rce',0,0,${i})" title="Measure Plinth Area"><span class="material-icons" style="font-size:16px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}" ${hasMeas?'readonly style="background:#eff6ff;color:var(--primary);font-weight:700;"':''}><select class="rce-unit-sel" data-native="1" data-rcei="${i}" data-rcef="u" ${hasMeas?'disabled title="Unit locked to metric from Measurement Sheet"':''}>${unitOptsHtml}</select></div></label>`;
+  const rceQtyHtml=`<label class="fld"><span>${disc.civil?'Plinth Area':'Plinth Area (for E.I.)'}${hasMeas?'<span class="rce-sheet-tag">Sheet</span>':''}</span><div class="rce-area-combo"><button type="button" class="btn-icon ${hasMeas?'meas-on':''}" onclick="openMeasModal('rce',0,0,${i})" title="Measure Plinth Area"><span class="material-icons" style="font-size:16px;">straighten</span><span class="cnt-dot">${mLen}</span></button><input type="number" step="any" data-rcei="${i}" data-rcef="q" value="${esc(it.q)}" ${hasMeas?'readonly style="background:#eff6ff;color:var(--primary);font-weight:700;"':''}><select class="rce-unit-sel" data-rcei="${i}" data-rcef="u" ${hasMeas?'disabled title="Unit locked to metric from Measurement Sheet"':''}>${unitOptsHtml}</select></div></label>`;
   const applyAll=it.applyAll!==undefined?!!it.applyAll:!c.noAll;
   const applyGf=it.applyGf!==undefined?!!it.applyGf:!c.noGf;
   const gfPh=!applyGf?'0 (excl.)':(bExt.storeys>1?`auto (÷${bExt.storeys})`:'auto (= Area)');
@@ -2202,45 +2250,86 @@ function renderRceStep2(p,r){
  const disAttr=!tgt.isCommon&&!tgt.isCustom?'disabled':'';
  const soilInherits=!tgt.isCommon&&tgt.isCustom&&!tgt.it.cond?.soilCustom;
  const soilDisAttr=(!tgt.isCommon&&!tgt.isCustom)||soilInherits?'disabled':'';
- const sbcActive=!!(e.sbcOn||(+e.sbc||0)>0);
- body.innerHTML=`${overrideBanner}<div class="rce-cond-grid" ${disAttr?'style="opacity:.72;"':''}>
-  <div class="rce-cond-card">
-   <div class="rce-cond-card-hdr"><span class="material-icons" style="color:#dc2626;">local_fire_department</span><div><strong>1. Fire Fighting System</strong><span>PWD Cond. v — applied on Total Plinth Area</span></div></div>
-   <div class="rce-choice-grid cols-2">
-    ${[['0','Not Required','₹0/sqm'],['500','No Wet Riser','+₹500/sqm'],['1000','Wet Riser System','+₹1,000/sqm'],['1500','Wet Riser + Sprinkler','+₹1,500/sqm']].map(([v,t,s])=>`<button type="button" class="rce-choice-card ${String(e.fire)===v?'active':''}" ${disAttr} onclick="setRceCondField('fire','${v}')"><strong>${t}</strong><span>${s}</span></button>`).join('')}
+ const sbcActive=!!(e.sbcOn||(+e.sbc||0)>0||(+e.sbcVal||0)>0);
+ const sbcValNum=+(e.sbcVal||0);
+ const sbcHintTxt=sbcValNum>=10?'≥10 T/sqm covered by standard rate':(sbcValNum>0?'Below 10 T/sqm standard':'Enter soil report value');
+ const sbcHintCls=sbcValNum>=10?' is-warn':(sbcValNum>0?' is-ok':'');
+ const htNum=+(e.height||3.6), depNum=+(e.depth||1.2), stNum=+(e.storeys||1);
+ const htExtra=htNum>3.6?upStep((htNum-3.6)/0.3)*300:0;
+ const depExtra=depNum>1.2?upStep((depNum-1.2)/0.3)*125:0;
+ const stExtra=stNum>3?(stNum-3)*800:0;
+ body.innerHTML=`${overrideBanner}<div class="rce-cond-stack" ${disAttr?'style="opacity:.72;"':''}>
+  <!-- SECTION A: SUPERSTRUCTURE & ALL-FLOOR ADDITIONS -->
+  <div class="rce-cond-card is-all">
+   <div class="rce-cond-card-hdr">
+    <div class="rce-cond-card-hdr-l"><span class="material-icons" style="color:#2563eb;">domain</span><div><strong>A. Superstructure &amp; All-Floor Additions</strong><span>PWD Cond. v, xii &amp; xvi — multiplied across Total Plinth Area</span></div></div>
+    <span class="rce-scope-pill is-all">Total Plinth Area</span>
+   </div>
+   <div class="rce-cond-sub-lbl">Fire Fighting System (PWD Cond. v)</div>
+   <div class="rce-choice-grid cols-4" style="margin-bottom:12px;">
+    ${[['0','Not Required','₹0/sqm'],['500','No Wet Riser','+₹500/sqm'],['1000','Wet Riser System','+₹1,000/sqm'],['1500','Wet Riser + Sprinkler','+₹1,500/sqm']].map(([v,t,s])=>`<button type="button" class="rce-choice-card ${String(e.fire)===v?'active':''}" role="radio" aria-checked="${String(e.fire)===v}" ${disAttr} onclick="setRceCondField('fire','${v}')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>${t}</strong><span>${s}</span></button>`).join('')}
+   </div>
+   <div class="rce-sec-split">
+    <label class="rce-metric-box"><span>Floor-to-Floor Height <button type="button" class="info-tip-btn" data-tip="Standard floor-to-floor height is 3.6m. Each 0.3m (or part thereof) above 3.6m adds +₹300/sqm on Total Plinth Area (PWD Cond. xii)." aria-label="Floor height info"><span class="material-icons">info_outline</span></button></span><div class="rce-metric-inp"><input type="number" step="0.1" ${disAttr} value="${esc(e.height)}" oninput="setRceCondField('height',this.value)"><span class="rce-metric-unit">metres</span></div><span id="rceHtHint" class="rce-metric-hint${htExtra>0?' is-warn':''}">${htExtra>0?`+₹${htExtra}/sqm extra active`:'Standard: 3.6 m (₹0 extra)'}</span></label>
+    <div class="rce-toggle-card ${e.heavy?'active':''}" style="display:flex;align-items:center;">
+     <button type="button" class="rce-toggle-row" role="switch" aria-checked="${!!e.heavy}" ${disAttr} onclick="setRceCondField('heavy',${!e.heavy})">
+      <span class="rce-toggle-copy"><strong>Heavy Structural Load</strong><span>${e.heavy?'Active: +₹1,800/sqm (>700–1200 kg/sqm)':'>700–1200 kg/sqm: +₹1,800/sqm (Cond. xvi)'}</span></span>
+      <span class="rce-pill-switch" aria-hidden="true"></span>
+     </button>
+    </div>
    </div>
   </div>
-  <div class="rce-cond-card">
-   <div class="rce-cond-card-hdr"><span class="material-icons" style="color:#0b57d0;">height</span><div><strong>2. Floor Height &amp; Structural Load</strong><span>PWD Cond. xii &amp; xvi — Total Plinth Area</span></div></div>
-   <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-    <label class="rce-metric-box"><span>Floor Height <button type="button" class="info-tip-btn" data-tip="Standard floor-to-floor height is 3.6m. Each 0.3m (or part thereof) above 3.6m adds +₹300/sqm on Total Plinth Area (PWD Cond. xii)." aria-label="Floor height info"><span class="material-icons">info_outline</span></button></span><div class="rce-metric-inp"><input type="number" step="0.1" ${disAttr} value="${esc(e.height)}" oninput="setRceCondField('height',this.value)"><span class="rce-metric-unit">m</span></div></label>
-    ${tgt.isCommon&&civIdxs.length===1?`<label class="rce-metric-box"><span>Storeys (excl. Mumty)</span><div class="rce-metric-inp"><input type="number" min="1" step="1" value="${esc(e.storeys)}" oninput="setRceCondField('storeys',this.value)"><span class="rce-metric-unit">flr</span></div></label>`:'<div class="rce-metric-box" style="justify-content:center;color:#64748b;font-size:11px;">Storeys are configured per building in Step 1.</div>'}
+
+  <!-- SECTION B: FOUNDATION & SITE SOIL ADDITIONS (GF ONLY) -->
+  <div class="rce-cond-card is-gf">
+   <div class="rce-cond-card-hdr">
+    <div class="rce-cond-card-hdr-l"><span class="material-icons" style="color:#d97706;">foundation</span><div><strong>B. Foundation, Storeys &amp; Site Soil Additions</strong><span>PWD Cond. ii, iii, iv, viii, ix &amp; xiii — Ground Floor Area only</span></div></div>
+    <span class="rce-scope-pill is-gf">Ground Floor Only</span>
    </div>
-   <button type="button" class="rce-choice-card full ${e.heavy?'active':''}" ${disAttr} onclick="setRceCondField('heavy',${!e.heavy})"><strong>Heavy Structural Load (&gt;700 to 1200 kg/sqm)</strong><span>${e.heavy?'Active: +₹1,800/sqm on Total Plinth Area':'Click to add +₹1,800/sqm (PWD Cond. xvi)'}</span></button>
+   <div class="rce-cond-sub-lbl">Foundation System (PWD Cond. iii &amp; iv)</div>
+   <div class="rce-choice-grid cols-3" style="margin-bottom:12px;">
+    <button type="button" class="rce-choice-card ${foundType==='normal'?'active':''}" role="radio" aria-checked="${foundType==='normal'}" ${disAttr} onclick="setRceCondField('foundType','normal')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>Normal Footing</strong><span>₹0/sqm GF</span></button>
+    <button type="button" class="rce-choice-card ${foundType==='raft'?'active':''}" role="radio" aria-checked="${foundType==='raft'}" ${disAttr} onclick="setRceCondField('foundType','raft')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>Raft Foundation</strong><span>+₹4,200/sqm GF</span></button>
+    <button type="button" class="rce-choice-card ${foundType==='pile'?'active':''}" role="radio" aria-checked="${foundType==='pile'}" ${disAttr} onclick="setRceCondField('foundType','pile')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>Pile Foundation</strong><span>+₹13,000/sqm GF</span></button>
+   </div>
+   <div class="rce-sec-split" style="margin-bottom:12px;">
+    ${tgt.isCommon&&civIdxs.length===1?`<label class="rce-metric-box"><span>Building Storeys (excl. Mumty) <button type="button" class="info-tip-btn" data-tip="Up to 3 storeys = ₹0 foundation extra. Each additional storey above 3 adds +₹800/sqm on Ground Floor area (PWD Cond. ii)." aria-label="Storeys info"><span class="material-icons">info_outline</span></button></span><div class="rce-metric-inp"><input type="number" min="1" step="1" value="${esc(e.storeys)}" oninput="setRceCondField('storeys',this.value)"><span id="rceStUnit" class="rce-metric-unit">${stNum===1?'storey':'storeys'}</span></div><span id="rceStHint" class="rce-metric-hint${stExtra>0?' is-warn':''}">${stExtra>0?`+₹${stExtra}/sqm GF active`:'≤3 storeys = ₹0 extra'}</span></label>`:'<div class="rce-metric-box" style="justify-content:center;color:#64748b;font-size:11.5px;line-height:1.35;">Storeys for multi-building projects are set per building in Step 1.</div>'}
+    <label class="rce-metric-box"><span>Foundation Depth <button type="button" class="info-tip-btn" data-tip="Standard depth is 1.2m below GL. Every 0.3m (or part) beyond 1.2m adds +₹125/sqm on Ground Floor area (PWD Cond. xiii)." aria-label="Foundation depth info"><span class="material-icons">info_outline</span></button></span><div class="rce-metric-inp"><input type="number" step="0.1" ${disAttr} value="${esc(e.depth)}" oninput="setRceCondField('depth',this.value)"><span class="rce-metric-unit">metres below GL</span></div><span id="rceDepHint" class="rce-metric-hint${depExtra>0?' is-warn':''}">${depExtra>0?`+₹${depExtra}/sqm GF active`:'Standard: 1.2 m (₹0 extra)'}</span></label>
+   </div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
+    <span class="rce-cond-sub-lbl" style="margin-bottom:0;">Site Soil Conditions (PWD Cond. viii &amp; ix)</span>
+    ${!tgt.isCommon&&tgt.isCustom?`<label class="ck" style="margin:0;padding:2px 8px;font-size:11px;"><input type="checkbox" ${!soilInherits?'checked':''} onchange="setRceCondField('soilCustom',this.checked)"> Override campus soil</label>`:''}
+   </div>
+   <div class="rce-toggle-stack">
+    <div class="rce-toggle-card ${e.sulph?'active':''}">
+     <button type="button" class="rce-toggle-row" role="switch" aria-checked="${!!e.sulph}" ${soilDisAttr} onclick="setRceCondField('sulph',${!e.sulph})">
+      <span class="rce-toggle-copy"><strong>Sulphate / Chloride Prone Soil</strong><span>${e.sulph?'Active: +₹300/sqm on Ground Floor Area':'Add +₹300/sqm GF for sulphate protection (PWD Cond. viii)'}</span></span>
+      <span class="rce-pill-switch" aria-hidden="true"></span>
+     </button>
+    </div>
+    <div class="rce-toggle-card is-expandable ${sbcActive?'active':''}">
+     <button type="button" class="rce-toggle-row" role="switch" aria-checked="${sbcActive}" ${soilDisAttr} onclick="setRceCondField('sbcToggle',${!sbcActive})">
+      <span class="rce-toggle-copy"><strong>Low Safe Bearing Capacity (&lt;10 T/sqm)</strong><span>${sbcActive?`Active: +₹${f2(+e.sbc||0).replace(/\.00$/,'')}/sqm GF${sbcValNum>0?` (Site SBC ${sbcValNum} T/sqm)`:''}`:'Standard soil assumption is 10 T/sqm (PWD Cond. ix)'}</span></span>
+      <span class="rce-pill-switch" aria-hidden="true"></span>
+     </button>
+     ${sbcActive?`<div class="rce-sbc-drawer"><div class="rce-sbc-subgrid">
+      <label class="rce-metric-box" style="background:#fff;"><span>Site Soil SBC</span><div class="rce-metric-inp"><input type="number" step="0.5" min="0" ${soilDisAttr} value="${esc(e.sbcVal||'')}" placeholder="e.g. 7.5" oninput="setRceCondField('sbcVal',this.value)"><span class="rce-metric-unit">T/sqm</span></div><span id="rceSbcHint" class="rce-metric-hint${sbcHintCls}">${sbcHintTxt}</span></label>
+      <label class="rce-metric-box" style="background:#fff;"><span>Extra Cost Rate</span><div class="rce-metric-inp"><input type="number" step="any" min="0" ${soilDisAttr} value="${esc(e.sbc??0)}" oninput="setRceCondField('sbc',this.value)"><span class="rce-metric-unit">₹/sqm GF</span></div><span class="rce-metric-hint">As per soil report / design</span></label>
+     </div></div>`:''}
+    </div>
+   </div>
   </div>
-  <div class="rce-cond-card">
-   <div class="rce-cond-card-hdr"><span class="material-icons" style="color:#d97706;">foundation</span><div><strong>3. Foundation Type &amp; Depth</strong><span>PWD Cond. iii, iv &amp; xiii — Ground Floor Area only</span></div></div>
-   <div class="rce-choice-grid cols-3" style="margin-bottom:8px;">
-    <button type="button" class="rce-choice-card ${foundType==='normal'?'active':''}" ${disAttr} onclick="setRceCondField('foundType','normal')"><strong>Normal Footing</strong><span>₹0/sqm GF</span></button>
-    <button type="button" class="rce-choice-card ${foundType==='raft'?'active':''}" ${disAttr} onclick="setRceCondField('foundType','raft')"><strong>Raft Found.</strong><span>+₹4,200 GF</span></button>
-    <button type="button" class="rce-choice-card ${foundType==='pile'?'active':''}" ${disAttr} onclick="setRceCondField('foundType','pile')"><strong>Pile Found.</strong><span>+₹13,000 GF</span></button>
+
+  <!-- SECTION C: PUBLIC HEALTH (P.H.) CALCULATION RULE -->
+  <div class="rce-cond-card is-ph">
+   <div class="rce-cond-card-hdr" style="margin-bottom:9px;">
+    <div class="rce-cond-card-hdr-l"><span class="material-icons" style="color:#0891b2;">water_drop</span><div><strong>C. Public Health (P.H.) % Calculation Rule <button type="button" class="info-tip-btn" data-tip="Choose whether Internal &amp; External Public Health percentages are computed on the pure Base Plinth Area cost, or on total Civil cost including rate additions." aria-label="PH Base info"><span class="material-icons">info_outline</span></button></strong><span>Applies to Internal &amp; External P.H. percentage rows across all buildings</span></div></div>
+    <span class="rce-scope-pill is-ph">Campus Rule</span>
    </div>
-   <label class="rce-metric-box"><span>Foundation Depth <button type="button" class="info-tip-btn" data-tip="Standard depth is 1.2m below GL. Every 0.3m (or part) beyond 1.2m adds +₹125/sqm on Ground Floor area (PWD Cond. xiii)." aria-label="Foundation depth info"><span class="material-icons">info_outline</span></button></span><div class="rce-metric-inp"><input type="number" step="0.1" ${disAttr} value="${esc(e.depth)}" oninput="setRceCondField('depth',this.value)"><span class="rce-metric-unit">m below GL</span></div></label>
-  </div>
-  <div class="rce-cond-card">
-   <div class="rce-cond-card-hdr"><span class="material-icons" style="color:#0891b2;">terrain</span><div><strong>4. Site Soil &amp; P.H. Calculation Rule</strong><span>PWD Cond. viii &amp; ix — Ground Floor Area</span></div></div>
-   ${!tgt.isCommon&&tgt.isCustom?`<label class="ck" style="margin-bottom:8px;font-size:11.5px;"><input type="checkbox" ${!soilInherits?'checked':''} onchange="setRceCondField('soilCustom',this.checked)"> Override campus soil settings for this building</label>`:''}
-   <div class="rce-choice-grid cols-2">
-    <button type="button" class="rce-choice-card ${e.sulph?'active':''}" ${soilDisAttr} onclick="setRceCondField('sulph',${!e.sulph})"><strong>Sulphate / Chloride Soil</strong><span>${e.sulph?'Active: +₹300/sqm GF':'+₹300/sqm GF (Cond. viii)'}</span></button>
-    <button type="button" class="rce-choice-card ${sbcActive?'active':''}" ${soilDisAttr} onclick="setRceCondField('sbcToggle',${!sbcActive})"><strong>Low SBC (&lt;10 T/sqm)</strong><span>${sbcActive?`Active: +₹${f2(+e.sbc||0).replace(/\.00$/,'')}/sqm GF`:'Click to add extra (Cond. ix)'}</span></button>
-   </div>
-   ${sbcActive?`<div class="rce-sbc-drawer"><label class="rce-metric-box" style="background:#fff;border-color:#93c5fd;"><span>Low SBC Extra Rate (Ground Floor Area)</span><div class="rce-metric-inp"><input type="number" step="any" ${soilDisAttr} value="${esc(e.sbc??0)}" oninput="setRceCondField('sbc',this.value)"><span class="rce-metric-unit">₹ / sqm GF</span></div></label></div>`:''}
-   <div class="rce-cond-divider"></div>
-   <div class="rce-cond-sub-lbl">P.H. % Calculation Base <button type="button" class="info-tip-btn" data-tip="Choose whether Public Health (Int + Ext %) is computed on the pure Base Plinth Area cost, or on total Civil cost including rate additions." aria-label="PH Base info"><span class="material-icons">info_outline</span></button></div>
    ${tgt.isCommon?`<div class="rce-choice-grid cols-2">
-    <button type="button" class="rce-choice-card ${e.phBase!=='civil'?'active':''}" onclick="setRceCondField('phBase','base')"><strong>Base Plinth Cost</strong><span>Standard PWD method</span></button>
-    <button type="button" class="rce-choice-card ${e.phBase==='civil'?'active':''}" onclick="setRceCondField('phBase','civil')"><strong>Civil Cost (incl. Extras)</strong><span>Includes Fire / Found.</span></button>
-   </div>`:'<div class="mu" style="font-size:11.5px;padding:6px 9px;border-radius:7px;background:#f8fafc;border:1px dashed var(--border);">P.H. % calculation base is controlled from Common Campus Defaults.</div>'}
+    <button type="button" class="rce-choice-card ${e.phBase!=='civil'?'active':''}" role="radio" aria-checked="${e.phBase!=='civil'}" onclick="setRceCondField('phBase','base')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>Base Plinth Cost</strong><span>Standard PWD method (excl. extras)</span></button>
+    <button type="button" class="rce-choice-card ${e.phBase==='civil'?'active':''}" role="radio" aria-checked="${e.phBase==='civil'}" onclick="setRceCondField('phBase','civil')"><span class="rce-radio-dot" aria-hidden="true"></span><strong>Civil Cost (incl. Extras)</strong><span>Includes Fire / Foundation extras</span></button>
+   </div>`:'<div class="mu" style="font-size:11.5px;padding:7px 10px;border-radius:7px;background:#f8fafc;border:1px dashed var(--border);">P.H. % calculation base is controlled from Common Campus Defaults.</div>'}
   </div>
  </div>`;
  syncRceGlobalMetaUI(p,r);
@@ -2289,7 +2378,7 @@ function renderRceStep3(p,r){
  const siteCats=PAR_CIVIL.filter(x=>x.k!=='b'&&x.k!=='ei');
  const grpMap=new Map(); siteCats.forEach(x=>{if(!grpMap.has(x.g))grpMap.set(x.g,[]);grpMap.get(x.g).push(x);});
  const splitOn=!!p.rce.splitEiCivil;
- const splitSelHtml=(val,dataAttrs)=>`<select ${dataAttrs||''} data-native="1" style="width:auto;padding:2px 6px;font-size:10.5px;border-radius:6px;background:${val==='balance'?'#fffbeb':'#eff6ff'};color:${val==='balance'?'#92400e':'var(--primary)'};border-color:${val==='balance'?'#fde68a':'var(--primary-border)'};font-weight:600;"><option value="civil" ${val!=='balance'?'selected':''}>EI w/ Civil</option><option value="balance" ${val==='balance'?'selected':''}>Balance</option></select>`;
+ const splitSelHtml=(val,dataAttrs)=>rceSplitSelHtml(val,dataAttrs);
  $('rceSiteList').innerHTML=siteIdxs.map((i,pos)=>{
   const it=p.rce.items[i], c=PAR_CIVIL.find(x=>x.id===it.cat)||PAR_CIVIL.find(x=>x.k==='ls')||PAR_CIVIL[0];
   const st=r.itemStats?.[i]||{total:0};
@@ -2346,6 +2435,8 @@ function renderRce(){
  renderRceStep3(p,r);
  if($('rceGroupPartToggle')) $('rceGroupPartToggle').checked=(p.rce.groupByPart!==false);
  if($('rceSplitToggle')) $('rceSplitToggle').checked=!!p.rce.splitEiCivil;
+ const hasAnyEi=(r.eiTotal>0)||(p.rce.items||[]).some(it=>(isBuildingRceItem(it)&&getRceBldgDisciplines(it).ei)||it.split==='balance'||/street\s*light|solar|a\.?c\.?d|meter|dg\s*set|generator|substation|modular|electric/i.test(it.d||''));
+ if($('rceSplitWrap')) $('rceSplitWrap').style.display=(hasAnyEi||p.rce.splitEiCivil)?'inline-flex':'none';
  $('rceTaxRef').textContent=r.onlyEi?`(A: ₹${f2(r.sub)} • E.I.: ₹${f2(r.eiTotal)})`:`(A: ₹${f2(r.sub)} • Bldg: ₹${f2(r.bldgCost)} • Campus: ₹${f2(r.siteCost)})`;
  $('rceTaxRows').innerHTML=renderChargeCards(p.rce.charges,r.taxInfo,'rce');
  renderRceChargeQuickBar(p);
@@ -2387,23 +2478,69 @@ $('rceSplitToggle')?.addEventListener('change',e=>{
 });
 $('btnRceAddTax').onclick=()=>openTaxModal('rce',-1);
 $('btnRceRatesRef').onclick=()=>{renderRatesModal();$('ratesModal').classList.add('open');};
+function getProjectSigDesignations(p, title=''){
+ const isEiRce=!!(p&&p.rce&&calcRce(p).onlyEi&&/rough cost/i.test(title||''));
+ const defs=[PREFS.sig1d||(isEiRce?'Junior Engineer (Electrical)':'Junior Engineer (Civil)'),PREFS.sig2d||'Sub-Divisional Engineer',PREFS.sig3d||'Executive Engineer'];
+ const custom=Array.isArray(p?.meta?.sigs)?p.meta.sigs:null;
+ return [0,1,2].map(i=>(custom&&custom[i]!==undefined)?String(custom[i]):defs[i]);
+}
+window.updateProjectSig=(idx, val)=>{
+ const p=curProj(); if(!p) return;
+ p.meta=p.meta||{};
+ if(!Array.isArray(p.meta.sigs)) p.meta.sigs=getProjectSigDesignations(p,'Rough Cost Estimate (RCE)');
+ p.meta.sigs[idx]=String(val??'');
+ if($(`rcePrtSig${idx+1}`) && document.activeElement!==$(`rcePrtSig${idx+1}`)) $(`rcePrtSig${idx+1}`).value=p.meta.sigs[idx];
+ saveProjectsLocal();
+};
+window.saveProjectSigsAsDefault=()=>{
+ const p=curProj(); if(!p) return;
+ const s=$('rcePrintModal')?.classList.contains('open')
+  ?[($('rcePrtSig1')?.value??''),($('rcePrtSig2')?.value??''),($('rcePrtSig3')?.value??'')]
+  :getProjectSigDesignations(p,'Rough Cost Estimate (RCE)');
+ PREFS.sig1d=s[0]; PREFS.sig2d=s[1]; PREFS.sig3d=s[2];
+ savePrefsLocal?.();
+ if(sbClient&&sbSession?.user) sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
+ toast('Saved signature designations as default!');
+};
+function buildOfficialPrintHeaderHtml(p, title, opts={}){
+ const m=p?.meta||{};
+ const deptTxt=opts.dept!==undefined?opts.dept:(m.dept||'Haryana PWD (B&R)');
+ const officeLine=[
+  m.office?`Office: ${m.office}`:'',
+  m.subdiv?`Sub-Division: ${m.subdiv}`:'',
+  m.division?`Division: ${m.division}`:'',
+  m.circle?`Circle: ${m.circle}`:''
+ ].filter(Boolean).join(' • ');
+ const siteLine=[
+  m.loc?`Location: ${m.loc}`:'',
+  m.tehsil?`Tehsil/Block: ${m.tehsil}`:'',
+  m.district?`District: ${m.district}`:'',
+  m.area?`Area: ${m.area==='urban'?'Urban':'Rural'}`:'',
+  m.date?`Date: ${fmtDMY(m.date)}`:''
+ ].filter(Boolean).join(' • ');
+ const workName=opts.work!==undefined?opts.work:(m.work||'');
+ const metaLines=opts.sub!==undefined
+  ?(opts.sub?`<div class="ps-office">${esc(opts.sub)}</div>`:'')
+  :`${officeLine?`<div class="ps-office">${esc(officeLine)}</div>`:''}${siteLine?`<div class="ps-office">${esc(siteLine)}</div>`:''}`;
+ const workHtml=(opts.sub===undefined&&workName)?`<div class="ps-work-name">Name of Work: ${esc(workName)}</div>`:'';
+ return `<div class="hdr ps-hdr"><h2 class="ps-dept">${esc(deptTxt)}</h2>${metaLines}<div class="ps-doc-title">${esc(title)}</div>${workHtml}</div>`;
+}
 function printDocument(title, bodyHtml, orient='portrait', opts={}){
- const p=curProj(), m=p?.meta||{};
+ const p=curProj();
  const psz=opts.paperSize||PREFS.psz||'A4';
- const deptTxt=opts.dept!==undefined?opts.dept:(`${m.dept||'Haryana PWD (B&R)'}${m.division?' — '+m.division:''}`);
- const subTxt=opts.sub!==undefined?opts.sub:(`${m.work||'Estimate'}${m.loc?' • '+m.loc:''}${m.date?' • Date: '+fmtDMY(m.date):''}`);
- const hdr=`<div class="hdr"><h2>${esc(deptTxt)}</h2>${subTxt?`<div class="sub">${esc(subTxt)}</div>`:''}<h3>${esc(title)}</h3></div>`;
- const defSig1=(p&&calcRce(p).onlyEi&&/rough cost/i.test(title))?'Junior Engineer (Electrical)':'Junior Engineer';
- const sigs=opts.hideSigs?'':`<div class="sigs"><div>${esc(PREFS.sig1d||defSig1)}</div><div>${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</div><div>${esc(PREFS.sig3d||'Executive Engineer')}</div></div>`;
+ const hdr=buildOfficialPrintHeaderHtml(p,title,opts);
+ const sigArr=getProjectSigDesignations(p,title).map(x=>x.trim()).filter(Boolean);
+ const sigs=(opts.hideSigs||!sigArr.length)?'':`<div class="sigs">${sigArr.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`;
  const w=window.open('','_blank');
  if(w){
   w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title><style>
    @page{size:${psz} ${orient||'portrait'};margin:10mm;}
    body{font:9.5pt/1.38 "Roboto",Arial,sans-serif;color:#111;margin:0;padding:12px;}
-   .hdr{text-align:center;border-bottom:2px solid #0b57d0;padding-bottom:8px;margin-bottom:10px;}
-   .hdr h2{margin:0;font-size:13pt;text-transform:uppercase;}
-   .hdr h3{margin:4px 0 0;font-size:11pt;color:#0b57d0;}
-   .hdr .sub{font-size:8.5pt;color:#475569;margin-top:2px;}
+   .hdr{text-align:center;border-bottom:2px solid #0b57d0;padding-bottom:9px;margin-bottom:12px;}
+   .hdr h2,.ps-dept{margin:0;font-size:13.5pt;font-weight:800;text-transform:uppercase;letter-spacing:.35px;color:#0f172a;}
+   .ps-office{font-size:8.6pt;color:#334155;margin-top:2px;line-height:1.4;}
+   .ps-doc-title{margin-top:7px;font-size:9.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.35px;color:#0b57d0;}
+   .ps-work-name{margin-top:3px;font-size:11.2pt;font-weight:700;color:#0f172a;line-height:1.32;}
    table{width:100%;border-collapse:collapse;font-size:8.6pt;margin-bottom:10px;}
    thead{display:table-header-group;} tr{page-break-inside:avoid;}
    th,td{border:1px solid #475569;padding:4px 6px;vertical-align:top;}
@@ -2418,8 +2555,8 @@ function printDocument(title, bodyHtml, orient='portrait', opts={}){
    tr.rce-part-sub td{background:#f1f5f9;font-weight:700;font-size:8.4pt;color:#0f172a;}
    .pill{display:inline-block;padding:1px 5px;border-radius:4px;font-size:8pt;border:1px solid #cbd5e1;}
    .keep-together{page-break-inside:avoid;break-inside:avoid;}
-   .sigs{display:flex;justify-content:space-between;margin-top:28px;font-size:9pt;font-weight:600;page-break-inside:avoid;}
-   .sigs div{text-align:center;min-width:160px;border-top:1px solid #334155;padding-top:4px;}
+   .sigs{display:flex;justify-content:space-between;gap:18px;margin-top:34px;font-size:9pt;font-weight:600;page-break-inside:avoid;}
+   .sigs div{flex:1;text-align:center;min-width:140px;border-top:1px solid #334155;padding-top:4px;}
    button{background:none;border:none;padding:0;font:inherit;color:inherit;}
    input{border:none;background:transparent;font:inherit;color:inherit;text-align:right;}
   </style></head><body>${hdr}${bodyHtml}${sigs}</body></html>`);
@@ -2437,7 +2574,7 @@ function buildRceDocumentHtml(p, opts={}){
  const parts=[];
  const offParts=[['Circle',m.circle],['Division',m.division],['Sub-Division',m.subdiv],['Office',m.office]].filter(x=>x[1]).map(x=>`<b>${x[0]}:</b> ${esc(x[1])}`);
  const siteParts=[['Location',m.loc],['Tehsil/Block',m.tehsil],['District',m.district],['Area',m.area==='urban'?'Urban':'Rural'],['Date',fmtDMY(m.date||'')]].filter(x=>x[1]).map(x=>`<b>${x[0]}:</b> ${esc(x[1])}`);
- if(offParts.length||siteParts.length){
+ if(!opts.hideMetaBox && (offParts.length||siteParts.length)){
   parts.push(`<div style="margin-bottom:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:8.5pt;line-height:1.45;">${offParts.length?`<div>${offParts.join(' • ')}</div>`:''}${siteParts.length?`<div>${siteParts.join(' • ')}</div>`:''}</div>`);
  }
  const onlyEi=!!r.onlyEi;
@@ -2520,16 +2657,25 @@ $('btnRcePrint').onclick=()=>{
  const p=curProj(); if(!p)return;
  if($('rcePrtPaper')) $('rcePrtPaper').value=PREFS.psz||'A4';
  if($('rcePrtNotes')) $('rcePrtNotes').value=p.rce.printNotes||'';
+ const sArr=getProjectSigDesignations(p,'Rough Cost Estimate (RCE)');
+ if($('rcePrtSig1')) $('rcePrtSig1').value=sArr[0];
+ if($('rcePrtSig2')) $('rcePrtSig2').value=sArr[1];
+ if($('rcePrtSig3')) $('rcePrtSig3').value=sArr[2];
  if($('rcePrintModal')){
+  upgradeAllSelects($('rcePrintModal'));
+  if($('rcePrtPaper')) syncSearchableSelect($('rcePrtPaper'));
+  if($('rcePrtOrient')) syncSearchableSelect($('rcePrtOrient'));
   $('rcePrintModal').classList.add('open');
  } else {
-  printDocument('Rough Cost Estimate (RCE)', buildRceDocumentHtml(p,{incRules:false}));
+  printDocument('Rough Cost Estimate (RCE)', buildRceDocumentHtml(p,{incRules:false,hideMetaBox:true}));
  }
 };
 $('btnRcePrintRun')?.addEventListener('click',()=>{
  const p=curProj(); if(!p)return;
  const notes=$('rcePrtNotes')?.value||'';
  p.rce.printNotes=notes;
+ p.meta=p.meta||{};
+ p.meta.sigs=[($('rcePrtSig1')?.value??''),($('rcePrtSig2')?.value??''),($('rcePrtSig3')?.value??'')];
  saveProjectsLocal();
  const body=buildRceDocumentHtml(p,{
   incAbs:$('rcePrtAbs')?$('rcePrtAbs').checked:true,
@@ -2537,7 +2683,8 @@ $('btnRcePrintRun')?.addEventListener('click',()=>{
   incDoq:$('rcePrtDoq')?$('rcePrtDoq').checked:true,
   incRules:$('rcePrtRules')?$('rcePrtRules').checked:false,
   notes,
-  notesMode:rcePrtNotesMode
+  notesMode:rcePrtNotesMode,
+  hideMetaBox:true
  });
  const orient=$('rcePrtOrient')?.value||'portrait';
  const paperSize=$('rcePrtPaper')?.value||PREFS.psz||'A4';
@@ -2558,7 +2705,7 @@ $('btnRceCsv')?.addEventListener('click',()=>{
   ...(r.onlyEi?[['RCE Scope','Electrical (E.I.) Only']]:[['Common Floor Height (m)',p.rce.ext?.height||3.6,'Common Foundation Depth (m)',p.rce.ext?.depth||1.2]]),
   [],
   ['RCE ABSTRACT'],
-  split?['S.No.','Description','Unit','Qty','Rate (Rs.)','Amount (Rs.)','EI with Civil (Rs.)','Balance Amount (Rs.)']:['S.No.','Description','Unit','Qty','Rate (Rs.)','Amount (Rs.)']
+  split?['S.No.','Description','Unit','Qty','Rate (Rs.)','Amount (Rs.)','With Civil Work (Rs.)','Separate E.I. Work (Rs.)']:['S.No.','Description','Unit','Qty','Rate (Rs.)','Amount (Rs.)']
  ];
  const pushCsvRow=x=>lines.push(split?[x.sr,x.d,x.u,x.q===''?'':f2(x.q),x.r===''?'':f2(x.r),f2(x.a),f2(x.aCivil),f2(x.aBal)]:[x.sr,x.d,x.u,x.q===''?'':f2(x.q),x.r===''?'':f2(x.r),f2(x.a)]);
  if(groupPart&&(r.bldgCnt>0||r.siteCnt>0)){
@@ -4009,9 +4156,21 @@ async function quickLookupItem(codeRaw){
 // Searchable Dropdown Helper (Site-Wide Consistent, Keyboard-Friendly)
 let ssDocClickBound=false;
 function closeAllSsMenus(except=null){
- document.querySelectorAll('.ss-menu.open').forEach(m=>{
-  if(m!==except){m.classList.remove('open');m.closest('.ss-wrap')?.classList.remove('open');}
+ document.querySelectorAll('.ss-menu').forEach(m=>{
+  if(m._ownerSel && !m._ownerSel.isConnected){ m.remove(); return; }
+  if(m!==except && m.classList.contains('open')){
+   m.classList.remove('open');
+   m._ownerWrap?.classList.remove('open');
+  }
  });
+}
+function syncSsSplitClass(sel, wrap){
+ if(!wrap) return;
+ if(sel.classList.contains('rce-split-sel')){
+  wrap.classList.add('rce-split-wrap');
+  wrap.classList.toggle('is-sep',sel.value==='balance');
+  wrap.classList.toggle('is-civ',sel.value!=='balance');
+ }
 }
 function upgradeSearchableSelect(sel){
  if(!sel||sel.dataset.native==='1')return;
@@ -4025,36 +4184,47 @@ function upgradeSearchableSelect(sel){
   sel.style.display='none';
   wrap.appendChild(sel);
   const btn=document.createElement('button'); btn.type='button'; btn.className='ss-btn';
-  const menu=document.createElement('div'); menu.className='ss-menu';
+  const menu=document.createElement('div'); menu.className='ss-menu'; menu.tabIndex=-1;
   menu.innerHTML='<input class="ss-search" placeholder="Type to search..."><div class="ss-list"></div>';
-  wrap.appendChild(btn); wrap.appendChild(menu);
+  wrap.appendChild(btn);
+  document.body.appendChild(menu);
+  menu._ownerSel=sel; menu._ownerWrap=wrap;
   sel._ssWrap=wrap; sel._ssBtn=btn; sel._ssMenu=menu;
   const searchInp=menu.querySelector('.ss-search'); let hiIdx=-1;
   const openMenu=(initChar='')=>{
    closeAllSsMenus(menu);
+   const optCnt=sel.options.length;
+   const isCompact=optCnt<=5;
+   searchInp.style.display=isCompact?'none':'block';
+   const maxCap=Math.min(480,window.innerWidth-16);
    const r=btn.getBoundingClientRect(), spaceBelow=window.innerHeight-r.bottom;
-   menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-260))+'px';
-   menu.style.minWidth=Math.max(r.width,210)+'px';
-   if(spaceBelow<250&&r.top>250){menu.style.top='auto';menu.style.bottom=(window.innerHeight-r.top+4)+'px';}
+   const mw=Math.min(Math.max(r.width,isCompact?128:240),maxCap);
+   menu.style.minWidth=mw+'px';
+   menu.style.maxWidth=maxCap+'px';
+   menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-mw-8))+'px';
+   const estH=isCompact?Math.min(optCnt*36+12,240):260;
+   if(spaceBelow<estH&&r.top>estH){menu.style.top='auto';menu.style.bottom=(window.innerHeight-r.top+4)+'px';}
    else{menu.style.bottom='auto';menu.style.top=(r.bottom+4)+'px';}
    menu.classList.add('open'); wrap.classList.add('open');
-   searchInp.value=initChar; hiIdx=-1; renderSsOpts(initChar);
-   setTimeout(()=>searchInp.focus(),10);
+   searchInp.value=isCompact?'':initChar; hiIdx=-1; renderSsOpts(isCompact?'':initChar);
+   setTimeout(()=>{if(isCompact) menu.focus(); else searchInp.focus();},10);
   };
-  btn.onclick=e=>{e.stopPropagation(); if(sel.disabled)return; if(menu.classList.contains('open'))closeAllSsMenus(); else openMenu('');};
-  btn.onkeydown=e=>{
-   if(sel.disabled)return;
-   if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Enter'||e.key===' '){e.preventDefault();openMenu('');}
-   else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openMenu(e.key);}
-  };
-  searchInp.oninput=e=>{hiIdx=-1;renderSsOpts(e.target.value);};
-  searchInp.onkeydown=e=>{
+  const handleMenuNav=e=>{
    const opts=[...menu.querySelectorAll('.ss-opt')];
    if(e.key==='ArrowDown'){e.preventDefault();hiIdx=Math.min(hiIdx+1,opts.length-1);opts.forEach((o,i)=>o.classList.toggle('hi',i===hiIdx));if(opts[hiIdx])opts[hiIdx].scrollIntoView({block:'nearest'});}
    else if(e.key==='ArrowUp'){e.preventDefault();hiIdx=Math.max(hiIdx-1,0);opts.forEach((o,i)=>o.classList.toggle('hi',i===hiIdx));if(opts[hiIdx])opts[hiIdx].scrollIntoView({block:'nearest'});}
    else if(e.key==='Enter'){e.preventDefault();const target=opts[hiIdx>=0?hiIdx:0];if(target)target.click();}
    else if(e.key==='Escape'||e.key==='Tab'){closeAllSsMenus();if(e.key==='Escape'){e.preventDefault();btn.focus();}}
   };
+  btn.onclick=e=>{e.preventDefault();e.stopPropagation(); if(sel.disabled)return; if(menu.classList.contains('open'))closeAllSsMenus(); else openMenu('');};
+  btn.onkeydown=e=>{
+   if(sel.disabled)return;
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Enter'||e.key===' '){e.preventDefault();openMenu('');}
+   else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&sel.options.length>5){e.preventDefault();openMenu(e.key);}
+  };
+  searchInp.oninput=e=>{hiIdx=-1;renderSsOpts(e.target.value);};
+  searchInp.onkeydown=handleMenuNav;
+  menu.onkeydown=e=>{if(e.target!==searchInp) handleMenuNav(e);};
   menu.onclick=e=>e.stopPropagation();
   if(!ssDocClickBound){ssDocClickBound=true;document.addEventListener('click',()=>closeAllSsMenus());}
  }
@@ -4073,14 +4243,17 @@ function upgradeSearchableSelect(sel){
    }
   });
   list.innerHTML=html.join('')||'<div class="mu" style="padding:8px;">No matching option</div>';
-  list.querySelectorAll('.ss-opt').forEach(d=>d.onclick=()=>{
+  list.querySelectorAll('.ss-opt').forEach(d=>d.onclick=e=>{
+   e.preventDefault(); e.stopPropagation();
    sel.value=d.dataset.ssval; sel.dispatchEvent(new Event('change',{bubbles:true}));
    sel.dispatchEvent(new Event('input',{bubbles:true}));
    const txt=sel.options[sel.selectedIndex]?.textContent||'Select...';
    sel._ssBtn.textContent=txt; sel._ssBtn.title=txt;
+   syncSsSplitClass(sel, sel._ssWrap);
    closeAllSsMenus(); sel._ssBtn.focus();
   });
  }
+ syncSsSplitClass(sel, wrap);
  const txt=sel.options[sel.selectedIndex]?.textContent||'Select...';
  sel._ssBtn.textContent=txt; sel._ssBtn.title=sel.disabled?(sel.title||txt):txt;
  sel._ssBtn.disabled=!!sel.disabled;
@@ -4090,6 +4263,7 @@ function upgradeSearchableSelect(sel){
 function syncSearchableSelect(sel){
  if(!sel||sel.dataset.native==='1')return;
  if(!sel._ssWrap) upgradeSearchableSelect(sel);
+ syncSsSplitClass(sel, sel._ssWrap);
  if(sel._ssBtn){
   const txt=sel.options[sel.selectedIndex]?.textContent||'Select...';
   sel._ssBtn.textContent=txt; sel._ssBtn.title=sel.disabled?(sel.title||txt):txt;
@@ -4149,8 +4323,8 @@ $('btnRptPrint').onclick=printReportHelper;
  let ACTIVE_REP_TAB='overview', ACTIVE_REP_SCOPE='estimate', REP_BILL_RES_MODE='present';
 function getReportScopes(p){
  const out=[
-  {key:'estimate',label:'Detailed Estimate',kind:'estimate'},
-  {key:'rce',label:'Rough Cost (PAR)',kind:'rce'}
+  {key:'rce',label:'Rough Cost (PAR)',kind:'rce'},
+  {key:'estimate',label:'Detailed Estimate',kind:'estimate'}
  ];
  if(!p)return out;
  if((p.dnit?.items||[]).length) out.push({key:'dnit',label:'DNIT Abstract',kind:'dnit'});
@@ -4250,15 +4424,33 @@ function buildOverviewHtml(p){
  </div>`;
  return bento + aoc.ovHtml;
 }
+let rcePrevOpts={incCond:true,incDoq:true,incRules:false};
+window.toggleRcePrevOpt=(k,val)=>{rcePrevOpts[k]=!!val;renderReportsView();};
 function buildRcePreviewHtml(p){
- const m=p.meta||{}, r=calcRce(p);
- const areaLbl=m.area==='urban'?'Urban':'Rural';
- const sig1=PREFS.sig1d||(r.onlyEi?'Junior Engineer (Electrical)':'Junior Engineer');
- return `<div class="bar" style="justify-content:space-between;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);">
-   <div><strong style="font-size:14.5px;color:var(--text);">ROUGH COST ESTIMATE (PLINTH AREA RATES)</strong><div class="mu" style="font-size:12px;">Work: <b>${esc(m.work||'—')}</b> • ${esc(m.dept||'Haryana PWD (B&R)')} • ${areaLbl} • ${esc(fmtDMY(m.date||''))}</div></div>
+ const title='Rough Cost Estimate (Plinth Area Rates)';
+ const hdrHtml=buildOfficialPrintHeaderHtml(p,title);
+ const sigs=getProjectSigDesignations(p,title);
+ const bodyHtml=buildRceDocumentHtml(p,{incAbs:true,incCond:rcePrevOpts.incCond,incDoq:rcePrevOpts.incDoq,incRules:rcePrevOpts.incRules,notes:p.rce.printNotes||'',notesMode:rcePrtNotesMode,hideMetaBox:true});
+ const sigInputs=sigs.map((s,i)=>`<div class="ps-sig-slot"><input type="text" class="ps-sig-inp" value="${esc(s)}" oninput="updateProjectSig(${i},this.value)" placeholder="Designation (blank to hide)" title="Click to edit signature designation"></div>`).join('');
+ return `<div class="rce-preview-desk">
+  <div class="rce-preview-bar">
+   <div class="bar" style="gap:8px;flex-wrap:wrap;">
+    <span class="pill pill-blue" style="font-weight:700;font-size:11px;"><span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:3px;">description</span>A4 Print Layout Preview</span>
+    <span class="mu" style="font-size:11px;"><span class="material-icons" style="font-size:13px;vertical-align:-2px;margin-right:2px;">edit</span>Click designations below to edit</span>
+   </div>
+   <div class="bar" style="gap:8px;flex-wrap:wrap;">
+    <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incCond?'checked':''} onchange="toggleRcePrevOpt('incCond',this.checked)"> Conditions</label>
+    <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incDoq?'checked':''} onchange="toggleRcePrevOpt('incDoq',this.checked)"> Measurement Sheet (DOQ)</label>
+    <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incRules?'checked':''} onchange="toggleRcePrevOpt('incRules',this.checked)"> Governing Rules</label>
+    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" onclick="saveProjectSigsAsDefault()" title="Save edited signature designations as default">Save Sigs Default</button>
+   </div>
   </div>
-  ${buildRceDocumentHtml(p,{incAbs:true,incCond:true,incDoq:true,incRules:false,notes:p.rce.printNotes||'',notesMode:rcePrtNotesMode})}
-  <div class="mu" style="margin-top:22px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;font-size:11.5px;"><span>Prepared by: ${esc(sig1)}</span><span>Checked by: ${esc(PREFS.sig2d||'Sub-Divisional Engineer')}</span><span>Approved by: ${esc(PREFS.sig3d||'Executive Engineer')}</span></div>`;
+  <div class="rce-print-sheet">
+   ${hdrHtml}
+   ${bodyHtml}
+   <div class="ps-sigs">${sigInputs}</div>
+  </div>
+ </div>`;
 }
 function calcBillObject(p, bl){
  const savedBill=p.bill, savedIdx=p.activeBillIdx, savedTab=p.activeBillTab;
@@ -4685,6 +4877,8 @@ async function renderReportsView(){
  if($('repScopeSel')){
   $('repScopeSel').innerHTML=scopes.map(s=>`<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
   $('repScopeSel').value=sc.key;
+  upgradeSearchableSelect($('repScopeSel'));
+  syncSearchableSelect($('repScopeSel'));
  }
  const tabsByKind={
   estimate:[['overview','Overview & Charts'],['doq','DOQ'],['aoc','Abstract (AOC)'],['resources','Resources & Justification'],['annexures','Annexures & Studios']],
@@ -4774,7 +4968,10 @@ $('btnRepPrint')?.addEventListener('click',()=>{
  const sc=getActiveReportScope(p);
  const titleMap={overview:`${sc.label} — Overview`,doq:`${sc.label} — Details of Quantity (DOQ)`,aoc:`${sc.label} — Abstract of Cost`,resources:`${sc.label} — Resources & Market Justification`,rce:'Rough Cost Estimate (RCE)',annexures:`${sc.label} — Annexures`};
  let title=titleMap[ACTIVE_REP_TAB]||`${sc.label} Report`, html=$('repCanvasBody').innerHTML;
- if(ACTIVE_REP_TAB==='resources'){
+ if(ACTIVE_REP_TAB==='rce'){
+  title='Rough Cost Estimate (Plinth Area Rates)';
+  html=buildRceDocumentHtml(p,{incAbs:true,incCond:rcePrevOpts.incCond,incDoq:rcePrevOpts.incDoq,incRules:rcePrevOpts.incRules,notes:p.rce.printNotes||'',notesMode:rcePrtNotesMode,hideMetaBox:true});
+ } else if(ACTIVE_REP_TAB==='resources'){
   const rTab=$('resRptTabs')?.querySelector('button.on')?.dataset.rtab;
   if(rTab==='analysis'){title=`${sc.label} — Resource Analysis`;html=$('rtab-analysis')?.innerHTML||html;}
   else if(rTab==='abstract'){title=`${sc.label} — Resource Abstract`;html=$('rtab-abstract')?.innerHTML||html;}

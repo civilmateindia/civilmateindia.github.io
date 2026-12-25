@@ -593,9 +593,15 @@
               <span id="rceCondBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap;vertical-align:middle;"></span>
             </h2>
             <div id="rceCondScopeBar" style="display:none;"></div>
-            <div id="rceExSum" class="rce-impact-wrap"></div>
-            <div id="rceCondCardsBody"></div>
-            <div id="rceWarn" style="display:none; margin-top:10px; padding:8px 11px; border-radius:8px; background:var(--warning-bg); color:var(--warning); border:1px solid #fde68a; font-size:12px; font-weight:500;"></div>
+            <div class="rce-step2-layout">
+              <div class="rce-step2-main">
+                <div id="rceCondCardsBody"></div>
+                <div id="rceWarn" style="display:none; margin-top:10px; padding:8px 11px; border-radius:8px; background:var(--warning-bg); color:var(--warning); border:1px solid #fde68a; font-size:12px; font-weight:500;"></div>
+              </div>
+              <aside class="rce-impact-aside" aria-label="Live Rate and Cost Breakup">
+                <div id="rceExSum" class="rce-impact-wrap"></div>
+              </aside>
+            </div>
             <div class="rce-step-nav">
               <button type="button" class="btn btn-ghost btn-sm" onclick="setRceStep(1)"><span class="material-icons" style="font-size:15px;">arrow_back</span> Back to Buildings</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="setRceStep(3)">Next: Campus &amp; External Works <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
@@ -644,7 +650,10 @@
               <span>RCE Abstract</span>
               <div class="bar" style="gap:8px; flex-wrap:wrap;">
                 <label class="ck" style="font-size:11.5px; text-transform:none; font-weight:600;" title="Group Abstract into Part I — Building Works and Part II — Campus, Site &amp; External Works"><input type="checkbox" id="rceGroupPartToggle" checked> Group by Part</label>
-                <label class="ck" style="font-size:11.5px; text-transform:none; font-weight:600;" title="Split every item and charge proportionally into EI with Civil vs Balance Amount (PWD Electrical Wing format)"><input type="checkbox" id="rceSplitToggle"> Split: E.I. with Civil vs Balance</label>
+                <span id="rceSplitWrap" style="display:inline-flex; align-items:center; gap:4px;">
+                  <label class="ck" style="font-size:11.5px; text-transform:none; font-weight:600;"><input type="checkbox" id="rceSplitToggle"> Show Split Columns (With Civil / Separate E.I.)</label>
+                  <button type="button" class="info-tip-btn" data-tip="For Electrical Wing RCEs: splits building electrical items executed along with the Civil contract from standalone/external electrical works tendered separately." aria-label="About E.I. execution split"><span class="material-icons">info_outline</span></button>
+                </span>
               </div>
             </h2>
             <div id="rceCostShareWrap"></div>
@@ -1019,7 +1028,7 @@
             <button type="button" class="btn btn-ghost btn-sm" id="btnRepBack" title="Back to parent stage (Esc)"><span class="material-icons" style="font-size:15px;">arrow_back</span> <span id="repBackLbl">Back</span></button>
             <label class="fld" style="margin:0; flex-direction:row; align-items:center; gap:6px;">
               <span class="mu" style="font-size:11.5px; font-weight:700; white-space:nowrap;">Report For:</span>
-              <select id="repScopeSel" data-native="1" style="width:auto; min-width:190px; font-weight:700; color:var(--primary);"></select>
+              <select id="repScopeSel" style="width:auto; min-width:190px; font-weight:700; color:var(--primary);"></select>
             </label>
             <div class="seg-toggle" id="repTabs" style="flex-wrap:wrap;"></div>
           </div>
@@ -2617,13 +2626,13 @@
     <div style="display:grid; gap:12px;">
       <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
         <label class="fld">Paper Size
-          <select id="rcePrtPaper" data-native="1">
+          <select id="rcePrtPaper">
             <option value="A4">A4</option>
             <option value="Legal">Legal</option>
           </select>
         </label>
         <label class="fld">Orientation
-          <select id="rcePrtOrient" data-native="1">
+          <select id="rcePrtOrient">
             <option value="portrait">Portrait (Default)</option>
             <option value="landscape">Landscape</option>
           </select>
@@ -2637,6 +2646,17 @@
           <label class="ck" style="width:100%;"><input type="checkbox" id="rcePrtDoq" checked><span>RCE Measurement Sheet (DOQ)</span></label>
           <label class="ck" style="width:100%;"><input type="checkbox" id="rcePrtRules"><span>Governing Civil &amp; E.I. Conditions</span></label>
           <label class="ck" style="width:100%;"><input type="checkbox" id="rcePrtSigs" checked><span>Signature Block</span></label>
+        </div>
+        <div id="rcePrtSigsWrap" style="margin-top:8px; padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <span class="mu" style="font-size:11px; font-weight:700;">Signature Designations (leave blank to hide)</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:10.5px;" onclick="saveProjectSigsAsDefault()" title="Save these 3 designations as your default for future projects">Save as Default</button>
+          </div>
+          <div class="grid" style="grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+            <input id="rcePrtSig1" placeholder="Prepared by" style="font-size:11.5px; padding:5px 7px;">
+            <input id="rcePrtSig2" placeholder="Checked by" style="font-size:11.5px; padding:5px 7px;">
+            <input id="rcePrtSig3" placeholder="Approved by" style="font-size:11.5px; padding:5px 7px;">
+          </div>
         </div>
       </div>
       <div style="padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2);">
