@@ -487,7 +487,8 @@ $('btnTopSearchToggle')?.addEventListener('click',()=>{
   return;
  }
  if(inp.value.trim()){
-  inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  if(typeof window.runGlobalLibrarySearch==='function') window.runGlobalLibrarySearch();
+  else inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
  } else {
   inp.focus();
  }
@@ -2484,6 +2485,31 @@ function getProjectSigDesignations(p, title=''){
  const custom=Array.isArray(p?.meta?.sigs)?p.meta.sigs:null;
  return [0,1,2].map(i=>(custom&&custom[i]!==undefined)?String(custom[i]):defs[i]);
 }
+function isProjectSigReversed(p){
+ return p?.meta?.sigRev!==undefined?!!p.meta.sigRev:!!PREFS.sigRev;
+}
+function getOrderedProjectSigs(p, title=''){
+ const arr=getProjectSigDesignations(p,title).map((label,idx)=>({idx,label}));
+ return isProjectSigReversed(p)?arr.reverse():arr;
+}
+function syncRcePrtSigRevUI(p){
+ const rev=isProjectSigReversed(p);
+ $('rcePrtSigGrid')?.classList.toggle('is-rev',rev);
+ const btn=$('btnRcePrtSigRev');
+ if(btn){
+  btn.classList.toggle('btn-soft',rev);
+  btn.classList.toggle('btn-ghost',!rev);
+  btn.innerHTML=`<span class="material-icons" style="font-size:13px;">swap_horiz</span> ${rev?'Order: EE → JE':'Reverse Order'}`;
+ }
+}
+window.toggleProjectSigReverse=()=>{
+ const p=curProj(); if(!p) return;
+ p.meta=p.meta||{};
+ p.meta.sigRev=!isProjectSigReversed(p);
+ saveProjectsLocal();
+ syncRcePrtSigRevUI(p);
+ if(ACTIVE_VIEW==='reports') renderReportsView();
+};
 window.updateProjectSig=(idx, val)=>{
  const p=curProj(); if(!p) return;
  p.meta=p.meta||{};
@@ -2498,9 +2524,10 @@ window.saveProjectSigsAsDefault=()=>{
   ?[($('rcePrtSig1')?.value??''),($('rcePrtSig2')?.value??''),($('rcePrtSig3')?.value??'')]
   :getProjectSigDesignations(p,'Rough Cost Estimate (RCE)');
  PREFS.sig1d=s[0]; PREFS.sig2d=s[1]; PREFS.sig3d=s[2];
+ PREFS.sigRev=isProjectSigReversed(p);
  savePrefsLocal?.();
  if(sbClient&&sbSession?.user) sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
- toast('Saved signature designations as default!');
+ toast('Saved signature designations & order as default!');
 };
 function buildOfficialPrintHeaderHtml(p, title, opts={}){
  const m=p?.meta||{};
@@ -2529,7 +2556,7 @@ function printDocument(title, bodyHtml, orient='portrait', opts={}){
  const p=curProj();
  const psz=opts.paperSize||PREFS.psz||'A4';
  const hdr=buildOfficialPrintHeaderHtml(p,title,opts);
- const sigArr=getProjectSigDesignations(p,title).map(x=>x.trim()).filter(Boolean);
+ const sigArr=getOrderedProjectSigs(p,title).map(x=>x.label.trim()).filter(Boolean);
  const sigs=(opts.hideSigs||!sigArr.length)?'':`<div class="sigs">${sigArr.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`;
  const w=window.open('','_blank');
  if(w){
@@ -2627,7 +2654,7 @@ function buildRceDocumentHtml(p, opts={}){
    }
   });
   if(mRows.length){
-   parts.push(`<h3 style="margin:12px 0 6px;font-size:10.5pt;color:#0b57d0;">RCE Detail of Measurements (DOQ)</h3><table class="std"><thead><tr><th>Description</th><th class="r">No.</th><th class="r">L</th><th class="r">B</th><th class="r">H</th><th class="r">Direct Qty</th>${anyImp?'<th class="r">Raw Imp.</th>':''}<th class="r">Net Metric Qty</th></tr></thead><tbody>${mRows.join('')}</tbody></table>`);
+   parts.push(`<h3 style="margin:12px 0 6px;font-size:10.5pt;color:#0b57d0;">RCE Detail of Measurements (DOQ)</h3><table class="std"><thead><tr><th>Description</th><th class="r">No.</th><th class="r">L</th><th class="r">B</th><th class="r">H</th><th class="r">Direct Qty</th>${anyImp?'<th class="r">Qty (Imperial)</th>':''}<th class="r">Qty (Metric)</th></tr></thead><tbody>${mRows.join('')}</tbody></table>`);
   }
  }
  const notes=(opts.notes||'').trim();
@@ -2661,6 +2688,7 @@ $('btnRcePrint').onclick=()=>{
  if($('rcePrtSig1')) $('rcePrtSig1').value=sArr[0];
  if($('rcePrtSig2')) $('rcePrtSig2').value=sArr[1];
  if($('rcePrtSig3')) $('rcePrtSig3').value=sArr[2];
+ syncRcePrtSigRevUI(p);
  if($('rcePrintModal')){
   upgradeAllSelects($('rcePrintModal'));
   if($('rcePrtPaper')) syncSearchableSelect($('rcePrtPaper'));
@@ -2956,6 +2984,12 @@ function getItemUnitDims(u){
  if(/(?:rmt|rft|running|linear|metre|meter|^m$|^ft$|^lm$)/.test(s)) return 1;
  return 0;
 }
+function getItemUnitDivisor(u){
+ const s=String(u||'').trim().toLowerCase();
+ const m=s.match(/^(?:per\s+)?(\d+(?:\.\d+)?)\s*(?:sq\.?\s*m|sqm|m2|cu\.?\s*m|cum|cbm|m3|rmt|r\.?\s*m|lm|running\s*m|metre|meter|m\b|sft|sq\.?\s*ft|cft|cu\.?\s*ft|rft|ft\b)/i);
+ const n=m?parseFloat(m[1]):1;
+ return (Number.isFinite(n)&&n>1)?n:1;
+}
 function getMeasItemUnit(it, kind){
  if(!it) return '';
  if(kind==='rce_ei') return 'sqm';
@@ -3019,6 +3053,10 @@ function rowMeasQty(m, unitSys, qMap, itemUnit=''){
    const uDims=getItemUnitDims(itemUnit);
    if(uDims>0) q = q * Math.pow(FT, uDims);
   }
+ }
+ if(hasAnyDim){
+  const uDiv=getItemUnitDivisor(itemUnit);
+  if(uDiv>1) q = q / uDiv;
  }
  if((m.deduct||isDeductDesc(m.desc)) && q>0) q=-q;
  return q;
@@ -3225,7 +3263,7 @@ function renderEstimate(){
       return `<tr class="est-single-row" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}">
        ${selCell}
        <td class="sno-cell"><span class="material-icons drag-handle" title="Drag up/down to reorder row">drag_indicator</span><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
-       <td><input value="${esc(it.code||'NS')}" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</div></td>
+       <td><form class="cm-code-form" data-codeform="itemcode" novalidate><input value="${esc(it.code||'NS')}" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><button type="submit" style="display:none;" tabindex="-1" aria-hidden="true"></button></form><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</div></td>
        <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
        <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon ${rulerCls}" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" class="${qtyCls}" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:76px; text-align:right; font-weight:700;"></div></td>
        <td>${esc(it.unit)}</td>
@@ -3248,7 +3286,7 @@ function renderEstimate(){
        </td>
       </tr>`;
      }).join('')}
-     <tr class="est-single-row">${estSelectMode?'<td></td>':''}<td class="mu c">+</td><td><input placeholder="Item No. / NS" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6"><div class="qa-row-bar"><div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;"><div class="qa-search-wrap"><button type="button" class="btn btn-ghost btn-sm" style="border:none;padding:2px 4px;background:transparent;" data-qsearch-btn="${mi},${si}" title="Search HSR 2021 / NS by keyword &amp; add directly"><span class="material-icons" style="font-size:16px;color:var(--primary);">search</span></button><input class="qa-search-inp" data-qsearch-inp="${mi},${si}" placeholder="Search HSR / NS keyword..."></div><span class="mu" style="font-size:11.5px;">Type HSR Item No. or &quot;NS&quot; &amp; Enter, or search...</span></div><button type="button" class="btn btn-primary btn-sm" onclick="openHsrPicker(${mi},${si})">+ Add HSR / NS</button></div></td></tr>
+     <tr class="est-single-row">${estSelectMode?'<td></td>':''}<td class="mu c">+</td><td><form class="cm-code-form" data-codeform="newitem" novalidate><input placeholder="Item No. / NS" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"><button type="submit" class="cm-code-go" title="Add Item (Enter)" aria-label="Add Item"><span class="material-icons" style="font-size:15px;">keyboard_return</span></button></form></td><td colspan="6"><div class="qa-row-bar"><div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;"><div class="qa-search-wrap"><button type="button" class="btn btn-ghost btn-sm" style="border:none;padding:2px 4px;background:transparent;" data-qsearch-btn="${mi},${si}" title="Search HSR 2021 / NS by keyword &amp; add directly"><span class="material-icons" style="font-size:16px;color:var(--primary);">search</span></button><input class="qa-search-inp" data-qsearch-inp="${mi},${si}" placeholder="Search HSR / NS keyword..."></div><span class="mu" style="font-size:11.5px;">Type HSR Item No. or &quot;NS&quot; &amp; Enter, or search...</span></div><button type="button" class="btn btn-primary btn-sm" onclick="openHsrPicker(${mi},${si})">+ Add HSR / NS</button></div></td></tr>
      </tbody></table></div>
    </div>`;}).join('')}
   </div>`;
@@ -3414,12 +3452,14 @@ function flashUpdateLiveTotals(p, it){
 }
 async function flashRunCodeLookup(){
  const t=$('flashCodeInput'), p=curProj(); if(!t||!p) return;
+ if(t.dataset.cmBusy==='1'||(Date.now()-(+t.dataset.cmLastSub||0)<250)) return;
  const tgt=ensureEstFlashTarget(p); if(!tgt) return;
  const {mi,si,sc}=tgt;
  const code=t.value.trim(); if(!code){ t.focus(); return; }
+ t.dataset.cmBusy='1'; t.dataset.cmLastSub=String(Date.now());
  const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Looking up item...';
  let item=null;
- try{item=await quickLookupItem(code);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
+ try{item=await quickLookupItem(code);}finally{t.dataset.cmBusy='0';t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
  if(item==='OPEN_NS_PICKER'){
   openNsCreateModal(mi,si,null,()=>{
    if(estFlashMode && sc.items.length){
@@ -3571,12 +3611,12 @@ function renderEstFlashMode(focusMode){
       Items (${sc.items.length})
      </button>
     </div>
-    <div class="flash-cmd-spotlight">
+    <form class="flash-cmd-spotlight" id="flashCodeForm" novalidate>
      <span class="material-icons" style="font-size:19px;color:var(--primary);flex-shrink:0;">bolt</span>
-     <input id="flashCodeInput" class="flash-code-inp" placeholder="Type HSR Item No. (e.g. 6.1.8) or NS &amp; press Enter..." autocomplete="off">
-     <button type="button" class="btn btn-primary btn-sm" id="btnFlashLookupGo" style="padding:5px 12px;">Add</button>
+     <input id="flashCodeInput" class="flash-code-inp" enterkeyhint="go" autocapitalize="off" spellcheck="false" placeholder="Type HSR Item No. (e.g. 6.1.8) or NS &amp; press Enter..." autocomplete="off">
+     <button type="submit" class="btn btn-primary btn-sm" id="btnFlashLookupGo" style="padding:5px 12px;">Add</button>
      <button type="button" class="btn btn-soft btn-sm" onclick="openHsrPicker(${mi},${si})"><span class="material-icons" style="font-size:16px;">search</span> Browse / Search</button>
-    </div>
+    </form>
    </div>
    <div class="flash-stage-body">
     ${activeCardHtml}
@@ -3614,12 +3654,17 @@ $('estFlashWrap')?.addEventListener('change',e=>{
   renderEstFlashMode('code');
  }
 });
+$('estFlashWrap')?.addEventListener('submit',async e=>{
+ if(e.target?.id==='flashCodeForm'){
+  e.preventDefault();
+  await flashRunCodeLookup();
+ }
+});
 $('estFlashWrap')?.addEventListener('click',e=>{
  if(e.target===$('estFlashWrap')){ toggleEstFlashMode(false); return; }
  const p=curProj(); if(!p) return;
  const tgt=ensureEstFlashTarget(p); if(!tgt) return;
  const {mi,si,mc,sc}=tgt;
- if(e.target.closest('#btnFlashLookupGo')){ flashRunCodeLookup(); return; }
  if(e.target.closest('#btnFlashListToggle') || e.target.closest('#flashStripHdr')){
   estFlashListCollapsed=!estFlashListCollapsed;
   const card=$('flashStripCard');
@@ -3697,7 +3742,7 @@ $('estFlashWrap')?.addEventListener('keydown',async e=>{
  const t=e.target, p=curProj(); if(!p) return;
  const tgt=ensureEstFlashTarget(p); if(!tgt) return;
  const {sc}=tgt;
- if(t.id==='flashCodeInput' && e.key==='Enter'){
+ if(t.id==='flashCodeInput' && isEnterEvent(e)){
   e.preventDefault();
   await flashRunCodeLookup();
   return;
@@ -4429,9 +4474,10 @@ window.toggleRcePrevOpt=(k,val)=>{rcePrevOpts[k]=!!val;renderReportsView();};
 function buildRcePreviewHtml(p){
  const title='Rough Cost Estimate (Plinth Area Rates)';
  const hdrHtml=buildOfficialPrintHeaderHtml(p,title);
- const sigs=getProjectSigDesignations(p,title);
+ const rev=isProjectSigReversed(p);
+ const sigs=getOrderedProjectSigs(p,title);
  const bodyHtml=buildRceDocumentHtml(p,{incAbs:true,incCond:rcePrevOpts.incCond,incDoq:rcePrevOpts.incDoq,incRules:rcePrevOpts.incRules,notes:p.rce.printNotes||'',notesMode:rcePrtNotesMode,hideMetaBox:true});
- const sigInputs=sigs.map((s,i)=>`<div class="ps-sig-slot"><input type="text" class="ps-sig-inp" value="${esc(s)}" oninput="updateProjectSig(${i},this.value)" placeholder="Designation (blank to hide)" title="Click to edit signature designation"></div>`).join('');
+ const sigInputs=sigs.map(s=>`<div class="ps-sig-slot"><input type="text" class="ps-sig-inp" value="${esc(s.label)}" oninput="updateProjectSig(${s.idx},this.value)" placeholder="Designation (blank to hide)" title="Click to edit signature designation"></div>`).join('');
  return `<div class="rce-preview-desk">
   <div class="rce-preview-bar">
    <div class="bar" style="gap:8px;flex-wrap:wrap;">
@@ -4442,7 +4488,8 @@ function buildRcePreviewHtml(p){
     <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incCond?'checked':''} onchange="toggleRcePrevOpt('incCond',this.checked)"> Conditions</label>
     <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incDoq?'checked':''} onchange="toggleRcePrevOpt('incDoq',this.checked)"> Measurement Sheet (DOQ)</label>
     <label class="ck" style="padding:2px 7px;font-size:11.5px;background:#f8fafc;"><input type="checkbox" ${rcePrevOpts.incRules?'checked':''} onchange="toggleRcePrevOpt('incRules',this.checked)"> Governing Rules</label>
-    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" onclick="saveProjectSigsAsDefault()" title="Save edited signature designations as default">Save Sigs Default</button>
+    <button type="button" id="btnPrevSigRev" class="btn ${rev?'btn-soft':'btn-ghost'} btn-sm" style="padding:2px 8px;font-size:11px;" onclick="toggleProjectSigReverse()" title="Swap left-to-right signature order (JE → EE vs EE → JE)"><span class="material-icons" style="font-size:13px;">swap_horiz</span> ${rev?'Order: EE → JE':'Reverse Sigs'}</button>
+    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" onclick="saveProjectSigsAsDefault()" title="Save edited signature designations &amp; order as default">Save Sigs Default</button>
    </div>
   </div>
   <div class="rce-print-sheet">
@@ -5606,7 +5653,7 @@ function renderBill(){
    </tr></thead>
    <tbody>${dnitBody}
    ${!d.items.length?`<tr><td colspan="${dFullSpan}" style="padding:14px;">${renderEmptyState({icon:'assignment',title:'No Items in DNIT Abstract Yet',subtitle:'Pull items from your Detailed Estimate, import a DNIT / Detailed Estimate PDF from HEWP, or quick-type an HSR Item No. below.',ctaLabel:'Pull from Estimate',ctaOnclick:"$('btnBillImportEst').click()",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visDnit.length?`<tr><td colspan="${dFullSpan}" class="c mu" style="padding:14px;">No DNIT items match the active search or filter.</td></tr>`:'')}
-   <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="dnit" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add under <b>${esc(activeTarget.sc)}</b>...</td></tr>
+   <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><form class="cm-code-form" data-codeform="billnewitem" novalidate><input placeholder="Item No. / NS" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-billnewitem="dnit" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"><button type="submit" class="cm-code-go" title="Add Item (Enter)" aria-label="Add Item"><span class="material-icons" style="font-size:15px;">keyboard_return</span></button></form></td><td colspan="6" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter to add under <b>${esc(activeTarget.sc)}</b>...</td></tr>
    </tbody></table></div>`;
   $('billCalcRows').innerHTML=`<table class="std"><tbody>
    <tr class="tot"><td colspan="2">DNIT / AGREEMENT COST ABSTRACT</td></tr>
@@ -5697,7 +5744,7 @@ function renderBill(){
    </tr></thead>
    <tbody>${varBody}
    ${!v.items.length?`<tr><td colspan="${vFullSpan}" style="padding:14px;">${renderEmptyState({icon:'compare_arrows',title:'No Items in This Variation Yet',subtitle:'Import an Approved Variation PDF from HEWP, pull from DNIT Abstract / Estimate, or quick-add extra HSR/NS items below.',ctaLabel:'Import HEWP PDF',ctaOnclick:"$('btnBillImportPdf').click()",secondaryLabel:'Pull from Estimate',secondaryOnclick:"$('btnBillImportEst').click()"})}</td></tr>`:(!visVar.length?`<tr><td colspan="${vFullSpan}" class="c mu" style="padding:14px;">No variation items match the active search or filter.</td></tr>`:'')}
-   <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><input placeholder="Extra HSR / NS" data-billnewitem="variation" title="Type extra HSR Item No. (e.g. 6.1.8) or NS and press Enter (Prev Qty = 0)"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an extra HSR Item No. or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b> (Prev Qty = 0)...</td></tr>
+   <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><form class="cm-code-form" data-codeform="billnewitem" novalidate><input placeholder="Extra HSR / NS" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-billnewitem="variation" title="Type extra HSR Item No. (e.g. 6.1.8) or NS and press Enter (Prev Qty = 0)"><button type="submit" class="cm-code-go" title="Add Extra Item (Enter)" aria-label="Add Extra Item"><span class="material-icons" style="font-size:15px;">keyboard_return</span></button></form></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an extra HSR Item No. or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b> (Prev Qty = 0)...</td></tr>
    </tbody></table></div>`;
   $('billCalcRows').innerHTML=`<div class="bar" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
    <span class="pill pill-green">+${vc.incCount} Increased</span>
@@ -5788,7 +5835,7 @@ function renderBill(){
   </tr></thead>
   <tbody>${billBody}
   ${!b.items.length?`<tr><td colspan="${bFullSpan}" style="padding:14px;">${d.items.length?renderEmptyState({icon:'sync_alt',title:'No Items in This Bill Tab Yet',subtitle:`Your DNIT Abstract has ${d.items.length} sanctioned item(s) ready to load with finalised rates.`,ctaLabel:'Load from DNIT Abstract',ctaOnclick:'syncDnitToActiveBill()',secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"}):renderEmptyState({icon:'receipt_long',title:'No Running / Final Bill Items Yet',subtitle:'Start with DNIT Abstract, pull items from your Detailed Estimate, import a HEWP PDF, or type an HSR code below.',ctaLabel:'Open DNIT Abstract',ctaOnclick:"curProj().activeBillTab='dnit';renderBill();",secondaryLabel:'Import HEWP PDF',secondaryOnclick:"$('btnBillImportPdf').click()"})}</td></tr>`:(!visItems.length?`<tr><td colspan="${bFullSpan}" class="c mu" style="padding:14px;">No bill items match this filter.</td></tr>`:'')}
-  <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><input placeholder="Item No. / NS" data-billnewitem="bill" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b>...</td></tr>
+  <tr class="est-single-row">${billSelectMode?'<td></td>':''}<td class="mu c">+</td><td><form class="cm-code-form" data-codeform="billnewitem" novalidate><input placeholder="Item No. / NS" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-billnewitem="bill" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"><button type="submit" class="cm-code-go" title="Add Item (Enter)" aria-label="Add Item"><span class="material-icons" style="font-size:15px;">keyboard_return</span></button></form></td><td colspan="10" class="mu" style="font-size:11.5px;">Type an HSR Item No. (e.g. 6.1.8) or "NS" and press Enter under <b>${esc(activeTarget.sc)}</b>...</td></tr>
   </tbody></table></div>`;
 
  const inp=(k,v)=>`<input type="number" step="0.01" data-billf="${k}" value="${v}" style="width:110px; text-align:right; padding:4px 8px;">`;
@@ -6301,7 +6348,7 @@ function renderMeasRows(){
  const isImp=mmUnitSys==='imperial';
  const directHdr=isImp?(uDims===3?'Direct (cft)':(uDims===2?'Direct (sft)':(uDims===1?'Direct (ft)':'Direct Qty'))):'Direct Qty';
  if($('mmHead')){
-  $('mmHead').innerHTML=`<tr><th style="width:24px;"></th><th>Description</th><th style="width:58px;">No.</th><th style="width:68px;">${isImp?'L (ft)':'L'}</th><th style="width:68px;">${isImp?'B (ft)':'B'}</th><th style="width:68px;">${isImp?'H (ft)':'H'}</th><th style="width:88px;">${directHdr}</th>${isImp?'<th style="width:84px;" class="r" title="Raw Imperial product before metric conversion">Raw Imp.</th>':''}<th style="width:86px;" class="r">${isImp?'Qty (Metric)':'Qty'}</th><th style="width:56px;"></th></tr>`;
+  $('mmHead').innerHTML=`<tr><th style="width:24px;"></th><th>Description</th><th style="width:58px;">No.</th><th style="width:68px;">${isImp?'L (ft)':'L'}</th><th style="width:68px;">${isImp?'B (ft)':'B'}</th><th style="width:68px;">${isImp?'H (ft)':'H'}</th><th style="width:88px;">${directHdr}</th>${isImp?'<th style="width:96px;" class="r" title="Imperial quantity before metric conversion">Qty (Imperial)</th>':''}<th style="width:86px;" class="r">${isImp?'Qty (Metric)':'Qty'}</th><th style="width:56px;"></th></tr>`;
  }
  const linkedRows=[]; const manualRows=[];
  mmRows.forEach((m,i)=>{if(m.tsMeta||m.eiSync||m.eiLinked||m.bbsLinked||m.elcLinked||m.studioId)linkedRows.push({m,i});else manualRows.push({m,i});});
@@ -7581,48 +7628,80 @@ document.addEventListener('change',e=>{
   renderAll();
  }
 });
+function isEnterEvent(e){
+ return e&&(e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter'||e.keyCode===13||e.which===13);
+}
+async function handleEstNewItemSubmit(t){
+ const p=curProj(); if(!p||!t) return;
+ if(t.dataset.cmBusy==='1'||(Date.now()-(+t.dataset.cmLastSub||0)<250)) return;
+ const [mi,si]=t.dataset.newitem.split(',').map(Number);
+ t.dataset.cmBusy='1'; t.dataset.cmLastSub=String(Date.now());
+ const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Searching HSR...';
+ let item=null;
+ try{item=await quickLookupItem(t.value);}finally{t.dataset.cmBusy='0';t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
+ if(item==='OPEN_NS_PICKER'){openNsCreateModal(mi,si);return;}
+ if(!item){toast('Item not found. Try + Add HSR / NS');t.focus();return;}
+ p.estimate.components[mi].subs[si].items.push(item);
+ pendingNewItemFocus={mi,si};
+ renderAll(); toast(`Added ${item.code}`);
+ setTimeout(()=>{const nxt=document.querySelector(`[data-newitem="${mi},${si}"]`);if(nxt){nxt.focus();nxt.scrollIntoView({block:'nearest'});}pendingNewItemFocus=null;},80);
+}
+async function handleEstItemCodeSubmit(t){
+ const p=curProj(); if(!p||!t) return;
+ if(t.dataset.cmBusy==='1'||(Date.now()-(+t.dataset.cmLastSub||0)<250)) return;
+ const [mi,si,ii]=t.dataset.itemcode.split(',').map(Number);
+ t.dataset.cmBusy='1'; t.dataset.cmLastSub=String(Date.now());
+ const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6';
+ let item=null;
+ try{item=await quickLookupItem(t.value);}finally{t.dataset.cmBusy='0';t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
+ if(item==='OPEN_NS_PICKER'){openNsCreateModal(mi,si);return;}
+ if(!item){toast('Item not found');t.focus();return;}
+ const old=p.estimate.components[mi].subs[si].items[ii];
+ item.meas=old.meas||[]; item.unitSys=old.unitSys||'metric';
+ p.estimate.components[mi].subs[si].items[ii]=item; renderAll(); toast(`Updated to ${item.code}`);
+}
+async function handleBillNewItemSubmit(t){
+ const p=curProj(); if(!p||!t) return;
+ if(t.dataset.cmBusy==='1'||(Date.now()-(+t.dataset.cmLastSub||0)<250)) return;
+ const mode=t.dataset.billnewitem;
+ t.dataset.cmBusy='1'; t.dataset.cmLastSub=String(Date.now());
+ const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Searching HSR...';
+ let item=null;
+ try{item=await quickLookupItem(t.value);}finally{t.dataset.cmBusy='0';t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
+ if(item==='OPEN_NS_PICKER'){openNsCreateModal(-1,-1);return;}
+ if(!item){toast('Item not found. Try + Add Item');t.focus();return;}
+ const arr=mode==='dnit'?p.dnit.items:(mode==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
+ const tgt=getBillDefaultTarget(p,arr);
+ const newRow={id:(mode==='dnit'?'di_':(mode==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:item.code||'NS',isNs:!!item.isNs,desc:item.desc,unit:item.unit,dnitQty:0,prevQty:0,propQty:0,rate:item.rate||0,rateType:item.isNs?'NS Rate':(item.rateType||'Through Rate'),rateLocked:false,rateSource:item.source||'HSR 2021',pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
+ if(mode==='dnit') p.dnit.items.push(newRow);
+ else if(mode==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(newRow);
+ else p.bill.items.push(newRow);
+ pendingBillNewItemFocus=true;
+ saveProjectsLocal(); renderAll(); toast(`Added ${newRow.code}`);
+}
+document.addEventListener('submit',async e=>{
+ const f=e.target; if(!f||f.tagName!=='FORM') return;
+ const cf=f.dataset?.codeform;
+ if(cf==='newitem'){e.preventDefault();const inp=f.querySelector('[data-newitem]');if(inp)await handleEstNewItemSubmit(inp);}
+ else if(cf==='itemcode'){e.preventDefault();const inp=f.querySelector('[data-itemcode]');if(inp)await handleEstItemCodeSubmit(inp);}
+ else if(cf==='billnewitem'){e.preventDefault();const inp=f.querySelector('[data-billnewitem]');if(inp)await handleBillNewItemSubmit(inp);}
+});
+document.addEventListener('beforeinput',async e=>{
+ if(e.inputType!=='insertLineBreak') return;
+ const t=e.target; if(!t) return;
+ if(t.dataset?.newitem!==undefined){e.preventDefault();await handleEstNewItemSubmit(t);}
+ else if(t.dataset?.itemcode!==undefined){e.preventDefault();await handleEstItemCodeSubmit(t);}
+ else if(t.dataset?.billnewitem!==undefined){e.preventDefault();await handleBillNewItemSubmit(t);}
+ else if(t.id==='flashCodeInput'){e.preventDefault();await flashRunCodeLookup();}
+ else if(t.id==='dashGlobalSearch'){e.preventDefault();window.runGlobalLibrarySearch?.();}
+});
 document.addEventListener('keydown',async e=>{
- if(e.key!=='Enter')return;
+ if(!isEnterEvent(e))return;
  const t=e.target, p=curProj(); if(!p)return;
  if(t.dataset.quickqty!==undefined){e.preventDefault();t.blur();return;}
- if(t.dataset.newitem!==undefined){
-  e.preventDefault(); const [mi,si]=t.dataset.newitem.split(',').map(Number);
-  const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Searching HSR...';
-  let item=null;
-  try{item=await quickLookupItem(t.value);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
-  if(item==='OPEN_NS_PICKER'){openNsCreateModal(mi,si);return;}
-  if(!item){toast('Item not found. Try + Add HSR / NS');t.focus();return;}
-  p.estimate.components[mi].subs[si].items.push(item);
-  pendingNewItemFocus={mi,si};
-  renderAll(); toast(`Added ${item.code}`);
-  setTimeout(()=>{const nxt=document.querySelector(`[data-newitem="${mi},${si}"]`);if(nxt){nxt.focus();nxt.scrollIntoView({block:'nearest'});}pendingNewItemFocus=null;},80);
- } else if(t.dataset.itemcode!==undefined){
-  e.preventDefault(); const [mi,si,ii]=t.dataset.itemcode.split(',').map(Number);
-  const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6';
-  let item=null;
-  try{item=await quickLookupItem(t.value);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
-  if(item==='OPEN_NS_PICKER'){openNsCreateModal(mi,si);return;}
-  if(!item){toast('Item not found');t.focus();return;}
-  const old=p.estimate.components[mi].subs[si].items[ii];
-  item.meas=old.meas||[]; item.unitSys=old.unitSys||'metric';
-  p.estimate.components[mi].subs[si].items[ii]=item; renderAll(); toast(`Updated to ${item.code}`);
- } else if(t.dataset.billnewitem!==undefined){
-  e.preventDefault();
-  const mode=t.dataset.billnewitem;
-  const origPh=t.placeholder; t.disabled=true; t.style.opacity='0.6'; t.placeholder='Searching HSR...';
-  let item=null;
-  try{item=await quickLookupItem(t.value);}finally{t.disabled=false;t.style.opacity='1';t.placeholder=origPh;}
-  if(item==='OPEN_NS_PICKER'){openNsCreateModal(-1,-1);return;}
-  if(!item){toast('Item not found. Try + Add Item');t.focus();return;}
-  const arr=mode==='dnit'?p.dnit.items:(mode==='variation'?p.variations?.[p.activeVarIdx||0]?.items:p.bill.items);
-  const tgt=getBillDefaultTarget(p,arr);
-  const newRow={id:(mode==='dnit'?'di_':(mode==='variation'?'vi_':'bi_'))+Date.now()+'_'+Math.random(),code:item.code||'NS',isNs:!!item.isNs,desc:item.desc,unit:item.unit,dnitQty:0,prevQty:0,propQty:0,rate:item.rate||0,rateType:item.isNs?'NS Rate':(item.rateType||'Through Rate'),rateLocked:false,rateSource:item.source||'HSR 2021',pctPayable:100,component:tgt.mc,subWork:tgt.sc,remarks:'',meas:[]};
-  if(mode==='dnit') p.dnit.items.push(newRow);
-  else if(mode==='variation'&&p.variations?.[p.activeVarIdx||0]) p.variations[p.activeVarIdx||0].items.push(newRow);
-  else p.bill.items.push(newRow);
-  pendingBillNewItemFocus=true;
-  saveProjectsLocal(); renderAll(); toast(`Added ${newRow.code}`);
- }
+ if(t.dataset.newitem!==undefined){e.preventDefault();await handleEstNewItemSubmit(t);}
+ else if(t.dataset.itemcode!==undefined){e.preventDefault();await handleEstItemCodeSubmit(t);}
+ else if(t.dataset.billnewitem!==undefined){e.preventDefault();await handleBillNewItemSubmit(t);}
 });
 $('billTitleInput').oninput=()=>{const p=curProj();p.bill.title=$('billTitleInput').value;const ab=$('billTabsBar')?.querySelector('button.on[data-bidx] .tab-lbl');if(ab)ab.textContent=p.bill.title||'Bill';};
 $('billTenderPct').oninput=()=>{const raw=$('billTenderPct').value;curProj().bill.tenderPct=(raw===''||raw==='-')?0:(Number.isFinite(+raw)?+raw:0);updateBillComputedOnly();};

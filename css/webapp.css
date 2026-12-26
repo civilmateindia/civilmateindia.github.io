@@ -1009,6 +1009,14 @@
   .rce-print-sheet .ps-sig-inp { width: 100%; border: 1px dashed transparent; background: transparent; text-align: center; font: 600 9pt/1.3 "Roboto", Arial, sans-serif; color: #111; padding: 2px 4px; border-radius: 4px; box-shadow: none; transition: border-color 0.13s, background 0.13s; }
   .rce-print-sheet .ps-sig-inp:hover { border-color: #93c5fd; background: #f0f7ff; }
   .rce-print-sheet .ps-sig-inp:focus { border: 1px solid var(--primary); background: #eff6ff; outline: none; }
+  .rce-sig-grid { display: flex; gap: 6px; }
+  .rce-sig-grid > input { flex: 1; min-width: 0; }
+  .rce-sig-grid.is-rev { flex-direction: row-reverse; }
+  .cm-code-form { display: flex; align-items: center; gap: 2px; margin: 0; width: 100%; min-width: 0; }
+  .cm-code-form input { flex: 1; min-width: 0; }
+  .cm-code-go { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; flex-shrink: 0; border: 1px solid var(--primary-border); border-radius: 5px; background: var(--primary-soft); color: var(--primary); cursor: pointer; transition: background 0.14s, color 0.14s, transform 0.1s; }
+  .cm-code-go:hover, .cm-code-go:active { background: var(--primary); color: #fff; }
+  #topGlobalSearchForm { display: flex; align-items: center; flex: 1; min-width: 0; margin: 0; }
   @media (max-width: 720px) {
     .rce-preview-desk { padding: 8px; }
     .rce-print-sheet { padding: 14px 12px; overflow-x: auto; }

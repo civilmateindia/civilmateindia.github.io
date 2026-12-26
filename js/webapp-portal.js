@@ -19,19 +19,23 @@ function resolveDnitSubCode(baseCode, desc){
   if(cm) return cm[1];
  }
  if(!/^\d+\.\d+$/.test(base)) return base;
- const rejectPrev=/^(?:no|nos|sr|is|table|clause|cl|grade|floor|mix|type|class|part|sec|rs|fig|para|vol|page|code|size|dia|sl|art|ref)$/i;
+ const rejectPrev=/^(?:no|nos|sr|is|table|clause|cl|grade|floor|mix|type|class|part|sec|rs|fig|para|vol|page|code|size|dia|sl|art|ref|thick|width|depth|height|length)$/i;
+ const rejectNext=/^(?:sq\.?\s*mm|sqmm|mm|cm|kg|amp|volt|watt|mtr|metre|meter|cum|sqm|litre|ltr|kva|kw|hp)\b/i;
  const cands=[];
- const re=/(?:^|[\s:.)])(\d{1,2})\.\s+(?=[A-Z0-9])/g;
+ const re=/(?:^|[\s:.)])(\d{1,2}(?:\.\d{1,2}){0,2})\.\s+(?=[A-Z0-9])/g;
  let m;
  while((m=re.exec(d))!==null){
   const num=m[1];
-  if(num==='0'||+num<=0) continue;
+  const segs=num.split('.');
+  if(segs.some(s=>s==='0'||+s<=0)) continue;
   const numIdx=m.index+m[0].indexOf(num);
   const prevChar=numIdx>0?d[numIdx-1]:'';
   if(prevChar&&/[-/.:\d]/.test(prevChar)) continue;
   const before=d.slice(Math.max(0,numIdx-24),numIdx).trim();
   const prevWord=(before.match(/([A-Za-z]+)$/)||[])[1]||'';
   if(prevWord&&rejectPrev.test(prevWord)) continue;
+  const after=d.slice(numIdx+num.length+1).trim();
+  if(after&&rejectNext.test(after)) continue;
   if(!cands.includes(num)) cands.push(num);
  }
  const hsrArr=(typeof HSR_DB!=='undefined'&&Array.isArray(HSR_DB))?HSR_DB:[];
@@ -44,14 +48,14 @@ function resolveDnitSubCode(baseCode, desc){
     const xd=String(x.description||x.desc||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=4);
     let s=0; xd.forEach(w=>{if(dWords.has(w))s++;}); return s;
    };
+   const tryCodes=[];
    if(cands.length>=2){
-    const deep=pref+cands.join('.');
-    const dm=subMatches.find(x=>String(x.item_no||x.code||'').trim()===deep);
-    if(dm) return String(dm.item_no||dm.code||'').trim();
+    const flatSegs=cands.filter(c=>!c.includes('.'));
+    if(flatSegs.length>=2) tryCodes.push(pref+flatSegs.join('.'));
    }
+   for(let ci=cands.length-1;ci>=0;ci--) tryCodes.push(pref+cands[ci]);
    let best=null, bestScore=-1;
-   for(let ci=cands.length-1;ci>=0;ci--){
-    const tryCode=pref+cands[ci];
+   for(const tryCode of tryCodes){
     const hits=subMatches.filter(x=>String(x.item_no||x.code||'').trim()===tryCode);
     hits.forEach(h=>{const sc=scoreEntry(h);if(sc>bestScore){bestScore=sc;best=String(h.item_no||h.code||'').trim();}});
    }
@@ -61,6 +65,8 @@ function resolveDnitSubCode(baseCode, desc){
    if(exact) return base;
   }
  }
+ const multiCands=cands.filter(c=>c.includes('.'));
+ if(multiCands.length) return base+'.'+multiCands[multiCands.length-1];
  return cands.length?(base+'.'+cands[cands.length-1]):base;
 }
 async function extractPdfPageRows(page,yTol=4.5){
@@ -118,18 +124,45 @@ async function parseHewpPdfBuffer(arrayBuffer, progressCb){
  const p1=await pdf.getPage(1), p1Text=(await p1.getTextContent()).items.map(i=>i.str).join(' ').replace(/\s+/g,' ');
  p1.cleanup();
  let docType='Detailed BoQ from HEWP Live Tenders';
- if(/Approved\s+Variation\s+Number|Proposed\s+Variation\s+as\s+per\s+Site/i.test(p1Text)) docType='Approved Variation';
+ if(/GST\s+Reimbursement\s+Bill/i.test(p1Text)) docType='GST Reimbursement Bill';
+ else if(/Approved\s+Variation\s+Number|Proposed\s+Variation\s+as\s+per\s+Site/i.test(p1Text)) docType='Approved Variation';
  else if(/\b(?:\d+\s+Running\s+Bill|Final\s+Bill)\b/i.test(p1Text) && /Division Name and Bill Number|Agency Name-HEWP ID|Since Previous|payab/i.test(p1Text)) docType='Running / Final Bill';
  else if(/DNIT\s+details|Abstract\s+Cost\s+of\s+DNIT|Rate\s+with\s+Premium\s+Amount/i.test(p1Text)) docType='DNIT Details';
  else if(/Detailed\s+Estimate/i.test(p1Text)) docType='Detailed Estimate';
  let res;
- if(docType==='Approved Variation') res=await parseHewpVariationPdf(pdf,numPages,progressCb,docType);
+ if(docType==='GST Reimbursement Bill') res=await parseHewpGstBill(pdf,numPages,progressCb,docType);
+ else if(docType==='Approved Variation') res=await parseHewpVariationPdf(pdf,numPages,progressCb,docType);
  else if(docType==='Running / Final Bill') res=await parseHewpRunningBill(pdf,numPages,progressCb,docType);
  else if(docType==='DNIT Details') res=await parseHewpDnit(pdf,numPages,progressCb,docType);
  else if(docType==='Detailed Estimate') res=await parseHewpDetailedEstimate(pdf,numPages,progressCb,docType);
  else res=await parseHewpDetailedBoQ(pdf,numPages,progressCb,docType);
  await loadingTask.destroy();
- return {documentType:docType, workName:res.workName||'', meta:res.meta||{}, items:res.items||[], billSummary:res.billSummary||null, varSummary:res.varSummary||null};
+ return {documentType:docType, workName:res.workName||'', meta:res.meta||{}, items:res.items||[], billSummary:res.billSummary||null, varSummary:res.varSummary||null, estSummary:res.estSummary||null, dnitSummary:res.dnitSummary||null, gstSummary:res.gstSummary||null};
+}
+async function parseHewpGstBill(pdf,numPages,progressCb,docType){
+ if(progressCb) progressCb(1,numPages,docType);
+ const page=await pdf.getPage(1), {rows}=await extractPdfPageRows(page,4.5);
+ page.cleanup();
+ let workName='', collectingWork=false;
+ const meta={}, gstSummary={billRef:'',billAmt:0,passedGstAmt:0,gstPct:18};
+ for(const rowItems of rows){
+  const s=rowItems.map(i=>i.text.trim()).join(' ').trim();
+  if(!s) continue;
+  const dv=s.match(/^Division Name\s+(.*)/i); if(dv){meta.division=dv[1].replace(/\s*\[[^\]]*\]\s*/g,' ').trim();continue;}
+  const br=s.match(/^Bill Reference Number\s+(.*)/i); if(br){gstSummary.billRef=br[1].trim();meta.billRef=gstSummary.billRef;continue;}
+  const ag=s.match(/^Agency Name-HEWP ID\s+(.*)/i); if(ag){meta.agency=ag[1].trim();continue;}
+  const td=s.match(/^Tender Number and Name\s+(\S+)/i); if(td){meta.tenderId=td[1].replace(/[-–—]+$/,'').trim();continue;}
+  const wn=s.match(/^Work Name\s+(.*)/i); if(wn){workName=wn[1].trim();collectingWork=true;continue;}
+  if(collectingWork){
+   if(/^(?:Allotment Number|Agreement|GST Bill|GST Number|Sr\.)/i.test(s)) collectingWork=false;
+   else{workName=(workName+' '+s).trim();continue;}
+  }
+  const tot=s.match(/^Total\s+([\d,]+(?:\.\d+)?)/i); if(tot){gstSummary.billAmt=pdfNumParse(tot[1])||0;continue;}
+  const ps=s.match(/Passed Amount\s*(?:\(\s*([\d.]+)\s*%\s*GST[^)]*\))?\s*:\s*([\d,]+(?:\.\d+)?)/i);
+  if(ps){if(ps[1])gstSummary.gstPct=parseFloat(ps[1])||18;gstSummary.passedGstAmt=pdfNumParse(ps[2])||0;}
+ }
+ workName=workName.replace(/\s*\[[^\]]*\]\s*$/,'').replace(/\s+/g,' ').trim();
+ return {workName,meta,items:[],gstSummary};
 }
 async function parseHewpDetailedBoQ(pdf,numPages,progressCb,docType){
  let workName='', comp='', subComp='', lastSeen='', curItem=null;
@@ -169,12 +202,70 @@ async function parseHewpDetailedBoQ(pdf,numPages,progressCb,docType){
  out.forEach(it=>{it.description=(it.description||'').replace(/\s+/g,' ').trim();it.code=it.itemNo||'NS';it.desc=it.description;});
  return {workName,items:out};
 }
+function reconcilePdfChildDims(ch, itemUnit){
+ const pdfQ=pdfNumParse(ch.totalQty);
+ if(isNaN(pdfQ)) return;
+ const noV=ch.no!==''&&ch.no!=null?pdfNumParse(ch.no):1;
+ const nv=isNaN(noV)?1:noV;
+ const keys=['length','breadth','depth'];
+ const orig=keys.map(k=>{
+  const v=ch[k]!==''&&ch[k]!=null?pdfNumParse(ch[k]):NaN;
+  return isNaN(v)?null:v;
+ });
+ const activeIdxs=orig.map((v,i)=>v!==null?i:-1).filter(i=>i>=0);
+ if(!activeIdxs.length) return;
+ const dirV=ch.qty!==''&&ch.qty!=null?pdfNumParse(ch.qty):NaN;
+ const dv=isNaN(dirV)?1:dirV;
+ const div=(typeof getItemUnitDivisor==='function'?getItemUnitDivisor(itemUnit):1)||1;
+ const calc=vals=>{
+  let q=nv*dv;
+  vals.forEach(v=>{if(v!==null)q*=v;});
+  if(div>1) q/=div;
+  if(ch.deduct&&q>0) q=-q;
+  return q;
+ };
+ const curErr=Math.abs(calc(orig)-pdfQ);
+ if(curErr<=0.001) return;
+ const FT_M=0.3048;
+ const candsByIdx=activeIdxs.map(i=>{
+  const d=orig[i];
+  const opts=[d];
+  const addOpt=v=>{
+   if(!Number.isFinite(v)||v<=0||Math.abs(v-d)>0.0006) return;
+   if(!opts.some(x=>Math.abs(x-v)<1e-6)) opts.push(v);
+  };
+  addOpt(Math.round((d/FT_M)*100)/100*FT_M);
+  addOpt(Math.round((d/FT_M)*24)/24*FT_M);
+  return opts;
+ });
+ let bestVals=orig.slice(), bestErr=curErr;
+ const cur=orig.slice();
+ const dfs=depth=>{
+  if(depth===activeIdxs.length){
+   const err=Math.abs(calc(cur)-pdfQ);
+   if(err<bestErr-1e-6){bestErr=err;bestVals=cur.slice();}
+   return;
+  }
+  const idx=activeIdxs[depth];
+  for(const cand of candsByIdx[depth]){
+   cur[idx]=cand;
+   dfs(depth+1);
+  }
+ };
+ dfs(0);
+ if(bestErr<curErr && bestErr<=0.002){
+  activeIdxs.forEach(i=>{
+   if(Math.abs(bestVals[i]-orig[i])>1e-6) ch[keys[i]]=bestVals[i].toFixed(4);
+  });
+ }
+}
 async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
- let workName='', comp='', subComp='', curParent=null, stop=false, inItemsTable=false, inChildBlock=false, pendingChildDesc='';
- const meta={};
+ let workName='', page1WorkName='', comp='', subComp='', curParent=null, inAbstract=false, inItemsTable=false, inChildBlock=false, pendingChildDesc='';
+ let collectCircle=false, collectCompMode=null, inPageWorkHdr=false, absSection='';
+ const meta={}, estSummary={hsrAmt:0,nsAmt:0,permAmt:0,chargesAmt:0,grandTotal:0,chargesPct:0};
  const out=[];
  let calPb=null, calCb=null;
- for(let pg=1;pg<=numPages&&!stop;pg++){
+ for(let pg=1;pg<=numPages;pg++){
   if(progressCb) progressCb(pg,numPages,docType);
   const page=await pdf.getPage(pg), {rows,pts}=await extractPdfPageRows(page,4.5);
   if(!pts.length){page.cleanup();continue;}
@@ -182,47 +273,105 @@ async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
   let pB=calPb||(maxX>650?[0,55,95,435,515,585,660,740,Infinity]:[0,45,75,320,375,425,480,535,Infinity]);
   let cB=calCb||(maxX>650?[0,435,515,585,660,735,Infinity]:[0,320,375,425,475,525,Infinity]);
   let collectWorkLines=false;
+  inPageWorkHdr=false;
   for(let ri=0;ri<rows.length;ri++){
    const rowItems=rows[ri];
    const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
-   if(!rowStr||rowStr==='Detailed Estimate'||/Development and Panchayat,\s*Haryana/i.test(rowStr)) continue;
-   if(/Final Work Cost Abstract|Package-Wise Abstract Cost|Detailed Estimate Abstract Cost/i.test(rowStr)){stop=true;break;}
+   if(!rowStr||rowStr==='Detailed Estimate') continue;
    if(/Disclaimer|by each user at each level|Dealing officials will be responsible|Haryana Engineering Works Portal|Harvana Engineering Works Portal/i.test(rowStr)) continue;
    if(/^\d{1,2}[\/-]\d{2}[\/-]\d{4}/.test(rowStr)||/Page \d+ of \d+/i.test(rowStr)) continue;
+   if(/Development and Panchayat,\s*Haryana/i.test(rowStr)){
+    if(!meta.dept) meta.dept=rowStr.replace(/,\s*/g,', ').trim();
+    continue;
+   }
+   if(pg===1 && !inItemsTable && !meta.dept && ri<=2 && !/Office Name|Division|Circle|Name of Work/i.test(rowStr)){
+    meta.dept=rowStr.replace(/,\s*/g,', ').trim();
+    continue;
+   }
+   if(/Final Work Cost Abstract/i.test(rowStr)){inAbstract=true;absSection='final';collectCompMode=null;inPageWorkHdr=false;continue;}
+   if(/Detailed Estimate Abstract Cost/i.test(rowStr)){inAbstract=true;absSection='detailed';collectCompMode=null;inPageWorkHdr=false;continue;}
+   if(/Package-Wise Abstract Cost/i.test(rowStr)){inAbstract=true;absSection='pkg';collectCompMode=null;inPageWorkHdr=false;continue;}
+   if(inAbstract){
+    const nums=rowItems.map(pt=>pdfNumParse(pt.text)).filter(v=>!isNaN(v));
+    if(absSection==='final' && /^Grand Total\b/i.test(rowStr) && nums.length>=3){
+     if(!estSummary.hsrAmt&&!estSummary.nsAmt) estSummary.hsrAmt=nums[nums.length-3];
+     if(!estSummary.chargesAmt) estSummary.chargesAmt=nums[nums.length-2];
+     if(!estSummary.grandTotal) estSummary.grandTotal=nums[nums.length-1];
+    } else if(absSection==='detailed' && /^1\.?\s+/.test(rowStr) && nums.length>=5){
+     const rowNums=nums.slice(-5);
+     estSummary.hsrAmt=rowNums[0];
+     estSummary.nsAmt=rowNums[1];
+     estSummary.permAmt=rowNums[2];
+     estSummary.chargesAmt=rowNums[3];
+     estSummary.grandTotal=rowNums[4];
+    }
+    continue;
+   }
    if(pg===1 && !inItemsTable){
-    const nm=rowStr.match(/^Name of Work\s*(?:-\{Code\})?\s*:\s*(.*)/i);
-    if(nm){workName=nm[1].trim();collectWorkLines=true;continue;}
+    const nm=rowStr.match(/^Name of Work\s*(?:-\s*\{Code\})?\s*:\s*(.*)/i);
+    if(nm){collectCircle=false;page1WorkName=nm[1].trim();workName=page1WorkName;collectWorkLines=true;continue;}
     if(collectWorkLines){
      if(/^(?:Estimate Cost|Technical Approval|Revised|Days in which|Location|Assembly|District|Work Category|Division|Circle|Item Type|Office Name)/i.test(rowStr)){collectWorkLines=false;}
-     else{workName=(workName+' '+rowStr).trim();continue;}
+     else{page1WorkName=(page1WorkName+' '+rowStr).trim();workName=page1WorkName;continue;}
     }
-    const dv=rowStr.match(/^Division\s*:\s*(.*)/i); if(dv){meta.division=dv[1].trim();continue;}
-    const cr=rowStr.match(/^Circle\s*:\s*(.*)/i); if(cr){meta.circle=cr[1].trim();continue;}
+    const dv=rowStr.match(/^Division\s*:\s*(.*)/i);
+    if(dv){collectCircle=false;meta.division=dv[1].replace(/\s*\[[^\]]*\]\s*/g,' ').trim();continue;}
+    const cr=rowStr.match(/^Circle\s*:\s*(.*)/i);
+    if(cr){meta.circle=cr[1].trim();collectCircle=true;continue;}
+    if(collectCircle){
+     if(/^(?:Name of Work|Estimate Cost|Technical Approval|Revised|Days in which|Location|Assembly|District|Work Category|Division|Item Type|Office Name|\[)/i.test(rowStr)){
+      collectCircle=false;
+      if(/^\[[^\]]+\]$/.test(rowStr)) continue;
+     } else {
+      meta.circle=(meta.circle+' '+rowStr).replace(/\s*\[[^\]]*\]\s*/g,' ').replace(/\s+/g,' ').trim();
+      continue;
+     }
+    }
     const lc=rowStr.match(/^Location of Estimate\s*:?\s*(.*)/i); if(lc){meta.loc=lc[1].trim();continue;}
     const ds=rowStr.match(/^District\s*:\s*(.*)/i); if(ds){meta.district=ds[1].trim();continue;}
    }
-   const wm=rowStr.match(/^(?:WORK NAME|Work Name)\s*:\s*(.*)/i); if(wm){workName=wm[1].trim();continue;}
-   const cm=rowStr.match(/^(?:Main-Component|Main Component|Component Name)\s*[:\-]+\s*(.*)/i); if(cm){inItemsTable=true;comp=cm[1].trim();continue;}
-   const sm=rowStr.match(/^(?:Sub-Component|Sub Component)\s*[:-]+\s*(.*)/i); if(sm){inItemsTable=true;subComp=sm[1].trim();continue;}
+   if(pg>1 && !inItemsTable){
+    // Wait until page header finishes
+   }
+   const wm=rowStr.match(/^(?:WORK NAME|Work Name)\s*:\s*(.*)/i);
+   if(wm){
+    if(!page1WorkName) workName=wm[1].trim();
+    inPageWorkHdr=true; collectCompMode=null; continue;
+   }
+   if(inPageWorkHdr){
+    if(rowStr==='ITEMS'||/Category\/Description/i.test(rowStr)||/^(?:Main-Component|Main Component|Component Name|Sub-Component|Sub Component)\b/i.test(rowStr)){
+     inPageWorkHdr=false;
+    } else {
+     if(!page1WorkName) workName=(workName+' '+rowStr).trim();
+     continue;
+    }
+   }
+   const cm=rowStr.match(/^(?:Main-Component|Main Component|Component Name)\s*[:\-]+\s*(.*)/i);
+   if(cm){inItemsTable=true;inChildBlock=false;pendingChildDesc='';comp=cm[1].trim();collectCompMode='main';continue;}
+   const sm=rowStr.match(/^(?:Sub-Component|Sub Component)\s*[:-]+\s*(.*)/i);
+   if(sm){inItemsTable=true;inChildBlock=false;pendingChildDesc='';subComp=sm[1].trim();collectCompMode='sub';continue;}
    if(/Category\/Description/i.test(rowStr) && /Unit/i.test(rowStr)){
-    inItemsTable=true;
+    inItemsTable=true; collectCompMode=null;
     const nextRow=rows[ri+1]||[];
     pB=calibrateHeaderBounds([rowItems,nextRow],[/^Sr\.?/i,/^Type$/i,/Category\/Description/i,/^Unit$/i,/^Quantity$/i,/^Unit/i,/^Total$/i],pB,[0,12,-24,14,14,14,12]);
     calPb=pB;
     continue;
    }
    if(/Description/i.test(rowStr) && /No\.\/Qty/i.test(rowStr) && /Total Qty/i.test(rowStr)){
-    inItemsTable=true; inChildBlock=true; pendingChildDesc='';
+    inItemsTable=true; inChildBlock=true; pendingChildDesc=''; collectCompMode=null;
     cB=calibrateHeaderBounds([rowItems],[/Description/i,/No\.\/Qty/i,/Length/i,/Breadth/i,/Depth/i,/Total/i],cB,[0,26,15,15,15,15]);
     calCb=cB;
     continue;
    }
-   if(rowStr==='ITEMS'){inItemsTable=true;continue;}
+   if(rowStr==='ITEMS'){inItemsTable=true;collectCompMode=null;continue;}
    if(pg===1 && !inItemsTable) continue;
-   if(/^(?:No\.|Amount|\(Rs\.?\))(?:\s+(?:No\.|Amount|\(Rs\.?\)))*$/i.test(rowStr)||/^(?:Sub-Component Total Amount|Component Total Amount|Grand Total)\b/i.test(rowStr)||/Total Amount\s*\(Rs\.?\)/i.test(rowStr)) continue;
+   if(/^(?:No\.|Amount|\(Rs\.?\))(?:\s+(?:No\.|Amount|\(Rs\.?\)))*$/i.test(rowStr)||/^(?:Sub-Component Total Amount|Component Total Amount|Grand Total)\b/i.test(rowStr)||/Total Amount\s*\(Rs\.?\)/i.test(rowStr)){collectCompMode=null;continue;}
    const f0=rowItems[0], t0=f0.text.trim();
    const srM=t0.match(/^(\d+)$/), mM=t0.match(/^(\d+)\s+(HSR|NS)$/), rsM=rowStr.match(/^(\d+)\s+(HSR|NS)\b/);
-   if((srM||mM||rsM)&&f0.x<120){
+   const srColMax=Math.max(44,(pB[1]||45)-2);
+   const hasTypeTok=/^(?:\d+)\s+(?:HSR|NS)\b/i.test(rowStr)||rowItems.some(it=>it.x>=srColMax-2&&it.x<(pB[2]||95)+12&&/^(?:HSR|NS)$/i.test(it.text.trim()));
+   if((srM||mM||rsM)&&f0.x<srColMax&&hasTypeTok){
+    collectCompMode=null;
     const srNo=srM?srM[1]:(mM?mM[1]:rsM[1]);
     let type=mM?mM[2]:(rsM?rsM[2]:''), desc='', unit='', qty='', rate='', amt='';
     for(let i=1;i<rowItems.length;i++){
@@ -242,8 +391,12 @@ async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
     }
     const rNum=pdfNumParse(rate)||0, qNum=pdfNumParse(qty)||0;
     inChildBlock=false; pendingChildDesc='';
-    curParent={documentType:docType,workName,component:comp||workName||'Imported Estimate',subComponent:subComp||comp||workName||'General',srNo:+srNo,type,itemNo,rateType,description:desc,unit:unit||'Unit',quantity:qty,rate:rNum,qty:qNum,amount:amt,isNs:type==='NS',rateLocked:true,rateSource:type==='NS'?'Finalised (Estimate NS)':'Finalised (Estimate PDF)',children:[]};
+    curParent={documentType:docType,workName:page1WorkName||workName,component:comp||page1WorkName||workName||'Imported Estimate',subComponent:subComp||comp||page1WorkName||workName||'General',srNo:+srNo,type,itemNo,rateType,description:desc,unit:unit||'Unit',unitSys:'metric',quantity:qty,rate:rNum,qty:qNum,amount:amt,isNs:type==='NS',rateLocked:true,rateSource:type==='NS'?'Finalised (Estimate NS)':'Finalised (Estimate PDF)',children:[]};
     out.push(curParent);
+   } else if(collectCompMode==='main'){
+    comp=(comp+' '+rowStr).trim();
+   } else if(collectCompMode==='sub'){
+    subComp=(subComp+' '+rowStr).trim();
    } else if(curParent){
     if(!inChildBlock){
      const cols=bucketRowByBounds(rowItems,pB);
@@ -274,7 +427,8 @@ async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
   }
   page.cleanup();
  }
- const cleanWork=workName.replace(/\s*\[[A-Z0-9\/-]+\]\s*$/i,'').trim();
+ if(meta.circle) meta.circle=meta.circle.replace(/\s*\[[^\]]*\]\s*/g,' ').replace(/\s*,\s*/g,', ').replace(/\s+/g,' ').trim();
+ const cleanWork=(page1WorkName||workName).replace(/\s*\[[A-Z0-9\/-]+\]\s*$/i,'').replace(/\s+/g,' ').trim();
  out.forEach(it=>{
   if(it.type==='HSR'){
    if(!it.itemNo){const im=it.description.match(/^(?:HSR Item\s*)?([A-Za-z0-9\._]+)\s*[-–—:]/i);if(im)it.itemNo=cleanHewpCode(im[1]);}
@@ -284,13 +438,18 @@ async function parseHewpDetailedEstimate(pdf,numPages,progressCb,docType){
   }
   it.description=(it.description||'').replace(/\s+/g,' ').trim();
   it.code=it.itemNo||'NS'; it.desc=it.description;
+  it.unitSys='metric';
   it.workName=cleanWork||it.workName;
+  (it.children||[]).forEach(ch=>reconcilePdfChildDims(ch,it.unit));
  });
- return {workName:cleanWork,meta,items:out};
+ const itemsBase=(+estSummary.hsrAmt||0)+(+estSummary.nsAmt||0);
+ estSummary.chargesPct=itemsBase>0?Math.round(((+estSummary.chargesAmt||0)/itemsBase)*10000)/100:0;
+ const hasSummary=estSummary.grandTotal>0||estSummary.hsrAmt>0||estSummary.nsAmt>0;
+ return {workName:cleanWork,meta,items:out,estSummary:hasSummary?estSummary:null};
 }
 async function parseHewpDnit(pdf,numPages,progressCb,docType){
- let workName='', comp='', subComp='', section='NONE', curItem=null;
- const meta={}, out=[];
+ let workName='', comp='', subComp='', section='NONE', curItem=null, collectEstName=false, inAbstract=false, collectDiv=false;
+ const meta={}, dnitSummary={hsrAmt:0,nsAmt:0,grandTotal:0}, out=[];
  let hsrBounds=[0,40,76,155,225,268,315,360,415,465,525,Infinity];
  let nsBounds=[0,42,108,355,410,465,525,Infinity];
  for(let pg=1;pg<=numPages;pg++){
@@ -299,13 +458,40 @@ async function parseHewpDnit(pdf,numPages,progressCb,docType){
   for(let ri=0;ri<rows.length;ri++){
    const rowItems=rows[ri];
    const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
-   if(!rowStr||/^DNIT\s+details(?:\s+Report)?$/i.test(rowStr)||/Development and Panchayat,\s*Haryana/i.test(rowStr)) continue;
+   if(!rowStr||/^DNIT\s+details(?:\s+Report)?$/i.test(rowStr)) continue;
    if(/Disclaimer|Page \d+ of \d+/i.test(rowStr)||/^\d{1,2}[\/-]\d{2}[\/-]\d{4}$/.test(rowStr)) continue;
-   const nm=rowStr.match(/^(?:Name of Estimate|Name of DNIT|Name of Work|Work Name)\s*:?\s*(.*)/i);
-   if(nm&&section==='NONE'){if(!workName)workName=nm[1].trim();continue;}
-   if(!workName&&/^(?:Name of Estimate|Name of DNIT|Name of Work)\b/i.test(rowStr)){workName=rowStr.replace(/^(?:Name of Estimate|Name of DNIT|Name of Work)\s*:?\s*/i,'').trim();continue;}
+   if(pg===1 && section==='NONE' && !inAbstract){
+    if(!meta.dept && /(?:Department|Panchayat|PWD|Board|Corporation|Nigam|Authority),?\s*Haryana/i.test(rowStr)){
+     meta.dept=rowStr.replace(/,\s*/g,', ').trim(); collectDiv=true; continue;
+    }
+    const dcM=rowStr.match(/DNIT\s*Cost\s*\(\s*Rs\.?\s*\)\s*[:-]+\s*([\d,]+(?:\.\d+)?)/i);
+    if(dcM){collectDiv=false;if(!dnitSummary.grandTotal)dnitSummary.grandTotal=pdfNumParse(dcM[1])||0;continue;}
+    const et=rowStr.match(/^E-Tender ID\s*:?\s*(\S+)/i);
+    if(et){collectDiv=false;meta.tenderId=et[1].trim();continue;}
+    const nm=rowStr.match(/^(?:Name of Estimate|Name of DNIT|Name of Work|Work Name)\s*:?\s*(.*)/i);
+    if(nm){collectDiv=false;if(!workName)workName=nm[1].trim();collectEstName=true;continue;}
+    if(/Abstract\s+Cost\s+of\s+DNIT/i.test(rowStr)){collectEstName=false;collectDiv=false;inAbstract=true;continue;}
+    if(collectEstName){
+     if(/^(?:HSR ITEMS|NS ITEMS|Sr\.\s*No\.|E-Tender ID)/i.test(rowStr)) collectEstName=false;
+     else{workName=(workName+' '+rowStr).replace(/\s+/g,' ').trim();continue;}
+    }
+    if(collectDiv && !/^(?:HSR ITEMS|NS ITEMS|Sr\.)/i.test(rowStr)){
+     meta.division=((meta.division?meta.division+' ':'')+rowStr).replace(/\s*\[[^\]]*\]\s*/g,' ').replace(/\s+/g,' ').trim();
+     continue;
+    }
+   }
+   if(inAbstract){
+    if(rowStr==='HSR ITEMS'){inAbstract=false;section='HSR';continue;}
+    const amtTok=pdfNumParse(rowItems[rowItems.length-1]?.text);
+    if(!isNaN(amtTok)){
+     if(/HSR\s+Items/i.test(rowStr)) dnitSummary.hsrAmt+=amtTok;
+     else if(/NS\s+Items/i.test(rowStr)) dnitSummary.nsAmt+=amtTok;
+     else if(/^Total\b/i.test(rowStr)) dnitSummary.grandTotal=amtTok;
+    }
+    continue;
+   }
    const et=rowStr.match(/^E-Tender ID\s*:?\s*(\S+)/i); if(et){meta.tenderId=et[1].trim();continue;}
-   if(rowStr==='HSR ITEMS'){section='HSR';continue;}
+   if(rowStr==='HSR ITEMS'){collectEstName=false;collectDiv=false;section='HSR';continue;}
    if(rowStr==='NS ITEMS'){if(curItem){out.push(curItem);curItem=null;}section='NS';continue;}
    if(/Rate with Premium/i.test(rowStr)&&(/HSR Item/i.test(rowStr)||/Rate Type/i.test(rowStr)||/Sr\.?/i.test(rowStr))){
     section='HSR';
@@ -314,7 +500,7 @@ async function parseHewpDnit(pdf,numPages,progressCb,docType){
     continue;
    }
    if(/Category\/Description/i.test(rowStr)&&/Rate\s*\(Rs\.?\)/i.test(rowStr)&&section==='NS'){
-    nsBounds=calibrateHeaderBounds([rowItems],[/^Sr\.?$/i,/^Type$/i,/Category\/Description/i,/^Unit$/i,/^Quantity$/i,/^Rate/i,/^Amount$/i],nsBounds);
+    nsBounds=calibrateHeaderBounds([rowItems],[/^Sr\.?$/i,/^Type$/i,/Category\/Description/i,/^Unit$/i,/^Quantity$/i,/^Rate/i,/^Amount$/i],nsBounds,[0,6,10,12,12,12,12]);
     continue;
    }
    if(section==='NONE') continue;
@@ -353,7 +539,7 @@ async function parseHewpDnit(pdf,numPages,progressCb,docType){
      curItem={documentType:docType,workName,component:mcLbl,subComponent:subComp||mcLbl,subWork:subComp||mcLbl,srNo:+srM[1],type:'HSR',itemNo:itemNo||'HSR',rateType:'Through Rate',description:desc,unit:'Unit',qty:0,rate:0,baseHsrRate:0,premPct:0,isNs:false,rateLocked:true,rateSource:'Finalised (DNIT)',children:[]};
     } else {
      const cols=bucketRowByBounds(rowItems,nsBounds);
-     const nsType=cols[1]||'NS', desc=[cols[2],cols[3],cols[4],cols[5],cols[6]].filter(Boolean).join(' ').trim();
+     const nsType=(cols[1]||'NS').replace(/^\d+\s+/,'').trim()||'NS', desc=[cols[2],cols[3],cols[4],cols[5],cols[6]].filter(Boolean).join(' ').trim();
      const mcLbl=comp||workName||'DNIT Civil Works';
      curItem={documentType:docType,workName,component:mcLbl,subComponent:subComp||mcLbl,subWork:subComp||mcLbl,srNo:+srM[1],type:'NS',nsCategory:nsType,itemNo:'NS-'+srM[1],rateType:'NS Rate',description:desc,unit:'Each',qty:0,rate:0,isNs:true,rateLocked:true,rateSource:'Finalised (DNIT NS)',children:[]};
     }
@@ -400,6 +586,7 @@ async function parseHewpDnit(pdf,numPages,progressCb,docType){
   page.cleanup();
  }
  if(curItem) out.push(curItem);
+ workName=workName.replace(/\s+/g,' ').trim();
  out.forEach(it=>{
   it.description=(it.description||'').replace(/\s+/g,' ').trim();
   if(!it.isNs){
@@ -407,10 +594,22 @@ async function parseHewpDnit(pdf,numPages,progressCb,docType){
    it.rateType=(it.rateType||'Through Rate').replace(/\s+/g,' ').trim();
   } else {
    it.rateType='NS Rate';
+   if(it.nsCategory) it.nsCategory=it.nsCategory.replace(/^\d+\s+/,'').trim()||'NS';
+  }
+  // Recover exact 3-decimal estimate qty when HEWP prints qty rounded to 2 decimals
+  if(it.rate>0 && Number.isFinite(it.amount)){
+   const printedQ=+it.qty||0, curErr=Math.abs(printedQ*it.rate-it.amount);
+   if(curErr>0.05){
+    const impliedQ=Math.round((it.amount/it.rate)*1000)/1000;
+    const impErr=Math.abs(impliedQ*it.rate-it.amount);
+    if(Math.abs(impliedQ-printedQ)<=0.0055 && impErr<=0.05 && impErr<curErr) it.qty=impliedQ;
+   }
   }
   it.code=it.itemNo||'NS'; it.desc=it.description; it.workName=workName;
  });
- return {workName,meta,items:out};
+ const hasDnitSum=dnitSummary.grandTotal>0||dnitSummary.hsrAmt!==0||dnitSummary.nsAmt!==0;
+ if(hasDnitSum && !dnitSummary.grandTotal) dnitSummary.grandTotal=Math.round((dnitSummary.hsrAmt+dnitSummary.nsAmt)*100)/100;
+ return {workName,meta,items:out,dnitSummary:hasDnitSum?dnitSummary:null};
 }
 async function parseHewpVariationPdf(pdf,numPages,progressCb,docType){
  let workName='', curComp='', curSubComp='', curType='HSR', curItem=null, inTable=false, collectingAg=false;
@@ -532,11 +731,12 @@ async function parseHewpVariationPdf(pdf,numPages,progressCb,docType){
 }
 async function parseHewpRunningBill(pdf,numPages,progressCb,docType){
  let workName='', curWork='CIVIL WORKS', curSubWork='CIVIL WORKS', curItem=null;
- let inItemTable=false, inSummary=false, collectingWork=false;
+ let inItemTable=false, inSummary=false, collectingWork=false, collectingDiv=false, collectingComp=null;
  const meta={billType:'running',billTitle:'R.A. Bill'}, out=[];
  const billSummary={tenderPct:0,sdPct:5,itPct:1,lcPct:1,tdsGstPct:2,coopPct:0,prevSd:0,prevIt:0,prevLc:0,prevTds:0,prevCoop:0,escAmt:0,prevSecAdv:0,newSecAdv:0,alreadyPaid:0,secAdvRec:0,recAmt:0,ldAmt:0,grossAmt:0,totAmt:0,totalGrossAmt:0,taxDed:0,netPayable:0};
  const getPrevTaxNum=rItems=>{const tok=rItems.find(pt=>pt.x>=220&&pt.x<345&&!isNaN(pdfNumParse(pt.text)));return tok?pdfNumParse(tok.text):0;};
- let rbBounds=[0,44,217,263,312,363,417,472,506,Infinity];
+ const hasTaxVals=(rItems,pm)=>!!(pm||rItems.some(pt=>pt.x>=220&&!isNaN(pdfNumParse(pt.text))));
+ let rbBounds=[0,44,217,255,312,363,417,472,506,Infinity];
  for(let pg=1;pg<=numPages;pg++){
   if(progressCb) progressCb(pg,numPages,docType);
   const page=await pdf.getPage(pg), {rows}=await extractPdfPageRows(page,4.5);
@@ -545,43 +745,57 @@ async function parseHewpRunningBill(pdf,numPages,progressCb,docType){
    const rowStr=rowItems.map(i=>i.text.trim()).join(' ').trim();
    if(!rowStr||/^All amount in Rs\.?$/i.test(rowStr)) continue;
    if(/^\d+\s+\d{1,2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}/.test(rowStr)||/^\d{1,2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}/.test(rowStr)||/^\d+$/.test(rowStr)) continue;
-   const btM=rowStr.match(/^(\d+\s+Running\s+Bill|Final\s+Bill)\b/i);
+   const btM=rowStr.match(/^(\d+\s+(?:and|&)\s+Final\s+Bill|\d+\s+Running\s+Bill|Final\s+Bill)\b/i);
    if(btM){
     const rawT=btM[1].trim();
-    if(/final/i.test(rawT)){meta.billType='final';meta.billTitle='Final Bill';}
+    if(/^\d+\s+(?:and|&)\s+Final/i.test(rawT)){const n=parseInt(rawT,10);meta.billType='final';meta.billTitle=`${ordSuffix(n)} & Final Bill`;}
+    else if(/final/i.test(rawT)){meta.billType='final';meta.billTitle='Final Bill';}
     else{const n=parseInt(rawT,10);meta.billType='running';meta.billTitle=`${ordSuffix(n)} R.A. Bill`;}
     continue;
    }
    if(pg===1 && !inItemTable){
     const wnM=rowStr.match(/^Work Name-\[Cost\(Rs\)\]\s*(.*)/i);
-    if(wnM){workName=wnM[1].trim();collectingWork=true;continue;}
+    if(wnM){collectingDiv=false;workName=wnM[1].trim();collectingWork=true;continue;}
     if(collectingWork){
      if(/^(?:Allotment Number|Agreement Start Date|Approved by|Item\b)/i.test(rowStr)) collectingWork=false;
      else{workName=(workName+' '+rowStr).trim();continue;}
     }
+    const dvM=rowStr.match(/^Division Name and Bill Number\s+(.*)/i);
+    if(dvM){meta.division=dvM[1].replace(/\s*\[[^\]]*\]\s*/g,' ').replace(/\s*-\s*(?:\d+(?:\s+(?:and|&)\s+Final\s+Bill)?)?\s*$/i,'').trim();collectingDiv=true;continue;}
+    if(collectingDiv){
+     if(/^(?:Bill Final Date|Agency Name|Tender Number|Work Name|Allotment Number|Agreement|Approved by|Item\b)/i.test(rowStr)) collectingDiv=false;
+     else{
+      const cleanedCont=rowStr.replace(/\s*\[[^\]]*\]\s*/g,' ').replace(/\b(?:\d+\s+)?(?:and|&)\s+Final\s+Bill\b/gi,'').replace(/\b(?:\d+\s+)?(?:Running|Final)\s+Bill\b/gi,'').replace(/\s*-\s*\d*\s*$/,'').trim();
+      if(cleanedCont) meta.division=(meta.division+' '+cleanedCont).replace(/\s+/g,' ').trim();
+      continue;
+     }
+    }
     const agM=rowStr.match(/^Agency Name-HEWP ID(?:-GST No)?\s+(.*)/i); if(agM){meta.agency=agM[1].trim();continue;}
-    const dvM=rowStr.match(/^Division Name and Bill Number\s+(.*)/i); if(dvM){meta.division=dvM[1].trim();continue;}
     const tdM=rowStr.match(/^Tender Number and Name\s+(\S+)/i); if(tdM){meta.tenderId=tdM[1].split('-')[0].trim();continue;}
-    const mdM=rowStr.match(/Measurement Date:\s*(\d{2}\/\d{2}\/\d{4})/i); if(mdM){const [dd,mm,yy]=mdM[1].split('/');meta.date=`${yy}-${mm}-${dd}`;continue;}
+    const mdM=rowStr.match(/Measurement Date\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
+    if(mdM){const [dd,mm,yy]=mdM[1].split('/');meta.date=`${yy}-${mm}-${dd}`;}
+    const bfdM=rowStr.match(/^Bill Final Date\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+    if(bfdM && !meta.date){const [dd,mm,yy]=bfdM[1].split('/');meta.date=`${yy}-${mm}-${dd}`;continue;}
+    if(mdM) continue;
    }
    if((/^Item\b/i.test(rowStr)&&/Description/i.test(rowStr)&&/Unit/i.test(rowStr)&&/Qty/i.test(rowStr))||/Item\s*Type/i.test(rowStr)){
-    inItemTable=true; inSummary=false;
+    inItemTable=true; inSummary=false; collectingComp=null;
     const hdrRows=rows.slice(ri,Math.min(rows.length,ri+4));
-    rbBounds=calibrateHeaderBounds(hdrRows,[/^Item|^Type$/i,/Description/i,/^Unit$/i,/^Qty$/i,/^Rate$/i,/Since/i,/^Amount$/i,/%/i,/Net/i],rbBounds,[0,-24,14,14,14,16,14,14,8]);
+    rbBounds=calibrateHeaderBounds(hdrRows,[/^Item|^Type$/i,/Description/i,/^Unit$/i,/^Qty$/i,/^Rate$/i,/Since/i,/^Amount$/i,/%/i,/Net/i],rbBounds,[0,-24,14,22,14,16,14,14,8]);
     continue;
    }
    if(/^(?:Type|Previous|payab|le)(?:\s+(?:Previous|payab|le))*$/i.test(rowStr)) continue;
    if(/^Sr\.?$/i.test(rowStr)||(/^Deduction$/i.test(rowStr)&&/Percentage of/i.test(rowStr))||/^Bill Number-Tender ID\b/i.test(rowStr)){
     if(curItem){out.push(curItem);curItem=null;}
-    inSummary=true; continue;
+    inSummary=true; collectingComp=null; continue;
    }
-   if(/^Gross\s+Amount\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}inSummary=true;}
+   if(/^Gross\s+Amount\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}inSummary=true;collectingComp=null;}
    if(inSummary){
-    if(/^(?:\d+\s+)?Security\b/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.sdPct=parseFloat(pm[1]);billSummary.prevSd=getPrevTaxNum(rowItems);continue;}
-    if(/Taxes on Income|Income Tax/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.itPct=parseFloat(pm[1]);billSummary.prevIt=getPrevTaxNum(rowItems);continue;}
-    if(/Labour\s*Cess/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.lcPct=parseFloat(pm[1]);billSummary.prevLc=getPrevTaxNum(rowItems);continue;}
-    if(/TDS on GST/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.tdsGstPct=parseFloat(pm[1]);billSummary.prevTds=getPrevTaxNum(rowItems);continue;}
-    if(/Co-?Op|Society/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(pm)billSummary.coopPct=parseFloat(pm[1]);billSummary.prevCoop=getPrevTaxNum(rowItems);continue;}
+    if(/^(?:\d+\s+)?Security\b/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(hasTaxVals(rowItems,pm)){if(pm)billSummary.sdPct=parseFloat(pm[1]);billSummary.prevSd=getPrevTaxNum(rowItems);}continue;}
+    if(/Taxes on Income|Income Tax/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(hasTaxVals(rowItems,pm)){if(pm)billSummary.itPct=parseFloat(pm[1]);billSummary.prevIt=getPrevTaxNum(rowItems);}continue;}
+    if(/Labour\s*Cess/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(hasTaxVals(rowItems,pm)){if(pm)billSummary.lcPct=parseFloat(pm[1]);billSummary.prevLc=getPrevTaxNum(rowItems);}continue;}
+    if(/TDS on GST/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(hasTaxVals(rowItems,pm)){if(pm)billSummary.tdsGstPct=parseFloat(pm[1]);billSummary.prevTds=getPrevTaxNum(rowItems);}continue;}
+    if(/Co-?Op|Society/i.test(rowStr)){const pm=rowStr.match(/([\d.]+)\s*%/);if(hasTaxVals(rowItems,pm)){if(pm)billSummary.coopPct=parseFloat(pm[1]);billSummary.prevCoop=getPrevTaxNum(rowItems);}continue;}
     const lastTok=rowItems[rowItems.length-1]?.text?.trim()||'', lastNum=pdfNumParse(lastTok);
     const tM=rowStr.match(/^@\s*(-?[\d.]+)\s*%\s*on\s*HSR/i);
     if(tM){billSummary.tenderPct=parseFloat(tM[1])||0;continue;}
@@ -602,21 +816,31 @@ async function parseHewpRunningBill(pdf,numPages,progressCb,docType){
     continue;
    }
    if(!inItemTable) continue;
-   const wkM=rowStr.match(/^Work\s*:\s*(.*)/i); if(wkM){if(curItem){out.push(curItem);curItem=null;}curWork=wkM[1].trim();continue;}
-   const swM=rowStr.match(/^Sub-Work\s*:\s*(.*)/i); if(swM){if(curItem){out.push(curItem);curItem=null;}curSubWork=swM[1].trim();continue;}
-   if(/^(?:Sub-Work Amount|Work Amount|Total Bill Amount)\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}continue;}
+   const wkM=rowStr.match(/^Work\s*:\s*(.*)/i); if(wkM){if(curItem){out.push(curItem);curItem=null;}curWork=wkM[1].trim();collectingComp='work';continue;}
+   const swM=rowStr.match(/^Sub-Work\s*:\s*(.*)/i); if(swM){if(curItem){out.push(curItem);curItem=null;}curSubWork=swM[1].trim();collectingComp='subwork';continue;}
+   if(/^(?:Sub-Work Amount|Work Amount|Total Bill Amount)\b/i.test(rowStr)){if(curItem){out.push(curItem);curItem=null;}collectingComp=null;continue;}
    const cols=bucketRowByBounds(rowItems,rbBounds);
    const colType=cols[0].trim();
    if(/^(HSR|NS)$/i.test(colType)){
+    collectingComp=null;
     if(curItem) out.push(curItem);
     const isNs=/^NS$/i.test(colType);
-    const q=pdfNumParse(cols[3])||0, r=pdfNumParse(cols[4])||0, sp=pdfNumParse(cols[5])||0, am=pdfNumParse(cols[6])||0;
+    let unitCol=cols[2]||'', qtyCol=cols[3]||'';
+    if(!qtyCol && unitCol){
+     const um=unitCol.match(/^(.*?)\s+(-?[\d,]+(?:\.\d+)?)$/);
+     if(um){unitCol=um[1].trim();qtyCol=um[2].trim();}
+    }
+    const q=pdfNumParse(qtyCol)||0, r=pdfNumParse(cols[4])||0, sp=pdfNumParse(cols[5])||0, am=pdfNumParse(cols[6])||0;
     const pctPay=isNaN(pdfNumParse(cols[7]))?100:pdfNumParse(cols[7]);
     const net=pdfNumParse(cols[8])||0;
-    curItem={documentType:docType,workName,component:curWork||'CIVIL WORKS',subComponent:curSubWork||'CIVIL WORKS',subWork:curSubWork||'',srNo:out.length+1,type:isNs?'NS':'HSR',itemNo:isNs?'NS':'',description:cols[1]||'',unit:cols[2]||'',qty:q,rate:r,sincePrevAmt:sp,amount:am,pctPayable:pctPay,netAmount:net,isNs,rateLocked:true,rateSource:'Finalised (HEWP Bill)',children:[]};
+    curItem={documentType:docType,workName,component:curWork||'CIVIL WORKS',subComponent:curSubWork||'CIVIL WORKS',subWork:curSubWork||'',srNo:out.length+1,type:isNs?'NS':'HSR',itemNo:isNs?'NS':'',description:cols[1]||'',unit:unitCol,qty:q,rate:r,sincePrevAmt:sp,amount:am,pctPayable:pctPay,netAmount:net,isNs,rateLocked:true,rateSource:'Finalised (HEWP Bill)',children:[]};
    } else if(curItem){
     if(cols[1]) curItem.description=(curItem.description+' '+cols[1]).trim();
     if(cols[2]) curItem.unit=(curItem.unit+' '+cols[2]).trim();
+   } else if(collectingComp==='work'){
+    curWork=(curWork+' '+rowStr).replace(/\s+/g,' ').trim();
+   } else if(collectingComp==='subwork'){
+    curSubWork=(curSubWork+' '+rowStr).replace(/\s+/g,' ').trim();
    }
   }
   page.cleanup();
@@ -685,7 +909,12 @@ async function processExtPdfFile(file){
   $('extPkgName').value=res.workName||file.name.replace(/\.pdf$/i,'');
   $('extProgressWrap').style.display='none';
   renderExtPreview();
-  toast(`Extracted ${extParsedItems.length} item(s) from ${file.name} (${extDocType})!`);
+  if(extDocType==='GST Reimbursement Bill'){
+   const gs=res.gstSummary||{};
+   toast(`GST Reimbursement Bill detected (${gs.billRef||res.meta?.tenderId||'Claim'}${gs.passedGstAmt?` — Passed GST: ₹${f2(gs.passedGstAmt)}`:''}). Not an item-wise DNIT or Running Bill.`);
+  } else {
+   toast(`Extracted ${extParsedItems.length} item(s) from ${file.name} (${extDocType})!`);
+  }
  }catch(err){
   $('extProgressWrap').style.display='none';
   toast('PDF Extraction failed: '+(err.message||'Invalid PDF'));
@@ -722,7 +951,14 @@ function ensureActiveProjectFromParsed(parsed,fallbackName){
  return p;
 }
 function importItemsIntoActiveEstimate(items,pkgName,opts={}){
- const p=ensureActiveProjectFromParsed({workName:pkgName},pkgName);
+ const p=ensureActiveProjectFromParsed({workName:pkgName,meta:opts.meta},pkgName);
+ if(opts.meta && typeof opts.meta==='object'){
+  p.meta=p.meta||{};
+  ['dept','circle','division','loc','district'].forEach(k=>{
+   if(opts.meta[k] && (!p.meta[k] || opts.replace)) p.meta[k]=opts.meta[k];
+  });
+  if(opts.replace && pkgName && (!p.meta.work || /imported|new project/i.test(p.meta.work))) p.meta.work=pkgName;
+ }
  if(opts.replace) p.estimate.components=[];
  items.forEach(x=>{
   const mcName=x.component||'1.0 Imported BoQ';
@@ -736,8 +972,18 @@ function importItemsIntoActiveEstimate(items,pkgName,opts={}){
   const measRows=Array.isArray(x.children)&&x.children.length
    ? x.children.map(ch=>({desc:ch.description||'',no:ch.no||1,l:ch.length||'',b:ch.breadth||'',h:ch.depth||'',direct:ch.qty||'',deduct:!!ch.deduct}))
    : (x.qty?[{desc:'Imported Qty',no:1,l:'',b:'',h:'',direct:+x.qty,deduct:(+x.qty)<0}]:[]);
-  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:x.rateSource||(isNs?'Finalised (PDF NS)':'HSR (PDF)'),isNs,rateLocked:x.rateLocked!==false,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[rtName]:rt},rateType:rtName,baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:PREFS.deUnit||'metric',meas:measRows});
+  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:x.rateSource||(isNs?'Finalised (PDF NS)':'HSR (PDF)'),isNs,rateLocked:x.rateLocked!==false,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[rtName]:rt},rateType:rtName,baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:x.unitSys||'metric',meas:measRows});
  });
+ if(opts.syncCharges && opts.estSummary){
+  p.estimate.hsrCharges=Array.isArray(p.estimate.hsrCharges)?p.estimate.hsrCharges:defDeHsrCharges();
+  const pct=+(opts.estSummary.chargesPct||0);
+  p.estimate.hsrCharges.forEach(ch=>{ch.on=false;});
+  if(pct>0.01){
+   let cRow=p.estimate.hsrCharges.find(ch=>ch.id==='cont'||/conting/i.test(ch.name||''));
+   if(cRow){cRow.on=true;cRow.mode='pct';cRow.pct=pct;cRow.op='+';cRow.autoRunning=false;cRow.expr='A1';}
+   else p.estimate.hsrCharges.push({id:'pdf_ch',on:true,name:'Charges (PDF)',op:'+',mode:'pct',pct,expr:'A1',autoRunning:false});
+  }
+ }
  saveProjectsLocal(); renderAll(); switchView('estimate'); toast(`Imported ${items.length} item(s) into Detailed Estimate!`);
 }
 function normBillMatchKey(x){
@@ -748,9 +994,9 @@ function normBillMatchKey(x){
 function findExistingDnitQty(p,x){
  const k=normBillMatchKey(x), cUp=String(x.code||x.itemNo||'').trim().toUpperCase();
  const dMatch=(p.dnit?.items||[]).find(di=>(normBillMatchKey(di)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(di.code||'').toUpperCase()===cUp)));
- if(dMatch){const dq=dnitRowQty(dMatch);if(dq>0)return dq;}
+ if(dMatch){const dq=dnitRowQty(dMatch);if(Math.abs(dq)>1e-9)return dq;}
  for(const bl of (p.bills||[p.bill])){
-  const m=(bl?.items||[]).find(bi=>(bi.dnitQty>0)&&(normBillMatchKey(bi)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp)));
+  const m=(bl?.items||[]).find(bi=>(Math.abs(+bi.dnitQty||0)>1e-9)&&(normBillMatchKey(bi)===k||(!x.isNs&&cUp&&cUp!=='NS'&&String(bi.code||'').toUpperCase()===cUp)));
   if(m) return +m.dnitQty||0;
  }
  for(const mc of (p.estimate?.components||[])){
@@ -917,9 +1163,14 @@ function importParsedIntoBill(parsed,mode){
 }
 let hpiContext=null;
 function openHewpImportModal(parsed,targetStage){
+ if(parsed?.documentType==='GST Reimbursement Bill'){
+  const gs=parsed.gstSummary||{};
+  toast(`GST Reimbursement Bill detected (${gs.billRef||parsed.meta?.tenderId||'Claim'}${gs.passedGstAmt?` — Passed GST: ₹${f2(gs.passedGstAmt)}`:''}). This is a GST claim summary, not an item-wise DNIT or Bill.`);
+  return;
+ }
  if(!parsed||!(parsed.items||[]).length){toast('No items extracted from PDF');return;}
  hpiContext={parsed,targetStage};
- const dt=parsed.documentType||'Detailed Estimate', items=parsed.items||[], bs=parsed.billSummary, vs=parsed.varSummary;
+ const dt=parsed.documentType||'Detailed Estimate', items=parsed.items||[], bs=parsed.billSummary, vs=parsed.varSummary, es=parsed.estSummary, ds=parsed.dnitSummary;
  const isVarPdf=(dt==='Approved Variation');
  $('hpiModalTitle').textContent=isVarPdf?'Import Approved Variation PDF':(targetStage==='bill'?'Import HEWP PDF into Running / Final Bill':'Import HEWP PDF into Detailed Estimate');
  $('hpiDocTypePill').textContent=dt;
@@ -928,7 +1179,7 @@ function openHewpImportModal(parsed,targetStage){
  $('hpiRateLockPill').style.display=targetStage==='bill'?'inline-flex':'none';
  $('hpiWorkName').textContent=parsed.workName||'HEWP PDF Import';
  const m=parsed.meta||{};
- $('hpiMetaLine').textContent=[m.varNo?`Variation #${m.varNo}`:'',m.billTitle,m.division,m.tenderId,m.agency,m.district].filter(Boolean).join(' • ')||'Parsed locally in browser';
+ $('hpiMetaLine').textContent=[m.varNo?`Variation #${m.varNo}`:'',m.billTitle,m.division,m.circle,m.tenderId,m.agency,m.loc,m.district].filter(Boolean).join(' • ')||'Parsed locally in browser';
  if(bs && targetStage==='bill'){
   $('hpiBillFinBadges').style.display='flex';
   $('hpiBillFinBadges').innerHTML=`<span class="pill pill-blue">Tender: ${bs.tenderPct}%</span><span class="pill pill-gray">Gross: ₹${f2(bs.totalGrossAmt||bs.grossAmt||0)}</span><span class="pill pill-green">Net Payable: ₹${f2(bs.netPayable||0)}</span>`;
@@ -936,6 +1187,15 @@ function openHewpImportModal(parsed,targetStage){
   $('hpiBillFinBadges').style.display='flex';
   const df=+vs.diffTotal||0;
   $('hpiBillFinBadges').innerHTML=`<span class="pill pill-gray">Prev: ₹${f2(vs.prevTotal||0)}</span><span class="pill pill-blue">Proposed: ₹${f2(vs.propTotal||0)}</span><span class="pill ${df>=0?'pill-green':'pill-amber'}" style="${df<0?'background:var(--danger-bg);color:var(--danger);':''}">Diff: ${df>=0?'+':''}₹${f2(df)}</span>`;
+ } else if(dt==='DNIT Details' && ds){
+  $('hpiBillFinBadges').style.display='flex';
+  const nsPill=ds.nsAmt?`<span class="pill ${ds.nsAmt<0?'pill-amber':'pill-gray'}" style="${ds.nsAmt<0?'background:var(--danger-bg);color:var(--danger);':''}">NS: ${ds.nsAmt<0?'−':''}₹${f2(Math.abs(ds.nsAmt))}</span>`:'';
+  $('hpiBillFinBadges').innerHTML=`<span class="pill pill-gray">HSR: ₹${f2(ds.hsrAmt||0)}</span>${nsPill}<span class="pill pill-blue">Official DNIT Cost: ₹${f2(ds.grandTotal||0)}</span>`;
+ } else if(es && targetStage==='estimate'){
+  $('hpiBillFinBadges').style.display='flex';
+  const itTot=(+es.hsrAmt||0)+(+es.nsAmt||0), chPct=+(es.chargesPct||0);
+  const chLbl=es.chargesAmt>0?`Charges: ₹${f2(es.chargesAmt)} (${chPct}%)`:'Charges: ₹0';
+  $('hpiBillFinBadges').innerHTML=`<span class="pill pill-gray">Items: ₹${f2(itTot)}</span><span class="pill pill-amber">${chLbl}</span><span class="pill pill-blue">PDF Grand Total: ₹${f2(es.grandTotal||itTot)}</span>`;
  } else {
   $('hpiBillFinBadges').style.display='none';
  }
@@ -963,7 +1223,8 @@ function openHewpImportModal(parsed,targetStage){
    {id:'bill_boq_merge',title:'Smart-Merge DNIT Qty & Finalised Rates into Active Bill',desc:'Updates matching items by Code/Description and appends new items without wiping existing bill measurements.'}
   ];
  }
- $('hpiModeWrap').innerHTML=modes.map((md,i)=>`<label class="ck" style="display:flex;width:100%;align-items:flex-start;justify-content:flex-start;text-align:left;gap:10px;padding:9px 12px;background:#fff;"><input type="radio" name="hpiMode" value="${md.id}" ${i===0?'checked':''} style="margin-top:2px;flex-shrink:0;"><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:12.5px;color:#0f172a;line-height:1.3;">${esc(md.title)}</div><div class="mu" style="font-size:11.5px;line-height:1.35;margin-top:2px;">${esc(md.desc)}</div></div></label>`).join('');
+ const syncChargeChk=(targetStage==='estimate'&&es)?`<label class="ck" style="display:flex;width:100%;align-items:center;justify-content:flex-start;gap:8px;padding:7px 12px;background:#f8fafc;margin-top:2px;"><input type="checkbox" id="hpiSyncCharges" checked><span style="font-size:12px;font-weight:600;color:#334155;">Sync Estimate Charges from PDF (${es.chargesAmt>0?`${es.chargesPct}% — ₹${f2(es.chargesAmt)}`:'0% — turn off default charges'})</span></label>`:'';
+ $('hpiModeWrap').innerHTML=modes.map((md,i)=>`<label class="ck" style="display:flex;width:100%;align-items:flex-start;justify-content:flex-start;text-align:left;gap:10px;padding:9px 12px;background:#fff;"><input type="radio" name="hpiMode" value="${md.id}" ${i===0?'checked':''} style="margin-top:2px;flex-shrink:0;"><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:12.5px;color:#0f172a;line-height:1.3;">${esc(md.title)}</div><div class="mu" style="font-size:11.5px;line-height:1.35;margin-top:2px;">${esc(md.desc)}</div></div></label>`).join('')+syncChargeChk;
  const isBillPdf=dt==='Running / Final Bill', dedCount=items.reduce((s,it)=>s+(it.children||[]).filter(c=>c.deduct).length,0);
  $('hpiFootHint').textContent=dedCount?`Detected ${dedCount} deduction measurement row(s) with negative Total Qty — automatically marked as Deduct (−).`:(targetStage==='bill'?'Rates & Rate Types are strictly locked to PDF values and will never use live HSR/NS database rates.':'Exact PDF unit rates, Rate Types & measurement rows preserved.');
  $('hpiPreviewWrap').innerHTML=`<table class="std"><thead><tr><th style="width:40px;">#</th><th style="width:88px;">Code</th><th>Description</th><th style="width:62px;">Unit</th><th style="width:98px;">Rate Type</th>${isVarPdf?'<th class="r" style="width:80px;">Prev Qty</th><th class="r" style="width:80px;">Prop. Qty</th><th class="r" style="width:84px;">Rate</th><th class="r" style="width:86px;">Diff Amt</th>':`<th class="r" style="width:80px;">Qty</th><th class="r" style="width:88px;">Final Rate</th>${isBillPdf?'<th class="r" style="width:56px;">% Pay</th>':''}`}</tr></thead><tbody>${renderGroupedPdfPreviewRows(items,{isVar:isVarPdf,isBill:isBillPdf,qtyTwoDec:false})}</tbody></table>`;
@@ -975,7 +1236,7 @@ $('btnHpiConfirm')?.addEventListener('click',()=>{
  const {parsed,targetStage}=hpiContext;
  $('hewpPdfImportModal').classList.remove('open');
  hpiContext=null;
- if(targetStage==='estimate') importItemsIntoActiveEstimate(parsed.items,parsed.workName||'HEWP PDF',{replace:mode==='replace'});
+ if(targetStage==='estimate') importItemsIntoActiveEstimate(parsed.items,parsed.workName||'HEWP PDF',{replace:mode==='replace',meta:parsed.meta,estSummary:parsed.estSummary,syncCharges:!!$('hpiSyncCharges')?.checked});
  else importParsedIntoBill(parsed,mode);
 });
 async function handleDirectPdfFile(file,targetStage){
@@ -994,7 +1255,7 @@ $('billPdfInput')?.addEventListener('change',e=>{const f=e.target.files?.[0];e.t
 $('btnExtImportActive').onclick=()=>{
  const items=extParsedItems.length?extParsedItems:parseBoqTextLines($('extRawText')?.value||'');
  if(!items.length){toast('Upload a PDF or parse BoQ lines first');return;}
- importItemsIntoActiveEstimate(items,$('extPkgName').value.trim()||'PDF Extract');
+ importItemsIntoActiveEstimate(items,$('extPkgName').value.trim()||'PDF Extract',{meta:extParsedResult?.meta,estSummary:extParsedResult?.estSummary});
 };
 $('btnExtImportBill')?.addEventListener('click',()=>{
  const items=extParsedItems.length?extParsedItems:parseBoqTextLines($('extRawText')?.value||'');
@@ -1144,14 +1405,22 @@ window.updateAddonStatus=async newSt=>{
 // HSR 2021 & NS Library View (Aligned with Add HSR Modal + Chapter Count Rail)
 let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDept='', libNsDist='', libNsBlock='', libNsBrand='', _libNsLastFocusId='', _libLastQuery='';
 window._libRawResults=[]; window._libVersionsMap={}; window._libList=[];
-$('dashGlobalSearch')?.addEventListener('keydown',e=>{
- if(e.key!=='Enter')return;
- e.preventDefault();
+window.runGlobalLibrarySearch=()=>{
  $('topGlobalSearchWrap')?.classList.remove('mob-open');
- $('libQuery').value=($('dashGlobalSearch').value||'').trim();
+ $('libQuery').value=($('dashGlobalSearch')?.value||'').trim();
  libSubFilter='all';
  if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
  switchView('hsr');
+};
+$('topGlobalSearchForm')?.addEventListener('submit',e=>{
+ e.preventDefault();
+ window.runGlobalLibrarySearch();
+});
+$('dashGlobalSearch')?.addEventListener('keydown',e=>{
+ const isEnt=typeof isEnterEvent==='function'?isEnterEvent(e):(e.key==='Enter'||e.keyCode===13||e.which===13);
+ if(!isEnt)return;
+ e.preventDefault();
+ window.runGlobalLibrarySearch();
 });
 function syncLibDbUI(){
  if(libMode!=='ns') libMode='hsr';

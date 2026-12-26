@@ -313,7 +313,9 @@
       <div class="bar" style="gap:10px; flex-shrink:0;">
         <div class="top-global-search" id="topGlobalSearchWrap" title="Search HSR 2021 or NS Library (Press / to focus, Enter to search)">
           <button type="button" class="top-search-btn" id="btnTopSearchToggle" aria-label="Search HSR 2021 or NS Library"><span class="material-icons">search</span></button>
-          <input id="dashGlobalSearch" placeholder="Search HSR / NS..." autocomplete="off">
+          <form id="topGlobalSearchForm" class="cm-code-form" novalidate style="flex:1;min-width:0;">
+            <input id="dashGlobalSearch" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="Search HSR / NS..." autocomplete="off">
+          </form>
           <kbd class="top-search-kbd">/</kbd>
         </div>
         <button type="button" class="sync-status-pill is-synced" id="globalSyncPill" title="Cloud Sync Status — Click to sync now" aria-live="polite">
@@ -2648,11 +2650,14 @@
           <label class="ck" style="width:100%;"><input type="checkbox" id="rcePrtSigs" checked><span>Signature Block</span></label>
         </div>
         <div id="rcePrtSigsWrap" style="margin-top:8px; padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
             <span class="mu" style="font-size:11px; font-weight:700;">Signature Designations (leave blank to hide)</span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:10.5px;" onclick="saveProjectSigsAsDefault()" title="Save these 3 designations as your default for future projects">Save as Default</button>
+            <div class="bar" style="gap:5px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRcePrtSigRev" style="padding:2px 7px; font-size:10.5px;" onclick="toggleProjectSigReverse()" title="Swap left-to-right signature order (JE → EE vs EE → JE)"><span class="material-icons" style="font-size:13px;">swap_horiz</span> Reverse Order</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:10.5px;" onclick="saveProjectSigsAsDefault()" title="Save these 3 designations &amp; order as your default for future projects">Save as Default</button>
+            </div>
           </div>
-          <div class="grid" style="grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+          <div id="rcePrtSigGrid" class="rce-sig-grid">
             <input id="rcePrtSig1" placeholder="Prepared by" style="font-size:11.5px; padding:5px 7px;">
             <input id="rcePrtSig2" placeholder="Checked by" style="font-size:11.5px; padding:5px 7px;">
             <input id="rcePrtSig3" placeholder="Approved by" style="font-size:11.5px; padding:5px 7px;">
