@@ -17,12 +17,13 @@ function resetUserWorkspaceState(){
  PREFS={...DEFAULT_PREFS};
  // Clear any legacy unscoped keys so they can never leak to another account
  ['cm_projects_v1','cm_projects_ts','cm_prefs','cm_active_proj'].forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
+ if(typeof clearProjectSyncAndHistory==='function') clearProjectSyncAndHistory();
  if(typeof setGlobalSyncStatus==='function') setGlobalSyncStatus('offline','Sign in to sync');
 }
 
 // Navigation & Scroll-Shrink KPI
 let LAST_PROJ_STAGE=localStorage.getItem('cm_proj_stage')||'rce';
-const isProjectStageView=v=>(v==='rce'||v==='estimate'||v==='bill'||v==='bbs'||v==='studio'||v==='reports');
+const isProjectStageView=v=>(v==='projinfo'||v==='rce'||v==='estimate'||v==='bill'||v==='bbs'||v==='studio'||v==='reports');
 function openSidebarDrawer(){
  $('appSidebar')?.classList.add('drawer-open');
  $('sidebarBackdrop')?.classList.add('open');
@@ -55,14 +56,14 @@ function getNavParentHighlight(v){
 }
 function syncSidebarContext(v){
  const cp=curProj(), isProj=isProjectStageView(v)&&!!cp, hlView=getNavParentHighlight(v);
- if($('navCtxGlobal')) $('navCtxGlobal').style.display=isProj?'none':'flex';
- if($('navCtxProject')) $('navCtxProject').style.display=isProj?'flex':'none';
+ if($('sideActiveProjGroup')) $('sideActiveProjGroup').style.display=cp?'flex':'none';
  if($('mobNavGlobal')) $('mobNavGlobal').style.display=isProj?'none':'grid';
  if($('mobNavProject')) $('mobNavProject').style.display=isProj?'grid':'none';
- if($('navResumeProjBtn')) $('navResumeProjBtn').style.display=cp?'flex':'none';
- if($('navResumeProjSub')) $('navResumeProjSub').textContent=cp?(cp.meta?.work||'Project'):'Project';
  if($('sideCtxProjName')) $('sideCtxProjName').textContent=cp?(cp.meta?.work||'Active Project'):'Active Project';
- if($('sideCtxProjCard')) $('sideCtxProjCard').title=cp?`${cp.meta?.work||'Project'} — Click to edit details`:'';
+ if($('sideCtxProjCard')){
+  $('sideCtxProjCard').title=cp?`${cp.meta?.work||'Project'} — View / Edit Project Details`:'';
+  $('sideCtxProjCard').classList.toggle('is-active',v==='projinfo'&&!!cp);
+ }
  document.querySelectorAll('.nav-item, .nav-sub-item, .mob-nav-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===hlView));
  document.querySelectorAll('#topProfileMenu [data-profview]').forEach(b=>b.classList.toggle('active',b.dataset.profview===v));
 }
@@ -191,7 +192,11 @@ function replaceNavHistory(){
 window.replaceNavHistory=replaceNavHistory;
 function applyNavSnapshot(snap){
  if(!snap||!snap.v) return;
- document.querySelectorAll('.ss-menu.open, .studio-menu.open, .attn-menu.open, .qa-dropdown.open, #topProfileMenu.open').forEach(el=>el.classList.remove('open'));
+ document.querySelectorAll('.ss-menu.open, .studio-menu.open, .attn-menu.open, .qa-dropdown.open, #topProfileMenu.open, #topNotifMenu.open, #topThemeMenu.open').forEach(el=>el.classList.remove('open'));
+ $('topNotifBtn')?.classList.remove('is-open');
+ $('topNotifBtn')?.setAttribute('aria-expanded','false');
+ $('topThemeBtn')?.classList.remove('is-open');
+ $('topThemeBtn')?.setAttribute('aria-expanded','false');
  [...document.querySelectorAll('.modal-bg.open')].filter(m=>m.id!=='authGateOverlay').forEach(m=>m.classList.remove('open'));
  if(snap.p&&PROJECTS.some(x=>x.id===snap.p)){
   ACTIVE_ID=snap.p;
@@ -215,8 +220,8 @@ function applyNavSnapshot(snap){
   const btn=$('admTabBar').querySelector(`[data-atab="${snap.at}"]`);
   if(btn){
    $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));
-   ['users','docs','feedback','marketplace','aor'].forEach(t=>{const pane=$('adm-pane-'+t);if(pane)pane.style.display=snap.at===t?'block':'none';});
-   if($('admStatsGrid')) $('admStatsGrid').style.display=snap.at==='aor'?'none':'grid';
+   ['users','docs','feedback','marketplace','factors'].forEach(t=>{const pane=$('adm-pane-'+t);if(pane)pane.style.display=snap.at===t?'block':'none';});
+   if($('admStatsGrid')) $('admStatsGrid').style.display=snap.at==='factors'?'none':'grid';
   }
  } else if(snap.v==='hsr'&&typeof window.setLibMode==='function'){
   window.setLibMode(snap.lm||'hsr');
@@ -300,9 +305,11 @@ function switchView(v,opts){
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
  syncSidebarContext(v);
  closeSidebarDrawer();
- if($('projStageTabs')) $('projStageTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.stage===v));
+ if($('projStageBar')) $('projStageBar').style.display=((v==='projinfo'||v==='rce'||v==='estimate'||v==='bill')&&!!curProj())?'flex':'none';
+ if($('projStageTabs')) $('projStageTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.stage===v;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});
  const titles={
   projects:['dashboard','Dashboard & Projects'],
+  projinfo:['folder_open','Project Workspace — Project Details'],
   rce:['account_tree','Project Workspace — Rough Cost (PAR)'],
   estimate:['account_tree','Project Workspace — Detailed Estimate'],
   bbs:['account_tree','Project Workspace — Steel BBS Studio'],
@@ -312,7 +319,7 @@ function switchView(v,opts){
   extractor:['document_scanner','PDF BoQ Extractor'],
   hewp:['cloud_upload','HEWP Sync Queue'],
   integrations:['extension','Sheets Add-On & Extensions'],
-  hsr:['menu_book','HSR 2021 & NS Library'],
+  hsr:['menu_book','Rates & HSR Library'],
   marketplace:['storefront','Community Marketplace'],
   docs:['folder_shared','PWD Documents Hub'],
   profile:['manage_accounts','Profile & Office Defaults'],
@@ -325,12 +332,13 @@ function switchView(v,opts){
  const showBc=isProjStage&&!!curProj();
  if($('topTitle')) $('topTitle').style.display=showBc?'none':'inline';
  if($('topProjCtx')) $('topProjCtx').style.display=showBc?'inline-flex':'none';
- if($('topStageLbl')) $('topStageLbl').textContent=v==='rce'?'Rough Cost (PAR)':(v==='bill'?'Running / Final Bill':(v==='bbs'?'Steel BBS Studio':(v==='studio'?(stMeta?.shortName||'Studio'):(v==='reports'?'Reports & Analytics':'Detailed Estimate'))));
+ if($('topStageLbl')) $('topStageLbl').textContent=v==='projinfo'?'Project Details':(v==='rce'?'Rough Cost (PAR)':(v==='bill'?'Running / Final Bill':(v==='bbs'?'Steel BBS Studio':(v==='studio'?(stMeta?.shortName||'Studio'):(v==='reports'?'Reports & Analytics':'Detailed Estimate')))));
  $('workspaceScroll').scrollTop=0;
  document.querySelectorAll('.kpi-bar').forEach(k=>k.classList.remove('scrolled'));
  CM_IN_SWITCH_VIEW=true;
  try{
-  if(v==='bbs'){if(typeof renderBbsWorkspace==='function')renderBbsWorkspace(); else if(typeof pushProjectToBbsFrame==='function')pushProjectToBbsFrame();}
+  if(v==='projinfo'&&typeof renderProjInfoView==='function') renderProjInfoView();
+  else if(v==='bbs'){if(typeof renderBbsWorkspace==='function')renderBbsWorkspace(); else if(typeof pushProjectToBbsFrame==='function')pushProjectToBbsFrame();}
   else if(v==='studio'&&typeof renderStudioHostView==='function') renderStudioHostView();
   else if(v==='reports'&&typeof renderReportsView==='function') renderReportsView();
   else if(v==='extractor'&&typeof loadStagedImports==='function') loadStagedImports();
@@ -341,7 +349,8 @@ function switchView(v,opts){
   else if(v==='docs'&&typeof loadDocsHub==='function') loadDocsHub();
   else if(v==='support'&&typeof loadUserFeedback==='function') loadUserFeedback();
   else if(v==='admin'&&typeof loadAdminConsole==='function') loadAdminConsole();
-  renderAll();
+  renderAll({save:false});
+  if(typeof syncUndoRedoUI==='function') syncUndoRedoUI();
  }finally{
   CM_IN_SWITCH_VIEW=false;
  }
@@ -358,6 +367,10 @@ $('workspaceScroll').addEventListener('scroll',()=>{
 document.querySelectorAll('.nav-item[data-view], .nav-sub-item[data-view]').forEach(b=>b.onclick=()=>{
  switchView(b.dataset.view);
 });
+$('projStageTabs')?.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-stage]'); if(!b) return;
+ switchView(b.dataset.stage);
+});
 $('navProjMoreBtn')?.addEventListener('click',()=>{
  const list=$('navProjMoreList'), btn=$('navProjMoreBtn');
  if(!list||!btn)return;
@@ -367,7 +380,8 @@ $('navProjMoreBtn')?.addEventListener('click',()=>{
 $('sideCtxProjCard')?.addEventListener('click',()=>{
  closeSidebarDrawer();
  const cp=curProj();
- if(cp) openProjModal(cp.id);
+ if(cp) switchView('projinfo');
+ else switchView('projects');
 });
 $('btnSidebarToggle')?.addEventListener('click',e=>{e.stopPropagation();toggleSidebarDrawer();});
 $('btnSidebarClose')?.addEventListener('click',closeSidebarDrawer);
@@ -449,9 +463,12 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();
   return;
  }
- const openPopovers=document.querySelectorAll('.ss-menu.open, .studio-menu.open, .attn-menu.open, .qa-dropdown.open, #topProfileMenu.open');
+ const openPopovers=document.querySelectorAll('.ss-menu.open, .studio-menu.open, .attn-menu.open, .qa-dropdown.open, #topProfileMenu.open, #topNotifMenu.open');
  if(openPopovers.length){
   openPopovers.forEach(el=>el.classList.remove('open'));
+  $('topNotifBtn')?.classList.remove('is-open');
+  $('topNotifBtn')?.setAttribute('aria-expanded','false');
+  window.closeThemeMenu?.();
   e.preventDefault();
   return;
  }
@@ -497,7 +514,7 @@ document.addEventListener('click',e=>{
  const wrap=$('topGlobalSearchWrap');
  if(wrap?.classList.contains('mob-open') && !wrap.contains(e.target)) wrap.classList.remove('mob-open');
 });
-$('activeProjBadge').onclick=()=>{const cp=curProj();if(cp)openProjModal(cp.id);else switchView('projects');};
+$('activeProjBadge').onclick=()=>{const cp=curProj();if(cp)switchView('projinfo');else switchView('projects');};
 
 // Compact Currency & HEWP Rounding Helpers
 const r2=v=>Math.round(((+v||0)+Number.EPSILON)*100)/100;
@@ -767,66 +784,45 @@ function renderProjects(){
  if($('dashKpiEst')){$('dashKpiEst').textContent=fmtCompactRs(sumEst);$('dashKpiEst').title=`Exact: ₹${f2(sumEst)}`;}
  if($('dashKpiBill')){$('dashKpiBill').textContent=fmtCompactRs(sumBill);$('dashKpiBill').title=`Exact: ₹${f2(sumBill)}`;}
 
- // 2.5 Needs Your Attention Triage Card
- const attnEl=$('dashAttnCard');
- if(attnEl){
-  if(!PROJECTS.length){
-   attnEl.style.display='none';
-  } else {
-   attnEl.style.display='block';
-   const flagged=PROJECTS.map(p=>({p,iss:getProjectIssues(p)})).filter(x=>x.iss.totalCount>0);
-   if(!flagged.length){
-    attnEl.className='dash-attn-card is-clean';
-    attnEl.innerHTML=`<div style="display:flex;align-items:center;gap:9px;font-size:12.5px;color:#166534;">
-     <span class="material-icons" style="font-size:18px;color:#16a34a;">check_circle</span>
-     <div><b>You're all caught up</b> <span style="opacity:0.88;">— No unmeasured items, ₹0 rates, or over-DNIT bill alerts across your projects.</span></div>
-    </div>`;
-   } else {
-    attnEl.className='dash-attn-card';
-    const rowsHtml=flagged.slice(0,4).map(({p,iss})=>{
-     const badges=[];
-     if(iss.estZeroQty.length) badges.push(`<span class="pill pill-amber" style="font-size:10.5px;">${iss.estZeroQty.length} unmeasured</span>`);
-     if(iss.estZeroRate.length) badges.push(`<span class="pill pill-gray" style="font-size:10.5px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.estZeroRate.length} ₹0 rate</span>`);
-     if(iss.eiUnlinked.length) badges.push(`<span class="pill pill-blue" style="font-size:10.5px;">${iss.eiUnlinked.length} unlinked EI</span>`);
-     if(iss.rceTotalCount) badges.push(`<span class="pill pill-amber" style="font-size:10.5px;">${iss.rceTotalCount} RCE alert${iss.rceTotalCount>1?'s':''}</span>`);
-     if(iss.billOverDnit) badges.push(`<span class="pill pill-gray" style="font-size:10.5px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.billOverDnit} over-DNIT</span>`);
-     else if(iss.billZeroQty) badges.push(`<span class="pill pill-amber" style="font-size:10.5px;">${iss.billZeroQty} bill 0-qty</span>`);
-     const fixStage=iss.estTotalCount?'estimate':(iss.rceTotalCount?'rce':'bill');
-     return `<div class="dash-attn-row">
-      <div style="min-width:180px;flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-       <strong style="font-size:13px;color:#0f172a;">${esc(p.meta.work)}</strong>
-       <div class="bar" style="gap:5px;">${badges.join('')}</div>
-      </div>
-      <button type="button" class="btn btn-soft btn-sm" style="padding:4px 10px;font-size:11.5px;" onclick="if('${fixStage}'==='estimate'&&${iss.estZeroQty.length>0}){estZeroOnly=true;}openProjectStage('${p.id}','${fixStage}')">Review &amp; Fix →</button>
-     </div>`;
-    }).join('');
-    attnEl.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-     <div style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#92400e;">
-      <span class="material-icons" style="font-size:17px;color:#d97706;">warning_amber</span>
-      Needs your attention (${flagged.length} project${flagged.length===1?'':'s'})
-     </div>
-     ${flagged.length>4?`<span class="mu" style="font-size:11.5px;">+${flagged.length-4} more project(s)</span>`:''}
-    </div>
-    <div style="display:grid;gap:6px;">${rowsHtml}</div>`;
-   }
-  }
- }
+ // 2.5 Update Topbar Notification Center (moved from inline Dashboard card)
+ if(typeof window.renderTopNotifications==='function') window.renderTopNotifications();
 
  // 3. Pick Up Where You Left Off Card
  const resEl=$('dashResumeCard'), topRow=$('dashTopRow');
  if(resEl){
   const targetP=(LAST_OPENED&&PROJECTS.find(x=>x.id===LAST_OPENED.id))||cp;
   if(targetP){
+   const info=enriched.find(x=>x.p.id===targetP.id)||{rceAmt:0,estAmt:0,billAmt:0};
    const stg=(LAST_OPENED&&LAST_OPENED.id===targetP.id&&LAST_OPENED.stage)||LAST_PROJ_STAGE||'estimate';
-   const stgLbl=stg==='rce'?'Rough Cost (PAR)':(stg==='bill'?'Running / Final Bill':'Detailed Estimate');
+   const stgMeta={
+    projinfo:{lbl:'Project Details',amt:0,ic:'folder_open'},
+    rce:{lbl:'Rough Cost (PAR)',amt:info.rceAmt,ic:'domain'},
+    estimate:{lbl:'Detailed Estimate',amt:info.estAmt,ic:'calculate'},
+    bill:{lbl:'Running / Final Bill',amt:info.billAmt,ic:'receipt_long'}
+   };
+   const curMeta=stgMeta[stg]||stgMeta.estimate;
+   const stageChipTxt=curMeta.amt>0?`${curMeta.lbl} • ${fmtCompactRs(curMeta.amt)}`:curMeta.lbl;
+   const metaSub=[targetP.meta?.dept,targetP.meta?.district].filter(Boolean).join(' • ');
+   const jumpBtns=[
+    ['projinfo','Details'],
+    ['rce','RCE'],
+    ['estimate','Estimate'],
+    ['bill','Bills']
+   ].map(([k,lbl])=>`<button type="button" class="dash-res-jump ${stg===k?'is-cur':''}" onclick="openProjectStage('${targetP.id}','${k}')">${lbl}</button>`).join('');
    resEl.style.display='flex';
    if(topRow) topRow.style.gridTemplateColumns='';
-   resEl.innerHTML=`<div style="min-width:0; flex:1;">
-    <div style="display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:var(--primary); margin-bottom:3px;"><span class="material-icons" style="font-size:13px;">history</span> Continue working</div>
-    <div style="font-size:14px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${esc(targetP.meta.work)}">${esc(targetP.meta.work)}</div>
-    <div class="mu" style="font-size:11.5px; margin-top:2px;">Last stage: ${stgLbl}</div>
+   resEl.innerHTML=`<div class="dash-res-body">
+    <div class="dash-res-top">
+     <span class="dash-res-kicker"><span class="dash-res-dot" aria-hidden="true"></span>Continue working</span>
+     <span class="dash-res-stage-pill mono"><span class="material-icons" style="font-size:12px;">${curMeta.ic}</span>${esc(stageChipTxt)}</span>
+    </div>
+    <div class="dash-res-title" title="${esc(targetP.meta.work)}">${esc(targetP.meta.work)}</div>
+    <div class="dash-res-foot">
+     <div class="dash-res-stages">${jumpBtns}</div>
+     ${metaSub?`<span class="dash-res-meta" title="${esc(metaSub)}">${esc(metaSub)}</span>`:''}
+    </div>
    </div>
-   <button type="button" class="btn btn-soft btn-sm" style="flex-shrink:0;" onclick="openProjectStage('${targetP.id}','${stg}')">Resume <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>`;
+   <button type="button" class="btn btn-primary btn-sm dash-res-btn" onclick="openProjectStage('${targetP.id}','${stg}')">Resume <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>`;
   } else {
    resEl.style.display='none';
    if(topRow) topRow.style.gridTemplateColumns='1fr';
@@ -1139,7 +1135,7 @@ $('vpForm')?.addEventListener('submit',async e=>{
 
 let editProjId=null;
 window.openProjModal=id=>{
- editProjId=id||null; const m=id?PROJECTS.find(x=>x.id===id).meta:{...PREFS,work:'',loc:'',tehsil:'',district:'',date:new Date().toISOString().slice(0,10)};
+ editProjId=id||null; const m=id?PROJECTS.find(x=>x.id===id).meta:{...PREFS,work:'',loc:'',tehsil:PREFS.block||'',district:PREFS.district||'',date:new Date().toISOString().slice(0,10)};
  const normM={...m,area:(m.area||PREFS.area||'rural')};
  ['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>{
   const el=$('pm'+k[0].toUpperCase()+k.slice(1));
@@ -1153,7 +1149,10 @@ function saveProjModal(targetView){
  const meta={};['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>meta[k]=$('pm'+k[0].toUpperCase()+k.slice(1)).value.trim());
  meta.work=meta.work||'Untitled Work';
  meta.area=meta.area||'rural';
- if(editProjId) PROJECTS.find(x=>x.id===editProjId).meta=meta;
+ if(editProjId){
+  const existing=PROJECTS.find(x=>x.id===editProjId);
+  if(existing){existing.meta=existing.meta||{};Object.assign(existing.meta,meta);}
+ }
  else{
   resetRceUiState();
   const np={id:'proj_'+Date.now(),meta,rce:{ext:{storeys:1,fire:'0',height:3.6,depth:1.2,sbc:0,raft:false,pile:false,sulph:false,heavy:false,phBase:'base'},items:[],charges:defRceCharges()},estimate:{hsrCharges:defDeHsrCharges(),nsCharges:defDeNsCharges(),components:[]},dnit:defDnitState(),variations:[],activeVarIdx:0,bill:defBillState(),activeBillTab:'dnit'};
@@ -2495,13 +2494,99 @@ function getOrderedProjectSigs(p, title=''){
 function syncRcePrtSigRevUI(p){
  const rev=isProjectSigReversed(p);
  $('rcePrtSigGrid')?.classList.toggle('is-rev',rev);
+ $('piSigGrid')?.classList.toggle('is-rev',rev);
  const btn=$('btnRcePrtSigRev');
  if(btn){
   btn.classList.toggle('btn-soft',rev);
   btn.classList.toggle('btn-ghost',!rev);
   btn.innerHTML=`<span class="material-icons" style="font-size:13px;">swap_horiz</span> ${rev?'Order: EE → JE':'Reverse Order'}`;
  }
+ const piBtn=$('btnPiSigRev');
+ if(piBtn){
+  piBtn.classList.toggle('btn-soft',rev);
+  piBtn.classList.toggle('btn-ghost',!rev);
+  piBtn.innerHTML=`<span class="material-icons" style="font-size:13px;">swap_horiz</span> ${rev?'Order: EE → JE':'Reverse Order'}`;
+ }
 }
+let _piSaveTimer=null;
+function formatPiMetaHtml(m){
+ const areaLbl=m.area==='urban'?'Urban':'Rural';
+ const parts=[];
+ if(m.dept) parts.push(`<span>${esc(m.dept)}</span>`);
+ if(m.district) parts.push(`<span>${esc(m.district)}</span>`);
+ parts.push(`<span class="pi-area-chip">${areaLbl}</span>`);
+ if(m.date) parts.push(`<span class="mono">${esc(fmtDMY(m.date))}</span>`);
+ return parts.join('<span class="pi-meta-sep" aria-hidden="true">•</span>');
+}
+function flashPiSaved(){
+ const el=$('piSaveStatus'); if(!el) return;
+ el.innerHTML='<span class="pi-save-dot"></span> Saved';
+ el.classList.add('is-flash');
+ clearTimeout(_piSaveTimer);
+ _piSaveTimer=setTimeout(()=>{
+  if($('piSaveStatus')){
+   $('piSaveStatus').innerHTML='<span class="pi-save-dot"></span> Auto-saved';
+   $('piSaveStatus').classList.remove('is-flash');
+  }
+ },1400);
+}
+function renderProjInfoView(){
+ const p=curProj(); if(!p) return;
+ p.meta=p.meta||{};
+ const m=p.meta;
+ if($('piHeroTitle')) $('piHeroTitle').textContent=(m.work||'').trim()||'Untitled Work';
+ if($('piHeroSub')) $('piHeroSub').innerHTML=formatPiMetaHtml(m);
+ // Stage summaries (match Dashboard calculations)
+ const rceRes=calcRce(p);
+ const estRes=calcEst(p);
+ const billRes=calcBill(p);
+ if($('piSumRce')) $('piSumRce').textContent=`₹ ${f2(rceRes.grand||0)}`;
+ if($('piSumEst')) $('piSumEst').textContent=`₹ ${f2(estRes.grand||0)}`;
+ if($('piSumBill')) $('piSumBill').textContent=`₹ ${f2(billRes.net||0)}`;
+ // Live-editable metadata fields (never clobber focused input)
+ const normM={...m,area:(m.area||PREFS.area||'rural')};
+ ['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>{
+  const el=$('pi'+k[0].toUpperCase()+k.slice(1));
+  if(el&&document.activeElement!==el){
+   el.value=normM[k]||'';
+   if(el.tagName==='SELECT'&&typeof syncSearchableSelect==='function') syncSearchableSelect(el);
+  }
+ });
+ // Signatories
+ const sigs=getProjectSigDesignations(p,'');
+ [0,1,2].forEach(i=>{
+  const el=$('piSig'+(i+1));
+  if(el&&document.activeElement!==el) el.value=sigs[i]||'';
+ });
+ syncRcePrtSigRevUI(p);
+}
+window.renderProjInfoView=renderProjInfoView;
+$('btnPiBackup')?.addEventListener('click',()=>{const p=curProj();if(p&&typeof backupProject==='function')backupProject(p.id);});
+document.querySelectorAll('#view-projinfo [data-pimeta]').forEach(el=>{
+ const evt=el.tagName==='SELECT'||el.type==='date'?'change':'input';
+ el.addEventListener(evt,()=>{
+  const p=curProj(); if(!p) return;
+  p.meta=p.meta||{};
+  const key=el.dataset.pimeta;
+  const val=key==='area'?(el.value||'rural'):el.value;
+  p.meta[key]=val;
+  saveProjectsLocal();
+  if($('piHeroTitle')) $('piHeroTitle').textContent=(p.meta.work||'').trim()||'Untitled Work';
+  if($('piHeroSub')) $('piHeroSub').innerHTML=formatPiMetaHtml(p.meta);
+  if($('activeProjBadge')){
+   $('activeProjBadge').textContent=(p.meta.work||'').trim()||'Untitled Work';
+   $('activeProjBadge').title=`${p.meta.work||'Untitled Work'} (${fmtDMY(p.meta.date)}) — View / Edit Project Details`;
+  }
+  if($('sideCtxProjName')) $('sideCtxProjName').textContent=(p.meta.work||'').trim()||'Active Project';
+  flashPiSaved();
+ });
+});
+[0,1,2].forEach(i=>{
+ $('piSig'+(i+1))?.addEventListener('input',e=>{
+  updateProjectSig(i,e.target.value);
+  flashPiSaved();
+ });
+});
 window.toggleProjectSigReverse=()=>{
  const p=curProj(); if(!p) return;
  p.meta=p.meta||{};
@@ -2967,7 +3052,26 @@ function pickDefaultRateType(it){
  for(const lbl of ['Through Rate','Rate','Labour Rate','Material Rate','Machinery Rate'])if(r[lbl]>0)return lbl;
  return Object.keys(r)[0]||'Through Rate';
 }
-function getItemRateType(it){return it.rateType||pickDefaultRateType(it);}
+function normalizeHewpRateType(raw,isNs=false,code=''){
+ if(isNs) return 'NS Rate';
+ const s=String(raw||'').trim();
+ if(s){
+  const sl=s.toLowerCase();
+  for(const keys of HSR_RATE_KEYS){
+   if(keys.some(k=>String(k).toLowerCase()===sl)) return keys[0];
+  }
+ }
+ const c=String(code||'').trim();
+ if(c.startsWith('3.1')) return '1km';
+ if(c.startsWith('3.2')) return 'Cost of carriage including loading, unloading & stacking for first 50 metres';
+ return 'Through Rate';
+}
+window.normalizeHewpRateType=normalizeHewpRateType;
+function getItemRateType(it){
+ if(!it) return 'Through Rate';
+ if(it.isNs) return 'NS Rate';
+ return it.rateType?normalizeHewpRateType(it.rateType,false,it.code):pickDefaultRateType(it);
+}
 function getItemBaseRate(it){
  if(it.baseRate!==undefined&&it.baseRate!==''&&it.baseRate!=null)return +it.baseRate||0;
  const rt=getItemRateType(it);
@@ -3215,13 +3319,15 @@ function renderEstimate(){
   return `
   <div class="comp-card" id="mc_${mi}">
    <div class="comp-hdr">
-    <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:180px;"><span class="material-icons" style="color:var(--primary);">layers</span><input value="${esc(mc.name)}" data-mci="${mi}" style="font-weight:700; max-width:360px;"></div>
-    <div class="bar">
+    <div class="comp-name-wrap"><span class="material-icons" style="color:var(--primary);flex-shrink:0;">layers</span><input class="comp-name-inp" value="${esc(mc.name)}" data-mci="${mi}" placeholder="Main Component name"></div>
+    <div class="comp-right-bar">
+     <div class="comp-hdr-utils">
+      <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveComp(${mi},-1)" title="Move Up" ${mi===0?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_upward</span></button>
+      <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveComp(${mi},1)" title="Move Down" ${mi===p.estimate.components.length-1?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_downward</span></button>
+      <button class="btn btn-soft btn-sm" onclick="curProj().estimate.components[${mi}].subs.push({id:'sc_'+Date.now(),name:'Sub-Component',items:[]});renderEstimate();">+ Sub-Component</button>
+     </div>
      <span class="comp-tot-pill mono" title="Component Total">₹${f2(mcSum)}</span>
-     <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveComp(${mi},-1)" title="Move Up" ${mi===0?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_upward</span></button>
-     <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveComp(${mi},1)" title="Move Down" ${mi===p.estimate.components.length-1?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_downward</span></button>
-     <button class="btn btn-soft btn-sm" onclick="curProj().estimate.components[${mi}].subs.push({id:'sc_'+Date.now(),name:'Sub-Component',items:[]});renderEstimate();">+ Sub-Component</button>
-     <button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="curProj().estimate.components.splice(${mi},1);renderAll();" title="Delete Main Component">×</button>
+     <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="curProj().estimate.components.splice(${mi},1);renderAll();" title="Delete Main Component">×</button></span>
     </div>
    </div>
    ${mc.subs.map((sc,si)=>{
@@ -3229,13 +3335,15 @@ function renderEstimate(){
     const scSelHead=estSelectMode?`<th class="c" style="width:36px;"><input type="checkbox" class="est-sub-ck" data-subck="${mi},${si}" title="Select all in sub-component"></th>`:'';
     return `<div class="subcomp-card" id="sc_${mi}_${si}">
     <div class="subcomp-hdr">
-     <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:160px;"><span class="material-icons" style="font-size:16px;">subdirectory_arrow_right</span><input value="${esc(sc.name)}" data-mci="${mi}" data-sci="${si}" style="font-weight:600; max-width:320px;"></div>
-     <div class="bar">
+     <div class="comp-name-wrap"><span class="material-icons" style="font-size:16px;flex-shrink:0;">subdirectory_arrow_right</span><input class="comp-name-inp is-sub" value="${esc(sc.name)}" data-mci="${mi}" data-sci="${si}" placeholder="Sub-Component name"></div>
+     <div class="comp-right-bar">
+      <div class="comp-hdr-utils">
+       <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveSub(${mi},${si},-1)" title="Move Up" ${si===0?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_upward</span></button>
+       <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveSub(${mi},${si},1)" title="Move Down" ${si===mc.subs.length-1?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_downward</span></button>
+       <button class="btn btn-soft btn-sm" style="padding:3px 7px;" onclick="dupSub(${mi},${si})" title="Duplicate Sub-Component"><span class="material-icons" style="font-size:14px;">content_copy</span></button>
+      </div>
       <span class="subcomp-tot-pill mono" title="Sub-Component Total">₹${f2(scSum)}</span>
-      <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveSub(${mi},${si},-1)" title="Move Up" ${si===0?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_upward</span></button>
-      <button class="btn btn-ghost btn-sm" style="padding:3px 6px;" onclick="moveSub(${mi},${si},1)" title="Move Down" ${si===mc.subs.length-1?'disabled':''}><span class="material-icons" style="font-size:14px;">arrow_downward</span></button>
-      <button class="btn btn-soft btn-sm" style="padding:3px 7px;" onclick="dupSub(${mi},${si})" title="Duplicate Sub-Component"><span class="material-icons" style="font-size:14px;">content_copy</span></button>
-      <button class="btn btn-danger btn-sm" onclick="curProj().estimate.components[${mi}].subs.splice(${si},1);renderAll();" title="Delete Sub-Component">×</button>
+      <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="curProj().estimate.components[${mi}].subs.splice(${si},1);renderAll();" title="Delete Sub-Component">×</button></span>
      </div>
     </div>
      <div class="est-tbl-wrap"><table class="std est-tbl">
@@ -3258,18 +3366,21 @@ function renderEstimate(){
       const hasFac=Math.abs(fac-1)>1e-4, hasPrem=Math.abs(prem)>1e-4;
       const rateFormulaTxt=[baseStr,hasFac?`×${fac}`:'',hasPrem?`${prem>0?'+':'−'}${Math.abs(prem)}%`:''].filter(Boolean).join(' ');
       const rateTipTxt=it.isNs?`Base ₹${f2(baseNum)} • Click to edit rate`:`${rateFormulaTxt} = ₹${f2(fRate)} (Click to edit)`;
-      const facChip=(!it.isNs&&hasFac)?`<span class="mu mono" style="font-size:9.5px;margin-right:4px;" title="GST-stripping factor applied to HSR 2021 rate (1 ÷ 1.12 ≈ 0.893). Click rate to view/edit.">×${fac}</span>`:'';
+      const rawSrc=String(it.source||'').trim();
+      const legacyPdfMatch=/^Finalised\s*\(([^)]+)\)/i.exec(rawSrc);
+      const isLegacyPdfSrc=/^(?:Finalised\s*\(|HSR\s*\(PDF\))/i.test(rawSrc);
+      const pdfOrigin=it.importedFrom||(legacyPdfMatch?legacyPdfMatch[1]:(/^HSR\s*\(PDF\)/i.test(rawSrc)?'Estimate PDF':''));
+      const displaySrc=it.isNs?((!rawSrc||isLegacyPdfSrc)?'NS Rate':rawSrc):((!rawSrc||isLegacyPdfSrc)?'HSR 2021':rawSrc);
       const selCell=estSelectMode?`<td class="c"><input type="checkbox" class="est-item-ck" data-ick="${mi},${si},${ii}"></td>`:'';
-      return `<tr class="est-single-row" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}">
+      return `<tr class="est-single-row ${pdfOrigin?'is-pdf-imp':''}" data-itemid="${esc(it.id)}" data-dragloc="${mi},${si},${ii}">
        ${selCell}
-       <td class="sno-cell"><span class="material-icons drag-handle" title="Drag up/down to reorder row">drag_indicator</span><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
-       <td><form class="cm-code-form" data-codeform="itemcode" novalidate><input value="${esc(it.code||'NS')}" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><button type="submit" style="display:none;" tabindex="-1" aria-hidden="true"></button></form><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;">${esc(it.isNs?(it.source||'NS Rate'):(it.source||'HSR 2021'))}</div></td>
+       <td class="sno-cell" ${pdfOrigin?`title="Imported from ${esc(pdfOrigin)}"`:''}><span class="material-icons drag-handle" title="Drag up/down to reorder row">drag_indicator</span><span class="sr-badge">#${mySr}</span>${zeroDot}</td>
+       <td><form class="cm-code-form" data-codeform="itemcode" novalidate><input value="${esc(it.code||'NS')}" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" title="Edit Item No. & press Enter to lookup" data-itemcode="${mi},${si},${ii}" style="font-weight:700; color:${it.isNs?'var(--warning)':'var(--primary)'}; background:${it.isNs?'var(--warning-bg)':'var(--primary-soft)'}; border-color:${it.isNs?'#fde68a':'var(--primary-border)'}; text-align:center; padding:2px 4px;"><button type="submit" style="display:none;" tabindex="-1" aria-hidden="true"></button></form><div class="mu" style="font-size:9.5px; text-align:center; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;" title="${esc(pdfOrigin?`${displaySrc} • Imported from ${pdfOrigin}`:displaySrc)}">${esc(displaySrc)}</div></td>
        <td style="font-weight:500;"><span class="item-desc-text" title="${esc(it.desc)}">${esc(it.desc)}</span></td>
        <td class="r mono"><div style="display:inline-flex;align-items:center;gap:4px;"><button class="btn-icon ${rulerCls}" style="width:26px;height:26px;" onclick="openMeasModal('est',${mi},${si},${ii})" title="Enter / Edit Measurements"><span class="material-icons" style="font-size:15px;">straighten</span><span class="cnt-dot">${ms.length}</span></button><input type="number" step="0.001" class="${qtyCls}" data-quickqty="${mi},${si},${ii}" value="${qty.toFixed(3)}" ${canQuickQty?'':'readonly'} title="${canQuickQty?'Type Qty directly or click Ruler for detailed measurements':'Controlled by Measurement Sheet — click Ruler to edit'}" style="width:76px; text-align:right; font-weight:700;"></div></td>
        <td>${esc(it.unit)}</td>
        <td class="r">
         <div style="display:flex; align-items:center; justify-content:flex-end;">
-         ${facChip}
          <button type="button" class="rate-amt-btn" onclick="openRateEditModal(${mi},${si},${ii})">
           ${!it.isNs&&(hasFac||hasPrem)?'<span class="rate-mod-dot"></span>':''}
           <span>₹${f2(fRate)}</span>
@@ -3286,7 +3397,7 @@ function renderEstimate(){
        </td>
       </tr>`;
      }).join('')}
-     <tr class="est-single-row">${estSelectMode?'<td></td>':''}<td class="mu c">+</td><td><form class="cm-code-form" data-codeform="newitem" novalidate><input placeholder="Item No. / NS" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"><button type="submit" class="cm-code-go" title="Add Item (Enter)" aria-label="Add Item"><span class="material-icons" style="font-size:15px;">keyboard_return</span></button></form></td><td colspan="6"><div class="qa-row-bar"><div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;"><div class="qa-search-wrap"><button type="button" class="btn btn-ghost btn-sm" style="border:none;padding:2px 4px;background:transparent;" data-qsearch-btn="${mi},${si}" title="Search HSR 2021 / NS by keyword &amp; add directly"><span class="material-icons" style="font-size:16px;color:var(--primary);">search</span></button><input class="qa-search-inp" data-qsearch-inp="${mi},${si}" placeholder="Search HSR / NS keyword..."></div><span class="mu" style="font-size:11.5px;">Type HSR Item No. or &quot;NS&quot; &amp; Enter, or search...</span></div><button type="button" class="btn btn-primary btn-sm" onclick="openHsrPicker(${mi},${si})">+ Add HSR / NS</button></div></td></tr>
+     <tr class="est-single-row est-qa-row"><td colspan="${estSelectMode?9:8}" class="qa-unified-td"><div class="qa-unified-bar"><div class="qa-code-group"><span class="qa-plus-badge" aria-hidden="true">+</span><form class="cm-code-form qa-code-form" data-codeform="newitem" novalidate><input placeholder="Item No. (e.g. 6.1.8) or NS..." enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" data-newitem="${mi},${si}" title="Type HSR Item No. (e.g. 6.1.8) or NS and press Enter"><button type="submit" class="cm-code-go" title="Add Item (Enter)" aria-label="Add Item"><span class="material-icons" style="font-size:16px;">keyboard_return</span></button></form></div><div class="qa-search-wrap qa-always-open"><button type="button" class="btn btn-ghost btn-sm" style="border:none;padding:2px 4px;background:transparent;" data-qsearch-btn="${mi},${si}" title="Search HSR 2021 / NS by keyword &amp; add directly"><span class="material-icons" style="font-size:16px;color:var(--primary);">search</span></button><input class="qa-search-inp" data-qsearch-inp="${mi},${si}" placeholder="Search HSR 2021 / NS by keyword..."></div><button type="button" class="btn btn-primary btn-sm qa-browse-btn" onclick="openHsrPicker(${mi},${si})">+ Add HSR / NS</button></div></td></tr>
      </tbody></table></div>
    </div>`;}).join('')}
   </div>`;
@@ -3983,10 +4094,15 @@ $('estTree').addEventListener('click',e=>{
  if(btn){
   const wrap=btn.closest('.qa-search-wrap'), inp=wrap?.querySelector('[data-qsearch-inp]');
   if(wrap&&inp){
-   const wasOpen=wrap.classList.contains('open');
-   document.querySelectorAll('.qa-search-wrap.open').forEach(w=>{if(w!==wrap)w.classList.remove('open');});
-   if(wasOpen&&!inp.value.trim()){wrap.classList.remove('open');closeQaDropdown();}
-   else{wrap.classList.add('open');qaTargetCoord=btn.dataset.qsearchBtn;setTimeout(()=>inp.focus(),20);}
+   if(wrap.classList.contains('qa-always-open')){
+    qaTargetCoord=btn.dataset.qsearchBtn;
+    setTimeout(()=>inp.focus(),10);
+   } else {
+    const wasOpen=wrap.classList.contains('open');
+    document.querySelectorAll('.qa-search-wrap.open').forEach(w=>{if(w!==wrap)w.classList.remove('open');});
+    if(wasOpen&&!inp.value.trim()){wrap.classList.remove('open');closeQaDropdown();}
+    else{wrap.classList.add('open');qaTargetCoord=btn.dataset.qsearchBtn;setTimeout(()=>inp.focus(),20);}
+   }
   }
  }
 });
@@ -4800,7 +4916,9 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
     const zeroDot=v.rate<=0?'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#dc2626;margin-right:4px;" title="Zero HSR rate"></span>':'';
     const pctDiff=(hasLoc&&hsrLocRate>0)?(((+locRate-hsrLocRate)/hsrLocRate)*100):0;
     const diffBadge=(hasLoc&&Math.abs(pctDiff)>=0.1)?`<div style="font-size:10px;font-weight:700;color:${pctDiff>0?'#c5221f':'#137333'};">${pctDiff>0?'↑':'↓'} ${Math.abs(pctDiff).toFixed(1)}%</div>`:'';
-    return `<tr><td class="c">${i+1}</td><td class="res-desc-cell"><button type="button" class="res-bif-btn" onclick="const tr=this.closest('tr').nextElementSibling;tr.style.display=tr.style.display==='none'?'table-row':'none'" title="Click to expand item-wise bifurcation"><span class="res-bif-name">${zeroDot}${esc(v.name)}</span><span class="pill pill-gray res-bif-cnt">${v.items.length} item${v.items.length===1?'':'s'} ▾</span></button></td><td>${esc(v.unit)}</td><td class="r mono">${f3(v.totalQty)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td><input data-resid="${esc(v.id)}" data-resf="localUnit" value="${esc(lUnit)}" placeholder="Unit" style="width:58px;padding:2px 5px;font-size:11.5px;"></td><td><input type="number" step="0.001" data-resid="${esc(v.id)}" data-resf="factor" value="${esc(cFac)}" placeholder="1.000" style="width:62px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono">${f3(convQty)}</td><td><input type="number" step="0.01" data-resid="${esc(v.id)}" data-resf="localRate" value="${esc(locRate)}" placeholder="${f2(hsrLocRate)}" style="width:88px;text-align:right;padding:2px 5px;font-size:11.5px;">${diffBadge}</td><td class="r mono"><b>₹${f2(finAmt)}</b>${saved>0?`<div style="font-size:10px;color:#137333;">-₹${f2(saved)}</div>`:''}</td></tr>
+    const fi=(ov.rateDate&&typeof window.getRateFreshnessInfo==='function')?window.getRateFreshnessInfo(ov.rateDate):null;
+    const freshBadge=(fi&&fi.tier!=='fresh')?`<div style="margin-top:2px;"><span class="pill ${fi.pillCls}" style="font-size:9px;padding:0 5px;" title="Quoted ${esc(ov.rateDate)}">${esc(fi.label)}</span></div>`:'';
+    return `<tr><td class="c">${i+1}</td><td class="res-desc-cell"><button type="button" class="res-bif-btn" onclick="const tr=this.closest('tr').nextElementSibling;tr.style.display=tr.style.display==='none'?'table-row':'none'" title="Click to expand item-wise bifurcation"><span class="res-bif-name">${zeroDot}${esc(v.name)}</span><span class="pill pill-gray res-bif-cnt">${v.items.length} item${v.items.length===1?'':'s'} ▾</span></button></td><td>${esc(v.unit)}</td><td class="r mono">${f3(v.totalQty)}</td><td class="r mono">₹${f2(v.rate)}</td><td class="r mono">₹${f2(hsrAmt)}</td><td><input data-resid="${esc(v.id)}" data-resf="localUnit" value="${esc(lUnit)}" placeholder="Unit" style="width:58px;padding:2px 5px;font-size:11.5px;"></td><td><input type="number" step="0.001" data-resid="${esc(v.id)}" data-resf="factor" value="${esc(cFac)}" placeholder="1.000" style="width:62px;text-align:right;padding:2px 5px;font-size:11.5px;"></td><td class="r mono">${f3(convQty)}</td><td><input type="number" step="0.01" data-resid="${esc(v.id)}" data-resf="localRate" value="${esc(locRate)}" placeholder="${f2(hsrLocRate)}" style="width:88px;text-align:right;padding:2px 5px;font-size:11.5px;">${diffBadge}${freshBadge}</td><td class="r mono"><b>₹${f2(finAmt)}</b>${saved>0?`<div style="font-size:10px;color:#137333;">-₹${f2(saved)}</div>`:''}</td></tr>
     <tr style="display:none;background:#f8fafc;"><td></td><td colspan="10" style="padding:6px 10px;"><table class="std" style="font-size:11px;background:#fff;"><thead><tr><th style="width:68px;">Item</th><th>Description</th><th class="r" style="width:95px;">Item Qty</th><th class="r" style="width:74px;">Factor</th><th class="r" style="width:105px;">Resource Qty</th><th class="r" style="width:58px;">Share</th></tr></thead><tbody>${bifRows}</tbody></table></td></tr>`;
    }).join('');
    if(bucket==='mat'){totMatHsr=subHsr;totMatFin=subFin;} else if(bucket==='mach'){totMachHsr=subHsr;totMachFin=subFin;} else {totLabHsr=subHsr;totLabFin=subFin;}
@@ -4818,7 +4936,9 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
     <span class="pill ${diff>=0?'pill-green':'pill-gray'}">Grand Total: ₹${f2(totFin)}${diff>0?` (Saved ₹${f2(diff)} / ${Math.abs(pctVar).toFixed(1)}% Below HSR)`:''}</span>
     ${unRows.length?`<span class="pill pill-gray" title="See Resource Analysis tab for un-analyzed items">${unRows.length} item(s) without recipe</span>`:''}
    </div>
-   <div class="bar">
+   <div class="bar" style="gap:6px;flex-wrap:wrap;">
+    <button type="button" class="btn btn-soft btn-sm" id="btnApplyLocalRates" title="Apply fresh rates from your Local / Market Rates Library"><span class="material-icons" style="font-size:14px;">storefront</span> Apply Local Rates</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="btnSyncLocalRates" title="Save these rate overrides to your Local / Market Rates Library"><span class="material-icons" style="font-size:14px;">cloud_upload</span> Sync to Local Library</button>
     <select id="resLibSel" style="width:auto;padding:3px 6px;font-size:11.5px;"><option value="">Apply Rate Library...</option>${libOpts}</select>
     <button type="button" class="btn btn-soft btn-sm" id="btnSaveRateLib"><span class="material-icons" style="font-size:14px;">bookmark_add</span> Save Library</button>
    </div>
@@ -4899,7 +5019,22 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
   $('rtab-abstract').innerHTML=renderAbsTable();
   $('rtab-justification').innerHTML=renderJustTable();
  };
- $('rtab-abstract').onclick=ev=>{
+ $('rtab-abstract').onclick=async ev=>{
+  if(ev.target.closest('#btnApplyLocalRates')){
+   if(typeof window.applyLocalRatesToProject!=='function'){toast('Local Rates library unavailable');return;}
+   const {appliedCount,skippedExpired}=await window.applyLocalRatesToProject(p);
+   saveProjectsLocal();
+   $('rtab-abstract').innerHTML=renderAbsTable();
+   $('rtab-justification').innerHTML=renderJustTable();
+   toast(`Applied ${appliedCount} local rate(s)${skippedExpired?` (${skippedExpired} expired >1 yr skipped)`:''}`);
+   return;
+  }
+  if(ev.target.closest('#btnSyncLocalRates')){
+   if(typeof window.syncProjectOverridesToLocalRates!=='function'){toast('Local Rates library unavailable');return;}
+   const n=await window.syncProjectOverridesToLocalRates(p);
+   toast(n?`Synced ${n} rate(s) to Local / Market Rates Library!`:'Enter at least one local rate above first');
+   return;
+  }
   if(ev.target.closest('#btnSaveRateLib')){
    const nm=prompt('Name this Local Rate Library (e.g. Karnal 2026 Market Rates):','District Market Rates');
    if(!nm||!nm.trim())return;
@@ -6323,8 +6458,8 @@ function autoSaveMeas(){
  if(mmTarget.kind==='rce'||mmTarget.kind==='rce_ei'){syncRceMeasQty(it,mmTarget.kind);renderRce();saveProjectsLocal();}
  else if(mmTarget.kind==='dnit'){if(it.meas.length)it.dnitQty=itemQty(it,null);renderBill();saveProjectsLocal();}
  else if(mmTarget.kind==='var'){if(it.meas.length)it.propQty=itemQty(it,null);renderBill();saveProjectsLocal();}
- else if(mmTarget.kind==='est') renderEstimate();
- else renderBill();
+ else if(mmTarget.kind==='est'){renderEstimate();saveProjectsLocal();}
+ else{renderBill();saveProjectsLocal();}
 }
 function syncMmUnitUI(){$('mmUnitToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.munit===mmUnitSys));}
 $('mmUnitToggle').onclick=e=>{const b=e.target.closest('[data-munit]');if(!b)return;mmUnitSys=b.dataset.munit;syncMmUnitUI();renderMeasRows();autoSaveMeas();};
@@ -7519,6 +7654,8 @@ function renderProfile(){
  }
  if($('pfOrgType')) $('pfOrgType').value=PREFS.orgType||'Government';
  if($('pfDesignation')) $('pfDesignation').value=PREFS.designation||'';
+ if($('pfDistrict')) $('pfDistrict').value=PREFS.district||'';
+ if($('pfBlock')) $('pfBlock').value=PREFS.block||'';
  $('pfDept').value=PREFS.dept||'';$('pfCircle').value=PREFS.circle||'';$('pfDivision').value=PREFS.division||'';$('pfSubdiv').value=PREFS.subdiv||'';$('pfOffice').value=PREFS.office||'';$('pfArea').value=PREFS.area||'rural';
  $('pfRceGst').value=PREFS.rceGst??5.35;$('pfPsz').value=PREFS.psz||'A4';$('pfSig1d').value=PREFS.sig1d||'';$('pfSig2d').value=PREFS.sig2d||'';$('pfSig3d').value=PREFS.sig3d||'';
  $('pfDeUnit').value=PREFS.deUnit||'metric';$('pfDeCont').value=PREFS.deCont??1;$('pfDeDept').value=PREFS.deDept??1;$('pfDeGst').value=PREFS.deGst??18;
@@ -7989,9 +8126,123 @@ $('btnObEnterWorkspace').onclick=()=>{
  }
 };
 $('btnGateBlockedSignOut').onclick=async()=>{resetUserWorkspaceState();if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();renderAll();};
-$('topProfileBtn').onclick=e=>{e.stopPropagation();$('topProfileMenu').classList.toggle('open');};
+let notifFilter='all', _lastNotifCount=0;
+window.closeNotifMenu=()=>{
+ $('topNotifMenu')?.classList.remove('open');
+ $('topNotifBtn')?.classList.remove('is-open');
+ $('topNotifBtn')?.setAttribute('aria-expanded','false');
+};
+window.renderTopNotifications=()=>{
+ const btn=$('topNotifBtn'), badge=$('topNotifBadge'), ic=$('topNotifIcon'), body=$('topNotifBody'), cntPill=$('topNotifCountPill'), updEl=$('topNotifUpdated');
+ if(!btn||!badge||!body) return;
+ const items=[];
+ // 1. Project Alerts
+ (PROJECTS||[]).forEach(p=>{
+  const iss=getProjectIssues(p);
+  if(!iss||!iss.totalCount) return;
+  const badges=[];
+  if(iss.estZeroQty.length) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.estZeroQty.length} unmeasured</span>`);
+  if(iss.estZeroRate.length) badges.push(`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.estZeroRate.length} ₹0 rate</span>`);
+  if(iss.eiUnlinked.length) badges.push(`<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;">${iss.eiUnlinked.length} unlinked EI</span>`);
+  if(iss.rceTotalCount) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.rceTotalCount} RCE alert${iss.rceTotalCount>1?'s':''}</span>`);
+  if(iss.billOverDnit) badges.push(`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.billOverDnit} over-DNIT</span>`);
+  else if(iss.billZeroQty) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.billZeroQty} bill 0-qty</span>`);
+  const crit=!!(iss.billOverDnit||iss.estZeroRate.length);
+  const fixStage=iss.estTotalCount?'estimate':(iss.rceTotalCount?'rce':'bill');
+  items.push({
+   cat:'projects', sev:crit?'critical':'warn',
+   icon:crit?'error_outline':'warning_amber',
+   icBg:crit?'#fee2e2':'#fef3c7', icCol:crit?'#b91c1c':'#b45309',
+   title:p.meta?.work||'Untitled Project',
+   sub:`${iss.totalCount} issue${iss.totalCount>1?'s':''} detected in ${fixStage==='rce'?'Rough Cost (PAR)':(fixStage==='bill'?'Bills':'Detailed Estimate')}`,
+   badges:badges.join(''),
+   cta:'Review & Fix →',
+   onclick:`window.closeNotifMenu();if('${fixStage}'==='estimate'&&${iss.estZeroQty.length>0}){estZeroOnly=true;}openProjectStage('${esc(p.id)}','${fixStage}')`
+  });
+ });
+ // 2. Sync / Offline Alert
+ const syncPill=$('globalSyncPill');
+ if(!navigator.onLine||syncPill?.classList.contains('is-offline')){
+  items.push({cat:'system',sev:'warn',icon:'cloud_off',icBg:'#fef3c7',icCol:'#92400e',title:'Offline Mode Active',sub:'Changes are saved locally and will sync when you reconnect.',badges:'',cta:'',onclick:''});
+ } else if(syncPill?.classList.contains('is-error')){
+  items.push({cat:'system',sev:'critical',icon:'sync_problem',icBg:'#fee2e2',icCol:'#b91c1c',title:'Cloud Sync Attention Needed',sub:'Last sync encountered an error. Tap to retry now.',badges:'',cta:'Sync Now',onclick:`window.closeNotifMenu();$('globalSyncPill')?.click();`});
+ }
+ // 3. HEWP Queue Expiring Notice
+ const hCnt=+(window._hewpQueueCount||0);
+ if(hCnt>0){
+  items.push({cat:'system',sev:'info',icon:'cloud_upload',icBg:'#eff6ff',icCol:'#1d4ed8',title:`${hCnt} Export${hCnt>1?'s':''} Ready for HEWP`,sub:'Queued Estimates/Bills auto-delete after 3 days from generation.',badges:'',cta:'Open Queue →',onclick:`window.closeNotifMenu();switchView('hewp');`});
+ }
+ // 4. Admin Alerts (Waitlist / Open Feedback)
+ if($('ddAdminSection')?.style.display!=='none'){
+  const wlCnt=Array.isArray(window._admUsersCache)?window._admUsersCache.filter(u=>u.status==='waitlisted').length:0;
+  const openFbCnt=Array.isArray(window._admFbsCache)?window._admFbsCache.filter(f=>(f.status||'open')==='open').length:0;
+  if(wlCnt>0||openFbCnt>0){
+   const parts=[];
+   if(wlCnt>0) parts.push(`${wlCnt} waitlisted user${wlCnt>1?'s':''}`);
+   if(openFbCnt>0) parts.push(`${openFbCnt} open feedback`);
+   items.push({cat:'system',sev:'info',icon:'admin_panel_settings',icBg:'#eef2ff',icCol:'#4338ca',title:'Admin Action Pending',sub:parts.join(' • '),badges:'',cta:'Open Admin →',onclick:`window.closeNotifMenu();switchView('admin');`});
+  }
+ }
+ const total=items.length, hasCrit=items.some(x=>x.sev==='critical');
+ btn.classList.toggle('has-alerts',total>0&&!hasCrit);
+ btn.classList.toggle('has-critical',hasCrit);
+ if(ic) ic.textContent=total>0?'notifications_active':'notifications_none';
+ if(cntPill) cntPill.textContent=total;
+ if(total>0){
+  badge.style.display='inline-block';
+  badge.textContent=total>99?'99+':String(total);
+  badge.classList.toggle('is-critical',hasCrit);
+  if(total>_lastNotifCount){
+   btn.classList.remove('is-ringing'); void btn.offsetWidth; btn.classList.add('is-ringing');
+  }
+ } else {
+  badge.style.display='none';
+  badge.classList.remove('is-critical');
+ }
+ _lastNotifCount=total;
+ const vis=notifFilter==='all'?items:items.filter(x=>x.cat===notifFilter);
+ if(!vis.length){
+  body.innerHTML=`<div style="text-align:center;padding:24px 14px;color:#64748b;">
+   <span class="material-icons" style="font-size:32px;color:#16a34a;margin-bottom:6px;display:block;">check_circle</span>
+   <div style="font-weight:700;font-size:13px;color:#0f172a;">You're all caught up!</div>
+   <div style="font-size:11.5px;margin-top:3px;">${notifFilter==='all'?'No project alerts, sync errors, or pending items right now.':`No ${notifFilter} notifications right now.`}</div>
+  </div>`;
+ } else {
+  body.innerHTML=vis.map(it=>`<div class="notif-item ${it.sev==='critical'?'is-critical':(it.sev==='warn'?'is-warn':'')}">
+   <div class="notif-item-ic" style="background:${it.icBg};color:${it.icCol};"><span class="material-icons">${it.icon}</span></div>
+   <div class="notif-item-main">
+    <div class="notif-item-title" title="${esc(it.title)}">${esc(it.title)}</div>
+    <div class="notif-item-sub">${esc(it.sub)}</div>
+    ${it.badges?`<div class="notif-item-badges">${it.badges}</div>`:''}
+   </div>
+   ${it.cta?`<button type="button" class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:11px;align-self:center;flex-shrink:0;" onclick="${it.onclick}">${it.cta}</button>`:''}
+  </div>`).join('');
+ }
+ if(updEl) updEl.textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+};
+$('topNotifBtn')?.addEventListener('click',e=>{
+ e.stopPropagation();
+ closeProfMenu();
+ window.closeThemeMenu?.();
+ const m=$('topNotifMenu'), b=$('topNotifBtn'); if(!m||!b) return;
+ const open=m.classList.toggle('open');
+ b.classList.toggle('is-open',open);
+ b.setAttribute('aria-expanded',open?'true':'false');
+ if(open) window.renderTopNotifications();
+});
+$('topNotifFilters')?.addEventListener('click',e=>{
+ const ch=e.target.closest('[data-nf]'); if(!ch) return;
+ notifFilter=ch.dataset.nf;
+ $('topNotifFilters').querySelectorAll('.notif-chip').forEach(x=>x.classList.toggle('on',x===ch));
+ window.renderTopNotifications();
+});
+$('topProfileBtn').onclick=e=>{e.stopPropagation();closeNotifMenu();window.closeThemeMenu?.();$('topProfileMenu').classList.toggle('open');};
 window.closeProfMenu=()=>{$('topProfileMenu')?.classList.remove('open');};
-document.addEventListener('click',e=>{if(!e.target.closest('.prof-menu-wrap'))closeProfMenu();});
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.prof-menu-wrap')) closeProfMenu();
+ if(!e.target.closest('#topNotifWrap')) closeNotifMenu();
+ if(!e.target.closest('#topThemeWrap')) window.closeThemeMenu?.();
+});
 $('ddSignOutBtn').onclick=async()=>{
  closeProfMenu();
  if(sbSession?.user){resetUserWorkspaceState();if(sbClient)await sbClient.auth.signOut();sessionStorage.removeItem('cm_guest_mode');await refreshAuthSession();renderAll();toast('Signed out');}
@@ -8018,6 +8269,128 @@ $('btnSignOut').onclick=async()=>{
  toast('Signed out');
 };
 let cloudSyncTimer=null, LAST_CLOUD_SYNC_TS=0;
+// Per-Project Dirty-Diff Tracking & Undo/Redo History Engine (max 50 steps/project, 750ms typing coalescing)
+const MAX_UNDO_STEPS=50, UNDO_COALESCE_MS=750;
+let LAST_LOCAL_SNAPS=new Map(), LAST_SYNCED_SNAPS=new Map(), DIRTY_PROJ_IDS=new Set(), LAST_SYNCED_PREFS_SNAP='';
+let PROJ_UNDO_MAP=new Map(), PROJ_REDO_MAP=new Map(), LAST_LOCAL_ID_LIST='';
+function getPrefsSyncSnap(){
+ const uid=sbSession?.user?.id;
+ let libs='{}'; try{libs=localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}';}catch(_){}
+ return JSON.stringify({p:PREFS,l:libs});
+}
+function clearProjectSyncAndHistory(){
+ clearTimeout(cloudSyncTimer); cloudSyncTimer=null;
+ LAST_LOCAL_SNAPS=new Map(); LAST_SYNCED_SNAPS=new Map(); DIRTY_PROJ_IDS=new Set(); LAST_SYNCED_PREFS_SNAP=''; LAST_LOCAL_ID_LIST='';
+ PROJ_UNDO_MAP=new Map(); PROJ_REDO_MAP=new Map();
+ if(typeof syncUndoRedoUI==='function') syncUndoRedoUI();
+}
+function seedProjectSyncBaselines(opts={}){
+ clearTimeout(cloudSyncTimer); cloudSyncTimer=null;
+ LAST_LOCAL_SNAPS=new Map(); LAST_SYNCED_SNAPS=new Map(); DIRTY_PROJ_IDS=new Set();
+ PROJECTS.forEach(p=>{
+  if(!p||!p.id) return;
+  const s=JSON.stringify(p);
+  LAST_LOCAL_SNAPS.set(p.id,s);
+  LAST_SYNCED_SNAPS.set(p.id,s);
+ });
+ LAST_LOCAL_ID_LIST=PROJECTS.map(p=>p.id).join('|');
+ LAST_SYNCED_PREFS_SNAP=getPrefsSyncSnap();
+ if(opts.resetHistory){PROJ_UNDO_MAP=new Map();PROJ_REDO_MAP=new Map();}
+ if(typeof syncUndoRedoUI==='function') syncUndoRedoUI();
+}
+function recordProjectUndo(projId, prevSnap){
+ if(!projId||!prevSnap) return;
+ let uStack=PROJ_UNDO_MAP.get(projId);
+ if(!uStack){uStack=[];PROJ_UNDO_MAP.set(projId,uStack);}
+ const now=Date.now();
+ const mmOpen=!!$('measModal')?.classList.contains('open');
+ const ctxKey=`${ACTIVE_VIEW}|${mmOpen?'mm':''}`;
+ const top=uStack[uStack.length-1];
+ if(top && top.ctx===ctxKey && (now-top.ts)<UNDO_COALESCE_MS){
+  top.ts=now;
+ } else {
+  uStack.push({snap:prevSnap,ts:now,ctx:ctxKey});
+  if(uStack.length>MAX_UNDO_STEPS) uStack.shift();
+ }
+ PROJ_REDO_MAP.set(projId,[]);
+ syncUndoRedoUI();
+}
+function syncUndoRedoUI(){
+ const cp=curProj();
+ const uLen=cp?(PROJ_UNDO_MAP.get(cp.id)?.length||0):0;
+ const rLen=cp?(PROJ_REDO_MAP.get(cp.id)?.length||0):0;
+ const uTitle=uLen?`Undo (${uLen} step${uLen===1?'':'s'}) — Ctrl+Z`:'Nothing to undo (Ctrl+Z)';
+ const rTitle=rLen?`Redo (${rLen} step${rLen===1?'':'s'}) — Ctrl+Y`:'Nothing to redo (Ctrl+Y)';
+ ['btnProjUndo','btnMmUndo'].forEach(id=>{const b=$(id);if(b){b.disabled=!uLen;b.title=uTitle;}});
+ ['btnProjRedo','btnMmRedo'].forEach(id=>{const b=$(id);if(b){b.disabled=!rLen;b.title=rTitle;}});
+}
+window.syncUndoRedoUI=syncUndoRedoUI;
+function applyProjectSnapshot(projId, targetSnap, label){
+ const idx=PROJECTS.findIndex(x=>x.id===projId); if(idx<0) return false;
+ let parsed=null; try{parsed=JSON.parse(targetSnap);}catch(_){return false;}
+ PROJECTS[idx]=parsed;
+ if(ACTIVE_ID!==projId) ACTIVE_ID=projId;
+ saveProjectsLocal({skipHistory:true});
+ const mmWasOpen=!!$('measModal')?.classList.contains('open') && !!mmTarget;
+ const savedMm=mmWasOpen?{...mmTarget}:null;
+ renderAll({save:false});
+ if(savedMm){
+  try{
+   const p=PROJECTS[idx];
+   const ok=savedMm.kind==='rce_ei'
+    ?!!p.rce?.items?.[savedMm.mi]
+    :(savedMm.kind==='est'?!!p.estimate?.components?.[savedMm.mi]?.subs?.[savedMm.si]?.items?.[savedMm.ii]
+    :(savedMm.kind==='rce'?!!p.rce?.items?.[savedMm.ii]
+    :(savedMm.kind==='dnit'?!!p.dnit?.items?.[savedMm.ii]
+    :(savedMm.kind==='var'?!!p.variations?.[p.activeVarIdx||0]?.items?.[savedMm.ii]
+    :!!p.bill?.items?.[savedMm.ii]))));
+   if(ok) openMeasModal(savedMm.kind,savedMm.mi,savedMm.si,savedMm.ii);
+   else $('measModal')?.classList.remove('open');
+  }catch(_){$('measModal')?.classList.remove('open');}
+ }
+ syncUndoRedoUI();
+ toast(label);
+ return true;
+}
+window.undoProject=()=>{
+ const cp=curProj(); if(!cp) return;
+ const uStack=PROJ_UNDO_MAP.get(cp.id); if(!uStack||!uStack.length) return;
+ const entry=uStack.pop();
+ const curSnap=JSON.stringify(cp);
+ let rStack=PROJ_REDO_MAP.get(cp.id); if(!rStack){rStack=[];PROJ_REDO_MAP.set(cp.id,rStack);}
+ rStack.push({snap:curSnap,ts:Date.now(),ctx:entry.ctx});
+ if(rStack.length>MAX_UNDO_STEPS) rStack.shift();
+ applyProjectSnapshot(cp.id,entry.snap,`Undone${uStack.length?` (${uStack.length} left)`:''}`);
+};
+window.redoProject=()=>{
+ const cp=curProj(); if(!cp) return;
+ const rStack=PROJ_REDO_MAP.get(cp.id); if(!rStack||!rStack.length) return;
+ const entry=rStack.pop();
+ const curSnap=JSON.stringify(cp);
+ let uStack=PROJ_UNDO_MAP.get(cp.id); if(!uStack){uStack=[];PROJ_UNDO_MAP.set(cp.id,uStack);}
+ uStack.push({snap:curSnap,ts:Date.now(),ctx:entry.ctx});
+ if(uStack.length>MAX_UNDO_STEPS) uStack.shift();
+ applyProjectSnapshot(cp.id,entry.snap,`Redone${rStack.length?` (${rStack.length} left)`:''}`);
+};
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey) return;
+ const k=(e.key||'').toLowerCase();
+ const isUndo=(k==='z'&&!e.shiftKey);
+ const isRedo=(k==='y'||(k==='z'&&e.shiftKey));
+ if(!isUndo&&!isRedo) return;
+ const ae=document.activeElement;
+ if(ae && ae.closest('#authGateOverlay')) return;
+ if(ae && ae.matches('#dashGlobalSearch,#estSearch,#projSearchInput,#docsSearch,#libQuery,#mpSearchInput,.ss-search,.flash-list-search')) return;
+ const mmOpen=!!$('measModal')?.classList.contains('open');
+ const reOpen=!!$('rateEditModal')?.classList.contains('open');
+ if(!isProjectStageView(ACTIVE_VIEW)&&!mmOpen&&!reOpen) return;
+ const cp=curProj(); if(!cp) return;
+ const uLen=PROJ_UNDO_MAP.get(cp.id)?.length||0;
+ const rLen=PROJ_REDO_MAP.get(cp.id)?.length||0;
+ if(isUndo&&uLen>0){e.preventDefault();window.undoProject();}
+ else if(isRedo&&rLen>0){e.preventDefault();window.redoProject();}
+});
+
 window.setGlobalSyncStatus=function(state,detail){
  const pill=$('globalSyncPill'), ic=$('globalSyncIcon'), lbl=$('globalSyncLbl'), tm=$('globalSyncTime');
  if(!pill||!ic||!lbl||!tm) return;
@@ -8039,17 +8412,54 @@ window.setGlobalSyncStatus=function(state,detail){
   tm.textContent='';
  }
  pill.title=(detail||cfg.text)+' — Click to sync now';
+ if(typeof window.renderTopNotifications==='function'&&(state==='offline'||state==='error'||state==='synced')) window.renderTopNotifications();
 };
 window.addEventListener('offline',()=>setGlobalSyncStatus('offline','Offline — changes saved locally'));
 window.addEventListener('online',()=>{if(sbSession?.user?.email) syncProjectsToCloud(false); else setGlobalSyncStatus('offline','Sign in to sync');});
 
-function saveProjectsLocal(){
+function saveProjectsLocal(opts={}){
  const uid=sbSession?.user?.id;
  if(!uid) return;
+ // Compute per-project JSON snapshots & detect real edits vs no-op renders
+ const curIds=PROJECTS.map(p=>p.id).join('|');
+ const idsChanged=(curIds!==LAST_LOCAL_ID_LIST);
+ const changedIds=[], newSnaps=new Map();
+ PROJECTS.forEach(p=>{
+  if(!p||!p.id) return;
+  const s=JSON.stringify(p);
+  newSnaps.set(p.id,s);
+  const prev=LAST_LOCAL_SNAPS.get(p.id);
+  if(prev===undefined || prev!==s){
+   changedIds.push({id:p.id,prev,next:s});
+  }
+ });
+ if(!opts.force && !idsChanged && changedIds.length===0){
+  return; // Zero actual edits — never trigger fake Saving… / Cloud Sync!
+ }
+ if(!opts.skipHistory){
+  changedIds.forEach(ch=>{
+   if(ch.prev!==undefined) recordProjectUndo(ch.id,ch.prev);
+  });
+ }
+ LAST_LOCAL_SNAPS=newSnaps;
+ LAST_LOCAL_ID_LIST=curIds;
+ // Maintain DIRTY_PROJ_IDS accurately (if user undoes back to synced state, clear dirty flag!)
+ changedIds.forEach(ch=>{
+  if(LAST_SYNCED_SNAPS.get(ch.id)===ch.next) DIRTY_PROJ_IDS.delete(ch.id);
+  else DIRTY_PROJ_IDS.add(ch.id);
+ });
+ [...DIRTY_PROJ_IDS].forEach(id=>{if(!newSnaps.has(id))DIRTY_PROJ_IDS.delete(id);});
  try{
   localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
   localStorage.setItem(uKey('cm_projects_ts',uid),String(Date.now()));
  }catch(_){}
+ const hasStructDelta=(LAST_SYNCED_SNAPS.size!==newSnaps.size)||[...newSnaps.keys()].some(id=>!LAST_SYNCED_SNAPS.has(id));
+ const hasCloudDelta=DIRTY_PROJ_IDS.size>0||hasStructDelta;
+ if(!hasCloudDelta && !opts.force){
+  clearTimeout(cloudSyncTimer); cloudSyncTimer=null;
+  setGlobalSyncStatus(navigator.onLine?'synced':'offline','All Projects synced to Cloud');
+  return;
+ }
  if(sbClient&&sbSession?.user?.email&&navigator.onLine){
   setGlobalSyncStatus('pending','Unsaved edits queued for cloud sync...');
   clearTimeout(cloudSyncTimer);
@@ -8059,6 +8469,8 @@ function saveProjectsLocal(){
  }
 }
 async function deleteProjectFromCloud(projId){
+ LAST_LOCAL_SNAPS.delete(projId); LAST_SYNCED_SNAPS.delete(projId); DIRTY_PROJ_IDS.delete(projId);
+ PROJ_UNDO_MAP.delete(projId); PROJ_REDO_MAP.delete(projId); syncUndoRedoUI();
  if(!sbClient||!sbSession?.user?.id)return;
  const uid=sbSession.user.id;
  setGlobalSyncStatus('syncing','Deleting project from Cloud...');
@@ -8086,17 +8498,30 @@ async function syncProjectsToCloud(manual=false){
   if(manual) toast('Offline — changes saved locally and will sync when back online');
   return;
  }
- setGlobalSyncStatus('syncing','Syncing all Projects, Estimates, Bills & Studios to Cloud...');
+ const curSnaps=new Map();
+ const dirtyProjects=[];
+ PROJECTS.forEach(p=>{
+  if(!p||!p.id) return;
+  const s=JSON.stringify(p);
+  curSnaps.set(p.id,s);
+  if(DIRTY_PROJ_IDS.has(p.id) || LAST_SYNCED_SNAPS.get(p.id)!==s) dirtyProjects.push(p);
+ });
+ const curPrefsSnap=getPrefsSyncSnap();
+ const prefsChanged=(curPrefsSnap!==LAST_SYNCED_PREFS_SNAP);
+ if(!manual && dirtyProjects.length===0 && !prefsChanged){
+  setGlobalSyncStatus('synced','All Projects synced to Cloud');
+  return;
+ }
+ const targetProjects=(manual && dirtyProjects.length===0)?PROJECTS:dirtyProjects;
+ setGlobalSyncStatus('syncing',targetProjects.length===1?`Syncing "${targetProjects[0].meta?.work||'Project'}" to Cloud...`:`Syncing ${targetProjects.length||'all'} project(s) to Cloud...`);
  try{
   const uid=sbSession.user.id, ts=Date.now(), nowIso=new Date(ts).toISOString();
   let usedTable=false, usedNormalized=false;
-  if(uid && PROJECTS.length){
-   // 1. Upsert project headers (meta) in user_projects (keeps full data only if child tables aren't created yet)
-   const rceRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.rce||{},grand_total:+(calcRce(p).grand||0),updated_at:nowIso}));
-   const estRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:p.estimate||{},grand_total:+(calcEst(p).grand||0),updated_at:nowIso}));
-   const billRows=PROJECTS.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0,dnit:p.dnit||null,variations:p.variations||[],activeVarIdx:p.activeVarIdx||0,activeBillTab:p.activeBillTab||'dnit'},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
-   // Ensure parent rows exist first for FK integrity
-   const metaOnlyRows=PROJECTS.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:{id:p.id,meta:p.meta},updated_at:nowIso}));
+  if(uid && targetProjects.length){
+   const rceRows=targetProjects.map(p=>({project_id:p.id,user_id:uid,data:p.rce||{},grand_total:+(calcRce(p).grand||0),updated_at:nowIso}));
+   const estRows=targetProjects.map(p=>({project_id:p.id,user_id:uid,data:p.estimate||{},grand_total:+(calcEst(p).grand||0),updated_at:nowIso}));
+   const billRows=targetProjects.map(p=>({project_id:p.id,user_id:uid,data:{bill:p.bill||{},bills:p.bills||null,activeBillIdx:p.activeBillIdx||0,dnit:p.dnit||null,variations:p.variations||[],activeVarIdx:p.activeVarIdx||0,activeBillTab:p.activeBillTab||'dnit'},net_total:+(calcBill(p).net||0),updated_at:nowIso}));
+   const metaOnlyRows=targetProjects.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:{id:p.id,meta:p.meta},updated_at:nowIso}));
    const {error:tblErr}=await sbClient.from('user_projects').upsert(metaOnlyRows,{onConflict:'user_id,id'});
    if(!tblErr){
     usedTable=true;
@@ -8108,8 +8533,7 @@ async function syncProjectsToCloud(manual=false){
     if(!rRes.error && !eRes.error && !bRes.error){
      usedNormalized=true;
     } else {
-     // Fallback: child tables not created yet — store full project JSON in user_projects.data
-     const fullRows=PROJECTS.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:p,updated_at:nowIso}));
+     const fullRows=targetProjects.map(p=>({id:p.id,user_id:uid,user_email:sbSession.user.email,work_name:p.meta?.work||'Untitled Work',data:p,updated_at:nowIso}));
      const {error:fbErr}=await sbClient.from('user_projects').upsert(fullRows,{onConflict:'user_id,id'});
      if(fbErr) throw fbErr;
     }
@@ -8118,14 +8542,19 @@ async function syncProjectsToCloud(manual=false){
    const {error:tblErr}=await sbClient.from('user_projects').select('id').eq('user_id',uid).limit(1);
    if(!tblErr) usedTable=true;
   }
-  let libs={}; try{libs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
-  PREFS={...PREFS,rateLibraries:libs,cloudProjects:usedTable?undefined:PROJECTS,cloudProjectsTs:ts};
-  const {error}=await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
-  if(error) throw error;
+  if(prefsChanged || manual || !usedTable){
+   let libs={}; try{libs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
+   PREFS={...PREFS,rateLibraries:libs,cloudProjects:usedTable?undefined:PROJECTS,cloudProjectsTs:ts};
+   const {error}=await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});
+   if(error) throw error;
+   LAST_SYNCED_PREFS_SNAP=getPrefsSyncSnap();
+  }
+  targetProjects.forEach(p=>{const s=curSnaps.get(p.id);if(s!==undefined){LAST_SYNCED_SNAPS.set(p.id,s);LAST_LOCAL_SNAPS.set(p.id,s);DIRTY_PROJ_IDS.delete(p.id);}});
+  LAST_LOCAL_ID_LIST=PROJECTS.map(p=>p.id).join('|');
   localStorage.setItem(uKey('cm_projects_ts',uid),String(ts));
   LAST_CLOUD_SYNC_TS=ts;
-  setGlobalSyncStatus('synced',usedNormalized?'All Projects, RCE, Estimates & Bills synced to Cloud':'All Projects synced to Cloud');
-  if(manual) toast(usedNormalized?'Synced to normalized Supabase tables (Projects, RCE, Estimates & Bills)!':(usedTable?'All Project Folders synced to Supabase!':'All Project Folders synced to Cloud!'));
+  setGlobalSyncStatus('synced',usedNormalized?'Synced changed project(s) to Cloud':'All Projects synced to Cloud');
+  if(manual) toast(usedNormalized?`Synced ${targetProjects.length} project(s) to Supabase!`:'All Project Folders synced to Cloud!');
  }catch(e){
   setGlobalSyncStatus('error',e?.message||'Cloud Sync failed');
   if(manual) toast('Cloud Sync failed: '+(e.message||'Try again'));
@@ -8224,8 +8653,9 @@ async function loadUserCloudData(user){
   sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
  }catch(_){}
  LAST_CLOUD_SYNC_TS=+(localStorage.getItem(uKey('cm_projects_ts',uid))||Date.now());
+ seedProjectSyncBaselines({resetHistory:true});
  setGlobalSyncStatus(navigator.onLine?'synced':'offline',navigator.onLine?'All Projects & Office Settings synced with Cloud':'Offline — viewing locally cached Projects');
- renderAll();
+ renderAll({save:false});
 }
 async function initCloud(){
  try{
@@ -8258,10 +8688,10 @@ async function initCloud(){
    }
   }
  }catch(_){}
- renderAll();
+ renderAll({save:false});
 }
 $('btnSaveProfile').onclick=async()=>{
- PREFS={...PREFS,orgType:$('pfOrgType')?.value||'Government',designation:$('pfDesignation')?.value||'',dept:$('pfDept').value,circle:$('pfCircle').value,division:$('pfDivision').value,subdiv:$('pfSubdiv').value,office:$('pfOffice').value,area:$('pfArea').value,rceGst:+$('pfRceGst').value||5.35,psz:$('pfPsz').value,sig1d:$('pfSig1d').value,sig2d:$('pfSig2d').value,sig3d:$('pfSig3d').value,deUnit:$('pfDeUnit').value,deCont:+$('pfDeCont').value||0,deDept:+$('pfDeDept').value||0,deGst:+$('pfDeGst').value||0,billTend:+$('pfBillTend').value||0,billSd:+$('pfBillSd').value||0,billIt:+$('pfBillIt').value||0,billLc:+$('pfBillLc').value||0,billTds:+$('pfBillTds').value||0,billCoop:+$('pfBillCoop').value||0};
+ PREFS={...PREFS,orgType:$('pfOrgType')?.value||'Government',designation:$('pfDesignation')?.value||'',district:$('pfDistrict')?.value||'',block:$('pfBlock')?.value?.trim()||'',dept:$('pfDept').value,circle:$('pfCircle').value,division:$('pfDivision').value,subdiv:$('pfSubdiv').value,office:$('pfOffice').value,area:$('pfArea').value,rceGst:+$('pfRceGst').value||5.35,psz:$('pfPsz').value,sig1d:$('pfSig1d').value,sig2d:$('pfSig2d').value,sig3d:$('pfSig3d').value,deUnit:$('pfDeUnit').value,deCont:+$('pfDeCont').value||0,deDept:+$('pfDeDept').value||0,deGst:+$('pfDeGst').value||0,billTend:+$('pfBillTend').value||0,billSd:+$('pfBillSd').value||0,billIt:+$('pfBillIt').value||0,billLc:+$('pfBillLc').value||0,billTds:+$('pfBillTds').value||0,billCoop:+$('pfBillCoop').value||0};
  if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_prefs',sbSession.user.id),JSON.stringify(PREFS));}catch(_){}
  if(!sbSession?.user?.email){setGlobalSyncStatus('offline','Sign in to sync');toast('Saved locally (Sign in to sync to Cloud)');return;}
  setGlobalSyncStatus('syncing','Saving profile & defaults...');
@@ -8271,3 +8701,108 @@ $('btnSaveProfile').onclick=async()=>{
  setGlobalSyncStatus('synced','Profile & defaults synced to Cloud');
  toast('All preferences saved to Cloud!');
 };
+
+// Eye-Healthy Appearance System (Light | Warm Paper | Anti-Halation Dark | System Auto) + 20-20-20 Reminder
+(function initThemeSystem(){
+ const VALID=new Set(['light','warm','dark','auto']);
+ const META={
+  light:{icon:'light_mode',lbl:'Light'},
+  warm:{icon:'auto_stories',lbl:'Warm'},
+  dark:{icon:'dark_mode',lbl:'Dark'},
+  auto:{icon:'brightness_auto',lbl:'Auto'}
+ };
+ let eyeBreakTimer=null;
+ const resolve=pref=>{
+  if(pref==='auto') return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  return (pref==='warm'||pref==='dark')?pref:'light';
+ };
+ const syncUI=pref=>{
+  const eff=resolve(pref);
+  document.documentElement.dataset.theme=eff;
+  document.documentElement.dataset.themePref=pref;
+  const ic=$('topThemeIcon'), badge=$('themeCurBadge'), btn=$('topThemeBtn');
+  if(ic) ic.textContent=META[pref]?.icon||META[eff].icon;
+  if(badge) badge.textContent=pref==='auto'?`Auto (${eff==='dark'?'Dark':'Light'})`:META[pref].lbl;
+  if(btn){
+   btn.classList.add('is-switching');
+   setTimeout(()=>btn.classList.remove('is-switching'),260);
+  }
+  document.querySelectorAll('#topThemeMenu [data-settheme]').forEach(el=>{
+   const on=el.dataset.settheme===pref;
+   el.classList.toggle('on',on);
+   el.setAttribute('aria-checked',on?'true':'false');
+  });
+ };
+ window.closeThemeMenu=()=>{
+  $('topThemeMenu')?.classList.remove('open');
+  $('topThemeBtn')?.classList.remove('is-open');
+  $('topThemeBtn')?.setAttribute('aria-expanded','false');
+ };
+ window.setAppTheme=(pref,opts={})=>{
+  const p=VALID.has(pref)?pref:'light';
+  try{localStorage.setItem('cm_theme',p);}catch(_){}
+  syncUI(p);
+  if(!opts.silent){
+   const lbl=p==='auto'?`System Auto (${resolve(p)==='dark'?'Dark':'Light'})`:(p==='warm'?'Warm Paper':p==='dark'?'Dark (Anti-Halation)':'Light');
+   toast(`Appearance: ${lbl}`);
+  }
+ };
+ const applyEyeBreak=on=>{
+  if(eyeBreakTimer){clearInterval(eyeBreakTimer);eyeBreakTimer=null;}
+  if(on){
+   eyeBreakTimer=setInterval(()=>{
+    if(!document.hidden) toast('👁️ 20-20-20 Eye Break: Look 20 ft away for 20 seconds to relax your eyes.');
+   },20*60*1000);
+  }
+ };
+ // Initial boot sync
+ let saved='light';
+ try{const s=localStorage.getItem('cm_theme');if(VALID.has(s))saved=s;}catch(_){}
+ syncUI(saved);
+ try{
+  const ebOn=localStorage.getItem('cm_eye_break_2020')==='1';
+  if($('chkEyeBreak2020')) $('chkEyeBreak2020').checked=ebOn;
+  applyEyeBreak(ebOn);
+ }catch(_){}
+ // Popover & radio option wiring
+ $('topThemeBtn')?.addEventListener('click',e=>{
+  e.stopPropagation();
+  closeProfMenu?.();
+  closeNotifMenu?.();
+  const m=$('topThemeMenu'), b=$('topThemeBtn'); if(!m||!b) return;
+  const open=m.classList.toggle('open');
+  b.classList.toggle('is-open',open);
+  b.setAttribute('aria-expanded',open?'true':'false');
+ });
+ $('topThemeMenu')?.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-settheme]'); if(!btn) return;
+  window.setAppTheme(btn.dataset.settheme);
+ });
+ $('chkEyeBreak2020')?.addEventListener('change',e=>{
+  const on=!!e.target.checked;
+  try{localStorage.setItem('cm_eye_break_2020',on?'1':'0');}catch(_){}
+  applyEyeBreak(on);
+  toast(on?'20-20-20 Eye Break reminder enabled (every 20 min)':'Eye Break reminder turned off');
+ });
+ // Live OS color-scheme listener when System Auto is selected
+ try{
+  const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
+  if(mq){
+   const onMq=()=>{if((localStorage.getItem('cm_theme')||'light')==='auto')syncUI('auto');};
+   if(mq.addEventListener) mq.addEventListener('change',onMq);
+   else if(mq.addListener) mq.addListener(onMq);
+  }
+ }catch(_){}
+ // Global Alt+T quick cycle: light -> warm -> dark -> light
+ document.addEventListener('keydown',e=>{
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='t'||e.key==='T')){
+   e.preventDefault();
+   const cur=document.documentElement.dataset.themePref||'light';
+   const order=['light','warm','dark'];
+   const next=order[(order.indexOf(cur)+1)%order.length];
+   window.setAppTheme(next);
+  } else if(e.key==='Escape'){
+   window.closeThemeMenu?.();
+  }
+ });
+})();

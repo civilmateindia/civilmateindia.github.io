@@ -968,11 +968,21 @@ function importItemsIntoActiveEstimate(items,pkgName,opts={}){
   let sc=mc.subs.find(s=>s.name.toLowerCase()===scName.toLowerCase());
   if(!sc){sc={id:'sc_'+Date.now()+'_'+Math.random(),name:scName,items:[]};mc.subs.push(sc);}
   const rt=+(x.rate||0), isNs=!!(x.isNs||x.type==='NS'||/^ns$/i.test(x.code||x.itemNo||''));
-  const rtName=isNs?'NS Rate':(x.rateType||'Through Rate');
+  const cleanC=typeof cleanHewpCode==='function'?cleanHewpCode(x.code||x.itemNo||''):String(x.code||x.itemNo||'').trim().toUpperCase();
+  const hsrMatch=(!isNs&&typeof HSR_DB!=='undefined'&&Array.isArray(HSR_DB))
+   ?HSR_DB.find(h=>(typeof cleanHewpCode==='function'?cleanHewpCode(h.code||h.item_no||''):String(h.code||h.item_no||'').trim().toUpperCase())===cleanC)
+   :null;
+  const rawSrc=String(x.source||'').trim();
+  const isPdfLikeSrc=/^(?:Finalised\s*\(|HSR\s*\(PDF\))/i.test(rawSrc);
+  const cleanSrc=isNs?'NS Rate':(hsrMatch?.source||(rawSrc&&!isPdfLikeSrc?rawSrc:'HSR 2021'));
+  const rtName=typeof normalizeHewpRateType==='function'
+   ?normalizeHewpRateType(x.rateType,isNs,x.code||x.itemNo)
+   :(isNs?'NS Rate':(x.rateType||'Through Rate'));
+  const pdfOrigin=x.documentType||'Estimate PDF';
   const measRows=Array.isArray(x.children)&&x.children.length
    ? x.children.map(ch=>({desc:ch.description||'',no:ch.no||1,l:ch.length||'',b:ch.breadth||'',h:ch.depth||'',direct:ch.qty||'',deduct:!!ch.deduct}))
    : (x.qty?[{desc:'Imported Qty',no:1,l:'',b:'',h:'',direct:+x.qty,deduct:(+x.qty)<0}]:[]);
-  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:x.rateSource||(isNs?'Finalised (PDF NS)':'HSR (PDF)'),isNs,rateLocked:x.rateLocked!==false,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[rtName]:rt},rateType:rtName,baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:x.unitSys||'metric',meas:measRows});
+  sc.items.push({id:'it_'+Date.now()+'_'+Math.random(),code:x.code||x.itemNo||'NS',source:cleanSrc,importedFrom:pdfOrigin,isNs,rateLocked:x.rateLocked!==false,desc:x.desc||x.description||'',unit:x.unit||'Unit',rates:{[rtName]:rt},rateType:rtName,baseRate:rt,factor:1,premPct:0,rate:rt,unitSys:x.unitSys||'metric',meas:measRows});
  });
  if(opts.syncCharges && opts.estSummary){
   p.estimate.hsrCharges=Array.isArray(p.estimate.hsrCharges)?p.estimate.hsrCharges:defDeHsrCharges();
@@ -1315,7 +1325,7 @@ function flattenHewpPayloadItems(pl){
 }
 window.refreshHewpBadge=async()=>{
  if(!sbClient||!sbSession?.user)return;
- try{const {count}=await sbClient.from('staged_exports').select('*',{count:'exact',head:true}).eq('user_email',sbSession.user.email);document.querySelectorAll('.nav-hewp-badge').forEach(el=>el.textContent=count||0);}catch(_){}
+ try{const {count}=await sbClient.from('staged_exports').select('*',{count:'exact',head:true}).eq('user_email',sbSession.user.email);window._hewpQueueCount=count||0;document.querySelectorAll('.nav-hewp-badge').forEach(el=>el.textContent=count||0);if(typeof window.renderTopNotifications==='function')window.renderTopNotifications();}catch(_){}
 };
 window.previewHewpExport=idx=>{
  const r=(window._hewpQueueCache||[])[idx]; if(!r)return;
@@ -1423,8 +1433,10 @@ $('dashGlobalSearch')?.addEventListener('keydown',e=>{
  window.runGlobalLibrarySearch();
 });
 function syncLibDbUI(){
- if(libMode!=='ns') libMode='hsr';
- $('libDbToggle')?.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.ldb===libMode));
+ if(libMode!=='ns'&&libMode!=='local') libMode='hsr';
+ $('libDbToggle')?.querySelectorAll('button').forEach(x=>{const on=x.dataset.ldb===libMode;x.classList.toggle('on',on);x.setAttribute('aria-selected',on?'true':'false');});
+ if($('libStdPane')) $('libStdPane').style.display=libMode==='local'?'none':'';
+ if($('libLocalPane')) $('libLocalPane').style.display=libMode==='local'?'block':'none';
  const chapEl=$('libChapFilter');
  if(chapEl){
   if(chapEl._ssWrap) chapEl._ssWrap.style.display=libMode==='hsr'?'':'none';
@@ -1436,7 +1448,7 @@ function syncLibDbUI(){
   :'Search NS items, district, block, brand (use ; for multiple)...';
 }
 window.getLibMode=()=>libMode;
-window.setLibMode=m=>{libMode=(m==='ns'?'ns':'hsr');libSubFilter='all';syncLibDbUI();};
+window.setLibMode=m=>{libMode=(m==='ns'?'ns':(m==='local'?'local':'hsr'));libSubFilter='all';syncLibDbUI();if(libMode==='local'&&typeof window.loadLocalRatesTab==='function')window.loadLocalRatesTab();};
 if($('libChapFilter') && typeof upgradeSearchableSelect==='function'){
  if(typeof refreshHsrChapSelectOptions==='function') refreshHsrChapSelectOptions(null,$('libChapFilter'));
  upgradeSearchableSelect($('libChapFilter'));
@@ -1453,11 +1465,15 @@ $('libChapFilter')?.addEventListener('change',()=>{
 });
 $('libDbToggle').onclick=e=>{
  const b=e.target.closest('[data-ldb]'); if(!b)return;
- libMode=b.dataset.ldb==='ns'?'ns':'hsr';
+ libMode=b.dataset.ldb==='ns'?'ns':(b.dataset.ldb==='local'?'local':'hsr');
  libSubFilter='all'; libNsScope='all'; libNsDept=''; libNsDist=''; libNsBlock=''; libNsBrand='';
  if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
  syncLibDbUI();
- renderLibView();
+ if(libMode==='local'){
+  if(typeof window.loadLocalRatesTab==='function') window.loadLocalRatesTab();
+ } else {
+  renderLibView();
+ }
  if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 };
 $('libNsFilters')?.addEventListener('click',e=>{
@@ -1480,8 +1496,11 @@ $('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 let libTray=[];
 const isInLibTray=r=>libTray.some(x=>x.item_no===r.item_no&&(x.source||'')===(r.source||''));
 function renderLibTray(){
- const p=curProj(), hasProj=!!p;
+ const p=curProj(), hasProj=!!p, hasItems=libTray.length>0;
  if($('libTrayCount')) $('libTrayCount').textContent=libTray.length;
+ if($('libTrayBox')) $('libTrayBox').classList.toggle('has-items',hasItems);
+ if($('libTrayHint')) $('libTrayHint').style.display=hasItems?'none':'';
+ if($('btnClearLibTray')) $('btnClearLibTray').style.display=hasItems?'':'none';
  const badge=$('libTrayProjBadge');
  if(badge){
   badge.className=`pill ${hasProj?'pill-blue':'pill-gray'}`;
@@ -1491,8 +1510,10 @@ function renderLibTray(){
  }
  const tgtWrap=$('libTrayTargetWrap');
  if(tgtWrap) tgtWrap.style.display=hasProj?'inline-flex':'none';
- const tgtSel=$('libAddTarget'), subSel=$('libEstSubTarget');
+ const tgtSel=$('libAddTarget'), subSel=$('libEstSubTarget'), subWrap=$('libEstSubTargetWrap');
  if(hasProj && tgtSel && subSel){
+  if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect(tgtSel);
+  if(typeof syncSearchableSelect==='function') syncSearchableSelect(tgtSel);
   const tgt=tgtSel.value||'estimate';
   const comps=p.estimate?.components||[];
   const subOpts=[];
@@ -1501,17 +1522,23 @@ function renderLibTray(){
    const prevSub=subSel.value;
    subSel.innerHTML=subOpts.map(o=>`<option value="${o.v}">${esc(o.l)}</option>`).join('');
    if(subOpts.some(o=>o.v===prevSub)) subSel.value=prevSub;
-   subSel.style.display='';
+   if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect(subSel);
+   if(typeof syncSearchableSelect==='function') syncSearchableSelect(subSel);
+   if(subWrap) subWrap.style.display='';
+   else (subSel._ssWrap||subSel).style.display='';
   }else{
-   subSel.style.display='none';
+   if(subWrap) subWrap.style.display='none';
+   else (subSel._ssWrap||subSel).style.display='none';
   }
  }
- if($('btnAddLibTrayToProj')) $('btnAddLibTrayToProj').disabled=!hasProj||!libTray.length;
- if($('libTray')){
-  $('libTray').innerHTML=libTray.map((r,i)=>`<div style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; background:#fff; border:1px solid var(--border); border-radius:99px; font-size:11.5px;" title="${esc(r.description||'')}">
+ if($('btnAddLibTrayToProj')) $('btnAddLibTrayToProj').disabled=!hasProj||!hasItems;
+ const trayEl=$('libTray');
+ if(trayEl){
+  trayEl.style.display=hasItems?'flex':'none';
+  trayEl.innerHTML=hasItems?libTray.map((r,i)=>`<div class="lib-tray-chip" title="${esc(r.description||'')}">
    <b>${esc(r.item_no)}</b>
-   <button type="button" class="btn btn-danger btn-sm" style="padding:0 5px; border-radius:99px; line-height:1.3;" title="Remove from tray" onclick="window.removeLibTrayAt(${i})">×</button>
-  </div>`).join('')||'<span class="mu" style="font-size:11.5px;">Click any row below to select items into your tray.</span>';
+   <button type="button" class="lib-tray-chip-x" title="Remove from selection" onclick="window.removeLibTrayAt(${i})">×</button>
+  </div>`).join(''):'';
  }
 }
 window.renderLibTray=renderLibTray;
@@ -1520,6 +1547,11 @@ window.removeLibTrayAt=i=>{
  renderLibTray();
  renderLibView({skipFetch:true});
 };
+$('btnClearLibTray')?.addEventListener('click',()=>{
+ libTray=[];
+ renderLibTray();
+ renderLibView({skipFetch:true});
+});
 $('libAddTarget')?.addEventListener('change',()=>renderLibTray());
 $('btnAddLibTrayToProj')?.addEventListener('click',()=>{
  const p=curProj();
@@ -1748,11 +1780,29 @@ document.querySelector('[data-close="docPreviewModal"]')?.addEventListener('clic
  }
 });
 
+let DOCS_VIEW_MODE=localStorage.getItem('cm_docs_view_mode')||'tiles';
+function fmtDocDate(raw){
+ if(!raw) return '—';
+ const s=String(raw).slice(0,10);
+ const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(m){
+  const dt=new Date(+m[1],+m[2]-1,+m[3]);
+  if(!isNaN(dt.getTime())) return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+ }
+ return fmtDMY(s)||'—';
+}
+$('docsViewToggle')?.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-dview]'); if(!b) return;
+ DOCS_VIEW_MODE=b.dataset.dview==='table'?'table':'tiles';
+ try{localStorage.setItem('cm_docs_view_mode',DOCS_VIEW_MODE);}catch(_){}
+ renderDocsHub();
+});
 function renderDocsHub(){
  const el=$('docsHubList'); if(!el)return;
  const q=($('docsSearch')?.value||'').trim().toLowerCase();
  const dept=$('docsDeptFilter')?.value||'all';
  const sort=$('docsSortSel')?.value||'newest';
+ $('docsViewToggle')?.querySelectorAll('button[data-dview]').forEach(b=>b.classList.toggle('on',b.dataset.dview===DOCS_VIEW_MODE));
 
  const catCounts=new Map();
  docsHubCache.forEach(d=>{const c=d.category||'Circular';catCounts.set(c,(catCounts.get(c)||0)+1);});
@@ -1764,6 +1814,12 @@ function renderDocsHub(){
   const depts=[...new Set(docsHubCache.map(d=>String(d.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const curD=$('docsDeptFilter').value||'all';
   $('docsDeptFilter').innerHTML=`<option value="all">All Departments</option>`+depts.map(dp=>`<option value="${esc(dp)}" ${dp===curD?'selected':''}>${esc(dp)}</option>`).join('');
+  if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect($('docsDeptFilter'));
+  if(typeof syncSearchableSelect==='function') syncSearchableSelect($('docsDeptFilter'));
+ }
+ if($('docsSortSel')){
+  if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect($('docsSortSel'));
+  if(typeof syncSearchableSelect==='function') syncSearchableSelect($('docsSortSel'));
  }
 
  const rows=docsHubCache.filter(d=>{
@@ -1781,40 +1837,74 @@ function renderDocsHub(){
   return db-da;
  });
 
- if($('docsCountPill')) $('docsCountPill').textContent=rows.length;
- el.innerHTML=rows.length?rows.map(d=>{
+ if($('docsCountPill')) $('docsCountPill').textContent=`${rows.length} doc${rows.length===1?'':'s'}`;
+ if(!rows.length){
+  el.className='docs-grid';
+  el.innerHTML='<div style="grid-column:1/-1;">'+renderEmptyState({icon:'folder_shared',title:'No Matching PWD Documents',subtitle:'Try clearing your search filter or switching categories.'})+'</div>';
+  return;
+ }
+ if(DOCS_VIEW_MODE==='table'){
+  el.className='docs-tbl-wrap';
+  el.innerHTML=`<table class="std docs-tbl">
+   <thead><tr><th>Document</th><th style="width:142px;">Category</th><th style="width:155px;">Department</th><th style="width:155px;">Ref. No.</th><th style="width:110px;">Issued</th><th class="r" style="width:150px;">Actions</th></tr></thead>
+   <tbody>${rows.map(d=>{
+    const title=d.title||d.name||'Untitled Document';
+    const cat=d.category||'Circular';
+    const sum=getDocSummary(d);
+    const dtTxt=fmtDocDate(d.issue_date||d.created_at||'');
+    const isRate=/schedule|hsr|rate/i.test(cat);
+    const hasDirect=/^https?:\/\//i.test(getDocRawUrl(d));
+    return `<tr>
+     <td>
+      <div class="doc-tbl-title">${esc(title)}</div>
+      ${sum?`<div class="doc-tbl-sum">${esc(sum)}</div>`:''}
+     </td>
+     <td><span class="doc-ref-cat ${isRate?'is-rate':'is-cir'}">${esc(cat)}</span></td>
+     <td class="mu">${esc(d.department||'—')}</td>
+     <td class="mu mono" style="font-size:11.5px;">${esc(d.reference_no||'—')}</td>
+     <td class="mu mono" style="font-size:11.5px;white-space:nowrap;">${esc(dtTxt)}</td>
+     <td class="r" style="white-space:nowrap;">
+      <div class="doc-tbl-acts">
+       <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy Link" aria-label="Copy Link"><span class="material-icons">link</span></button>
+       <button type="button" class="doc-ref-ic-btn" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview" aria-label="Preview"><span class="material-icons">visibility</span></button>
+       ${hasDirect
+        ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none;padding:4px 9px;"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</a>`
+        :`<button type="button" class="btn btn-soft btn-sm" style="padding:4px 9px;" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</button>`}
+      </div>
+     </td>
+    </tr>`;
+   }).join('')}</tbody>
+  </table>`;
+  return;
+ }
+ el.className='docs-grid';
+ el.innerHTML=rows.map(d=>{
   const title=d.title||d.name||'Untitled Document';
   const cat=d.category||'Circular';
   const sum=getDocSummary(d);
-  const dtRaw=d.issue_date||d.created_at||'';
-  const dtTxt=dtRaw?fmtDMY(String(dtRaw).slice(0,10)):'—';
+  const dtTxt=fmtDocDate(d.issue_date||d.created_at||'');
   const isRate=/schedule|hsr|rate/i.test(cat);
   const hasDirect=/^https?:\/\//i.test(getDocRawUrl(d));
-  return `<div class="doc-card-v2">
-   <div>
-    <div class="doc-card-top">
-     <div class="doc-card-ic ${isRate?'':'is-cir'}"><span class="material-icons" style="font-size:20px;">${isRate?'menu_book':'description'}</span></div>
-     <div style="min-width:0; flex:1;">
-      <div style="font-weight:700;font-size:13.5px;color:#0f172a;line-height:1.35;">${esc(title)}</div>
-      <div class="doc-meta-chips">
-       <span class="pill ${isRate?'pill-blue':'pill-amber'}" style="font-size:10px;padding:2px 7px;">${esc(cat)}</span>
-       ${d.department?`<span class="pill pill-gray" style="font-size:10px;padding:2px 7px;">${esc(d.department)}</span>`:''}
-       ${d.reference_no?`<span class="mu mono" style="font-size:11px;">Ref: ${esc(d.reference_no)}</span>`:''}
-       <span class="mu" style="font-size:11px;">${d.issue_date?'Issued':'Added'} ${esc(dtTxt)}</span>
-      </div>
-     </div>
+  const metaLine=[d.reference_no,d.department].filter(Boolean).map(x=>esc(x)).join(' • ');
+  return `<article class="doc-ref-card">
+   <div class="doc-ref-body">
+    <div class="doc-ref-top">
+     <span class="doc-ref-cat ${isRate?'is-rate':'is-cir'}">${esc(cat)}</span>
+     <span class="doc-ref-date mono">${esc(dtTxt)}</span>
     </div>
-    ${sum?`<div class="mu" style="font-size:11.5px;margin-top:8px;line-height:1.45;">${esc(sum)}</div>`:''}
+    <h3 class="doc-ref-title">${esc(title)}</h3>
+    ${metaLine?`<div class="doc-ref-meta">${metaLine}</div>`:''}
+    ${sum?`<p class="doc-ref-desc">${esc(sum)}</p>`:''}
    </div>
-   <div class="doc-card-actions">
-    <button type="button" class="btn btn-ghost btn-sm" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy document link"><span class="material-icons" style="font-size:14px;">link</span> Copy Link</button>
-    <button type="button" class="btn btn-soft btn-sm" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview inside CivilMate"><span class="material-icons" style="font-size:14px;">visibility</span> Preview</button>
+   <div class="doc-ref-foot">
     ${hasDirect
-     ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</a>`
-     :`<button type="button" class="btn btn-primary btn-sm" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</button>`}
+     ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="doc-ref-open-btn"><span class="material-icons" style="font-size:15px;">description</span> Open Reference</a>`
+     :`<button type="button" class="doc-ref-open-btn" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:15px;">description</span> Open Reference</button>`}
+    <button type="button" class="doc-ref-ic-btn" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview inside CivilMate" aria-label="Preview"><span class="material-icons">visibility</span></button>
+    <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy document link" aria-label="Copy Link"><span class="material-icons">link</span></button>
    </div>
-  </div>`;
- }).join(''):'<div style="grid-column:1/-1;">'+renderEmptyState({icon:'folder_shared',title:'No Matching PWD Documents',subtitle:'Try clearing your search filter or switching categories.'})+'</div>';
+  </article>`;
+ }).join('');
 }
 window.loadDocsHub=async()=>{
  const el=$('docsHubList'); if(!el)return;
@@ -1879,11 +1969,11 @@ window.loadUserFeedback=async()=>{
 let admUsersCache=[], admDocsCache=[], admFbsCache=[], admProjStatsMap={}, admEditDocId=null, admDocCat='all', admFbFilter='all';
 $('admTabBar').onclick=e=>{
  const b=e.target.closest('[data-atab]'); if(!b)return;
- $('admTabBar').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- ['users','docs','feedback','marketplace','aor'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
- if($('admStatsGrid')) $('admStatsGrid').style.display=b.dataset.atab==='aor'?'none':'grid';
+ $('admTabBar').querySelectorAll('button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on?'true':'false');});
+ ['users','docs','feedback','marketplace','factors'].forEach(t=>{const p=$('adm-pane-'+t);if(p)p.style.display=b.dataset.atab===t?'block':'none';});
+ if($('admStatsGrid')) $('admStatsGrid').style.display=b.dataset.atab==='factors'?'none':'grid';
  if(b.dataset.atab==='marketplace'&&typeof loadAdmMarketplace==='function') loadAdmMarketplace();
- if(b.dataset.atab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio();
+ if(b.dataset.atab==='factors'&&typeof loadAdmFactorsTab==='function') loadAdmFactorsTab();
  if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 };
 $('btnAdmRefresh').onclick=()=>loadAdminConsole();
@@ -2080,6 +2170,8 @@ window.loadAdminConsole=async()=>{
   ]);
   if(uErr) toast('Users load error: '+uErr.message);
   admUsersCache=users||[]; admDocsCache=docs||[]; admFbsCache=fbs||[];
+  window._admUsersCache=admUsersCache; window._admFbsCache=admFbsCache;
+  if(typeof window.renderTopNotifications==='function') window.renderTopNotifications();
   admProjStatsMap={};
   const tallyProj=(key,p)=>{
    if(!key||!p)return;
@@ -2109,10 +2201,10 @@ window.loadAdminConsole=async()=>{
   renderAdmFeedback();
   if(typeof loadAdmMarketplace==='function') loadAdmMarketplace();
   const activeTab=$('admTabBar')?.querySelector('button.on')?.dataset?.atab;
-  if(activeTab==='aor'&&typeof loadAdmAorStudio==='function') loadAdmAorStudio(false);
+  if(activeTab==='factors'&&typeof loadAdmFactorsTab==='function') loadAdmFactorsTab();
  }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
 
-function renderAll(){saveProjectsLocal();renderProjects();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();if(typeof renderLibTray==='function')renderLibTray();upgradeAllSelects();}
+function renderAll(opts){if(!opts||opts.save!==false)saveProjectsLocal();renderProjects();if(typeof renderProjInfoView==='function'&&ACTIVE_VIEW==='projinfo')renderProjInfoView();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();if(typeof renderLibTray==='function')renderLibTray();upgradeAllSelects();if(typeof syncUndoRedoUI==='function')syncUndoRedoUI();}
 setAuthGateView('loading');
 initCloud();

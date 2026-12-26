@@ -848,7 +848,6 @@
     items.forEach((el, i) => {
      const on = i === cur;
      el.classList.toggle('is-active', on);
-     el.style.background = on ? '#eff6ff' : '';
      if (on) el.scrollIntoView({ block: 'nearest' });
     });
    });
@@ -874,7 +873,7 @@
      <div class="aor-ac-item" data-acidx="${i}">
       <div style="min-width:0; flex:1;">
        <span class="pill ${r.kind === 'Material' ? 'pill-blue' : (r.kind === 'Machinery' ? 'pill-amber' : 'pill-green')}" style="font-size:9.5px; padding:1px 6px; margin-right:5px;">${esc(r.code)}</span>
-       <span style="font-weight:600; color:#0f172a;">${esc(r.name)}</span>
+       <span class="aor-ac-name" style="font-weight:600;">${esc(r.name)}</span>
       </div>
       <div class="mono" style="white-space:nowrap; color:var(--primary); font-weight:700;">₹${f2(r.rate)} <span class="mu">/${esc(r.unit)}</span></div>
      </div>`).join('');
@@ -977,15 +976,16 @@
 
   async function linkNestedHsrAor(code) {
    const c = normCode(code);
-   if (!c) return;
+   if (!c) return false;
    if (!AOR_SHEETS_MAP.has(c)) {
     const det = await fetchHsrRecipeDetails(code);
     if (det && det.rows?.length) {
      AOR_SHEETS_MAP.set(c, { hsr_item_code: c, base_qty: det.baseQty || 1, rows: det.rows });
     }
    }
-   updateAdmAorOutputs();
-   updateArStudioOutputs();
+   try { updateAdmAorOutputs(); } catch (_) {}
+   try { updateArStudioOutputs(); } catch (_) {}
+   return AOR_SHEETS_MAP.has(c);
   }
 
   /**
@@ -1803,5 +1803,12 @@
   });
  }
 
+ window.openResPickerModal = openResPickerModal;
+ window.searchHsrItemsQuick = searchHsrItemsQuick;
+ window.bindSharedResModals = bindSharedResModals;
+ window.searchResCatalog = searchResCatalog;
+ window.fetchHsrRecipeDetails = fetchHsrRecipeDetails;
+ window.linkNestedHsrAor = linkNestedHsrAor;
+ window.getAorSheetsMap = () => AOR_SHEETS_MAP;
  window.calcOfficialAorRowRates = calcOfficialAor;
 })();

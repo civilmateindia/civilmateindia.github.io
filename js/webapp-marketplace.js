@@ -13,7 +13,7 @@ const MP_TYPES = {
  project:  { label: 'Full Project (RCE + DE)', short: 'Full Project', icon: 'folder_copy',  pill: 'pill-blue' },
  rce:      { label: 'Rough Cost (PAR)',         short: 'RCE (PAR)',    icon: 'domain',       pill: 'pill-green' },
  estimate: { label: 'Detailed Estimate',        short: 'Estimate',     icon: 'calculate',    pill: 'pill-blue' },
- mcd_lcd:  { label: 'MCD/LCD Local Rates',      short: 'MCD / LCD',    icon: 'inventory_2',  pill: 'pill-amber' },
+ mcd_lcd:  { label: 'Local Market Rates',       short: 'Market Rates', icon: 'inventory_2',  pill: 'pill-amber' },
  ar:       { label: 'Analysed Rates (AR)',      short: 'Analysed AR',  icon: 'analytics',    pill: 'pill-amber' },
  ns:       { label: 'NS Rate Pack',             short: 'NS Rates',     icon: 'playlist_add_check', pill: 'pill-gray' }
 };
@@ -31,8 +31,8 @@ const MP_CATEGORIES = [
 ];
 
 const HARYANA_DISTRICTS = [
- 'All Haryana', 'Ambala', 'Bhiwani', 'Charkhi Dadri', 'Faridabad', 'Fatehabad',
- 'Gurugram', 'Hisar', 'Jhajjar', 'Jind', 'Kaithal', 'Karnal', 'Kurukshetra',
+ 'All Haryana', 'Ambala', 'Bhiwani', 'Chandigarh', 'Charkhi Dadri', 'Delhi', 'Faridabad', 'Fatehabad',
+ 'Gurugram', 'Hansi', 'Hisar', 'Jhajjar', 'Jind', 'Kaithal', 'Karnal', 'Kurukshetra',
  'Mahendragarh', 'Nuh', 'Palwal', 'Panchkula', 'Panipat', 'Rewari', 'Rohtak',
  'Sirsa', 'Sonipat', 'Yamunanagar'
 ];
@@ -80,11 +80,19 @@ function populateMpStaticSelects() {
   el.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   if (prev && opts.some(([v]) => v === prev)) el.value = prev;
   el.dataset.mpPop = '1';
+  if (typeof upgradeSearchableSelect === 'function') upgradeSearchableSelect(el);
+  if (typeof syncSearchableSelect === 'function') syncSearchableSelect(el);
  };
  setOpts('mpCatFilter', [['all', 'All Categories'], ...MP_CATEGORIES.map(c => [c, c])]);
  setOpts('mpDistFilter', [['all', 'All Districts'], ...HARYANA_DISTRICTS.map(d => [d, d])]);
  setOpts('mpPubCat', MP_CATEGORIES.map(c => [c, c]));
  setOpts('mpPubDist', HARYANA_DISTRICTS.map(d => [d, d]));
+ ['mpTrustFilter', 'mpSortSel', 'mpLbTypeFilter'].forEach(id => {
+  const el = $(id);
+  if (!el) return;
+  if (typeof upgradeSearchableSelect === 'function') upgradeSearchableSelect(el);
+  if (typeof syncSearchableSelect === 'function') syncSearchableSelect(el);
+ });
 }
 
 function mpTrustBadgesHtml(it, compact = false) {
@@ -190,7 +198,7 @@ function buildMpPayload(type, sourceVal) {
   if (sourceVal === '__active__') {
    const cp = typeof curProj === 'function' ? curProj() : null;
    const ov = cp?.estimate?.resOverrides || {};
-   return { libraryName: (cp?.meta?.district || cp?.meta?.work || 'Local Market') + ' MCD/LCD Rates', overrides: JSON.parse(JSON.stringify(ov)) };
+   return { libraryName: (cp?.meta?.district || cp?.meta?.work || 'Local Market') + ' Local Market Rates', overrides: JSON.parse(JSON.stringify(ov)) };
   }
   const libs = typeof getResOverrideLibs === 'function' ? getResOverrideLibs() : {};
   if (!libs[sourceVal]) return null;
@@ -388,7 +396,10 @@ function mpFilteredExploreItems() {
 function renderMarketplaceExplore() {
  const items = mpFilteredExploreItems();
  const activeCount = (mpItemsCache || []).filter(x => !x.status || x.status === 'active').length;
- if ($('mpTotalCountPill')) $('mpTotalCountPill').textContent = `${activeCount} listing${activeCount === 1 ? '' : 's'}`;
+ if ($('mpTotalCountPill')) {
+  $('mpTotalCountPill').textContent = `${activeCount}`;
+  $('mpTotalCountPill').title = `${activeCount} listing${activeCount === 1 ? '' : 's'}`;
+ }
 
  const afb = $('mpAuthorFilterBanner');
  if (afb) {
@@ -406,14 +417,27 @@ function renderMarketplaceExplore() {
 
  const grid = $('mpCardsGrid');
  if (!grid) return;
- if (!items.length) {
+ if (!items.length && mpActiveTypeFilter !== 'mcd_lcd') {
   grid.innerHTML = `<div style="grid-column:1/-1;">${renderEmptyState({
    icon: 'storefront',
    title: activeCount ? 'No Matching Marketplace Listings' : 'Community Marketplace Is Ready',
-   subtitle: activeCount ? 'Try clearing search filters or choosing All Types.' : 'Be the first Haryana PWD engineer to share a clean Project, RCE, Detailed Estimate, MCD/LCD market rates, Analysed Rate, or NS Pack!',
+   subtitle: activeCount ? 'Try clearing search filters or choosing All Types.' : 'Be the first Haryana PWD engineer to share a clean Project, RCE, Detailed Estimate, Local Market Rates, Analysed Rate, or NS Pack!',
    ctaLabel: 'Share / Publish First Item',
    ctaOnclick: 'openMpPublishModal()'
   })}</div>`;
+  return;
+ }
+ const mpMapHost = $('mpLocalRatesMapHost');
+ if (mpMapHost) {
+  const showMap = mpActiveTypeFilter === 'mcd_lcd';
+  mpMapHost.style.display = showMap ? 'block' : 'none';
+  if (showMap && typeof window.mountHaryanaMarketMap === 'function' && mpMapHost.dataset.hmMounted !== '1') {
+   mpMapHost.dataset.hmMounted = '1';
+   window.mountHaryanaMarketMap(mpMapHost, { source: 'marketplace' });
+  }
+ }
+ if (!items.length && mpActiveTypeFilter === 'mcd_lcd') {
+  grid.innerHTML = '';
   return;
  }
 
@@ -554,7 +578,7 @@ function renderMpMine() {
   wrap.innerHTML = renderEmptyState({
    icon: 'campaign',
    title: 'You Have Not Published Anything Yet',
-   subtitle: 'Share your RCE, Detailed Estimate, MCD/LCD rates, Analysed Rates, or NS Rate Pack to help fellow Haryana engineers and earn Leaderboard reputation.',
+   subtitle: 'Share your RCE, Detailed Estimate, Local Market Rates, Analysed Rates, or NS Rate Pack to help fellow Haryana engineers and earn Leaderboard reputation.',
    ctaLabel: 'Publish Your First Asset',
    ctaOnclick: 'openMpPublishModal()'
   });
@@ -580,7 +604,11 @@ function renderMpMine() {
 
 function setMpSubView(mode, skipHistory = false) {
  mpActiveSubView = mode || 'explore';
- $('mpSubNav')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mpview === mpActiveSubView));
+ $('mpSubNav')?.querySelectorAll('button').forEach(b => {
+  const on = b.dataset.mpview === mpActiveSubView;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-selected', on ? 'true' : 'false');
+ });
  if ($('mp-pane-explore')) $('mp-pane-explore').style.display = mpActiveSubView === 'explore' ? 'block' : 'none';
  if ($('mp-pane-leaderboard')) $('mp-pane-leaderboard').style.display = mpActiveSubView === 'leaderboard' ? 'block' : 'none';
  if ($('mp-pane-mine')) $('mp-pane-mine').style.display = mpActiveSubView === 'mine' ? 'block' : 'none';
@@ -827,7 +855,7 @@ function executeMpImport(item, mode, opts = {}) {
   newComps.forEach(mc => (mc.subs || []).forEach(sc => targetMc.subs.push(sc)));
   navView = 'estimate';
  } else if (mode === 'save_res_lib' || mode === 'apply_res_active') {
-  const libName = pl.libraryName || item.title || 'Marketplace MCD/LCD Rates';
+  const libName = pl.libraryName || item.title || 'Marketplace Local Market Rates';
   const ov = JSON.parse(JSON.stringify(pl.overrides || {}));
   const libs = typeof getResOverrideLibs === 'function' ? getResOverrideLibs() : {};
   libs[libName] = ov;
