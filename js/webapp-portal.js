@@ -1781,6 +1781,14 @@ document.querySelector('[data-close="docPreviewModal"]')?.addEventListener('clic
 });
 
 let DOCS_VIEW_MODE=localStorage.getItem('cm_docs_view_mode')||'tiles';
+let docsReportTargetId=null;
+const getDocSource=d=>String(d?.source_type||'official').toLowerCase()==='community'?'community':'official';
+const getDocStatus=d=>String(d?.status||'active').toLowerCase();
+const getDocCatCls=cat=>/drawing|plan|design/i.test(cat)?'is-drg':(/schedule|hsr|rate/i.test(cat)?'is-rate':'is-cir');
+const isMissingDocRpcErr=err=>{
+ const c=String(err?.code||''), m=String(err?.message||'');
+ return c==='42883'||c==='PGRST202'||c==='42703'||c==='42P01'||/does not exist|could not find the function|column/i.test(m);
+};
 function fmtDocDate(raw){
  if(!raw) return '—';
  const s=String(raw).slice(0,10);
@@ -1791,27 +1799,87 @@ function fmtDocDate(raw){
  }
  return fmtDMY(s)||'—';
 }
+function renderDocCardHtml(d){
+ const title=d.title||d.name||'Untitled Document';
+ const cat=d.category||'Circular';
+ const src=getDocSource(d);
+ const st=getDocStatus(d);
+ const sum=getDocSummary(d);
+ const dtTxt=fmtDocDate(d.issue_date||d.created_at||'');
+ const grp=String(d.doc_group||'').trim();
+ const dist=String(d.district||'').trim();
+ const byName=String(d.submitted_by_name||'').trim();
+ const metaParts=[d.reference_no,d.department,dist,src==='community'&&byName?`Shared by ${byName}`:''].filter(Boolean).map(x=>esc(x));
+ const metaLine=metaParts.join(' • ');
+ const srcBadge=src==='official'
+  ?`<span class="doc-src-pill is-off" title="Verified Official Reference"><span class="material-icons">verified</span>Official</span>`
+  :`<span class="doc-src-pill is-comm" title="Community-shared link"><span class="material-icons">groups</span>Community</span>`;
+ const reviewBadge=st==='under_review'
+  ?`<span class="pill pill-amber" style="font-size:9.5px;padding:1px 6px;" title="Reported — under Admin review">Under Review</span>`:'';
+ const safeId=esc(d.id);
+ return `<article class="doc-ref-card" role="button" tabindex="0" onclick="openPwdDoc('${safeId}',this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPwdDoc('${safeId}',this);}">
+  <div class="doc-ref-body">
+   <div class="doc-ref-top">
+    <div class="doc-ref-badges">
+     <span class="doc-ref-cat ${getDocCatCls(cat)}">${esc(cat)}</span>
+     ${srcBadge}
+     ${reviewBadge}
+    </div>
+    <div class="doc-ref-right">
+     <span class="doc-ref-date mono">${esc(dtTxt)}</span>
+     <div class="doc-ref-acts" onclick="event.stopPropagation();">
+      <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${safeId}')" title="Copy document link" aria-label="Copy Link"><span class="material-icons">link</span></button>
+      <button type="button" class="doc-ref-ic-btn is-flag" onclick="openDocReportModal('${safeId}')" title="Report broken, outdated or unsafe link" aria-label="Report"><span class="material-icons">flag</span></button>
+     </div>
+    </div>
+   </div>
+   <h3 class="doc-ref-title"><span>${esc(title)}</span><span class="material-icons doc-ref-ext-ic" aria-hidden="true">open_in_new</span></h3>
+   ${grp?`<div class="doc-grp-pill" title="Drawing Set / Collection"><span class="material-icons">folder_special</span><span>${esc(grp)}</span></div>`:''}
+   ${metaLine?`<div class="doc-ref-meta">${metaLine}</div>`:''}
+   ${sum?`<p class="doc-ref-desc">${esc(sum)}</p>`:''}
+  </div>
+ </article>`;
+}
+function syncDocGroupDatalist(){
+ const dl=$('docGroupList'); if(!dl) return;
+ const defaults=['PHC Building Standard Drawings','Anganwadi Centre Drawings','School Building Drawings','Community Centre / Chaupal Drawings','HSR 2021 & Amendments','Plinth Area Rate Circulars'];
+ const fromDocs=docsHubCache.map(d=>String(d.doc_group||'').trim()).filter(Boolean);
+ const uniq=[...new Set([...fromDocs,...defaults])];
+ dl.innerHTML=uniq.map(g=>`<option value="${esc(g)}">`).join('');
+}
 $('docsViewToggle')?.addEventListener('click',e=>{
  const b=e.target.closest('button[data-dview]'); if(!b) return;
- DOCS_VIEW_MODE=b.dataset.dview==='table'?'table':'tiles';
+ DOCS_VIEW_MODE=['tiles','grouped','table'].includes(b.dataset.dview)?b.dataset.dview:'tiles';
  try{localStorage.setItem('cm_docs_view_mode',DOCS_VIEW_MODE);}catch(_){}
  renderDocsHub();
 });
 function renderDocsHub(){
  const el=$('docsHubList'); if(!el)return;
  const q=($('docsSearch')?.value||'').trim().toLowerCase();
+ const srcFlt=$('docsSourceFilter')?.value||'all';
  const dept=$('docsDeptFilter')?.value||'all';
  const sort=$('docsSortSel')?.value||'newest';
  $('docsViewToggle')?.querySelectorAll('button[data-dview]').forEach(b=>b.classList.toggle('on',b.dataset.dview===DOCS_VIEW_MODE));
 
+ // Hide auto-hidden / removed docs from the public hub
+ const visibleBase=docsHubCache.filter(d=>{
+  const st=getDocStatus(d);
+  return st!=='flagged_hidden' && st!=='removed';
+ });
+ syncDocGroupDatalist();
+
  const catCounts=new Map();
- docsHubCache.forEach(d=>{const c=d.category||'Circular';catCounts.set(c,(catCounts.get(c)||0)+1);});
+ visibleBase.forEach(d=>{const c=d.category||'Circular';catCounts.set(c,(catCounts.get(c)||0)+1);});
  const cats=[...catCounts.keys()].sort((a,b)=>a.localeCompare(b));
  if($('docsCatChips')){
-  $('docsCatChips').innerHTML=[{k:'all',l:`All (${docsHubCache.length})`},...cats.map(c=>({k:c,l:`${c} (${catCounts.get(c)})`}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${esc(x.k).replace(/'/g,"\\'")}';renderDocsHub();">${esc(x.l)}</button>`).join('');
+  $('docsCatChips').innerHTML=[{k:'all',l:`All (${visibleBase.length})`},...cats.map(c=>({k:c,l:`${c} (${catCounts.get(c)})`}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${esc(x.k).replace(/'/g,"\\'")}';renderDocsHub();">${esc(x.l)}</button>`).join('');
+ }
+ if($('docsSourceFilter')){
+  if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect($('docsSourceFilter'));
+  if(typeof syncSearchableSelect==='function') syncSearchableSelect($('docsSourceFilter'));
  }
  if($('docsDeptFilter')){
-  const depts=[...new Set(docsHubCache.map(d=>String(d.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const depts=[...new Set(visibleBase.map(d=>String(d.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const curD=$('docsDeptFilter').value||'all';
   $('docsDeptFilter').innerHTML=`<option value="all">All Departments</option>`+depts.map(dp=>`<option value="${esc(dp)}" ${dp===curD?'selected':''}>${esc(dp)}</option>`).join('');
   if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect($('docsDeptFilter'));
@@ -1822,17 +1890,19 @@ function renderDocsHub(){
   if(typeof syncSearchableSelect==='function') syncSearchableSelect($('docsSortSel'));
  }
 
- const rows=docsHubCache.filter(d=>{
+ const rows=visibleBase.filter(d=>{
+  if(srcFlt!=='all' && getDocSource(d)!==srcFlt) return false;
   if(docsHubCat!=='all' && (d.category||'Circular')!==docsHubCat) return false;
   if(dept!=='all' && String(d.department||'').trim()!==dept) return false;
   if(q){
-   const hay=[d.title,d.name,d.category,d.department,d.reference_no,getDocSummary(d)].filter(Boolean).join(' ').toLowerCase();
+   const hay=[d.title,d.name,d.category,d.doc_group,d.department,d.district,d.reference_no,d.submitted_by_name,getDocSummary(d)].filter(Boolean).join(' ').toLowerCase();
    if(!hay.includes(q)) return false;
   }
   return true;
  }).sort((a,b)=>{
   if(sort==='title') return String(a.title||a.name||'').localeCompare(String(b.title||b.name||''));
   if(sort==='category') return String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''));
+  if(sort==='group') return String(a.doc_group||a.category||'').localeCompare(String(b.doc_group||b.category||''))||String(a.title||'').localeCompare(String(b.title||''));
   const da=new Date(a.issue_date||a.created_at||0).getTime(), db=new Date(b.issue_date||b.created_at||0).getTime();
   return db-da;
  });
@@ -1840,36 +1910,55 @@ function renderDocsHub(){
  if($('docsCountPill')) $('docsCountPill').textContent=`${rows.length} doc${rows.length===1?'':'s'}`;
  if(!rows.length){
   el.className='docs-grid';
-  el.innerHTML='<div style="grid-column:1/-1;">'+renderEmptyState({icon:'folder_shared',title:'No Matching PWD Documents',subtitle:'Try clearing your search filter or switching categories.'})+'</div>';
+  el.innerHTML='<div style="grid-column:1/-1;">'+renderEmptyState({icon:'folder_shared',title:'No Matching Documents',subtitle:'Try clearing your filters, or click "+ Share Link" to contribute a useful drawing set or circular.',ctaLabel:'Share Document Link',ctaOnclick:'openDocShareModal()'})+'</div>';
+  return;
+ }
+ if(DOCS_VIEW_MODE==='grouped'){
+  el.className='docs-group-stack';
+  const buckets=new Map();
+  rows.forEach(d=>{
+   const gKey=String(d.doc_group||'').trim()||`General • ${d.category||'Circular'}`;
+   if(!buckets.has(gKey)) buckets.set(gKey,[]);
+   buckets.get(gKey).push(d);
+  });
+  const sortedGroups=[...buckets.entries()].sort((a,b)=>{
+   const aGen=a[0].startsWith('General • '), bGen=b[0].startsWith('General • ');
+   if(aGen!==bGen) return aGen?1:-1;
+   return a[0].localeCompare(b[0]);
+  });
+  el.innerHTML=sortedGroups.map(([gName,items])=>`<details open class="docs-group-box">
+   <summary class="docs-group-hdr">
+    <span style="display:inline-flex;align-items:center;gap:7px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">${gName.startsWith('General • ')?'folder':'folder_special'}</span>${esc(gName)}</span>
+    <span class="pill pill-gray mono" style="font-size:10.5px;">${items.length} item${items.length===1?'':'s'}</span>
+   </summary>
+   <div class="docs-group-body"><div class="docs-grid">${items.map(renderDocCardHtml).join('')}</div></div>
+  </details>`).join('');
   return;
  }
  if(DOCS_VIEW_MODE==='table'){
   el.className='docs-tbl-wrap';
   el.innerHTML=`<table class="std docs-tbl">
-   <thead><tr><th>Document</th><th style="width:142px;">Category</th><th style="width:155px;">Department</th><th style="width:155px;">Ref. No.</th><th style="width:110px;">Issued</th><th class="r" style="width:150px;">Actions</th></tr></thead>
+   <thead><tr><th>Document &amp; Set</th><th style="width:136px;">Category</th><th style="width:100px;">Source</th><th style="width:140px;">Dept / District</th><th style="width:102px;">Issued</th><th class="r" style="width:112px;">Actions</th></tr></thead>
    <tbody>${rows.map(d=>{
     const title=d.title||d.name||'Untitled Document';
     const cat=d.category||'Circular';
-    const sum=getDocSummary(d);
+    const src=getDocSource(d);
+    const grp=String(d.doc_group||'').trim();
     const dtTxt=fmtDocDate(d.issue_date||d.created_at||'');
-    const isRate=/schedule|hsr|rate/i.test(cat);
-    const hasDirect=/^https?:\/\//i.test(getDocRawUrl(d));
-    return `<tr>
+    const safeId=esc(d.id);
+    return `<tr style="cursor:pointer;" onclick="openPwdDoc('${safeId}',this)">
      <td>
       <div class="doc-tbl-title">${esc(title)}</div>
-      ${sum?`<div class="doc-tbl-sum">${esc(sum)}</div>`:''}
+      <div class="doc-tbl-sum">${[grp?`Set: ${grp}`:'',d.reference_no,src==='community'&&d.submitted_by_name?`By ${d.submitted_by_name}`:''].filter(Boolean).map(esc).join(' • ')||esc(getDocSummary(d))}</div>
      </td>
-     <td><span class="doc-ref-cat ${isRate?'is-rate':'is-cir'}">${esc(cat)}</span></td>
-     <td class="mu">${esc(d.department||'—')}</td>
-     <td class="mu mono" style="font-size:11.5px;">${esc(d.reference_no||'—')}</td>
-     <td class="mu mono" style="font-size:11.5px;white-space:nowrap;">${esc(dtTxt)}</td>
-     <td class="r" style="white-space:nowrap;">
+     <td><span class="doc-ref-cat ${getDocCatCls(cat)}">${esc(cat)}</span></td>
+     <td>${src==='official'?'<span class="doc-src-pill is-off">Official</span>':'<span class="doc-src-pill is-comm">Community</span>'}</td>
+     <td class="mu" style="font-size:11.5px;">${[d.department,d.district].filter(Boolean).map(esc).join(' • ')||'—'}</td>
+     <td class="mu mono" style="font-size:11px;white-space:nowrap;">${esc(dtTxt)}</td>
+     <td class="r" style="white-space:nowrap;" onclick="event.stopPropagation();">
       <div class="doc-tbl-acts">
-       <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy Link" aria-label="Copy Link"><span class="material-icons">link</span></button>
-       <button type="button" class="doc-ref-ic-btn" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview" aria-label="Preview"><span class="material-icons">visibility</span></button>
-       ${hasDirect
-        ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none;padding:4px 9px;"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</a>`
-        :`<button type="button" class="btn btn-soft btn-sm" style="padding:4px 9px;" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:14px;">open_in_new</span> Open</button>`}
+       <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${safeId}')" title="Copy Link"><span class="material-icons">link</span></button>
+       <button type="button" class="doc-ref-ic-btn is-flag" onclick="openDocReportModal('${safeId}')" title="Report"><span class="material-icons">flag</span></button>
       </div>
      </td>
     </tr>`;
@@ -1878,34 +1967,315 @@ function renderDocsHub(){
   return;
  }
  el.className='docs-grid';
- el.innerHTML=rows.map(d=>{
-  const title=d.title||d.name||'Untitled Document';
-  const cat=d.category||'Circular';
-  const sum=getDocSummary(d);
-  const dtTxt=fmtDocDate(d.issue_date||d.created_at||'');
-  const isRate=/schedule|hsr|rate/i.test(cat);
-  const hasDirect=/^https?:\/\//i.test(getDocRawUrl(d));
-  const metaLine=[d.reference_no,d.department].filter(Boolean).map(x=>esc(x)).join(' • ');
-  return `<article class="doc-ref-card">
-   <div class="doc-ref-body">
-    <div class="doc-ref-top">
-     <span class="doc-ref-cat ${isRate?'is-rate':'is-cir'}">${esc(cat)}</span>
-     <span class="doc-ref-date mono">${esc(dtTxt)}</span>
-    </div>
-    <h3 class="doc-ref-title">${esc(title)}</h3>
-    ${metaLine?`<div class="doc-ref-meta">${metaLine}</div>`:''}
-    ${sum?`<p class="doc-ref-desc">${esc(sum)}</p>`:''}
-   </div>
-   <div class="doc-ref-foot">
-    ${hasDirect
-     ?`<a href="${esc(getDocRawUrl(d))}" target="_blank" rel="noopener noreferrer" class="doc-ref-open-btn"><span class="material-icons" style="font-size:15px;">description</span> Open Reference</a>`
-     :`<button type="button" class="doc-ref-open-btn" onclick="openPwdDoc('${esc(d.id)}',this)"><span class="material-icons" style="font-size:15px;">description</span> Open Reference</button>`}
-    <button type="button" class="doc-ref-ic-btn" onclick="previewPwdDoc('${esc(d.id)}',this)" title="Preview inside CivilMate" aria-label="Preview"><span class="material-icons">visibility</span></button>
-    <button type="button" class="doc-ref-ic-btn" onclick="copyPwdDocLink('${esc(d.id)}')" title="Copy document link" aria-label="Copy Link"><span class="material-icons">link</span></button>
-   </div>
-  </article>`;
- }).join('');
+ el.innerHTML=rows.map(renderDocCardHtml).join('');
 }
+
+// Reusable Searchable Creatable Combobox for Share Document Modal (Category, Group, Dept)
+const DOC_CUSTOM_LS_PREFIX='cm_doc_custom_';
+const DOC_CAT_DEFAULTS=['Standard Drawings','PWD Circulars','Schedule of Rates','HEWP Guidelines','IS Codes','Forms & Formats','Tender & Specs'];
+const DOC_DEPT_DEFAULTS=['Haryana PWD (B&R)','Development and Panchayat, Haryana','PHED Haryana','Irrigation & WRD Haryana','ULB / Municipal','HSVP / HSAMB','PWD (Electrical Wing)','Architecture Dept., Haryana'];
+const DOC_GROUP_DEFAULTS=['PHC Building Standard Drawings','Anganwadi Centre Drawings','School Building Drawings','Community Centre / Chaupal Drawings','HSR 2021 & Amendments','Plinth Area Rate Circulars'];
+const loadDocCustomList=k=>{try{const a=JSON.parse(localStorage.getItem(DOC_CUSTOM_LS_PREFIX+k)||'[]');return Array.isArray(a)?a:[];}catch(_){return [];}};
+const saveDocCustomItem=(k,val)=>{
+ const v=String(val||'').trim(); if(!v) return;
+ const list=loadDocCustomList(k);
+ if(!list.some(x=>x.toLowerCase()===v.toLowerCase())){list.push(v);try{localStorage.setItem(DOC_CUSTOM_LS_PREFIX+k,JSON.stringify(list));}catch(_){}}
+};
+function getDocComboOptions(kind){
+ const seen=new Set(), out=[];
+ const push=x=>{const v=String(x||'').trim();if(!v)return;const kl=v.toLowerCase();if(seen.has(kl))return;seen.add(kl);out.push(v);};
+ if(kind==='cat'){
+  DOC_CAT_DEFAULTS.forEach(push);
+  docsHubCache.forEach(d=>push(d.category));
+ } else if(kind==='dept'){
+  DOC_DEPT_DEFAULTS.forEach(push);
+  docsHubCache.forEach(d=>push(d.department));
+ } else if(kind==='group'){
+  docsHubCache.forEach(d=>push(d.doc_group));
+  DOC_GROUP_DEFAULTS.forEach(push);
+ }
+ loadDocCustomList(kind).forEach(push);
+ return out;
+}
+let _docComboInp=null, _docComboOpts=[], _docComboKb=0;
+function getDocComboDrop(){
+ let el=document.getElementById('docComboDrop');
+ if(!el){
+  el=document.createElement('div');
+  el.id='docComboDrop';
+  el.className='lr-unit-drop';
+  el.style.zIndex='1250';
+  el.style.display='none';
+  document.body.appendChild(el);
+  el.addEventListener('mousedown',e=>{
+   const b=e.target.closest('[data-dcopt]'); if(!b||!_docComboInp) return;
+   e.preventDefault();
+   applyDocComboChoice(b.dataset.dcopt,b.dataset.dccreate==='1');
+  });
+ }
+ return el;
+}
+function hideDocComboDrop(){const el=document.getElementById('docComboDrop');if(el)el.style.display='none';_docComboInp=null;_docComboOpts=[];}
+function posDocComboDrop(inp,drop){
+ const r=inp.getBoundingClientRect();
+ const sb=window.innerHeight-r.bottom-10;
+ const up=sb<150&&r.top>sb;
+ drop.style.minWidth=`${Math.max(190,Math.round(r.width))}px`;
+ drop.style.left=`${Math.min(window.innerWidth-Math.max(200,r.width)-8,Math.max(8,Math.round(r.left)))}px`;
+ if(up){drop.style.top='auto';drop.style.bottom=`${Math.round(window.innerHeight-r.top+4)}px`;drop.style.maxHeight=`${Math.max(100,Math.min(220,r.top-14))}px`;}
+ else{drop.style.bottom='auto';drop.style.top=`${Math.round(r.bottom+4)}px`;drop.style.maxHeight=`${Math.max(100,Math.min(220,sb))}px`;}
+}
+function renderDocComboDrop(inp){
+ _docComboInp=inp;
+ const kind=inp.dataset.docCombo;
+ const raw=String(inp.value||'').trim(), q=raw.toLowerCase();
+ const all=getDocComboOptions(kind);
+ const matched=q?all.filter(x=>x.toLowerCase().includes(q)):all;
+ const exact=raw&&all.some(x=>x.toLowerCase()===q);
+ const opts=[];
+ if(raw&&!exact) opts.push({val:raw,create:true});
+ matched.forEach(x=>opts.push({val:x,create:false}));
+ _docComboOpts=opts; _docComboKb=opts.length?0:-1;
+ const drop=getDocComboDrop();
+ drop.innerHTML=opts.length?opts.map((o,i)=>o.create
+  ?`<button type="button" class="lr-unit-opt is-create${i===_docComboKb?' is-active':''}" data-dcopt="${esc(o.val)}" data-dccreate="1">+ Add new "${esc(o.val)}"</button>`
+  :`<button type="button" class="lr-unit-opt${i===_docComboKb?' is-active':''}" data-dcopt="${esc(o.val)}" data-dccreate="0"><span>${esc(o.val)}</span>${o.val.toLowerCase()===q?'<span class="material-icons" style="font-size:14px;">check</span>':''}</button>`
+ ).join(''):'<div class="mu" style="padding:8px 10px;font-size:11.5px;">Type to create new entry</div>';
+ posDocComboDrop(inp,drop);
+ drop.style.display='block';
+}
+function applyDocComboChoice(val,isCreate){
+ if(!_docComboInp) return;
+ const v=String(val||'').trim(), kind=_docComboInp.dataset.docCombo;
+ if(v){if(isCreate)saveDocCustomItem(kind,v);_docComboInp.value=v;}
+ hideDocComboDrop();
+}
+(function initDocComboListeners(){
+ if(window._docComboBound) return; window._docComboBound=true;
+ document.addEventListener('focusin',e=>{const i=e.target.closest?.('input[data-doc-combo]');if(i)renderDocComboDrop(i);});
+ document.addEventListener('click',e=>{
+  const i=e.target.closest?.('input[data-doc-combo]'); if(i){renderDocComboDrop(i);return;}
+  const d=document.getElementById('docComboDrop'); if(d&&d.style.display!=='none'&&!d.contains(e.target))hideDocComboDrop();
+ });
+ document.addEventListener('input',e=>{const i=e.target.closest?.('input[data-doc-combo]');if(i)renderDocComboDrop(i);});
+ document.addEventListener('keydown',e=>{
+  if(!_docComboInp||e.target!==_docComboInp) return;
+  const d=document.getElementById('docComboDrop'); if(!d||d.style.display==='none') return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   if(!_docComboOpts.length) return; e.preventDefault();
+   _docComboKb=e.key==='ArrowDown'?(_docComboKb+1)%_docComboOpts.length:(_docComboKb<=0?_docComboOpts.length-1:_docComboKb-1);
+   d.querySelectorAll('[data-dcopt]').forEach((b,i)=>{b.classList.toggle('is-active',i===_docComboKb);if(i===_docComboKb)b.scrollIntoView({block:'nearest'});});
+  } else if(e.key==='Enter'){
+   if(_docComboKb>=0&&_docComboOpts[_docComboKb]){e.preventDefault();const o=_docComboOpts[_docComboKb];applyDocComboChoice(o.val,o.create);}
+  } else if(e.key==='Escape') hideDocComboDrop();
+ });
+})();
+
+let dsShareMode='single';
+let dsGroupRows=[{title:'',url:'',ref:''},{title:'',url:'',ref:''}];
+function renderDsGroupRows(){
+ const body=$('dsMultiLinksBody'); if(!body) return;
+ body.innerHTML=dsGroupRows.map((row,i)=>`<tr>
+  <td class="c mono mu">${i+1}</td>
+  <td><input data-dsri="${i}" data-dsrf="title" value="${esc(row.title)}" placeholder="${i===0?'e.g. Ground Floor Arch. Plan':'e.g. Foundation / Structural Plan'}" style="padding:4px 7px;font-size:11.5px;"></td>
+  <td><input data-dsri="${i}" data-dsrf="url" type="url" value="${esc(row.url)}" placeholder="https://drive.google.com/..." style="padding:4px 7px;font-size:11.5px;"></td>
+  <td><input data-dsri="${i}" data-dsrf="ref" value="${esc(row.ref)}" placeholder="A-0${i+1}" style="padding:4px 7px;font-size:11.5px;"></td>
+  <td class="c"><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;color:var(--danger);" onclick="window._dsRemoveLinkRow(${i})" title="Remove row">×</button></td>
+ </tr>`).join('');
+}
+window._dsRemoveLinkRow=idx=>{
+ if(dsGroupRows.length<=1){dsGroupRows=[{title:'',url:'',ref:''}];}
+ else dsGroupRows.splice(idx,1);
+ renderDsGroupRows();
+};
+$('dsMultiLinksBody')?.addEventListener('input',e=>{
+ const i=e.target.dataset?.dsri, f=e.target.dataset?.dsrf;
+ if(i!==undefined&&f&&dsGroupRows[+i]) dsGroupRows[+i][f]=e.target.value;
+});
+$('dsMultiLinksBody')?.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.dataset?.dsrf==='ref'&&+e.target.dataset.dsri===dsGroupRows.length-1){
+  e.preventDefault();
+  dsGroupRows.push({title:'',url:'',ref:''});
+  renderDsGroupRows();
+  setTimeout(()=>{const inps=$('dsMultiLinksBody')?.querySelectorAll(`input[data-dsri="${dsGroupRows.length-1}"][data-dsrf="title"]`);inps?.[0]?.focus();},20);
+ }
+});
+$('btnDsAddLinkRow')?.addEventListener('click',()=>{dsGroupRows.push({title:'',url:'',ref:''});renderDsGroupRows();});
+
+function setDsShareMode(mode){
+ dsShareMode=mode==='group'?'group':'single';
+ $('dsModeToggle')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.dsmode===dsShareMode));
+ if($('dsSingleWrap')) $('dsSingleWrap').style.display=dsShareMode==='single'?'grid':'none';
+ if($('dsMultiLinksWrap')) $('dsMultiLinksWrap').style.display=dsShareMode==='group'?'block':'none';
+ if($('dsGroupLbl')) $('dsGroupLbl').textContent=dsShareMode==='group'?'Group / Drawing Set Name *':'Group / Drawing Set (opt.)';
+ if($('btnDocShareSaveLbl')) $('btnDocShareSaveLbl').textContent=dsShareMode==='group'?'Share Document Group':'Share Document';
+ if(dsShareMode==='group') renderDsGroupRows();
+}
+$('dsModeToggle')?.addEventListener('click',e=>{const b=e.target.closest('[data-dsmode]');if(b)setDsShareMode(b.dataset.dsmode);});
+
+function populateDsDistrictSelect(curVal){
+ const sel=$('dsDistrict'); if(!sel) return;
+ const list=Array.isArray(window.HARYANA_25_REGIONS)&&window.HARYANA_25_REGIONS.length
+  ?window.HARYANA_25_REGIONS
+  :['Ambala','Bhiwani','Chandigarh','Charkhi Dadri','Delhi','Faridabad','Fatehabad','Gurugram','Hansi','Hisar','Jhajjar','Jind','Kaithal','Karnal','Kurukshetra','Mahendragarh','Nuh','Palwal','Panchkula','Panipat','Rewari','Rohtak','Sirsa','Sonipat','Yamunanagar'];
+ if(sel.dataset.dsPop!=='1'){
+  sel.innerHTML=`<option value="">All Haryana / State-wide</option>`+list.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.dataset.dsPop='1';
+ }
+ sel.value=curVal||'';
+ if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect(sel);
+ if(typeof syncSearchableSelect==='function') syncSearchableSelect(sel);
+}
+function syncDsAttrPreview(){
+ const pr=typeof PREFS==='object'&&PREFS?PREFS:{};
+ const name=(sbSession?.user?.user_metadata?.full_name||pr.name||'').trim();
+ const show=!!$('dsShowName')?.checked && !!name;
+ const av=$('dsAttrAv'), pv=$('dsAttrPreview');
+ if(av){
+  if(show){
+   const parts=name.split(/\s+/).filter(Boolean);
+   av.textContent=(parts.length>1?(parts[0][0]+parts[parts.length-1][0]):name.slice(0,2)).toUpperCase();
+   av.classList.remove('is-anon');
+  } else {
+   av.textContent='?';
+   av.classList.add('is-anon');
+  }
+ }
+ if(pv) pv.textContent=show?`Shared by ${name}`:(name?'Shared Anonymously (your name stays hidden)':'Shared Anonymously');
+}
+$('dsShowName')?.addEventListener('change',syncDsAttrPreview);
+
+window.openDocShareModal=()=>{
+ if(!sbSession?.user){toast('Sign in to share a document with the community');return;}
+ const pr=typeof PREFS==='object'&&PREFS?PREFS:{};
+ const name=(sbSession.user.user_metadata?.full_name||pr.name||'').trim();
+ if($('dsTitle')) $('dsTitle').value='';
+ if($('dsCat')) $('dsCat').value='Standard Drawings';
+ if($('dsGroup')) $('dsGroup').value='';
+ if($('dsUrl')) $('dsUrl').value='';
+ if($('dsDept')) $('dsDept').value=pr.dept||'Haryana PWD (B&R)';
+ populateDsDistrictSelect(pr.district||'');
+ if($('dsRef')) $('dsRef').value='';
+ if($('dsDate')) $('dsDate').value='';
+ if($('dsDesc')) $('dsDesc').value='';
+ if($('dsShowName')) $('dsShowName').checked=!!name;
+ dsGroupRows=[{title:'',url:'',ref:''},{title:'',url:'',ref:''}];
+ setDsShareMode('single');
+ syncDsAttrPreview();
+ if($('docShareSqlNotice')) $('docShareSqlNotice').style.display='none';
+ syncDocGroupDatalist();
+ $('docShareModal')?.classList.add('open');
+};
+$('btnDocsShare')?.addEventListener('click',()=>openDocShareModal());
+$('btnDocCopySql')?.addEventListener('click',async()=>{
+ try{const r=await fetch('supabase_community_documents.sql');await navigator.clipboard.writeText(await r.text());toast('Copied supabase_community_documents.sql!');}
+ catch(_){toast('Open supabase_community_documents.sql in repo root to copy');}
+});
+$('btnDocShareSave')?.addEventListener('click',async()=>{
+ if(!sbClient||!sbSession?.user){toast('Sign in required');return;}
+ const category=($('dsCat')?.value||'Standard Drawings').trim();
+ const docGroup=($('dsGroup')?.value||'').trim();
+ const department=($('dsDept')?.value||'').trim();
+ const district=($('dsDistrict')?.value||'').trim();
+ const issueDate=$('dsDate')?.value||null;
+ const summary=($('dsDesc')?.value||'').trim();
+ const pr=typeof PREFS==='object'&&PREFS?PREFS:{};
+ const contribName=$('dsShowName')?.checked?(sbSession.user.user_metadata?.full_name||pr.name||'').trim():'';
+
+ let items=[];
+ if(dsShareMode==='group'){
+  if(!docGroup){toast('Enter a Group / Drawing Set Name');$('dsGroup')?.focus();return;}
+  items=dsGroupRows.map(r=>({title:String(r.title||'').trim(),url:String(r.url||'').trim(),ref:String(r.ref||'').trim()})).filter(r=>r.title||r.url);
+  if(!items.length){toast('Add at least one document title and https:// link');return;}
+  for(let i=0;i<items.length;i++){
+   if(!items[i].title){toast(`Row ${i+1}: Title is required`);return;}
+   if(!/^https:\/\/[^\s]+$/i.test(items[i].url)){toast(`Row ${i+1}: Valid https:// link is required`);return;}
+  }
+ } else {
+  const title=($('dsTitle')?.value||'').trim();
+  const url=($('dsUrl')?.value||'').trim();
+  if(!title){toast('Enter a Document Title');$('dsTitle')?.focus();return;}
+  if(!/^https:\/\/[^\s]+$/i.test(url)){toast('Please enter a valid https:// document link');$('dsUrl')?.focus();return;}
+  items=[{title,url,ref:($('dsRef')?.value||'').trim()}];
+ }
+
+ saveDocCustomItem('cat',category);
+ if(docGroup) saveDocCustomItem('group',docGroup);
+ if(department) saveDocCustomItem('dept',department);
+
+ const btn=$('btnDocShareSave'), old=btn.innerHTML;
+ btn.disabled=true; btn.textContent=items.length>1?`Sharing ${items.length}...`:'Sharing...';
+ try{
+  for(const it of items){
+   const {error}=await sbClient.rpc('submit_community_document',{
+    p_title:it.title, p_category:category, p_doc_group:docGroup,
+    p_department:department, p_district:district, p_area_type:pr.area||'',
+    p_reference_no:it.ref, p_issue_date:issueDate, p_doc_url:it.url,
+    p_summary:summary, p_contributor_name:contribName
+   });
+   if(error){
+    if(isMissingDocRpcErr(error)){
+     if($('docShareSqlNotice')) $('docShareSqlNotice').style.display='flex';
+     toast('Run supabase_community_documents.sql once to enable community sharing');
+     return;
+    }
+    throw error;
+   }
+  }
+  $('docShareModal')?.classList.remove('open');
+  toast(items.length>1?`Shared ${items.length} documents in "${docGroup}"!`:'Document shared with the CivilMate community!');
+  loadDocsHub();
+ }catch(err){
+  toast('Share failed: '+(err.message||'Error'));
+ }finally{
+  btn.disabled=false; btn.innerHTML=old;
+ }
+});
+
+window.openDocReportModal=docId=>{
+ const d=docsHubCache.find(x=>String(x.id)===String(docId)); if(!d) return;
+ if(!sbSession?.user){toast('Sign in to report a document');return;}
+ docsReportTargetId=String(d.id);
+ const src=getDocSource(d);
+ if($('drTargetMeta')) $('drTargetMeta').innerHTML=`<strong>${esc(d.title||d.name||'Document')}</strong><div class="mu" style="font-size:11px;margin-top:2px;">${src==='official'?'Official · CivilMate (reports notify Admin, never auto-hidden)':'Community Shared (auto-hides on 1 serious or 3 normal reports)'}</div>`;
+ if($('drDetails')) $('drDetails').value='';
+ const first=$('drReasonList')?.querySelector('input[type=radio]'); if(first) first.checked=true;
+ $('docReportModal')?.classList.add('open');
+};
+$('btnDocReportSubmit')?.addEventListener('click',async()=>{
+ if(!sbClient||!docsReportTargetId) return;
+ const picked=$('drReasonList')?.querySelector('input[type=radio]:checked');
+ const reason=picked?.value||'Broken or unreachable link';
+ const isSerious=picked?.dataset?.serious==='1';
+ const details=($('drDetails')?.value||'').trim();
+ const btn=$('btnDocReportSubmit'), old=btn.textContent;
+ btn.disabled=true; btn.textContent='Submitting...';
+ try{
+  const {data,error}=await sbClient.rpc('report_pwd_document',{
+   p_doc_id:docsReportTargetId, p_reason:reason, p_is_serious:isSerious, p_details:details
+  });
+  if(error){
+   if(isMissingDocRpcErr(error)){
+    toast('Run supabase_community_documents.sql once to enable reporting');
+    return;
+   }
+   throw error;
+  }
+  $('docReportModal')?.classList.remove('open');
+  const idx=docsHubCache.findIndex(x=>String(x.id)===docsReportTargetId);
+  if(idx>=0&&data){
+   docsHubCache[idx].status=data.status||docsHubCache[idx].status;
+   docsHubCache[idx].report_count=data.report_count??docsHubCache[idx].report_count;
+   docsHubCache[idx].serious_report_count=data.serious_report_count??docsHubCache[idx].serious_report_count;
+  }
+  renderDocsHub();
+  toast(data?.auto_hidden?'Report submitted — community document auto-hidden for Admin review':'Thank you — report recorded for Admin review');
+ }catch(err){
+  toast('Report failed: '+(err.message||'Error'));
+ }finally{
+  btn.disabled=false; btn.textContent=old;
+ }
+});
 window.loadDocsHub=async()=>{
  const el=$('docsHubList'); if(!el)return;
  const client=sbClient||(typeof getCivilMateClient==='function'?getCivilMateClient():null);
@@ -1924,6 +2294,7 @@ window.loadDocsHub=async()=>{
 };
 $('btnDocsRefresh').onclick=()=>loadDocsHub();
 $('docsSearch').oninput=()=>renderDocsHub();
+$('docsSourceFilter')?.addEventListener('change',()=>renderDocsHub());
 $('docsDeptFilter')?.addEventListener('change',()=>renderDocsHub());
 $('docsSortSel')?.addEventListener('change',()=>renderDocsHub());
 
@@ -2034,10 +2405,29 @@ window.updateAdmFeedbackStatus=async(id,st)=>{
   renderAdmFeedback(); toast('Feedback updated to '+st);
  }catch(e){toast('Feedback update failed: '+(e.message||'Error'));}
 };
+let admDocStatusFilter='all';
+$('admDocStatusFilter')?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-dsf]'); if(!b) return;
+ admDocStatusFilter=b.dataset.dsf||'all';
+ $('admDocStatusFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ renderAdmDocs();
+});
+window.moderateAdmDoc=async(id,action)=>{
+ if(!sbClient) return;
+ if(action==='remove'&&!confirm('Permanently delete this document and its reports?')) return;
+ try{
+  const {error}=await sbClient.rpc('admin_moderate_document',{p_doc_id:String(id),p_action:action});
+  if(error) throw error;
+  toast(action==='approve_official'?'Promoted to Official CivilMate doc!':(action==='restore'?'Document restored & reports cleared':(action==='remove'?'Document deleted':'Document hidden')));
+  loadAdminConsole();
+ }catch(e){toast('Moderation failed: '+(e.message||'Run supabase_community_documents.sql'));}
+};
 $('btnAdmAddDoc').onclick=()=>{
  admEditDocId=null; $('admDocTitleHdr').textContent='Add PWD Document';
  $('admDocTitle').value=''; $('admDocCat').value='PWD Circulars';
+ if($('admDocGroup')) $('admDocGroup').value='';
  if($('admDocDept')) $('admDocDept').value='Haryana PWD (B&R)';
+ if($('admDocDistrict')) $('admDocDistrict').value='';
  if($('admDocRef')) $('admDocRef').value='';
  if($('admDocDate')) $('admDocDate').value='';
  $('admDocUrl').value=''; $('admDocDesc').value='';
@@ -2048,7 +2438,9 @@ window.openAdmEditDoc=id=>{
  admEditDocId=d.id; $('admDocTitleHdr').textContent='Edit PWD Document';
  $('admDocTitle').value=d.title||d.name||'';
  $('admDocCat').value=d.category||'';
+ if($('admDocGroup')) $('admDocGroup').value=d.doc_group||'';
  if($('admDocDept')) $('admDocDept').value=d.department||'';
+ if($('admDocDistrict')) $('admDocDistrict').value=d.district||'';
  if($('admDocRef')) $('admDocRef').value=d.reference_no||'';
  if($('admDocDate')) $('admDocDate').value=d.issue_date?String(d.issue_date).slice(0,10):'';
  $('admDocUrl').value=getDocRawUrl(d);
@@ -2059,11 +2451,16 @@ $('btnAdmDocSave').onclick=async()=>{
  if(!sbClient)return;
  const title=$('admDocTitle').value.trim(), category=$('admDocCat').value.trim()||'PWD Circulars', doc_url=$('admDocUrl').value.trim(), summary=$('admDocDesc').value.trim();
  const department=$('admDocDept')?.value.trim()||'', reference_no=$('admDocRef')?.value.trim()||'', issue_date=$('admDocDate')?.value||null;
+ const doc_group=$('admDocGroup')?.value.trim()||'', district=$('admDocDistrict')?.value.trim()||'';
  if(!title||!/^https?:\/\//i.test(doc_url)){toast('Title and a valid https:// URL are required');return;}
  try{
-  const payload={title,category,department,reference_no,issue_date,doc_url,summary};
-  const {error}=admEditDocId?await sbClient.from('civilmate_documents').update(payload).eq('id',admEditDocId):await sbClient.from('civilmate_documents').insert([payload]);
-  if(error) throw error;
+  const core={title,category,department,reference_no,issue_date,doc_url,summary};
+  const payload={...core,doc_group,district};
+  let res=admEditDocId?await sbClient.from('civilmate_documents').update(payload).eq('id',admEditDocId):await sbClient.from('civilmate_documents').insert([payload]);
+  if(res.error && /column|schema cache/i.test(String(res.error.message||''))){
+   res=admEditDocId?await sbClient.from('civilmate_documents').update(core).eq('id',admEditDocId):await sbClient.from('civilmate_documents').insert([core]);
+  }
+  if(res.error) throw res.error;
   $('admDocModal').classList.remove('open'); toast('Document saved!'); loadAdminConsole();
  }catch(e){toast('Save failed: '+(e.message||'Check RLS'));}
 };
@@ -2120,22 +2517,37 @@ function renderAdmUsersTable(){
 }
 function renderAdmDocs(){
  const q=($('admDocSearch')?.value||'').trim().toLowerCase();
+ const flaggedCnt=admDocsCache.filter(d=>getDocStatus(d)==='flagged_hidden'||getDocStatus(d)==='under_review'||(+d.report_count||0)>0).length;
+ if($('admDocFlagCnt')){ $('admDocFlagCnt').textContent=flaggedCnt; $('admDocFlagCnt').style.display=flaggedCnt?'inline-flex':'none'; }
  const cats=[...new Set(admDocsCache.map(d=>d.category||'Circular').filter(Boolean))];
  if($('admDocCatChips')){
   $('admDocCatChips').innerHTML=[{k:'all',l:'All'},...cats.map(c=>({k:c,l:c}))].map(x=>`<button type="button" class="f-chip ${admDocCat===x.k?'on':''}" onclick="admDocCat='${esc(x.k).replace(/'/g,"\\'")}';renderAdmDocs();">${esc(x.l)}</button>`).join('');
  }
  const rows=admDocsCache.filter(d=>{
+  const src=getDocSource(d), st=getDocStatus(d), rc=+d.report_count||0;
+  if(admDocStatusFilter==='flagged' && st!=='flagged_hidden' && st!=='under_review' && rc===0) return false;
+  if(admDocStatusFilter==='community' && src!=='community') return false;
+  if(admDocStatusFilter==='official' && src!=='official') return false;
   if(admDocCat!=='all'&&(d.category||'Circular')!==admDocCat) return false;
-  if(q&&!(String(d.title||d.name||'')+' '+String(d.category||'')+' '+String(d.department||'')+' '+String(d.reference_no||'')).toLowerCase().includes(q)) return false;
+  if(q&&!(String(d.title||d.name||'')+' '+String(d.category||'')+' '+String(d.doc_group||'')+' '+String(d.department||'')+' '+String(d.district||'')+' '+String(d.reference_no||'')).toLowerCase().includes(q)) return false;
   return true;
  });
- $('admDocsTableWrap').innerHTML=rows.length?`<table class="std"><thead><tr><th>Document Title &amp; Ref</th><th style="width:155px;">Category</th><th style="width:105px;">Date</th><th class="r" style="width:185px;">Actions</th></tr></thead><tbody>${rows.map(d=>{
-  const u=getDocRawUrl(d), dt=d.issue_date||d.created_at||'';
+ $('admDocsTableWrap').innerHTML=rows.length?`<table class="std"><thead><tr><th>Document Title &amp; Set</th><th style="width:140px;">Category</th><th style="width:128px;">Source / Status</th><th style="width:100px;">Date</th><th class="r" style="width:235px;">Actions</th></tr></thead><tbody>${rows.map(d=>{
+  const u=getDocRawUrl(d), dt=d.issue_date||d.created_at||'', src=getDocSource(d), st=getDocStatus(d), rc=+d.report_count||0, sr=+d.serious_report_count||0;
+  const subParts=[d.doc_group?`Set: ${d.doc_group}`:'',d.department,d.district,d.reference_no,src==='community'&&d.submitted_by_name?`By ${d.submitted_by_name}`:''].filter(Boolean).map(esc).join(' • ');
+  const statusPill=st==='flagged_hidden'?`<span class="pill pill-red" style="font-size:9.5px;padding:1px 5px;margin-top:2px;">Hidden (${sr?`${sr} serious`:`${rc} rep.`})</span>`:(rc>0?`<span class="pill pill-amber" style="font-size:9.5px;padding:1px 5px;margin-top:2px;">${rc} report${rc===1?'':'s'}</span>`:'');
   return `<tr>
-  <td><b>${esc(d.title||d.name)}</b>${(d.department||d.reference_no)?`<div class="mu" style="font-size:11px;">${[d.department,d.reference_no].filter(Boolean).map(esc).join(' • ')}</div>`:''}</td>
-  <td><span class="pill pill-blue" style="white-space:nowrap;">${esc(d.category||'Circular')}</span></td>
-  <td class="mu" style="font-size:11.5px;">${dt?fmtDMY(String(dt).slice(0,10)):'—'}</td>
-  <td class="r" style="white-space:nowrap;">${/^https?:\/\//i.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;">Open</a>`:`<button type="button" class="btn btn-ghost btn-sm" onclick="openPwdDoc('${esc(d.id)}',this)">Open</button>`} <button class="btn btn-soft btn-sm" onclick="openAdmEditDoc('${esc(d.id)}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteAdmDoc('${esc(d.id)}')">×</button></td>
+  <td><b>${esc(d.title||d.name)}</b>${subParts?`<div class="mu" style="font-size:11px;">${subParts}</div>`:''}</td>
+  <td><span class="doc-ref-cat ${getDocCatCls(d.category||'Circular')}" style="white-space:nowrap;">${esc(d.category||'Circular')}</span></td>
+  <td><div>${src==='official'?'<span class="doc-src-pill is-off">Official</span>':'<span class="doc-src-pill is-comm">Community</span>'}</div>${statusPill}</td>
+  <td class="mu mono" style="font-size:11px;">${dt?fmtDMY(String(dt).slice(0,10)):'—'}</td>
+  <td class="r" style="white-space:nowrap;">
+   ${src==='community'?`<button type="button" class="btn btn-soft btn-sm" onclick="moderateAdmDoc('${esc(d.id)}','approve_official')" title="Promote to Official CivilMate doc">Official</button> `:''}
+   ${(st==='flagged_hidden'||st==='under_review'||rc>0)?`<button type="button" class="btn btn-ghost btn-sm" onclick="moderateAdmDoc('${esc(d.id)}','restore')" title="Restore &amp; clear reports">Restore</button> `:''}
+   ${/^https?:\/\//i.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;">Open</a>`:`<button type="button" class="btn btn-ghost btn-sm" onclick="openPwdDoc('${esc(d.id)}',this)">Open</button>`}
+   <button class="btn btn-soft btn-sm" onclick="openAdmEditDoc('${esc(d.id)}')">Edit</button>
+   <button class="btn btn-danger btn-sm" onclick="deleteAdmDoc('${esc(d.id)}')">×</button>
+  </td>
  </tr>`;
  }).join('')}</tbody></table>`:'<p class="mu">No matching documents.</p>';
 }

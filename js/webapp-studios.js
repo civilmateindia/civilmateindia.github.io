@@ -213,9 +213,11 @@
     if (!p || !frame || !frame.contentWindow) return;
     const sc = getActiveScopeInfo(p, ACTIVE_STUDIO_SCOPE);
     const saved = getStudioContainer(p, sc.key, ACTIVE_STUDIO_ID, false);
+    const curTheme = document.documentElement.dataset.theme || 'light';
     const payload = {
       type: ACTIVE_STUDIO_ID === 'electrical' ? 'CM_ELC_INIT' : 'CM_STUDIO_INIT',
       studioId: ACTIVE_STUDIO_ID,
+      theme: curTheme,
       scopeKey: sc.key,
       scopeLabel: `${sc.label} — ${p.meta?.work || 'Project'}`,
       page: STUDIO_ACTIVE_PAGE,
@@ -231,13 +233,16 @@
       nsLibrary: typeof window.getAllNsItems === 'function' ? window.getAllNsItems() : []
     };
     try {
-      frame.contentWindow.postMessage(payload, '*');
-      frame.contentWindow.postMessage({ type: 'CM_STUDIO_INIT', ...payload }, '*');
+      const targetOrg = typeof window.cmTargetOrigin === 'function' ? window.cmTargetOrigin() : '*';
+      frame.contentWindow.postMessage(payload, targetOrg);
+      frame.contentWindow.postMessage({ type: 'CM_STUDIO_INIT', ...payload }, targetOrg);
+      frame.contentWindow.postMessage({ type: 'CM_THEME', theme: curTheme }, targetOrg);
     } catch (_) {}
     if ((!window._nsDbCache || !window._nsDbCache.length) && typeof window.fetchCloudNsDb === 'function') {
       window.fetchCloudNsDb(true).then(() => {
         try {
-          frame.contentWindow?.postMessage({ type: 'CM_STUDIO_NS_LIST', nsLibrary: window.getAllNsItems() }, '*');
+          const targetOrg = typeof window.cmTargetOrigin === 'function' ? window.cmTargetOrigin() : '*';
+          frame.contentWindow?.postMessage({ type: 'CM_STUDIO_NS_LIST', nsLibrary: window.getAllNsItems() }, targetOrg);
         } catch (_) {}
       }).catch(() => {});
     }
@@ -409,8 +414,9 @@
     const frame = $('studioHostFrame');
     if (frame?.contentWindow) {
       try {
-        frame.contentWindow.postMessage({ type: 'CM_ELC_PAGE', page: STUDIO_ACTIVE_PAGE }, '*');
-        frame.contentWindow.postMessage({ type: 'CM_STUDIO_PAGE', page: STUDIO_ACTIVE_PAGE }, '*');
+        const targetOrg = typeof window.cmTargetOrigin === 'function' ? window.cmTargetOrigin() : '*';
+        frame.contentWindow.postMessage({ type: 'CM_ELC_PAGE', page: STUDIO_ACTIVE_PAGE }, targetOrg);
+        frame.contentWindow.postMessage({ type: 'CM_STUDIO_PAGE', page: STUDIO_ACTIVE_PAGE }, targetOrg);
       } catch (_) {}
     }
   });
@@ -428,8 +434,9 @@
     const frame = $('studioHostFrame');
     if (frame?.contentWindow) {
       try {
-        frame.contentWindow.postMessage({ type: 'CM_ELC_TRIGGER_SYNC' }, '*');
-        frame.contentWindow.postMessage({ type: 'CM_STUDIO_TRIGGER_SYNC' }, '*');
+        const targetOrg = typeof window.cmTargetOrigin === 'function' ? window.cmTargetOrigin() : '*';
+        frame.contentWindow.postMessage({ type: 'CM_ELC_TRIGGER_SYNC' }, targetOrg);
+        frame.contentWindow.postMessage({ type: 'CM_STUDIO_TRIGGER_SYNC' }, targetOrg);
       } catch (_) {}
     }
   });
@@ -651,6 +658,10 @@
   }
 
   window.addEventListener('message', ev => {
+    const expectedOrigin = window.location.origin;
+    if (expectedOrigin && expectedOrigin !== 'null' && ev.origin !== expectedOrigin) return;
+    const hostFr = $('studioHostFrame');
+    if (hostFr && ev.source !== hostFr.contentWindow) return;
     const m = ev.data;
     if (!m || typeof m !== 'object') return;
     if (m.type === 'CM_ELC_READY' || m.type === 'CM_STUDIO_READY') {
@@ -687,12 +698,13 @@
           const frame = $('studioHostFrame');
           if (frame?.contentWindow && createdNs) {
             try {
+              const targetOrg = typeof window.cmTargetOrigin === 'function' ? window.cmTargetOrigin() : '*';
               frame.contentWindow.postMessage({
                 type: 'CM_STUDIO_NS_CREATED',
                 item: createdNs,
                 zone: m.zone || '',
                 nsLibrary: typeof window.getAllNsItems === 'function' ? window.getAllNsItems() : []
-              }, '*');
+              }, targetOrg);
             } catch (_) {}
           }
         });

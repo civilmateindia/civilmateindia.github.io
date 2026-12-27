@@ -881,14 +881,14 @@ $('btnBbsPromoteAdv')?.addEventListener('click',()=>{
  const mapped=store.steelBasic.map((r,i)=>({mark:'B'+(i+1),loc:r.member,shape:'Straight',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLen:+((+r.cutLenM||1).toFixed(2))}));
  store.steelMode='advanced';
  saveProjectsLocal(); renderBbsWorkspace();
- setTimeout(()=>{$('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:mapped},'*');},250);
+ setTimeout(()=>{$('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:mapped},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');},250);
 });
 
 // Mode 3: Advanced CAD sub-tab bar
 $('bbsAdvSubTabs')?.addEventListener('click',e=>{
  const b=e.target.closest('[data-advpage]'); if(!b)return;
  $('bbsAdvSubTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_PAGE',page:b.dataset.advpage},'*');
+ $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_PAGE',page:b.dataset.advpage},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');
 });
 
 // Unified Sync to Estimate & Print
@@ -901,7 +901,7 @@ $('btnBbsWsSync')?.addEventListener('click',()=>{
  const syncMode=$('bbsWsSyncMode')?.value||'dia';
  const incWaste=!!$('bbsWsWastage')?.checked;
  if(mode==='advanced'){
-  $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_TRIGGER_SYNC',targetItemId:tid,syncMode,includeWastage:incWaste},'*');
+  $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_TRIGGER_SYNC',targetItemId:tid,syncMode,includeWastage:incWaste},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');
   return;
  }
  const targetIt=getActiveBbsTargetItem(p);
@@ -977,17 +977,23 @@ function pushProjectToBbsFrame(){
  if(!fr||!fr.contentWindow||!p)return;
  const sc=getActiveBbsScope(p), store=getBbsStore(p);
  const items=getBbsScopeItems(p).map(x=>({id:x.id,sr:x.sr,code:x.code,desc:x.desc.slice(0,75),unit:x.unit}));
+ const curTheme=document.documentElement.dataset.theme||'light';
+ const targetOrg=typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*';
  fr.contentWindow.postMessage({
   type:'CM_BBS_INIT',
+  theme:curTheme,
   scopeKey:sc.key,
   scopeLabel:sc.label,
   projectMeta:p.meta||{},
   prefs:PREFS||{},
   estimateItems:items,
   bbsData:{...(store.bbsStudio||{}), targetItemId:store.steelTargetId||store.bbsStudio?.targetItemId||'', syncMode:store.steelSyncMode||store.bbsStudio?.syncMode||'dia', includeWastage:!!(store.steelIncludeWastage||store.bbsStudio?.includeWastage)}
- },'*');
+ },targetOrg);
+ try{fr.contentWindow.postMessage({type:'CM_THEME',theme:curTheme},targetOrg);}catch(_){}
 }
 window.addEventListener('message',e=>{
+ const expectedOrigin=window.location.origin;
+ if(expectedOrigin&&expectedOrigin!=='null'&&e.origin!==expectedOrigin)return;
  const msg=e.data; if(!msg||typeof msg!=='object'||!String(msg.type||'').startsWith('CM_BBS_'))return;
  const fr=$('bbsStudioFrame');
  if(fr&&e.source!==fr.contentWindow)return;

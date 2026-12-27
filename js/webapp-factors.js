@@ -299,6 +299,10 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
  window.loadAdmFactorsTab = async function loadAdmFactorsTab() {
   const el = $('admFacTableWrap');
   if (!el) return;
+  if (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin()) {
+   el.innerHTML = '<div class="mu" style="padding:14px;">Admin access required.</div>';
+   return;
+  }
   showFacQueueView(true);
   el.innerHTML = renderSkeletonRows(4, 'list');
   if (!sbClient) {

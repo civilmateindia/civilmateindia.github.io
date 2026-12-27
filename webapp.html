@@ -270,10 +270,9 @@
       <button class="nav-item" data-view="hsr" title="Rates &amp; HSR Library" aria-label="Rates &amp; HSR Library"><span class="material-icons">menu_book</span><span class="nav-label">Rates &amp; HSR Library</span></button>
       <button class="nav-item" data-view="marketplace" title="CivilMate Community Marketplace" aria-label="Community Marketplace"><span class="material-icons">storefront</span><span class="nav-label">Marketplace</span></button>
 
-      <div class="nav-group-lbl">HEWP &amp; Documents</div>
+      <div class="nav-group-lbl">HEWP &amp; Tools</div>
       <button class="nav-item" data-view="hewp" title="HEWP Portal Upload Queue" aria-label="HEWP Sync Queue"><span class="material-icons">cloud_upload</span><span class="nav-label">HEWP Sync Queue</span><span class="nav-badge nav-hewp-badge" id="navHewpBadge">0</span></button>
       <button class="nav-item" data-view="extractor" title="PDF BoQ &amp; Estimate Extractor" aria-label="PDF BoQ Extractor"><span class="material-icons">document_scanner</span><span class="nav-label">PDF BoQ Extractor</span></button>
-      <button class="nav-item" data-view="docs" title="PWD Documents &amp; Circulars Hub" aria-label="PWD Documents Hub"><span class="material-icons">folder_shared</span><span class="nav-label">PWD Documents Hub</span></button>
     </nav>
   </aside>
 
@@ -281,16 +280,19 @@
     <header class="topbar">
       <div class="topbar-title" style="min-width:0; flex:1;">
         <button type="button" class="mob-menu-btn" id="btnSidebarToggle" aria-label="Open Navigation Menu" title="Menu"><span class="material-icons">menu</span></button>
-        <span class="material-icons" style="color:var(--primary); font-size:20px; flex-shrink:0;" id="topIcon">dashboard</span>
+        <span class="material-icons top-ctx-ic" style="color:var(--primary); font-size:20px; flex-shrink:0;" id="topIcon">dashboard</span>
         <span id="topTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Dashboard &amp; Projects</span>
-        <div id="topProjCtx" style="display:none; align-items:center; gap:3px; min-width:0; overflow:hidden;">
-          <span class="bc-home-part" style="display:inline-flex; align-items:center; gap:3px;">
+        <div id="topProjCtx" style="display:none; align-items:center; gap:3px; min-width:0; flex:1; overflow:hidden;">
+          <button type="button" class="bc-mob-back" onclick="switchView('projects')" title="Back to Projects" aria-label="Back to Projects"><span class="material-icons">chevron_left</span></button>
+          <span class="bc-home-part" style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">
             <button type="button" class="bc-link" onclick="switchView('projects')" title="Back to Projects (Esc)">Projects</button>
             <span class="bc-sep">›</span>
           </span>
           <button type="button" class="bc-proj" id="activeProjBadge" title="Click to edit project details"></button>
-          <span class="bc-sep">›</span>
-          <span class="bc-stage" id="topStageLbl">Detailed Estimate</span>
+          <span class="bc-stage-part" style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">
+            <span class="bc-sep">›</span>
+            <span class="bc-stage" id="topStageLbl">Detailed Estimate</span>
+          </span>
         </div>
       </div>
       <div class="bar" style="gap:10px; flex-shrink:0;">
@@ -300,6 +302,10 @@
             <input id="dashGlobalSearch" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="Search HSR, NS or Local Rates..." autocomplete="off">
           </form>
           <kbd class="top-search-kbd">/</kbd>
+        </div>
+        <div class="proj-undo-bar is-topbar" id="projUndoBar" style="display:none;" aria-label="Undo and Redo">
+          <button type="button" class="proj-ur-btn" id="btnProjUndo" onclick="undoProject()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><span class="material-icons">undo</span></button>
+          <button type="button" class="proj-ur-btn" id="btnProjRedo" onclick="redoProject()" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><span class="material-icons">redo</span></button>
         </div>
         <button type="button" class="sync-status-pill is-synced" id="globalSyncPill" title="Cloud Sync Status — Click to sync now" aria-live="polite">
           <span class="material-icons sync-ic" id="globalSyncIcon">cloud_done</span>
@@ -343,13 +349,14 @@
                 <span class="theme-opt-desc">Follows your device Light / Dark setting</span>
               </button>
             </div>
-            <label class="theme-break-row" for="chkEyeBreak2020">
-              <span style="min-width:0;flex:1;">
+            <div class="theme-break-row" style="cursor:default;">
+              <label for="chkEyeBreak2020" style="min-width:0;flex:1;cursor:pointer;">
                 <span class="theme-break-title"><span class="material-icons" style="font-size:14px;color:var(--primary);">visibility</span> 20-20-20 Eye Break Reminder</span>
-                <span class="theme-break-desc">Gentle toast every 20 min: look 20 ft away for 20 sec</span>
-              </span>
+                <span class="theme-break-desc">Centered 20s animated calm break every 20 min</span>
+              </label>
+              <button type="button" class="btn btn-soft btn-sm" id="btnEyeBreakPreview" style="padding:3px 8px;font-size:10.5px;flex-shrink:0;" title="Try a 20-second eye break now">Preview</button>
               <input type="checkbox" id="chkEyeBreak2020" class="theme-switch-inp">
-            </label>
+            </div>
             <div class="theme-foot">
               Uses soft charcoal instead of pure black to prevent text halation (glow) on dense schedules. Print previews always stay crisp white paper.
             </div>
@@ -364,7 +371,7 @@
             <div class="notif-hdr">
               <div class="notif-hdr-top">
                 <div style="display:inline-flex;align-items:center;gap:6px;">
-                  <strong style="font-size:13.5px;color:#0f172a;">Notifications &amp; Alerts</strong>
+                  <strong style="font-size:13.5px;color:var(--text);">Notifications &amp; Alerts</strong>
                   <span class="pill pill-gray" id="topNotifCountPill" style="font-size:10px;padding:1px 6px;">0</span>
                 </div>
                 <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;" onclick="window.closeNotifMenu?.()">Close</button>
@@ -413,14 +420,10 @@
     <!-- FLUSH PROJECT STAGE SUB-HEADER TABS -->
     <div class="proj-subtabs-strip" id="projStageBar" style="display:none;">
       <div class="cm-line-tabs" id="projStageTabs" role="tablist" aria-label="Project Navigation">
-        <button type="button" data-stage="projinfo" role="tab" aria-selected="false">Project Details</button>
-        <button type="button" class="on" data-stage="rce" role="tab" aria-selected="true">1. Rough Cost (PAR)</button>
-        <button type="button" data-stage="estimate" role="tab" aria-selected="false">2. Detailed Estimate</button>
-        <button type="button" data-stage="bill" role="tab" aria-selected="false">3. Running &amp; Final Bills</button>
-      </div>
-      <div class="proj-undo-bar" id="projUndoBar" aria-label="Undo and Redo">
-        <button type="button" class="proj-ur-btn" id="btnProjUndo" onclick="undoProject()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><span class="material-icons">undo</span></button>
-        <button type="button" class="proj-ur-btn" id="btnProjRedo" onclick="redoProject()" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><span class="material-icons">redo</span></button>
+        <button type="button" data-stage="projinfo" role="tab" aria-selected="false">Project<span class="tab-long"> Details</span></button>
+        <button type="button" class="on" data-stage="rce" role="tab" aria-selected="true"><span class="tab-long">Rough Cost</span><span class="tab-short">RCE</span> (PAR)</button>
+        <button type="button" data-stage="estimate" role="tab" aria-selected="false"><span class="tab-long">Detailed </span>Estimate</button>
+        <button type="button" data-stage="bill" role="tab" aria-selected="false"><span class="tab-long">Running &amp; Final </span>Bills</button>
       </div>
     </div>
 
@@ -576,8 +579,13 @@
                   <button type="button" class="on" data-pview="tiles" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">grid_view</span> Tiles</button>
                   <button type="button" data-pview="table" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">table_rows</span> Table</button>
                 </div>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnCloudSyncProj" title="Sync your projects to Cloud" style="padding:6px 10px;"><span class="material-icons" style="font-size:15px; color:var(--primary);">cloud_sync</span> Sync</button>
               </div>
+            </div>
+            <div class="proj-stage-chips" id="projStageChips" role="tablist" aria-label="Filter projects by active stage">
+              <button type="button" class="proj-stage-chip on" data-pstage="all">All <span class="pfc-cnt" id="pfcAll">0</span></button>
+              <button type="button" class="proj-stage-chip" data-pstage="rce">Has RCE <span class="pfc-cnt" id="pfcRce">0</span></button>
+              <button type="button" class="proj-stage-chip" data-pstage="estimate">Has Estimate <span class="pfc-cnt" id="pfcEst">0</span></button>
+              <button type="button" class="proj-stage-chip" data-pstage="bill">Billed <span class="pfc-cnt" id="pfcBill">0</span></button>
             </div>
             <div id="projectList"></div>
           </div>
@@ -850,7 +858,7 @@
                   <button type="button" class="btn btn-ghost btn-sm" id="btnEstFilterToggle" title="Filter by Component" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
                   <select id="estCompFilter" style="display:none; width:auto; min-width:155px; border:none; background:transparent; padding:3px 4px;"><option value="">All Components</option></select>
                 </div>
-                <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">wrap_text</span></button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="2-line descriptions (click for full)" style="padding:4px 7px;gap:3px;"><span class="material-icons" style="font-size:15px;">subject</span><span style="font-size:11px;font-weight:700;">2L</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstZeroOnly" title="Show only unmeasured (0.000 qty) items" style="display:none; padding:4px 9px; font-size:11.5px;">0-qty only</button>
               </div>
@@ -875,7 +883,6 @@
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="est-tb-group" role="group" aria-label="Rates and Overheads">
                 <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges" title="Configure GST, Contingency &amp; Departmental Charges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
-                <button class="btn btn-ghost btn-sm" id="btnOpenUnitDiv" title="Derive Unit Rate &amp; Push to Rough Cost (RCE)"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
               </div>
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="est-tb-group" role="group" aria-label="Import, Export and Reports">
@@ -900,102 +907,127 @@
 
       <!-- VIEW 4: DNIT ABSTRACT + RUNNING / FINAL BILL -->
       <section class="view" id="view-bill">
-        <div class="kpi-bar">
-          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div class="kpi-bar bill-kpi-bar">
+          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
             <div class="kpi-cell"><div class="kpi-label" id="billKpiLbl1">Total Gross Amount</div><div class="kpi-val" id="billKpiGross">₹ 0.00</div></div>
-            <div class="kpi-cell"><div class="kpi-label" id="billKpiLbl2">Total Deductions</div><div class="kpi-val is-danger" id="billKpiDed">- ₹ 0.00</div></div>
+            <div class="kpi-cell bill-ded-wrap" id="billKpiDedCell">
+              <div class="kpi-label" id="billKpiLbl2">Total Deductions <span class="material-icons bill-ded-ic" id="billDedCue" aria-hidden="true">info_outline</span></div>
+              <div class="kpi-val is-danger" id="billKpiDed">- ₹ 0.00</div>
+              <div class="bill-ded-pop" id="billDedPop" role="tooltip" style="display:none;"></div>
+            </div>
             <div class="kpi-cell"><div class="kpi-label" id="billKpiLbl3">Net Payable Amount</div><div class="kpi-val is-success" id="billKpiNet">₹ 0.00</div></div>
           </div>
-          <div class="bar">
+          <div class="bar" style="gap:6px;">
             <div class="attn-wrap" id="billAttnWrap"></div>
             <button class="btn btn-soft btn-sm" id="btnDnitSyncToBill" style="display:none;" title="Push / Merge DNIT Abstract items &amp; rates into active R.A. / Final Bill"><span class="material-icons" style="font-size:15px;">sync_alt</span> Sync DNIT → Bill</button>
             <button class="btn btn-soft btn-sm" id="btnVarApplyDnit" style="display:none;" title="Apply proposed variation quantities &amp; new items to DNIT Abstract &amp; Active Bill"><span class="material-icons" style="font-size:15px;">published_with_changes</span> Apply to DNIT</button>
-            <button class="btn btn-soft btn-sm" id="btnBillExportHewp" style="display:none;" title="Export JSON to Cloud Queue for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> <span id="btnBillExportHewpLbl">Export HEWP</span></button>
-            <button class="btn btn-ghost btn-sm" id="btnBillImportEst"><span class="material-icons" style="font-size:15px;">sync</span> Pull from Estimate</button>
-            <button class="btn btn-soft btn-sm" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons" style="font-size:15px;">upload_file</span> Import HEWP PDF</button>
-            <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
             <div class="studio-wrap" id="btnBillStudiosWrap" style="display:none;">
-              <button class="btn btn-soft btn-sm" type="button" id="btnBillStudios" title="Open Steel &amp; BBS or Electrical Studio for the active Bill"><span class="material-icons" style="font-size:15px;">architecture</span> Eng. Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+              <button class="btn btn-soft btn-sm" type="button" id="btnBillStudios" title="Open Steel &amp; BBS or Electrical Studio for the active Bill"><span class="material-icons" style="font-size:15px;">architecture</span> Studios <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
               <div class="studio-menu" id="billStudiosMenu"></div>
             </div>
             <button class="btn btn-soft btn-sm" id="btnBillBbs" style="display:none;" aria-hidden="true" title="Open Steel &amp; BBS specifically for the active Bill"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
             <button class="btn btn-ghost btn-sm" id="btnBillReports" title="Reports, DOQ / M.B., Abstract &amp; Resources for active Bill / DNIT / Variation"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
-            <button class="btn btn-ghost btn-sm" id="btnBillCsv"><span class="material-icons" style="font-size:15px;">download</span> Export CSV</button>
-            <button class="btn btn-ghost btn-sm" id="btnBillPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
+            <div class="bill-menu-wrap">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnBillActionsMenu" aria-expanded="false" title="Import, Export &amp; Print actions"><span class="material-icons" style="font-size:15px;">ios_share</span> Actions <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+              <div class="bill-actions-drop" id="billActionsDrop" style="display:none;">
+                <button type="button" class="bill-dd-item" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons">upload_file</span> Import HEWP PDF</button>
+                <button type="button" class="bill-dd-item" id="btnBillImportEst"><span class="material-icons">sync</span> Pull from Estimate</button>
+                <button type="button" class="bill-dd-item" id="btnBillExportHewp" style="display:none;" title="Export JSON to Cloud Queue for HEWP Portal Extension"><span class="material-icons">cloud_upload</span> <span id="btnBillExportHewpLbl">Export HEWP</span></button>
+                <div class="bill-dd-sep"></div>
+                <button type="button" class="bill-dd-item" id="btnBillCsv"><span class="material-icons">download</span> Export CSV</button>
+                <button type="button" class="bill-dd-item" id="btnBillPrint"><span class="material-icons">print</span> Print Bill / Abstract</button>
+              </div>
+              <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
+            </div>
             <button class="btn btn-primary btn-sm" id="btnBillAddHsr"><span class="material-icons" style="font-size:15px;">add</span> Add Item</button>
           </div>
         </div>
-        <div class="card">
-          <h2>
-            <span>DNIT Abstract, Variations &amp; Bills</span>
-            <div class="bar" style="gap:6px; flex-wrap:wrap;">
+
+        <div class="card bill-tabs-card">
+          <div class="bill-tabs-top">
+            <div class="bar" style="gap:5px; flex-wrap:wrap; align-items:center; min-width:0;">
               <div class="seg-toggle" id="billTabsBar"></div>
-              <button type="button" class="btn btn-soft btn-sm" id="btnAddVariation" title="Create a new Site Variation comparing Previous Approval vs Proposed Site Qty"><span class="material-icons" style="font-size:14px;">compare_arrows</span> + Variation</button>
-              <button type="button" class="btn btn-soft btn-sm" id="btnAddRaBill"><span class="material-icons" style="font-size:14px;">add</span> New R.A. Bill</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddFinalBill"><span class="material-icons" style="font-size:14px;">verified</span> Final Bill</button>
+              <div class="bill-menu-wrap">
+                <button type="button" class="bill-tab-more" id="btnBillTabMenu" title="Active tab actions (Clear / Delete)" aria-label="Active tab actions"><span class="material-icons">more_vert</span></button>
+                <div class="bill-actions-drop is-left" id="billTabMenuDrop" style="display:none;"></div>
+              </div>
+            </div>
+            <div class="bar" style="gap:5px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="bill-meta-pill" id="btnBillMetaToggle" aria-expanded="false" title="Edit Bill / DNIT / Variation title, tender % and date">
+                <span class="material-icons" style="font-size:14px;">tune</span>
+                <span id="billMetaSummaryTxt">Bill Details</span>
+                <span class="material-icons" id="billMetaChev" style="font-size:15px;">expand_more</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnAddVariation" style="padding:4px 8px;font-size:11.5px;" title="Create a new Site Variation comparing Previous Approval vs Proposed Site Qty"><span class="material-icons" style="font-size:14px;">compare_arrows</span> + Variation</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnAddRaBill" style="padding:4px 8px;font-size:11.5px;"><span class="material-icons" style="font-size:14px;">add</span> R.A. Bill</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnAddFinalBill" style="padding:4px 8px;font-size:11.5px;"><span class="material-icons" style="font-size:14px;">verified</span> Final Bill</button>
+            </div>
+          </div>
+          <div id="billMetaCollapse" style="display:none; margin-top:9px; padding-top:9px; border-top:1px solid var(--border);">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
               <div class="seg-toggle" id="billTypeToggle" style="display:none;">
                 <button type="button" class="on" data-btype="running">Running Account (R.A.) Bill</button>
                 <button type="button" data-btype="final">Final Bill</button>
               </div>
             </div>
-          </h2>
-          <div class="grid" id="dnitMetaFields" style="display:none; grid-template-columns:1fr 1.2fr 180px 150px;">
-            <label class="fld">Tender / DNIT ID<input id="dnitTenderId" placeholder="e.g. 2024_HRY_344679_1"></label>
-            <label class="fld">Agency / Contractor<input id="dnitAgency" placeholder="e.g. OM CONSTRUCTIONS"></label>
-            <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="dnitTenderPct"></label>
-            <label class="fld">Agreement Date<input type="date" id="dnitDateInput"></label>
-          </div>
-          <div class="grid" id="varMetaFields" style="display:none; grid-template-columns:1.1fr 1fr 180px 150px;">
-            <label class="fld">Variation Title / No.<input id="varTitleInput" placeholder="e.g. Variation 1"></label>
-            <label class="fld">Allotment / Sanction Ref.<input id="varAllotmentInput" placeholder="e.g. DEV/FY2024-25/..."></label>
-            <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="varTenderPct"></label>
-            <label class="fld">Variation Date<input type="date" id="varDateInput"></label>
-          </div>
-          <div class="grid" id="billMetaFields">
-            <label class="fld">Bill Title / Number<input id="billTitleInput" placeholder="e.g. 1st R.A. Bill / Final Bill"></label>
-            <label class="fld">Tender % Above / Below (on HSR)<input type="number" step="0.01" id="billTenderPct"></label>
-            <label class="fld">Bill Date<input type="date" id="billDateInput"></label>
+            <div class="grid" id="dnitMetaFields" style="display:none; grid-template-columns:1fr 1.2fr 180px 150px;">
+              <label class="fld">Tender / DNIT ID<input id="dnitTenderId" placeholder="e.g. 2024_HRY_344679_1"></label>
+              <label class="fld">Agency / Contractor<input id="dnitAgency" placeholder="e.g. OM CONSTRUCTIONS"></label>
+              <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="dnitTenderPct"></label>
+              <label class="fld">Agreement Date<input type="date" id="dnitDateInput"></label>
+            </div>
+            <div class="grid" id="varMetaFields" style="display:none; grid-template-columns:1.1fr 1fr 180px 150px;">
+              <label class="fld">Variation Title / No.<input id="varTitleInput" placeholder="e.g. Variation 1"></label>
+              <label class="fld">Allotment / Sanction Ref.<input id="varAllotmentInput" placeholder="e.g. DEV/FY2024-25/..."></label>
+              <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="varTenderPct"></label>
+              <label class="fld">Variation Date<input type="date" id="varDateInput"></label>
+            </div>
+            <div class="grid" id="billMetaFields">
+              <label class="fld">Bill Title / Number<input id="billTitleInput" placeholder="e.g. 1st R.A. Bill / Final Bill"></label>
+              <label class="fld">Tender % Above / Below (on HSR)<input type="number" step="0.01" id="billTenderPct"></label>
+              <label class="fld">Bill Date<input type="date" id="billDateInput"></label>
+            </div>
           </div>
         </div>
 
-        <div class="bar" style="margin-bottom:10px; padding:6px 12px; background:#fff; border:1px solid var(--border); border-radius:10px; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-          <div class="bar" style="flex:1; gap:6px; flex-wrap:wrap;">
-            <strong id="billRegTitle" style="font-size:13px; color:var(--text); margin-right:4px;">Bill Measurement &amp; Variation Register</strong>
-            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnBillSearchToggle" title="Search bill item or code" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">search</span></button>
-              <input id="billSearchInput" placeholder="Search item / code..." style="width:0; opacity:0; padding:0; border:none; background:transparent; transition:width 0.2s ease, opacity 0.2s ease;">
-            </div>
-            <div style="display:inline-flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px 6px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnBillFilterToggle" title="Filter items" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
-              <div id="billFilterWrap" style="display:none;">
-                <div class="seg-toggle" id="billFilterToggle">
-                  <button type="button" class="on" data-bfilt="all">All</button>
-                  <button type="button" data-bfilt="pos">Measured</button>
-                  <button type="button" data-bfilt="zero">Zero</button>
-                  <button type="button" data-bfilt="over">Over-DNIT</button>
+        <div class="card bill-reg-card">
+          <div class="bill-reg-bar">
+            <div class="bar" style="flex:1; gap:6px; flex-wrap:wrap; align-items:center;">
+              <strong id="billRegTitle" style="font-size:12.5px; color:var(--text); margin-right:2px;">Bill Measurement &amp; Variation Register</strong>
+              <span id="billActiveFilterChip" style="display:none;"></span>
+              <div style="display:inline-flex; align-items:center; gap:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:7px; padding:1px 5px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnBillSearchToggle" title="Search bill item or code" style="border:none;padding:2px;background:transparent;"><span class="material-icons" style="font-size:16px;color:var(--primary);">search</span></button>
+                <input id="billSearchInput" placeholder="Search item / code..." style="width:0; opacity:0; padding:0; border:none; background:transparent; transition:width 0.2s ease, opacity 0.2s ease;">
+              </div>
+              <div style="display:inline-flex; align-items:center; gap:3px; background:var(--surface-2); border:1px solid var(--border); border-radius:7px; padding:1px 5px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnBillFilterToggle" title="Filter items" style="border:none;padding:2px;background:transparent;"><span class="material-icons" style="font-size:16px;color:var(--primary);">filter_alt</span></button>
+                <div id="billFilterWrap" style="display:none;">
+                  <div class="seg-toggle" id="billFilterToggle">
+                    <button type="button" class="on" data-bfilt="all">All</button>
+                    <button type="button" data-bfilt="pos">Measured</button>
+                    <button type="button" data-bfilt="zero">Zero</button>
+                    <button type="button" data-bfilt="over">Over-DNIT</button>
+                  </div>
                 </div>
               </div>
+              <button type="button" class="btn btn-soft btn-sm" id="btnBillToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 7px;"><span class="material-icons" style="font-size:15px;">short_text</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnBillSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:15px;">checklist</span></button>
             </div>
-            <button type="button" class="btn btn-soft btn-sm" id="btnBillToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:5px 8px;"><span class="material-icons" style="font-size:16px;">short_text</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnBillSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:5px 8px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
+            <div id="billBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
+              <strong id="billBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
+              <span id="billBulkPctWrap" class="bar" style="gap:5px;">
+                <input type="number" id="billBulkPct" value="100" min="0" max="100" step="1" style="width:58px;padding:3px 6px;font-size:11.5px;text-align:right;" title="% Payable">
+                <button type="button" class="btn btn-primary btn-sm" id="billBulkApplyPct">Set % Pay</button>
+                <button type="button" class="btn btn-soft btn-sm" id="billBulkZeroQty">Zero Qty</button>
+              </span>
+              <span id="varBulkActionsWrap" class="bar" style="display:none; gap:5px;">
+                <button type="button" class="btn btn-soft btn-sm" id="varBulkOmit" title="Set Proposed Qty to 0.000">Omit (Set 0)</button>
+                <button type="button" class="btn btn-soft btn-sm" id="varBulkReset" title="Reset Proposed Qty back to Prev Qty">Reset to Prev</button>
+              </span>
+              <button type="button" class="btn btn-danger btn-sm" id="billBulkDel">Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="billBulkClr">Clear</button>
+            </div>
           </div>
-          <div id="billBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
-            <strong id="billBulkCount" style="font-size:12px; color:var(--primary);">0 selected</strong>
-            <span id="billBulkPctWrap" class="bar" style="gap:5px;">
-              <input type="number" id="billBulkPct" value="100" min="0" max="100" step="1" style="width:58px;padding:3px 6px;font-size:11.5px;text-align:right;" title="% Payable">
-              <button type="button" class="btn btn-primary btn-sm" id="billBulkApplyPct">Set % Pay</button>
-              <button type="button" class="btn btn-soft btn-sm" id="billBulkZeroQty">Zero Qty</button>
-            </span>
-            <span id="varBulkActionsWrap" class="bar" style="display:none; gap:5px;">
-              <button type="button" class="btn btn-soft btn-sm" id="varBulkOmit" title="Set Proposed Qty to 0.000">Omit (Set 0)</button>
-              <button type="button" class="btn btn-soft btn-sm" id="varBulkReset" title="Reset Proposed Qty back to Prev Qty">Reset to Prev</button>
-            </span>
-            <button type="button" class="btn btn-danger btn-sm" id="billBulkDel">Delete</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="billBulkClr">Clear</button>
-          </div>
-        </div>
-
-        <div class="card" style="padding:10px 12px;">
           <div id="billListWrap" class="est-clip"></div>
         </div>
         <div class="card"><h2><span id="billSummaryTitle">Bill Calculations (Add-On Standard Bill)</span></h2><div id="billCalcRows"></div></div>
@@ -1596,6 +1628,7 @@
           <div class="cm-line-tabs-bar is-flush cm-tabs-split">
             <div class="cm-line-tabs" id="mpSubNav" role="tablist" aria-label="Marketplace Sections">
               <button type="button" class="on" data-mpview="explore" role="tab" aria-selected="true"><span class="material-icons" style="font-size:16px;">explore</span> Explore <span class="cm-tab-count" id="mpTotalCountPill" title="0 listings">0</span></button>
+              <button type="button" data-mpview="docs" role="tab" aria-selected="false"><span class="material-icons" style="font-size:16px;">folder_shared</span> Documents Hub</button>
               <button type="button" data-mpview="leaderboard" role="tab" aria-selected="false"><span class="material-icons" style="font-size:16px;">leaderboard</span> Leaderboard</button>
               <button type="button" data-mpview="mine" role="tab" aria-selected="false"><span class="material-icons" style="font-size:16px;">inventory_2</span> My Published</button>
             </div>
@@ -1615,9 +1648,6 @@
               <button type="button" class="mp-chip" data-mptype="project"><span class="material-icons">folder_copy</span>Full Project (RCE+DE)</button>
               <button type="button" class="mp-chip" data-mptype="rce"><span class="material-icons">domain</span>Rough Cost (PAR)</button>
               <button type="button" class="mp-chip" data-mptype="estimate"><span class="material-icons">calculate</span>Detailed Estimate</button>
-              <button type="button" class="mp-chip" data-mptype="mcd_lcd"><span class="material-icons">inventory_2</span>Local Market Rates</button>
-              <button type="button" class="mp-chip" data-mptype="ar"><span class="material-icons">analytics</span>Analysed Rates (AR)</button>
-              <button type="button" class="mp-chip" data-mptype="ns"><span class="material-icons">playlist_add_check</span>NS Rate Packs</button>
             </div>
             <div class="mp-filter-bar">
               <div class="proj-search-box" style="flex:1 1 220px; min-width:200px; background:#fff;">
@@ -1641,8 +1671,42 @@
               </select></div>
             </div>
             <div id="mpAuthorFilterBanner" style="display:none; margin-bottom:10px;"></div>
-            <div id="mpLocalRatesMapHost" style="display:none; margin-bottom:14px;"></div>
             <div id="mpCardsGrid" class="mp-grid"></div>
+          </div>
+
+          <div id="mp-pane-docs" style="display:none;">
+            <div class="docs-toolbar-v2">
+              <div class="docs-tb-row">
+                <div class="proj-search-box docs-search-box" style="background:#fff;">
+                  <span class="material-icons">search</span>
+                  <input id="docsSearch" placeholder="Search circular, drawing set, memo no., district or department...">
+                </div>
+                <div class="docs-tb-sel"><select id="docsSourceFilter">
+                  <option value="all">All Sources</option>
+                  <option value="official">Official · CivilMate</option>
+                  <option value="community">Community Shared</option>
+                </select></div>
+                <div class="docs-tb-sel"><select id="docsDeptFilter"><option value="all">All Departments</option></select></div>
+                <div class="docs-tb-sel"><select id="docsSortSel">
+                  <option value="newest">Sort: Newest First</option>
+                  <option value="title">Title (A–Z)</option>
+                  <option value="category">Category</option>
+                  <option value="group">Drawing Set / Group</option>
+                </select></div>
+                <div class="seg-toggle" id="docsViewToggle" title="Switch between Tiles, Grouped Sets and Table view">
+                  <button type="button" class="on" data-dview="tiles" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">grid_view</span> Tiles</button>
+                  <button type="button" data-dview="grouped" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">workspaces</span> Grouped</button>
+                  <button type="button" data-dview="table" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">table_rows</span> Table</button>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnDocsShare" title="Share a PWD circular, IS code or standard drawing set"><span class="material-icons" style="font-size:15px;">add_link</span> <span>Share Doc<span class="doc-share-long">ument</span></span></button>
+                <button type="button" class="btn btn-soft btn-sm docs-refresh-btn" id="btnDocsRefresh" title="Refresh Documents Hub" aria-label="Refresh Documents Hub"><span class="material-icons" style="font-size:16px;">refresh</span></button>
+              </div>
+              <div class="docs-tb-cats">
+                <div class="bar" id="docsCatChips" style="gap:6px; flex-wrap:wrap;"></div>
+                <span class="pill pill-gray" id="docsCountPill" style="font-size:11px; white-space:nowrap;">0 docs</span>
+              </div>
+            </div>
+            <div id="docsHubList" class="docs-grid"></div>
           </div>
 
           <div id="mp-pane-leaderboard" style="display:none;">
@@ -1656,9 +1720,6 @@
                 <option value="project">Full Projects</option>
                 <option value="rce">Rough Cost (PAR)</option>
                 <option value="estimate">Detailed Estimates</option>
-                <option value="mcd_lcd">Local Market Rates</option>
-                <option value="ar">Analysed Rates (AR)</option>
-                <option value="ns">NS Rate Packs</option>
               </select></div>
             </div>
             <div id="mpPodiumWrap" class="mp-podium"></div>
@@ -1680,35 +1741,7 @@
         </div>
       </section>
 
-      <!-- VIEW 11: PWD DOCUMENTS HUB -->
-      <section class="view" id="view-docs">
-        <div class="card">
-          <div class="docs-toolbar-v2">
-            <div class="docs-tb-row">
-              <div class="proj-search-box docs-search-box" style="background:#fff;">
-                <span class="material-icons">search</span>
-                <input id="docsSearch" placeholder="Search circular, HSR amendment, memo no. or department...">
-              </div>
-              <div class="docs-tb-sel"><select id="docsDeptFilter"><option value="all">All Departments</option></select></div>
-              <div class="docs-tb-sel"><select id="docsSortSel">
-                <option value="newest">Sort: Newest First</option>
-                <option value="title">Title (A–Z)</option>
-                <option value="category">Category</option>
-              </select></div>
-              <div class="seg-toggle" id="docsViewToggle" title="Switch between Tiles and Table view">
-                <button type="button" class="on" data-dview="tiles" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">grid_view</span> Tiles</button>
-                <button type="button" data-dview="table" style="display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px;">table_rows</span> Table</button>
-              </div>
-              <button type="button" class="btn btn-soft btn-sm docs-refresh-btn" id="btnDocsRefresh" title="Refresh Documents Hub" aria-label="Refresh Documents Hub"><span class="material-icons" style="font-size:16px;">refresh</span></button>
-            </div>
-            <div class="docs-tb-cats">
-              <div class="bar" id="docsCatChips" style="gap:6px; flex-wrap:wrap;"></div>
-              <span class="pill pill-gray" id="docsCountPill" style="font-size:11px; white-space:nowrap;">0 docs</span>
-            </div>
-          </div>
-          <div id="docsHubList" class="docs-grid"></div>
-        </div>
-      </section>
+      <!-- VIEW 11: PWD DOCUMENTS HUB (moved inside Community Marketplace -> Documents Hub tab) -->
 
       <!-- VIEW 12: FEEDBACK & SUPPORT -->
       <section class="view" id="view-support">
@@ -1776,11 +1809,17 @@
             <div id="admUsersTableWrap" style="overflow-x:auto;"></div>
           </div>
           <div id="adm-pane-docs" style="display:none;">
-            <div class="bar" style="justify-content:space-between; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
+            <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
               <div class="bar" style="gap:8px; flex:1; flex-wrap:wrap;">
                 <div class="proj-search-box" style="max-width:260px;">
                   <span class="material-icons">search</span>
-                  <input id="admDocSearch" placeholder="Search documents...">
+                  <input id="admDocSearch" placeholder="Search title, group, ref...">
+                </div>
+                <div class="seg-toggle" id="admDocStatusFilter">
+                  <button type="button" class="on" data-dsf="all">All</button>
+                  <button type="button" data-dsf="flagged">Flagged / Reported <span id="admDocFlagCnt" class="pill pill-red" style="display:none;font-size:9.5px;padding:0 5px;margin-left:3px;">0</span></button>
+                  <button type="button" data-dsf="community">Community</button>
+                  <button type="button" data-dsf="official">Official</button>
                 </div>
                 <div class="bar" id="admDocCatChips" style="gap:4px; flex-wrap:wrap;"></div>
               </div>
@@ -1996,13 +2035,20 @@
   <div class="modal" style="max-width:580px;">
     <div class="modal-hdr"><h3><span class="material-icons">description</span> <span id="admDocTitleHdr">Add PWD Document</span></h3><button class="btn btn-ghost btn-sm" data-close="admDocModal">Close</button></div>
     <datalist id="admDocCatList">
-      <option value="Schedule of Rates"><option value="PWD Circulars"><option value="HEWP Guidelines"><option value="IS Codes"><option value="Forms &amp; Formats">
+      <option value="Standard Drawings"><option value="Schedule of Rates"><option value="PWD Circulars"><option value="HEWP Guidelines"><option value="IS Codes"><option value="Forms &amp; Formats"><option value="Tender &amp; Specs">
+    </datalist>
+    <datalist id="docGroupList">
+      <option value="PHC Building Standard Drawings"><option value="Anganwadi Centre Drawings"><option value="School Building Drawings"><option value="Community Centre / Chaupal Drawings"><option value="HSR 2021 &amp; Amendments"><option value="Plinth Area Rate Circulars">
     </datalist>
     <div style="display:grid; gap:10px;">
       <label class="fld">Document Title *<input id="admDocTitle" placeholder="e.g. Haryana PWD HSR 2021 Schedule"></label>
       <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
         <label class="fld">Category *<input id="admDocCat" list="admDocCatList" placeholder="e.g. Schedule of Rates, PWD Circulars"></label>
+        <label class="fld">Drawing Set / Group (opt.)<input id="admDocGroup" list="docGroupList" placeholder="e.g. PHC Building Standard Drawings"></label>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
         <label class="fld">Department<input id="admDocDept" placeholder="e.g. Haryana PWD (B&amp;R)"></label>
+        <label class="fld">District / Region (opt.)<input id="admDocDistrict" placeholder="e.g. Sonipat / All Haryana"></label>
       </div>
       <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
         <label class="fld">Reference / Memo No.<input id="admDocRef" placeholder="e.g. Memo No. 85806-85818/WI"></label>
@@ -2014,6 +2060,181 @@
         <button type="button" class="btn btn-ghost btn-sm" data-close="admDocModal">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnAdmDocSave">Save Document</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: COMMUNITY SHARE DOCUMENT / GROUP -->
+<div class="modal-bg" id="docShareModal">
+  <div class="modal" style="max-width:690px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">add_link</span> Share Document with Community</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="docShareModal">Close</button>
+    </div>
+    <div class="doc-share-info">
+      <span class="material-icons" style="font-size:17px;color:var(--success);flex-shrink:0;">verified_user</span>
+      <span><strong>Link-only sharing</strong> (Google Drive, <code>gov.in</code>, PDFs — <code>https://</code> only). Your email, phone, and private credentials are <strong>never</strong> shown.</span>
+    </div>
+    <div class="fac-sql-notice" id="docShareSqlNotice" style="display:none; margin-top:8px;">
+      <div style="flex:1;min-width:200px;"><strong>Setup Needed:</strong> Run <code>supabase_community_documents.sql</code> in Supabase SQL Editor to enable community sharing &amp; auto-moderation.</div>
+      <button type="button" class="btn btn-soft btn-sm" id="btnDocCopySql"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL</button>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:11px; padding:8px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
+      <span style="font-size:12px; font-weight:700; color:var(--text);">Do you want to group multiple documents / drawings?</span>
+      <div class="seg-toggle" id="dsModeToggle">
+        <button type="button" class="on" data-dsmode="single">Single Document</button>
+        <button type="button" data-dsmode="group">Group / Drawing Set</button>
+      </div>
+    </div>
+
+    <div style="display:grid; gap:10px; margin-top:11px;">
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">Category *
+          <div class="lr-unit-wrap"><input id="dsCat" data-doc-combo="cat" autocomplete="off" placeholder="Search or add category..."><span class="material-icons lr-unit-chev" aria-hidden="true">expand_more</span></div>
+        </label>
+        <label class="fld"><span id="dsGroupLbl">Group / Drawing Set (opt.)</span>
+          <div class="lr-unit-wrap"><input id="dsGroup" data-doc-combo="group" autocomplete="off" placeholder="e.g. PHC Building Standard Drawings"><span class="material-icons lr-unit-chev" aria-hidden="true">expand_more</span></div>
+        </label>
+      </div>
+
+      <!-- Single Document Fields -->
+      <div id="dsSingleWrap" style="display:grid; gap:10px;">
+        <label class="fld">Document Title *<input id="dsTitle" placeholder="e.g. PHC Building (Rural) — Ground Floor Architectural Plan"></label>
+        <div class="grid" style="grid-template-columns:1.5fr 0.7fr; gap:10px;">
+          <label class="fld">Document URL (https:// only) *<input id="dsUrl" type="url" placeholder="https://drive.google.com/file/d/... or https://..."></label>
+          <label class="fld">Ref / Sheet No. (opt.)<input id="dsRef" placeholder="e.g. Drg No. A-01"></label>
+        </div>
+      </div>
+
+      <!-- Multi-Link Group Builder -->
+      <div id="dsMultiLinksWrap" style="display:none; border:1px solid var(--primary-border); border-radius:10px; background:var(--surface-2); padding:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px; flex-wrap:wrap;">
+          <strong style="font-size:12px; color:var(--primary); display:inline-flex; align-items:center; gap:5px;"><span class="material-icons" style="font-size:15px;">folder_special</span> Documents / Sheets in This Group</strong>
+          <button type="button" class="btn btn-soft btn-sm" id="btnDsAddLinkRow" style="padding:3px 9px; font-size:11.5px;"><span class="material-icons" style="font-size:14px;">add</span> Add Another Link</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="std" style="font-size:11.5px; background:var(--surface);">
+            <thead><tr><th style="width:28px;" class="c">#</th><th>Document / Sheet Title *</th><th>https:// Link *</th><th style="width:92px;">Sheet / Ref</th><th style="width:30px;"></th></tr></thead>
+            <tbody id="dsMultiLinksBody"></tbody>
+          </table>
+        </div>
+        <div class="mu" style="font-size:10.5px; margin-top:5px;">Tip: Press <b>Enter</b> on the last Sheet / Ref field to add another row quickly.</div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="fld">Department (auto-filled)
+          <div class="lr-unit-wrap"><input id="dsDept" data-doc-combo="dept" autocomplete="off" placeholder="Search or add department..."><span class="material-icons lr-unit-chev" aria-hidden="true">expand_more</span></div>
+        </label>
+        <label class="fld">District / Region (auto-filled)
+          <select id="dsDistrict"></select>
+        </label>
+      </div>
+      <div class="grid" style="grid-template-columns:155px 1fr; gap:10px;">
+        <label class="fld">Issue Date (opt.)<input type="date" id="dsDate"></label>
+        <label class="fld">Short Description / Notes (opt.)<input id="dsDesc" placeholder="What does this document/set cover? Any applicable notes..."></label>
+      </div>
+
+      <div class="ds-attr-card" id="dsAttrCard">
+        <div class="ds-attr-av" id="dsAttrAv">CE</div>
+        <div style="min-width:0; flex:1;">
+          <div class="ds-attr-title" id="dsAttrPreview">Shared by Engineer</div>
+          <div class="ds-attr-sub">Verified privacy · Email, phone &amp; account ID are never shared</div>
+        </div>
+        <label class="cm-switch" style="margin:0; flex-shrink:0;" title="Toggle public name attribution">
+          <input type="checkbox" id="dsShowName" checked>
+          <span class="cm-switch-track"></span>
+        </label>
+      </div>
+
+      <div class="bar" style="justify-content:flex-end; margin-top:4px;">
+        <button type="button" class="btn btn-ghost btn-sm" data-close="docShareModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnDocShareSave"><span class="material-icons" style="font-size:15px;">publish</span> <span id="btnDocShareSaveLbl">Share Document</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OVERLAY: CENTRALIZED 20-20-20 EYE BREAK REMINDER -->
+<div class="eb-backdrop" id="eyeBreakModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="ebTitle">
+  <div class="eb-card">
+    <div class="eb-sound-ctrls">
+      <button type="button" class="eb-ctrl-btn" id="btnEbSound" title="Mute / Unmute Eye Break sounds" aria-label="Toggle Eye Break sound"><span class="material-icons">volume_up</span></button>
+      <button type="button" class="eb-ctrl-btn" id="btnEbTestBell" title="Preview Temple Bell sound" aria-label="Preview Temple Bell sound"><span class="material-icons">notifications_active</span></button>
+    </div>
+    <button type="button" class="eb-x" id="btnEbX" title="Close (Esc)" aria-label="Close"><span class="material-icons">close</span></button>
+    <div class="eb-scene" aria-hidden="true">
+      <svg viewBox="0 0 360 120" class="eb-svg" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="ebSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.06"/>
+          </linearGradient>
+          <radialGradient id="ebSunG" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="360" height="120" rx="12" fill="url(#ebSky)"/>
+        <circle cx="272" cy="38" r="28" fill="url(#ebSunG)" class="eb-sun-pulse"/>
+        <circle cx="272" cy="38" r="12" fill="#fbbf24" opacity="0.92"/>
+        <g class="eb-cloud eb-cloud-1" fill="#ffffff" opacity="0.65">
+          <ellipse cx="76" cy="34" rx="22" ry="8"/>
+          <ellipse cx="92" cy="30" rx="14" ry="7"/>
+        </g>
+        <g class="eb-cloud eb-cloud-2" fill="#ffffff" opacity="0.45">
+          <ellipse cx="192" cy="24" rx="18" ry="6"/>
+          <ellipse cx="206" cy="21" rx="10" ry="5"/>
+        </g>
+        <path d="M0 92 Q70 58 150 82 T300 72 T360 88 L360 120 L0 120 Z" fill="#0d9488" opacity="0.28"/>
+        <path d="M0 100 Q95 72 195 96 T360 82 L360 120 L0 120 Z" fill="#0f766e" opacity="0.42"/>
+        <g transform="translate(180 56)">
+          <ellipse cx="0" cy="0" rx="26" ry="13" fill="#ffffff" opacity="0.92" class="eb-eye-blink"/>
+          <circle cx="0" cy="0" r="6" fill="#0f766e" class="eb-eye-blink"/>
+          <circle cx="2" cy="-2" r="2" fill="#ffffff" class="eb-eye-blink"/>
+        </g>
+      </svg>
+    </div>
+    <div class="eb-ring-wrap">
+      <svg viewBox="0 0 108 108" class="eb-ring-svg">
+        <circle cx="54" cy="54" r="44" class="eb-ring-track"/>
+        <circle cx="54" cy="54" r="44" class="eb-ring-prog" id="ebRingProg" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+      </svg>
+      <div class="eb-ring-center">
+        <span class="eb-count mono" id="ebCountNum">20</span>
+        <span class="eb-count-sub" id="ebCountLbl">seconds</span>
+      </div>
+    </div>
+    <h3 id="ebTitle" class="eb-title">Time for a 20-20-20 Eye Break</h3>
+    <p id="ebTip" class="eb-tip">Look gently at something <b>20+ feet away</b> to relax your focus muscles.</p>
+    <div class="eb-actions">
+      <button type="button" class="btn btn-soft btn-sm" id="btnEbSnooze"><span class="material-icons" style="font-size:15px;">snooze</span> Snooze 5 min</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnEbDismiss">Skip / Back to Work</button>
+    </div>
+    <button type="button" class="eb-pause-link" id="btnEbPauseToday">In a hurry? Pause reminders for this session</button>
+  </div>
+</div>
+
+<!-- MODAL: REPORT DOCUMENT -->
+<div class="modal-bg" id="docReportModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-hdr">
+      <h3 style="color:var(--danger);"><span class="material-icons">flag</span> Report Document</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="docReportModal">Close</button>
+    </div>
+    <div id="drTargetMeta" style="padding:8px 10px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); font-size:12px; margin-bottom:10px;"></div>
+    <div class="dr-radio-list" id="drReasonList">
+      <label class="dr-opt"><input type="radio" name="drReason" value="Broken or unreachable link" data-serious="0" checked><span><strong>Broken or unreachable link</strong><small class="mu">404, deleted Drive file, or permission denied</small></span></label>
+      <label class="dr-opt"><input type="radio" name="drReason" value="Outdated / superseded circular or drawing" data-serious="0"><span><strong>Outdated / superseded</strong><small class="mu">Replaced by a newer amendment or revision</small></span></label>
+      <label class="dr-opt"><input type="radio" name="drReason" value="Spam / wrong category / irrelevant" data-serious="0"><span><strong>Spam or irrelevant</strong><small class="mu">Does not belong in PWD Documents Hub</small></span></label>
+      <label class="dr-opt is-serious"><input type="radio" name="drReason" value="Private credentials or personal data exposed" data-serious="1"><span><strong>Private credentials / personal data exposed</strong><small>Serious — auto-hides community docs immediately</small></span></label>
+      <label class="dr-opt is-serious"><input type="radio" name="drReason" value="Malicious / phishing / unsafe link" data-serious="1"><span><strong>Malicious or unsafe link</strong><small>Serious — auto-hides community docs immediately</small></span></label>
+    </div>
+    <label class="fld" style="margin-top:10px;">Additional Details (opt.)<textarea id="drDetails" rows="2" placeholder="Briefly explain the issue..."></textarea></label>
+    <div class="mu" style="font-size:11px; margin-top:8px; line-height:1.4;">1 serious report or 3 normal reports automatically hide a community document pending CivilMate Admin review. Official circulars notify Admin without being hidden.</div>
+    <div class="bar" style="justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="docReportModal">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnDocReportSubmit">Submit Report</button>
     </div>
   </div>
 </div>
@@ -2068,10 +2289,15 @@
       </div>
       <details id="pmOptDetails" style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface-2);">
         <summary style="cursor:pointer; font-weight:600; font-size:12.5px; color:var(--primary);">Optional Office &amp; Location Details (Site, District, Division...)</summary>
-        <div class="grid" style="margin-top:10px; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
-          <label class="fld">Site / Location<input id="pmLoc"></label>
-          <label class="fld">Tehsil / Block<input id="pmTehsil"></label>
-          <label class="fld">District<input id="pmDistrict"></label>
+        <div class="pm-opt-lbl">Project / Site Location</div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
+          <label class="fld">Site / Location<input id="pmLoc" placeholder="e.g. Village / Ward"></label>
+          <label class="fld">Tehsil / Block<input id="pmTehsil" placeholder="e.g. Hansi / Sonipat"></label>
+          <label class="fld">District<input id="pmDistrict" placeholder="e.g. Sonipat"></label>
+        </div>
+        <hr class="pm-opt-div">
+        <div class="pm-opt-lbl">Executing Department &amp; Office</div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
           <label class="fld">Department<input id="pmDept"></label>
           <label class="fld">Circle<input id="pmCircle"></label>
           <label class="fld">Division<input id="pmDivision"></label>
@@ -2083,8 +2309,9 @@
     <div class="bar" style="justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--border); flex-wrap:wrap; gap:8px;">
       <button class="btn btn-ghost" data-close="projModal">Cancel</button>
       <button class="btn btn-ghost" id="pmSaveBtn">Save Folder</button>
-      <button class="btn btn-soft" id="pmSaveRceBtn">Open Rough Cost (PAR)</button>
-      <button class="btn btn-primary" id="pmSaveOpenBtn">Open Detailed Estimate &rarr;</button>
+      <button class="btn btn-soft" id="pmSaveRceBtn">Rough Cost (PAR)</button>
+      <button class="btn btn-primary" id="pmSaveOpenBtn">Detailed Estimate</button>
+      <button class="btn btn-soft" id="pmSaveBillBtn">Bills</button>
     </div>
   </div>
 </div>
@@ -2098,6 +2325,7 @@
         <button type="button" class="btn btn-soft btn-sm" id="btnToggleMmLink"><span class="material-icons" style="font-size:14px;">link</span> Link / Copy Qty</button>
         <button type="button" class="btn btn-soft btn-sm" id="btnMmTools" title="Open Engineering Calculators (BBS, Earthwork, Footing, Pipe, Steel)"><span class="material-icons" style="font-size:14px;">construction</span> Eng. Tools</button>
         <div class="seg-toggle" id="mmUnitToggle"><button type="button" class="on" data-munit="metric">Metric (m)</button><button type="button" data-munit="imperial">Imperial (ft)</button></div>
+        <button type="button" class="btn btn-soft btn-sm" id="btnMmConvertMetric" style="display:none;padding:3px 8px;font-size:11px;" title="Convert all non-linked measurement rows from feet to Metric (m) and switch to Metric"><span class="material-icons" style="font-size:13px;">swap_horiz</span> Convert to Metric</button>
         <span class="pill pill-blue" id="mmTotal" style="font-size:13px;">Total Qty: 0.000</span>
         <div class="proj-undo-bar is-modal" aria-label="Measurement Undo and Redo">
           <button type="button" class="proj-ur-btn" id="btnMmUndo" onclick="undoProject()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><span class="material-icons">undo</span></button>
@@ -2106,6 +2334,7 @@
         <button class="btn btn-ghost btn-sm" data-close="measModal">Close</button>
       </div>
     </div>
+    <div id="mmUnitHint" class="mm-unit-hint" style="display:none;"></div>
     <div id="mmLinkCopyBar" style="display:none; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; padding:8px 10px; background:var(--surface-2); border-radius:8px; border:1px solid var(--border);">
       <select id="mmRefSelect" style="flex:1; min-width:200px;"></select>
       <input type="number" id="mmLinkPct" value="100" step="1" title="Link Percentage" style="width:64px; text-align:right;">
@@ -2260,9 +2489,6 @@
             <option value="project">Full Project (RCE + Detailed Estimate)</option>
             <option value="rce">Rough Cost Estimate (PAR Only)</option>
             <option value="estimate">Detailed Estimate (HSR / NS Only)</option>
-            <option value="mcd_lcd">Local Market Rates (MCD / LCD / PMCD)</option>
-            <option value="ar">Analysed Rates (AR / DAR Sheets)</option>
-            <option value="ns">NS Rate Pack / Division Rate Library</option>
           </select>
         </label>
         <label class="fld" id="mpPubSourceLbl">Select Source From Your Workspace *
@@ -3036,26 +3262,69 @@
       <button class="btn btn-ghost btn-sm" data-close="customResModal">Close</button>
     </div>
     <div id="cresItemInfo" style="padding:9px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; margin-bottom:10px; font-size:12px;"></div>
-    <datalist id="cresCatalogList"></datalist>
-    <div class="bar" style="justify-content:space-between; margin-bottom:8px;">
-      <div class="bar">
-        <button type="button" class="btn btn-soft btn-sm" id="btnCresAddRow"><span class="material-icons" style="font-size:15px;">add</span> Add Resource Row</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnCresUseDirect" title="Create a 1.000 factor resource at the item's own rate"><span class="material-icons" style="font-size:15px;">bolt</span> 1.000 × Direct Item</button>
+    <div class="bar" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+      <div class="bar" style="gap:5px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnCresAddRow"><span class="material-icons" style="font-size:15px;">add</span> Add Row</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCresUseDirect" title="Create a 1.000 factor resource at the item's own rate"><span class="material-icons" style="font-size:15px;">bolt</span> 1.000 × Direct</button>
+        <span class="mu" style="font-size:11px; margin-left:4px;">Quick Split:</span>
+        <button type="button" class="cres-preset-btn" data-crespreset="100m">100% Mat</button>
+        <button type="button" class="cres-preset-btn" data-crespreset="70_30">70/30 M/L</button>
+        <button type="button" class="cres-preset-btn" data-crespreset="60_40">60/40 M/L</button>
+        <button type="button" class="cres-preset-btn" data-crespreset="100l">100% Lab</button>
       </div>
       <span class="pill pill-blue mono" id="cresSumPill">Analysed Cost / Unit: ₹ 0.00</span>
     </div>
     <div style="max-height:44vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
       <table class="meas-table" style="font-size:12px;">
-        <thead><tr><th style="width:116px;">Category</th><th>Resource Name (pick Cloud MCD/LCD or type custom)</th><th style="width:76px;">Unit</th><th class="r" style="width:94px;">Factor / Unit</th><th class="r" style="width:96px;">Base Rate (₹)</th><th class="r" style="width:88px;">Amt (₹)</th><th style="width:32px;"></th></tr></thead>
+        <thead><tr><th style="width:146px;">Category</th><th>Resource (searchable dropdown · add new under category)</th><th style="width:76px;">Unit</th><th class="r" style="width:94px;">Factor / Unit</th><th class="r" style="width:96px;">Base Rate (₹)</th><th class="r" style="width:88px;">Amt (₹)</th><th style="width:32px;"></th></tr></thead>
         <tbody id="cresBody"></tbody>
       </table>
     </div>
+    <label class="ck" style="margin-top:9px; font-size:11.5px; color:var(--subtext);"><input type="checkbox" id="cresSaveToProfile" checked> Remember these factors for future projects (My Personal Factors — takes priority over official HSR factors)</label>
     <div class="bar" style="justify-content:space-between; margin-top:12px;">
       <button type="button" class="btn btn-danger btn-sm" id="btnCresClear">Remove Custom Analysis</button>
       <div class="bar">
         <button type="button" class="btn btn-ghost btn-sm" data-close="customResModal">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnCresSave"><span class="material-icons" style="font-size:15px;">save</span> Save &amp; Update Abstract</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PRE-EXPORT HEWP UNIT GUARD (IMPERIAL -> METRIC) -->
+<div class="modal-bg" id="hewpUnitGuardModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons" style="color:var(--warning);">straighten</span> HEWP Metric Export Check (Imperial Items Detected)</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="hewpUnitGuardModal">Cancel</button>
+    </div>
+    <div id="hugSummary" style="padding:9px 12px;border-radius:8px;background:var(--warning-bg);border:1px solid #fde68a;color:var(--warning);font-size:12.5px;margin-bottom:10px;"></div>
+    <div class="hug-mode-grid">
+      <label class="hug-mode-card on" id="hugCardDims">
+        <input type="radio" name="hugMode" value="dims" checked>
+        <div>
+          <strong>Auto-Convert Dimensions to Metric (m) <span class="pill pill-green" style="font-size:9.5px;padding:0 5px;">Recommended</span></strong>
+          <div class="mu" style="font-size:11.5px;margin-top:2px;">Converts <code>L / B / H</code> to metres (<code>× 0.3048</code>) and appends original feet reading like <code>[12'×10'×9']</code> in remarks. Preserves full dimension sheet on HEWP; Direct-only rows convert to exact Metric qty.</div>
+        </div>
+      </label>
+      <label class="hug-mode-card" id="hugCardQty">
+        <input type="radio" name="hugMode" value="qty">
+        <div>
+          <strong>Exact Metric Qty per Row (0.000 Drift)</strong>
+          <div class="mu" style="font-size:11.5px;margin-top:2px;">Exports each row as <code>No × Exact Metric Qty</code> (no dimension rounding drift vs CivilMate DOQ) while keeping <code>[12'×10'×9']</code> or <code>[1000 sft]</code> in remarks for audit.</div>
+        </div>
+      </label>
+    </div>
+    <div style="max-height:34vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:10px;">
+      <table class="std" style="font-size:11.5px;">
+        <thead><tr><th style="width:82px;">Item No.</th><th style="width:86px;">Unit</th><th class="r" style="width:110px;">CivilMate Qty</th><th class="r" style="width:124px;" id="hugColHdr">HEWP Metric Qty</th><th class="r" style="width:84px;">Drift</th></tr></thead>
+        <tbody id="hugPreviewBody"></tbody>
+      </table>
+    </div>
+    <div class="mu" style="font-size:11px;margin-top:8px;">Note: Compound units like <code>10 sq m.</code> / <code>100 sq m.</code> keep un-divided <code>L × B</code> because HEWP auto-divides them during upload.</div>
+    <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="hewpUnitGuardModal">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnHugConfirm"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Stage &amp; Export to HEWP Queue</button>
     </div>
   </div>
 </div>

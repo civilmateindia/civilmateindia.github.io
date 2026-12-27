@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var embedded=window.parent!==window;var t='light';if(embedded){try{var pt=window.parent.document&&window.parent.document.documentElement&&window.parent.document.documentElement.dataset.theme;if(pt==='light'||pt==='warm'||pt==='dark')t=pt;}catch(_){}if(t==='light'){var p=localStorage.getItem('cm_theme')||'';if(p==='auto')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';else if(p==='warm'||p==='dark'||p==='light')t=p;}}else{var s=localStorage.getItem('cm_elc_theme')||'light';t=(s==='warm'||s==='dark')?s:'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <title>Electrical &amp; ELV QS Studio — Haryana HSR Ch. 23, Ch. 24, Ch. 38 &amp; IS 732</title>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -18,6 +19,7 @@
     --card: #ffffff;
     --card2: #f8fafc;
     --border: #e2e8f0;
+    --border-light: #f1f5f9;
     --border-strong: #cbd5e1;
     --text: #0f172a;
     --text2: #334155;
@@ -50,44 +52,110 @@
     --header-bg: #ffffff;
   }
 
+  html[data-theme="warm"] {
+    --theme-name: 'warm';
+    --bg: #f3ede2;
+    --bg2: #fdfbf6;
+    --bg3: #f1eadc;
+    --card: #fbf8f1;
+    --card2: #f1eadc;
+    --border: #dfd5c5;
+    --border-light: #eae2d3;
+    --border-strong: #cfc3ae;
+    --text: #292524;
+    --text2: #443d35;
+    --text3: #6b6156;
+    --primary: #1a52a8;
+    --primary-light: #2563eb;
+    --accent: #1a52a8;
+    --accent-dark: #154087;
+    --accent-glow: rgba(26, 82, 168, 0.16);
+    --accent-badge-bg: #e6eef9;
+    --success: #1b6b3a;
+    --success-bg: #e4f2e8;
+    --danger: #b42318;
+    --danger-bg: #fae4e2;
+    --warning: #9a5200;
+    --warning-bg: #f9edd4;
+    --info-bg: rgba(26, 82, 168, 0.08);
+    --info-border: #bfd2ee;
+    --formula-bg: #f7f2e8;
+    --formula-border: #cfc3ae;
+    --table-th-bg: #ece4d5;
+    --table-th-text: #443d35;
+    --table-stripe: #f7f2e8;
+    --total-row-bg: #e6eef9;
+    --canvas-bg: #fdfbf6;
+    --canvas-border: #cfc3ae;
+    --shadow: 0 1px 3px rgba(41, 37, 36, 0.06);
+    --shadow-lg: 0 10px 25px rgba(41, 37, 36, 0.12);
+    --header-bg: #fbf8f1;
+    color-scheme: light;
+  }
+
   html[data-theme="dark"] {
     --theme-name: 'dark';
-    --bg: #0f1923;
-    --bg2: #172030;
-    --bg3: #1e2d42;
-    --card: #1a2940;
-    --card2: #1f3350;
-    --border: #2a4060;
-    --border-strong: #3b5882;
+    --bg: #0f141c;
+    --bg2: #161d29;
+    --bg3: #1c2535;
+    --card: #161d29;
+    --card2: #1c2535;
+    --border: #263244;
+    --border-light: #1e293b;
+    --border-strong: #34445c;
     --text: #e2e8f0;
-    --text2: #94a3b8;
-    --text3: #64748b;
-    --primary: #3b82f6;
-    --primary-light: #60a5fa;
-    --accent: #f59e0b;
-    --accent-dark: #d97706;
-    --accent-glow: rgba(245, 158, 11, 0.25);
-    --accent-badge-bg: rgba(245, 158, 11, 0.16);
-    --success: #10b981;
-    --success-bg: rgba(16, 185, 129, 0.14);
-    --danger: #ef4444;
+    --text2: #cbd5e1;
+    --text3: #94a3b8;
+    --primary: #60a5fa;
+    --primary-light: #93c5fd;
+    --accent: #60a5fa;
+    --accent-dark: #3b82f6;
+    --accent-glow: rgba(96, 165, 250, 0.22);
+    --accent-badge-bg: rgba(96, 165, 250, 0.14);
+    --success: #4ade80;
+    --success-bg: rgba(34, 197, 94, 0.14);
+    --danger: #f87171;
     --danger-bg: rgba(239, 68, 68, 0.15);
-    --warning: #f59e0b;
+    --warning: #fbbf24;
     --warning-bg: rgba(245, 158, 11, 0.15);
-    --info-bg: rgba(59, 130, 246, 0.14);
-    --info-border: rgba(59, 130, 246, 0.35);
-    --formula-bg: #172030;
-    --formula-border: #2a4060;
-    --table-th-bg: #142438;
-    --table-th-text: #f59e0b;
-    --table-stripe: #172336;
-    --total-row-bg: #1f3048;
-    --canvas-bg: #121e2d;
-    --canvas-border: #2a4060;
-    --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.6);
-    --header-bg: linear-gradient(135deg, #091522 0%, #0f1f33 50%, #0d2442 100%);
+    --info-bg: rgba(96, 165, 250, 0.12);
+    --info-border: rgba(96, 165, 250, 0.34);
+    --formula-bg: #131a26;
+    --formula-border: #2b394e;
+    --table-th-bg: #1c2535;
+    --table-th-text: #94a3b8;
+    --table-stripe: #131a25;
+    --total-row-bg: rgba(96, 165, 250, 0.12);
+    --canvas-bg: #111824;
+    --canvas-border: #2b394e;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.38);
+    --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.56);
+    --header-bg: #161d29;
+    color-scheme: dark;
   }
+  html[data-theme="dark"] .btn-primary,
+  html[data-theme="dark"] .filter-pill.active { background: #2563eb; border-color: #2563eb; color: #f8fafc; }
+  html[data-theme="dark"] .btn-primary:hover { background: #1d4ed8; }
+  html[data-theme="dark"] .btn-success { background: #15803d; border-color: #15803d; color: #f8fafc; }
+  html[data-theme="dark"] .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(248, 113, 113, 0.32); }
+  html[data-theme="dark"] .btn-soft { background: var(--accent-badge-bg); color: #93c5fd; border-color: var(--info-border); }
+  html[data-theme="dark"] .btn-ghost { background: var(--card2); color: var(--text2); border-color: var(--border-strong); }
+  html[data-theme="dark"] select option { background: #161d29; color: #e2e8f0; }
+  html[data-theme="dark"] .alert-banner.ok { border-color: rgba(74, 222, 128, 0.32); }
+  html[data-theme="dark"] .alert-banner.warn { border-color: rgba(251, 191, 36, 0.34); }
+  html[data-theme="dark"] .alert-banner.err { border-color: rgba(248, 113, 113, 0.34); }
+  html[data-theme="dark"] .res-box,
+  html[data-theme="dark"] .card,
+  html[data-theme="dark"] details.cm-details { background: var(--card); border-color: var(--border); }
+  html[data-theme="dark"] .table-wrap { border-color: var(--border); }
+  html[data-theme="dark"] input,
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea { background: #111824; color: var(--text); border-color: var(--border-strong); }
+  html[data-theme="dark"] input::placeholder,
+  html[data-theme="dark"] textarea::placeholder { color: #64748b; }
+  html[data-theme="dark"] .pt-step button { background: var(--card); border-color: var(--border-strong); color: var(--text); }
+  html[data-theme="dark"] .modal-backdrop { background: rgba(6, 10, 16, 0.72); }
+  html[data-theme="dark"] .modal-window { background: var(--card); border-color: var(--border-strong); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -1418,8 +1486,21 @@ function closeModal(id) { $(id)?.classList.remove('open'); }
 // ============================================================================
 // 2. THEME, NAVIGATION & PERSISTENCE
 // ============================================================================
+function resolveEmbeddedTheme() {
+  try {
+    const pt = window.parent?.document?.documentElement?.dataset?.theme;
+    if (pt === 'light' || pt === 'warm' || pt === 'dark') return pt;
+  } catch (_) {}
+  try {
+    const p = localStorage.getItem('cm_theme') || '';
+    if (p === 'auto') return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    if (p === 'warm' || p === 'dark' || p === 'light') return p;
+  } catch (_) {}
+  return 'light';
+}
+
 function applyTheme(theme) {
-  const t = IS_EMBEDDED ? 'light' : (theme === 'dark' ? 'dark' : 'light');
+  const t = (theme === 'dark' || theme === 'warm') ? theme : 'light';
   document.documentElement.setAttribute('data-theme', t);
   const icon = $('themeToggleBtn')?.querySelector('.material-icons');
   if (icon) icon.textContent = t === 'dark' ? 'light_mode' : 'dark_mode';
@@ -1438,7 +1519,7 @@ function showPage(pageId) {
   $(`page-${pageId}`)?.classList.add('active');
   setTimeout(redrawActiveCanvases, 30);
   if (IS_EMBEDDED) {
-    try { window.parent.postMessage({ type: 'CM_STUDIO_PAGE_CHANGED', studioId: 'electrical', page: pageId }, '*'); } catch (_) {}
+    try { window.parent.postMessage({ type: 'CM_STUDIO_PAGE_CHANGED', studioId: 'electrical', page: pageId }, (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*'); } catch (_) {}
   }
 }
 
@@ -1493,7 +1574,7 @@ function saveState() {
   } else {
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(() => {
-      try { window.parent.postMessage({ type: 'CM_ELC_SAVE', data: serializeForCivilMate() }, '*'); } catch (_) {}
+      try { window.parent.postMessage({ type: 'CM_ELC_SAVE', data: serializeForCivilMate() }, (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*'); } catch (_) {}
     }, 300);
   }
 }
@@ -2144,7 +2225,7 @@ function requestCreateNsItem() {
       unit: 'Each',
       zone: getLibTargetZone(),
       description: ($('libSearch')?.value || '').trim()
-    }, '*');
+    }, (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*');
   } catch (_) {}
 }
 
@@ -2345,19 +2426,22 @@ function setupCanvas(canvas) {
   canvas.height = Math.round(H * dpr);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  ctx.fillStyle = isDark ? '#121e2d' : '#ffffff';
+  const theme = document.documentElement.getAttribute('data-theme') || 'light';
+  const isDark = theme === 'dark';
+  const isWarm = theme === 'warm';
+  const bgCol = isDark ? '#111824' : (isWarm ? '#fdfbf6' : '#ffffff');
+  ctx.fillStyle = bgCol;
   ctx.fillRect(0, 0, W, H);
   return {
-    ctx, W, H, isDark,
-    fg: isDark ? '#e2e8f0' : '#0f172a',
-    muted: isDark ? '#94a3b8' : '#64748b',
-    grid: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.05)',
-    blue: isDark ? '#60a5fa' : '#0b57d0',
-    amber: '#f59e0b',
-    green: isDark ? '#34d399' : '#137333',
-    red: isDark ? '#f87171' : '#c5221f',
-    bg: isDark ? '#121e2d' : '#ffffff'
+    ctx, W, H, isDark, isWarm,
+    fg: isDark ? '#e2e8f0' : (isWarm ? '#292524' : '#0f172a'),
+    muted: isDark ? '#94a3b8' : (isWarm ? '#6b6156' : '#64748b'),
+    grid: isDark ? 'rgba(148,163,184,0.09)' : (isWarm ? 'rgba(41,37,36,0.06)' : 'rgba(15,23,42,0.05)'),
+    blue: isDark ? '#60a5fa' : (isWarm ? '#1a52a8' : '#0b57d0'),
+    amber: isDark ? '#fbbf24' : '#f59e0b',
+    green: isDark ? '#4ade80' : (isWarm ? '#1b6b3a' : '#137333'),
+    red: isDark ? '#f87171' : (isWarm ? '#b42318' : '#c5221f'),
+    bg: bgCol
   };
 }
 
@@ -3768,18 +3852,26 @@ function importStudioJson(ev) {
 }
 
 // CivilMate Parent Bridge (for future iframe / module merge in webapp.html)
+const _CM_PARENT_ORIGIN = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
 function cmSyncToCivilMate() {
-  try { window.parent.postMessage({ type: 'CM_ELC_SYNC', data: serializeForCivilMate() }, '*'); } catch (_) {}
+  try { window.parent.postMessage({ type: 'CM_ELC_SYNC', data: serializeForCivilMate() }, _CM_PARENT_ORIGIN); } catch (_) {}
   toast('Synced Electrical BOQ & MB to CivilMate Estimate');
 }
 function cmBackToParent() {
-  try { window.parent.postMessage({ type: 'CM_ELC_BACK' }, '*'); } catch (_) {}
+  try { window.parent.postMessage({ type: 'CM_ELC_BACK' }, _CM_PARENT_ORIGIN); } catch (_) {}
 }
 
 window.addEventListener('message', ev => {
+  if (ev.source !== window.parent) return;
+  if (_CM_PARENT_ORIGIN !== '*' && ev.origin !== _CM_PARENT_ORIGIN) return;
   const m = ev.data;
   if (!m || typeof m !== 'object') return;
+  if (m.type === 'CM_THEME' && m.theme) {
+    applyTheme(m.theme);
+    return;
+  }
   if (m.type === 'CM_ELC_INIT' || m.type === 'CM_STUDIO_INIT') {
+    if (m.theme) applyTheme(m.theme);
     const fresh = createFreshElcState();
     const saved = m.elcData || m.studioData || null;
     const savedRaw = saved && saved.rawState && Array.isArray(saved.rawState.rows) ? saved.rawState : saved;
@@ -3843,7 +3935,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((window.location.search || '').includes('hostbar=1')) {
       document.body.classList.add('cm-hostbar');
     }
-    applyTheme('light');
+    applyTheme(resolveEmbeddedTheme());
+    window.addEventListener('storage', ev => {
+      if (ev.key === 'cm_theme') applyTheme(resolveEmbeddedTheme());
+    });
   } else {
     try { applyTheme(localStorage.getItem(THEME_KEY) || 'light'); } catch (_) { applyTheme('light'); }
   }
@@ -3858,7 +3953,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('resize', redrawActiveCanvases);
   if (IS_EMBEDDED) {
-    try { window.parent.postMessage({ type: 'CM_ELC_READY' }, '*'); } catch (_) {}
+    try { window.parent.postMessage({ type: 'CM_ELC_READY' }, _CM_PARENT_ORIGIN); } catch (_) {}
   }
 });
 </script>

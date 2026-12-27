@@ -2723,7 +2723,7 @@
                 id: user.id,
                 email: cleanEmail,
                 full_name: displayName,
-                status: isAdmin ? 'approved' : 'approved',
+                status: isAdmin ? 'approved' : 'waitlisted',
                 subscription_tier: 'Early Access',
                 role: isAdmin ? 'admin' : 'user'
             };
@@ -3115,7 +3115,7 @@
 
         function isAdminUser(user) {
             if (!user || !user.email) return false;
-            return ADMIN_EMAILS.includes(user.email.toLowerCase()) || (currentProfile && currentProfile.role === 'admin');
+            return ADMIN_EMAILS.includes(user.email.toLowerCase());
         }
 
         function openAdminSuite() {

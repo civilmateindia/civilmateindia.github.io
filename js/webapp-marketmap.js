@@ -32,6 +32,67 @@
  };
 
  const mapInstances = new WeakMap();
+ const activeMapRefreshers = new Set();
+ window.refreshAllHaryanaMaps = () => {
+  activeMapRefreshers.forEach(fn => { try { fn(); } catch (_) {} });
+ };
+
+ function calcMedian(nums) {
+  if (!nums.length) return 0;
+  const s = nums.slice().sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+ }
+
+ function buildLocalFallbackRows(st) {
+  const local = typeof window.getLocalRatesList === 'function' ? window.getLocalRatesList() : [];
+  if (!Array.isArray(local) || !local.length) return [];
+  const targetCode = String(st.resCode || '').replace(/^HSR[\s:-]*/i, '').trim().toUpperCase();
+  const maxD = Math.min(365, Math.max(1, parseInt(st.maxDays, 10) || 365));
+  const byDist = new Map();
+  local.forEach(r => {
+   const rc = String(r?.resource_code || '').replace(/^HSR[\s:-]*/i, '').trim().toUpperCase();
+   const dist = String(r?.district || '').trim();
+   const canon = +r?.canonical_rate || ((+r?.local_rate || 0) * ((+r?.conv_factor > 0) ? +r.conv_factor : 1));
+   if (!rc || rc !== targetCode || !dist || canon <= 0) return;
+   const fi = typeof window.getRateFreshnessInfo === 'function' ? window.getRateFreshnessInfo(r.rate_date) : { ageDays: 0, marketplaceEligible: true };
+   if (!fi.marketplaceEligible || fi.ageDays > maxD) return;
+   if (String(st.dept || 'all').toLowerCase() !== 'all' && String(r.dept || '').trim().toLowerCase() !== String(st.dept).trim().toLowerCase()) return;
+   if (String(st.area || 'all').toLowerCase() !== 'all' && String(r.area_type || 'rural').toLowerCase() !== String(st.area).toLowerCase()) return;
+   const dk = dist.toLowerCase();
+   if (!byDist.has(dk)) byDist.set(dk, { district: dist, entries: [] });
+   byDist.get(dk).entries.push({ rate: canon, block: String(r.block_tehsil || '').trim() || 'Unspecified', date: String(r.rate_date || '').slice(0, 10), age: fi.ageDays || 0 });
+  });
+  return [...byDist.values()].map(g => {
+   const vals = g.entries.map(x => x.rate);
+   const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+   const med = calcMedian(vals);
+   const latest = g.entries.reduce((m, x) => (x.date > m ? x.date : m), '');
+   const oldestAge = g.entries.reduce((m, x) => Math.max(m, x.age), 0);
+   const blkMap = new Map();
+   g.entries.forEach(x => {
+    if (!blkMap.has(x.block)) blkMap.set(x.block, []);
+    blkMap.get(x.block).push(x.rate);
+   });
+   const blocks_json = [...blkMap.entries()].map(([blk, rs]) => ({
+    block: blk,
+    avg_rate: +(rs.reduce((a, b) => a + b, 0) / rs.length).toFixed(2),
+    count: rs.length
+   }));
+   return {
+    district: g.district,
+    avg_rate: +avg.toFixed(2),
+    median_rate: +med.toFixed(2),
+    min_rate: +Math.min(...vals).toFixed(2),
+    max_rate: +Math.max(...vals).toFixed(2),
+    sample_count: vals.length,
+    latest_rate_date: latest,
+    oldest_age_days: oldestAge,
+    blocks_json,
+    _isLocalOnly: true
+   };
+  });
+ }
 
  function getColorForRatio(ratio) {
   if (!Number.isFinite(ratio)) return null;
@@ -225,12 +286,11 @@
 
   const renderDetail = () => {
    const el = $(`${st.uid}_detail`); if (!el) return;
-   if (st.errMsg) {
-    el.innerHTML = `<div class="mu" style="font-size:12px;color:var(--warning);">${esc(st.errMsg)}</div>`;
-    return;
-   }
+   const errBanner = st.errMsg
+    ? `<div style="font-size:11.5px;color:var(--warning);background:var(--warning-bg);border:1px solid rgba(251,191,36,0.34);border-radius:7px;padding:6px 9px;margin-bottom:${st.selectedDistrict ? '8px' : '0'};">${esc(st.errMsg)}</div>`
+    : '';
    if (!st.selectedDistrict) {
-    el.innerHTML = `<div class="mu c" style="padding:14px 8px;font-size:12px;">Click any district on the map (or in the table below) to inspect its anonymized average, median, spread, and block/tehsil breakdown.</div>`;
+    el.innerHTML = errBanner + `<div class="mu c" style="padding:10px 8px;font-size:12px;">Click any district on the map (or in the table below) to inspect its anonymized average, median, spread, and block/tehsil breakdown.</div>`;
     return;
    }
    const dist = st.selectedDistrict;
@@ -243,7 +303,7 @@
     : (regMeta?.type === 'ut' ? `<div class="mu" style="font-size:10.5px;margin-top:2px;">${esc(regMeta.utKind || 'Union Territory')} — distinct outer boundary</div>` : '');
    const rec = st.rowMap.get(dist.toLowerCase());
    if (!rec) {
-    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    el.innerHTML = `${errBanner}<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div><strong style="font-size:14px;">${esc(dist)}</strong>${distBadge}${distSubNote}</div>
       <span class="pill pill-gray" style="font-size:10.5px;">No recent quotes (≤${st.maxDays}d)</span>
      </div>
@@ -333,9 +393,15 @@
 
   const fetchMapData = async () => {
    st.loading = true; st.errMsg = '';
+   const localFallback = buildLocalFallbackRows(st);
    if (!sbClient) {
-    st.rows = []; st.rowMap = new Map();
-    st.errMsg = 'Sign in to view live anonymized Haryana community market rates.';
+    st.rows = localFallback;
+    st.rowMap = new Map(st.rows.map(r => [String(r.district || '').trim().toLowerCase(), r]));
+    st.errMsg = localFallback.length
+     ? 'Showing your saved local rates (sign in for anonymized community averages).'
+     : 'Sign in to view live anonymized Haryana community market rates.';
+    if (!st.selectedDistrict && st.rows.length) st.selectedDistrict = st.rows[0].district;
+    st.loading = false;
     renderKpis(); renderSvg(); renderDetail(); renderTable(); return;
    }
    try {
@@ -346,20 +412,40 @@
      p_max_age_days: st.maxDays
     });
     if (error) {
-     st.rows = []; st.rowMap = new Map();
-     st.errMsg = `Map RPC unavailable: ${error.message || 'Check supabase_local_market_rates.sql'}`;
-    } else {
-     st.rows = Array.isArray(data) ? data : [];
+     st.rows = localFallback;
      st.rowMap = new Map(st.rows.map(r => [String(r.district || '').trim().toLowerCase(), r]));
+     st.errMsg = localFallback.length
+      ? `Showing your ${localFallback.length} saved local district(s). Re-run supabase_local_market_rates.sql in Supabase for multi-user community averages.`
+      : `Map RPC unavailable: ${error.message || 'Check supabase_local_market_rates.sql'}`;
+     if (!st.selectedDistrict && st.rows.length) st.selectedDistrict = st.rows[0].district;
+    } else {
+     const rpcRows = Array.isArray(data) ? data : [];
+     const merged = new Map(rpcRows.map(r => [String(r.district || '').trim().toLowerCase(), r]));
+     let localAdded = 0;
+     localFallback.forEach(lr => {
+      const k = String(lr.district || '').trim().toLowerCase();
+      if (!merged.has(k)) { merged.set(k, lr); localAdded++; }
+     });
+     st.rows = [...merged.values()];
+     st.rowMap = merged;
+     if (localAdded > 0) st.errMsg = `Including ${localAdded} freshly saved local district(s) alongside community averages.`;
      if (!st.selectedDistrict && st.rows.length) st.selectedDistrict = st.rows[0].district;
     }
    } catch (err) {
-    st.rows = []; st.rowMap = new Map();
-    st.errMsg = err?.message || 'Could not load community rates.';
+    st.rows = localFallback;
+    st.rowMap = new Map(st.rows.map(r => [String(r.district || '').trim().toLowerCase(), r]));
+    st.errMsg = localFallback.length
+     ? `Showing your ${localFallback.length} saved local district(s) (community RPC unreachable).`
+     : (err?.message || 'Could not load community rates.');
    }
    st.loading = false;
    renderKpis(); renderSvg(); renderDetail(); renderTable();
   };
+  st._refresh = fetchMapData;
+  if (!st._registered) {
+   activeMapRefreshers.add(fetchMapData);
+   st._registered = true;
+  }
 
   const bindControls = () => {
    const uid = st.uid;
@@ -454,12 +540,17 @@
    });
   };
 
+  if (st._shellReady) {
+   await fetchMapData();
+   return;
+  }
   if (typeof window.ensureResCatalogLoaded === 'function') {
    await window.ensureResCatalogLoaded();
    const cat = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP.get(st.resCode) : null;
    if (cat) { st.resName = cat.name; st.hsrUnit = cat.unit; st.hsrRate = +cat.rate || 0; }
   }
   renderShell();
+  st._shellReady = true;
   await fetchMapData();
  };
 })();

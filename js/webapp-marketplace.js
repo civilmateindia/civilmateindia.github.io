@@ -9,6 +9,7 @@
 //   6) Non-Schedule (NS) Rate Packs / Libraries
 // ============================================================================
 
+const MP_VISIBLE_TYPES = new Set(['project', 'rce', 'estimate']);
 const MP_TYPES = {
  project:  { label: 'Full Project (RCE + DE)', short: 'Full Project', icon: 'folder_copy',  pill: 'pill-blue' },
  rce:      { label: 'Rough Cost (PAR)',         short: 'RCE (PAR)',    icon: 'domain',       pill: 'pill-green' },
@@ -365,10 +366,11 @@ function mpFilteredExploreItems() {
 
  const list = (mpItemsCache || []).filter(it => {
   if (it.status && it.status !== 'active') return false;
+  if (!MP_VISIBLE_TYPES.has(it.item_type)) return false;
   if (mpActiveTypeFilter !== 'all' && it.item_type !== mpActiveTypeFilter) return false;
   if (cat !== 'all' && it.category !== cat) return false;
   if (dist !== 'all' && it.district !== dist) return false;
-  if (mpAuthorFilter && String(it.user_email || it.author_name || '') !== mpAuthorFilter) return false;
+  if (mpAuthorFilter && String(it.user_id || it.author_name || '') !== mpAuthorFilter) return false;
   const app = Number(it.approvals_count) || 0;
   if (trust === 'verified' && !it.admin_verified) return false;
   if (trust === 'peer' && app < MP_PEER_THRESHOLD) return false;
@@ -395,7 +397,7 @@ function mpFilteredExploreItems() {
 
 function renderMarketplaceExplore() {
  const items = mpFilteredExploreItems();
- const activeCount = (mpItemsCache || []).filter(x => !x.status || x.status === 'active').length;
+ const activeCount = (mpItemsCache || []).filter(x => (!x.status || x.status === 'active') && MP_VISIBLE_TYPES.has(x.item_type)).length;
  if ($('mpTotalCountPill')) {
   $('mpTotalCountPill').textContent = `${activeCount}`;
   $('mpTotalCountPill').title = `${activeCount} listing${activeCount === 1 ? '' : 's'}`;
@@ -405,8 +407,8 @@ function renderMarketplaceExplore() {
  if (afb) {
   if (mpAuthorFilter) {
    afb.style.display = 'flex';
-   afb.innerHTML = `<div class="bar" style="padding:6px 12px;background:#eff6ff;border:1px solid var(--primary-border);border-radius:8px;width:100%;justify-content:space-between;">
-    <span style="font-size:12px;color:#1e3a8a;">Showing listings contributed by <b>${esc(mpAuthorFilter)}</b></span>
+   afb.innerHTML = `<div class="bar" style="padding:6px 12px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;width:100%;justify-content:space-between;">
+    <span style="font-size:12px;color:var(--primary);">Showing listings contributed by <b>${esc(mpAuthorFilter)}</b></span>
     <button type="button" class="btn btn-ghost btn-sm" onclick="mpAuthorFilter='';renderMarketplaceExplore();">Clear Filter</button>
    </div>`;
   } else {
@@ -417,27 +419,14 @@ function renderMarketplaceExplore() {
 
  const grid = $('mpCardsGrid');
  if (!grid) return;
- if (!items.length && mpActiveTypeFilter !== 'mcd_lcd') {
+ if (!items.length) {
   grid.innerHTML = `<div style="grid-column:1/-1;">${renderEmptyState({
    icon: 'storefront',
    title: activeCount ? 'No Matching Marketplace Listings' : 'Community Marketplace Is Ready',
-   subtitle: activeCount ? 'Try clearing search filters or choosing All Types.' : 'Be the first Haryana PWD engineer to share a clean Project, RCE, Detailed Estimate, Local Market Rates, Analysed Rate, or NS Pack!',
+   subtitle: activeCount ? 'Try clearing search filters or choosing All Types.' : 'Be the first Haryana PWD engineer to share a clean Project, Rough Cost (PAR), or Detailed Estimate!',
    ctaLabel: 'Share / Publish First Item',
    ctaOnclick: 'openMpPublishModal()'
   })}</div>`;
-  return;
- }
- const mpMapHost = $('mpLocalRatesMapHost');
- if (mpMapHost) {
-  const showMap = mpActiveTypeFilter === 'mcd_lcd';
-  mpMapHost.style.display = showMap ? 'block' : 'none';
-  if (showMap && typeof window.mountHaryanaMarketMap === 'function' && mpMapHost.dataset.hmMounted !== '1') {
-   mpMapHost.dataset.hmMounted = '1';
-   window.mountHaryanaMarketMap(mpMapHost, { source: 'marketplace' });
-  }
- }
- if (!items.length && mpActiveTypeFilter === 'mcd_lcd') {
-  grid.innerHTML = '';
   return;
  }
 
@@ -481,15 +470,15 @@ function renderMarketplaceExplore() {
 
 function renderMpLeaderboard() {
  const typeFilter = $('mpLbTypeFilter')?.value || 'all';
- const active = (mpItemsCache || []).filter(it => (!it.status || it.status === 'active') && (typeFilter === 'all' || it.item_type === typeFilter));
+ const active = (mpItemsCache || []).filter(it => (!it.status || it.status === 'active') && MP_VISIBLE_TYPES.has(it.item_type) && (typeFilter === 'all' || it.item_type === typeFilter));
 
  const contribMap = new Map();
  active.forEach(it => {
-  const key = it.user_email || it.author_name || 'Engineer';
+  const key = it.user_id || it.author_name || 'Engineer';
   if (!contribMap.has(key)) {
    contribMap.set(key, {
     key,
-    name: it.author_name || it.user_email || 'Engineer',
+    name: it.author_name || 'Engineer',
     dept: it.author_dept || '',
     listings: 0,
     imports: 0,
@@ -573,7 +562,7 @@ function renderMpMine() {
  if (!wrap) return;
  const uid = sbSession?.user?.id || '';
  const email = (sbSession?.user?.email || '').toLowerCase();
- const mine = (mpItemsCache || []).filter(it => (uid && it.user_id === uid) || (email && String(it.user_email || '').toLowerCase() === email));
+ const mine = (mpItemsCache || []).filter(it => uid && it.user_id === uid);
  if (!mine.length) {
   wrap.innerHTML = renderEmptyState({
    icon: 'campaign',
@@ -610,9 +599,13 @@ function setMpSubView(mode, skipHistory = false) {
   b.setAttribute('aria-selected', on ? 'true' : 'false');
  });
  if ($('mp-pane-explore')) $('mp-pane-explore').style.display = mpActiveSubView === 'explore' ? 'block' : 'none';
+ if ($('mp-pane-docs')) $('mp-pane-docs').style.display = mpActiveSubView === 'docs' ? 'block' : 'none';
  if ($('mp-pane-leaderboard')) $('mp-pane-leaderboard').style.display = mpActiveSubView === 'leaderboard' ? 'block' : 'none';
  if ($('mp-pane-mine')) $('mp-pane-mine').style.display = mpActiveSubView === 'mine' ? 'block' : 'none';
+ const topActs = document.querySelector('#view-marketplace .cm-tabs-actions');
+ if (topActs) topActs.style.display = mpActiveSubView === 'docs' ? 'none' : 'flex';
  if (mpActiveSubView === 'explore') renderMarketplaceExplore();
+ else if (mpActiveSubView === 'docs') { if (typeof loadDocsHub === 'function') loadDocsHub(); }
  else if (mpActiveSubView === 'leaderboard') renderMpLeaderboard();
  else if (mpActiveSubView === 'mine') renderMpMine();
  if (!skipHistory && typeof window.replaceNavHistory === 'function') window.replaceNavHistory();
@@ -1012,7 +1005,7 @@ window.loadMarketplaceView = async () => {
  if (sbClient && sbSession?.user) {
   try {
    const [{ data: rows, error }, { data: apps }, { data: reps }] = await Promise.all([
-    sbClient.from('marketplace_items').select('*').order('created_at', { ascending: false }).limit(200),
+    sbClient.from('marketplace_items').select('id,user_id,author_name,author_dept,author_district,item_type,category,title,description,tags,district,block_tehsil,area_type,payload,preview_stats,imports_count,approvals_count,reviews_count,avg_rating,spam_reports_count,admin_verified,admin_verified_by,admin_verified_at,status,created_at,updated_at').order('created_at', { ascending: false }).limit(200),
     sbClient.from('marketplace_approvals').select('item_id').eq('user_id', sbSession.user.id),
     sbClient.from('marketplace_reports').select('item_id').eq('user_id', sbSession.user.id)
    ]);
@@ -1084,7 +1077,7 @@ window.renderAdmMarketplace = () => {
 };
 
 window.loadAdmMarketplace = async () => {
- if (!sbClient || !sbSession?.user) return;
+ if (!sbClient || !sbSession?.user || (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin())) return;
  try {
   const { data, error } = await sbClient.from('marketplace_items').select('*').order('spam_reports_count', { ascending: false }).order('created_at', { ascending: false }).limit(200);
   if (!error && Array.isArray(data)) {
@@ -1095,7 +1088,7 @@ window.loadAdmMarketplace = async () => {
 };
 
 window.admToggleMpVerify = async (id, nextVal) => {
- if (!sbClient) return;
+ if (!sbClient || (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin())) return;
  const email = sbSession?.user?.email || 'Admin';
  const { error } = await sbClient.from('marketplace_items').update({
   admin_verified: !!nextVal,
@@ -1109,7 +1102,7 @@ window.admToggleMpVerify = async (id, nextVal) => {
 };
 
 window.admSetMpStatus = async (id, st) => {
- if (!sbClient) return;
+ if (!sbClient || (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin())) return;
  const upd = st === 'active' ? { status: 'active', spam_reports_count: 0 } : { status: st };
  const { error } = await sbClient.from('marketplace_items').update(upd).eq('id', id);
  if (error) { toast('Status update failed: ' + error.message); return; }
@@ -1119,7 +1112,7 @@ window.admSetMpStatus = async (id, st) => {
 };
 
 window.admDeleteMpItem = async (id) => {
- if (!sbClient || !confirm('Permanently delete this Marketplace listing?')) return;
+ if (!sbClient || (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin()) || !confirm('Permanently delete this Marketplace listing?')) return;
  const { error } = await sbClient.from('marketplace_items').delete().eq('id', id);
  if (error) { toast('Delete failed: ' + error.message); return; }
  toast('Deleted Marketplace listing');
@@ -1170,10 +1163,10 @@ $('btnMpPublishCloud')?.addEventListener('click', async () => {
  if (!title) { toast('Enter a listing title'); return; }
  const stats = computeMpPreviewStats(type, payload);
  const tags = ($('mpPubTags')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
- const authorName = ((PREFS.firstName || '') + ' ' + (PREFS.lastName || '')).trim() || (sbSession?.user?.email || 'CivilMate Engineer');
+ const authorName = ((PREFS.firstName || '') + ' ' + (PREFS.lastName || '')).trim() || sbSession?.user?.user_metadata?.full_name || 'CivilMate Engineer';
  const row = {
   user_id: sbSession?.user?.id || 'local_user',
-  user_email: (sbSession?.user?.email || 'local@civilmate.in').toLowerCase(),
+  user_email: '',
   author_name: authorName,
   author_dept: PREFS.dept || '',
   author_district: PREFS.district || '',

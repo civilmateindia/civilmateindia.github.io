@@ -252,6 +252,10 @@
  let lrPendingRes = null;
  let projResList = []; // [{ code, name, category, unit, rate, projCount }]
  let projResLoaded = false;
+ let legMapCache = null;
+ let legMapLoaded = false;
+ const commSummaryCache = new Map(); // key -> { ts, map }
+ const COMM_SUMMARY_TTL_MS = 3 * 60 * 1000;
 
  const todayIso = () => new Date().toISOString().slice(0, 10);
  const lsKey = () => {
@@ -332,13 +336,10 @@
   return lrRows;
  }
 
- // Discover all Ch. 1 & 2 Resources required across user's Detailed Estimates & Bills
- async function scanProjectRequiredResources(force = false) {
-  if (projResLoaded && !force) return projResList;
-  if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded();
-  const catMap = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP : new Map();
-  const aorMap = typeof window.loadAorHsrDb === 'function' ? await window.loadAorHsrDb() : new Map();
-  const legMap = new Map();
+ // Cache legacy MFD/LFD Supabase rows once per session; recompute project usage fresh every call
+ async function ensureLegacyFactorMap(force = false) {
+  if (legMapLoaded && !force && legMapCache) return legMapCache;
+  const map = new Map();
   if (sbClient && typeof window.fetchAllSupabaseTableRows === 'function') {
    try {
     const [mRows, lRows] = await Promise.all([
@@ -349,29 +350,63 @@
      const hc = normCode(r?.hsr_item_code || r?.hsr_code);
      const rid = normCode(r?.material_id || r?.machinery_id || r?.labour_id || r?.res_id);
      if (!hc || !rid) return;
-     if (!legMap.has(hc)) legMap.set(hc, []);
-     legMap.get(hc).push({ resId: rid, kind: /^PM/i.test(rid) ? 'Machinery' : (/^(LB|JB)/i.test(rid) ? 'Labour' : defKind) });
+     if (!map.has(hc)) map.set(hc, []);
+     map.get(hc).push({ resId: rid, kind: /^PM/i.test(rid) ? 'Machinery' : (/^(LB|JB)/i.test(rid) ? 'Labour' : defKind) });
     };
     (mRows || []).forEach(r => pushLeg(r, 'Material'));
     (lRows || []).forEach(r => pushLeg(r, 'Labour'));
    } catch (_) {}
   }
+  legMapCache = map;
+  legMapLoaded = true;
+  return legMapCache;
+ }
+
+ function collectProjectHsrCodes(p) {
+  const hsrSet = new Set();
+  const addIt = it => {
+   if (!it || it.isNs) return;
+   const c = normCode(it.code || it.itemNo);
+   if (c && /^\d+\.\d+/.test(c)) hsrSet.add(c);
+  };
+  (p?.estimate?.components || []).forEach(mc => (mc?.subs || []).forEach(sc => (sc?.items || []).forEach(addIt)));
+  (p?.dnit?.items || []).forEach(addIt);
+  (p?.bill?.items || []).forEach(addIt);
+  (p?.bills || []).forEach(bl => (bl?.items || []).forEach(addIt));
+  (p?.variations || []).forEach(vr => (vr?.items || []).forEach(addIt));
+  return hsrSet;
+ }
+
+ window.getProjectRequiredResCodes = async function getProjectRequiredResCodes(p) {
+  const out = new Set();
+  if (!p) return out;
+  const aorMap = typeof window.loadAorHsrDb === 'function' ? await window.loadAorHsrDb().catch(() => new Map()) : new Map();
+  const legMap = await ensureLegacyFactorMap(false);
+  collectProjectHsrCodes(p).forEach(hc => {
+   let recs = [];
+   if (aorMap instanceof Map && aorMap.has(hc) && typeof window.resolveAorFactorsTree === 'function') {
+    recs = window.resolveAorFactorsTree(hc, aorMap) || [];
+   }
+   if (!recs.length && legMap.has(hc)) recs = legMap.get(hc);
+   recs.forEach(rr => {
+    const rid = normCode(rr.resId);
+    if (rid && !/^LS\d*/i.test(rid)) out.add(rid);
+   });
+  });
+  return out;
+ };
+
+ // Discover all Ch. 1 & 2 Resources required across user's Detailed Estimates & Bills
+ async function scanProjectRequiredResources(force = false) {
+  if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded();
+  const catMap = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP : new Map();
+  const aorMap = typeof window.loadAorHsrDb === 'function' ? await window.loadAorHsrDb().catch(() => new Map()) : new Map();
+  const legMap = await ensureLegacyFactorMap(force);
 
   const usage = new Map();
   const projs = typeof PROJECTS !== 'undefined' && Array.isArray(PROJECTS) ? PROJECTS : [];
   projs.forEach(p => {
-   const hsrSet = new Set();
-   const addIt = it => {
-    if (!it || it.isNs) return;
-    const c = normCode(it.code || it.itemNo);
-    if (c && /^\d+\.\d+/.test(c)) hsrSet.add(c);
-   };
-   (p?.estimate?.components || []).forEach(mc => (mc?.subs || []).forEach(sc => (sc?.items || []).forEach(addIt)));
-   (p?.dnit?.items || []).forEach(addIt);
-   (p?.bill?.items || []).forEach(addIt);
-   (p?.bills || []).forEach(bl => (bl?.items || []).forEach(addIt));
-   (p?.variations || []).forEach(vr => (vr?.items || []).forEach(addIt));
-
+   const hsrSet = collectProjectHsrCodes(p);
    const seenRes = new Set();
    hsrSet.forEach(hc => {
     let recs = [];
@@ -441,25 +476,56 @@
   else lrRows.unshift({ id: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...rec });
   saveLocalCache();
 
+  const exId = idx >= 0 && lrRows[idx]?.id && !String(lrRows[idx].id).startsWith('loc_') ? lrRows[idx].id : null;
   if (sbClient && sbSession?.user && !lrCloudMissing) {
    try {
     const dbPayload = { user_id: sbSession.user.id, ...rec };
     delete dbPayload.canonical_rate;
-    const exId = idx >= 0 && lrRows[idx]?.id && !String(lrRows[idx].id).startsWith('loc_') ? lrRows[idx].id : null;
+    const isDupErr = e => String(e?.code || '') === '23505' || /duplicate key|unique constraint/i.test(String(e?.message || ''));
+    let writeErr = null;
     if (exId) {
      const { error } = await sbClient.from('user_local_rates').update(dbPayload).eq('id', exId).eq('user_id', sbSession.user.id);
-     if (error && isMissingTableErr(error)) lrCloudMissing = true;
+     writeErr = error;
     } else {
      const { data, error } = await sbClient.from('user_local_rates').insert(dbPayload).select('id').single();
-     if (error) {
-      if (isMissingTableErr(error)) lrCloudMissing = true;
-     } else if (data?.id) {
+     if (!error && data?.id) {
       const pos = matchLocalIdx(rec);
       if (pos >= 0) { lrRows[pos].id = data.id; saveLocalCache(); }
+     } else if (error && isDupErr(error)) {
+      // Fallback: look up matching existing row in Supabase and update it
+      const { data: matchRows } = await sbClient
+       .from('user_local_rates')
+       .select('id,district,block_tehsil,area_type')
+       .eq('user_id', sbSession.user.id)
+       .ilike('resource_code', rec.resource_code);
+      const found = (matchRows || []).find(m =>
+       String(m.district || '').trim().toLowerCase() === rec.district.toLowerCase() &&
+       String(m.block_tehsil || '').trim().toLowerCase() === rec.block_tehsil.toLowerCase() &&
+       String(m.area_type || 'rural') === rec.area_type
+      );
+      if (found?.id) {
+       const { error: updErr } = await sbClient.from('user_local_rates').update(dbPayload).eq('id', found.id).eq('user_id', sbSession.user.id);
+       writeErr = updErr;
+       if (!updErr) {
+        const pos = matchLocalIdx(rec);
+        if (pos >= 0) { lrRows[pos].id = found.id; saveLocalCache(); }
+       }
+      } else {
+       writeErr = error;
+      }
+     } else {
+      writeErr = error;
      }
     }
-   } catch (_) {}
+    if (writeErr) {
+     if (isMissingTableErr(writeErr)) lrCloudMissing = true;
+     else if (typeof toast === 'function') toast(`Cloud save note: ${writeErr.message || 'Saved locally'}`);
+    }
+   } catch (err) {
+    if (typeof toast === 'function') toast(`Cloud save note: ${err?.message || 'Saved locally'}`);
+   }
   }
+  if (typeof window.refreshAllHaryanaMaps === 'function') window.refreshAllHaryanaMaps();
   return rec;
  }
 
@@ -487,6 +553,7 @@
    try { await sbClient.from('user_local_rates').delete().eq('id', rec.id).eq('user_id', sbSession.user.id); } catch (_) {}
   }
   renderLocalRatesUI();
+  if (typeof window.refreshAllHaryanaMaps === 'function') window.refreshAllHaryanaMaps();
   toast(`Removed ${rec.resource_code} from Local Rates`);
  }
 
@@ -772,58 +839,227 @@
  };
 
  window.getLocalRatesList = () => lrRows;
+ window.ensureLocalRatesLoaded = (force = false) => loadRatesFromStore(force);
+ window.resetLocalRatesState = () => {
+  lrRows = []; lrLoaded = false; lrCloudMissing = false;
+  projResList = []; projResLoaded = false;
+  legMapCache = null; legMapLoaded = false;
+  commSummaryCache.clear();
+ };
+ window.openLocalRatesPendingTab = async (scope = 'proj_pending') => {
+  lrScope = scope;
+  lrSubView = 'mine';
+  if (typeof switchView === 'function') switchView('hsr');
+  const libBtn = document.querySelector('#libDbToggle [data-ldb="local"]');
+  if (libBtn) libBtn.click();
+  await window.loadLocalRatesTab(false);
+  if ($('lrScopeToggle')) $('lrScopeToggle').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.lrscope === lrScope));
+  await scanProjectRequiredResources(false);
+  renderLocalRatesTable();
+ };
+
+ // 6-Tier location-aware matcher (user's own saved rates strictly preferred first):
+ //   6   = exact district + block + area + dept
+ //   5   = exact district + block + area
+ //   4   = exact district + area + dept
+ //   3   = exact district + area
+ //   2.5 = exact district + dept
+ //   2   = exact district
+ //   1   = user's other district (fallback)
+ window.findBestLocalRate = function findBestLocalRate(code, projMeta = {}, opts = {}) {
+  const target = normCode(code);
+  if (!target || !lrRows.length) return null;
+  const pr = (typeof PREFS === 'object' && PREFS) ? PREFS : {};
+  const pDist = String(projMeta?.district || '').trim().toLowerCase();
+  const pBlk = String(projMeta?.tehsil || projMeta?.block || '').trim().toLowerCase();
+  const pArea = String(projMeta?.area || projMeta?.area_type || pr.area || '').trim().toLowerCase();
+  const pDept = String(projMeta?.dept || pr.dept || '').trim().toLowerCase();
+
+  const matches = lrRows.filter(r => normCode(r.resource_code) === target && (+r.local_rate > 0));
+  if (!matches.length) return null;
+
+  const eligible = [];
+  let expiredBest = null;
+  matches.forEach(r => {
+   const fi = window.getRateFreshnessInfo(r.rate_date);
+   if (!fi.marketplaceEligible && !opts.includeExpired) {
+    if (!expiredBest || String(r.rate_date || '') > String(expiredBest.rate_date || '')) expiredBest = r;
+    return;
+   }
+   const rDist = String(r.district || '').trim().toLowerCase();
+   const rBlk = String(r.block_tehsil || '').trim().toLowerCase();
+   const rArea = String(r.area_type || 'rural').trim().toLowerCase();
+   const rDept = String(r.dept || '').trim().toLowerCase();
+   let score = 1;
+   if (pDist && rDist === pDist) {
+    const sameArea = !!(pArea && rArea === pArea);
+    const sameDept = !!(pDept && rDept === pDept);
+    const sameBlk = !!(pBlk && rBlk === pBlk);
+    if (sameBlk && sameArea && sameDept) score = 6;
+    else if (sameBlk && sameArea) score = 5;
+    else if (sameArea && sameDept) score = 4;
+    else if (sameArea) score = 3;
+    else if (sameDept) score = 2.5;
+    else score = 2;
+   }
+   eligible.push({ rec: r, score, freshness: fi, dt: String(r.rate_date || '') });
+  });
+
+  if (!eligible.length) {
+   return expiredBest ? { rec: null, score: 0, matchTier: 'expired_only', freshness: window.getRateFreshnessInfo(expiredBest.rate_date), hasExpiredOnly: true, expiredRec: expiredBest } : null;
+  }
+  eligible.sort((a, b) => b.score - a.score || b.dt.localeCompare(a.dt));
+  const top = eligible[0];
+  const matchTier = top.score >= 5 ? 'exact_block' : (top.score >= 4 ? 'exact_area_dept' : (top.score >= 2 ? 'exact_district' : 'other_district'));
+  return {
+   rec: top.rec,
+   score: top.score,
+   matchTier,
+   freshness: top.freshness,
+   hasExpiredOnly: false
+  };
+ };
+
+ // Cached cascading community district summary via Supabase RPC (3-minute TTL)
+ // Priority: (dist, area, dept) -> (dist, area, all) -> (dist, all, all) -> (all, all, all)
+ window.fetchCommunityDistrictSummary = async function fetchCommunityDistrictSummary(district = '', area = '', dept = '') {
+  const distClean = String(district || '').trim();
+  const areaClean = String(area || '').trim().toLowerCase();
+  const deptClean = String(dept || '').trim();
+  const cacheKey = `${distClean.toLowerCase() || 'all'}|${areaClean || 'all'}|${deptClean.toLowerCase() || 'all'}`;
+  const now = Date.now();
+  const cached = commSummaryCache.get(cacheKey);
+  if (cached && (now - cached.ts) < COMM_SUMMARY_TTL_MS) return cached.map;
+  if (!sbClient || !sbSession?.user) return new Map();
+
+  const fetchRpc = async (pDist, pDept, pArea) => {
+   const k = `__raw_${String(pDist || 'all').toLowerCase()}|${String(pDept || 'all').toLowerCase()}|${String(pArea || 'all').toLowerCase()}`;
+   const c = commSummaryCache.get(k);
+   if (c && (now - c.ts) < COMM_SUMMARY_TTL_MS) return c.rows;
+   try {
+    const { data, error } = await sbClient.rpc('get_haryana_district_summary', {
+     p_district: pDist || 'all',
+     p_dept: pDept || 'all',
+     p_area: pArea || 'all',
+     p_max_age_days: 365
+    });
+    if (error || !Array.isArray(data)) return [];
+    commSummaryCache.set(k, { ts: now, rows: data });
+    return data;
+   } catch (_) {
+    return [];
+   }
+  };
+
+  const tiers = [];
+  if (distClean && areaClean && deptClean) tiers.push([distClean, deptClean, areaClean, `${distClean} · ${areaClean === 'urban' ? 'Urban' : 'Rural'}`, `${distClean} · ${areaClean === 'urban' ? 'Urban' : 'Rural'} · ${deptClean}`]);
+  if (distClean && areaClean) tiers.push([distClean, 'all', areaClean, `${distClean} · ${areaClean === 'urban' ? 'Urban' : 'Rural'}`, `${distClean} · ${areaClean === 'urban' ? 'Urban' : 'Rural'} (All Depts)`]);
+  if (distClean) tiers.push([distClean, 'all', 'all', distClean, `${distClean} (All Areas & Depts)`]);
+  tiers.push(['all', 'all', 'all', 'Haryana Avg', 'Haryana State Average']);
+
+  const results = await Promise.all(tiers.map(([d, dp, ar]) => fetchRpc(d, dp, ar)));
+  const merged = new Map();
+  results.forEach((rows, idx) => {
+   const [, , , scopeLabel, matchDetail] = tiers[idx];
+   (rows || []).forEach(row => {
+    const rc = normCode(row?.resource_code);
+    if (rc && +row.avg_rate > 0 && !merged.has(rc)) {
+     merged.set(rc, { ...row, resource_code: rc, scopeLabel, matchDetail });
+    }
+   });
+  });
+  commSummaryCache.set(cacheKey, { ts: now, map: merged });
+  return merged;
+ };
+
+ window.saveSingleLocalRateFromAbstract = async function saveSingleLocalRateFromAbstract(opts = {}) {
+  await loadRatesFromStore();
+  if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded();
+  const code = normCode(opts.resource_code || opts.code);
+  const cat = (window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP.get(code) : null) || {};
+  return upsertLocalRateRecord({
+   resource_code: code,
+   resource_name: opts.resource_name || cat.name || code,
+   category: opts.category || cat.kind || (/^PM/i.test(code) ? 'Machinery' : (/^(LB|JB)/i.test(code) ? 'Labour' : 'Material')),
+   hsr_unit: opts.hsr_unit || cat.unit || opts.local_unit || 'Unit',
+   hsr_rate: +(opts.hsr_rate ?? cat.rate ?? 0) || 0,
+   local_unit: opts.local_unit || cat.unit || 'Unit',
+   conv_factor: +opts.conv_factor > 0 ? +opts.conv_factor : 1,
+   local_rate: +opts.local_rate || 0,
+   gst_mode: opts.gst_mode === 'incl' ? 'incl' : 'excl',
+   district: String(opts.district || '').trim(),
+   block_tehsil: String(opts.block_tehsil || '').trim(),
+   dept: String(opts.dept || 'Haryana PWD (B&R)').trim(),
+   area_type: opts.area_type === 'urban' ? 'urban' : 'rural',
+   brand_source: String(opts.brand_source || '').trim(),
+   rate_date: String(opts.rate_date || todayIso()).slice(0, 10)
+  });
+ };
 
  window.applyLocalRatesToProject = async function applyLocalRatesToProject(p, opts = {}) {
-  if (!p?.estimate) return { appliedCount: 0, skippedExpired: 0 };
+  if (!p?.estimate) return { appliedCount: 0, exactDistCount: 0, otherDistCount: 0, skippedExpired: 0 };
   await loadRatesFromStore();
-  if (!lrRows.length) return { appliedCount: 0, skippedExpired: 0 };
+  if (!lrRows.length) return { appliedCount: 0, exactDistCount: 0, otherDistCount: 0, skippedExpired: 0 };
   p.estimate.resOverrides = p.estimate.resOverrides || {};
-  const projDist = String(p.meta?.district || '').trim().toLowerCase();
-  const byCode = new Map();
-  lrRows.forEach(r => {
-   const k = normCode(r.resource_code); if (!k) return;
-   const fi = window.getRateFreshnessInfo(r.rate_date);
-   if (!fi.marketplaceEligible && !opts.includeExpired) return;
-   const cur = byCode.get(k);
-   const isExactDist = projDist && String(r.district || '').trim().toLowerCase() === projDist;
-   const curExact = projDist && cur && String(cur.district || '').trim().toLowerCase() === projDist;
-   if (!cur || (isExactDist && !curExact) || (isExactDist === curExact && String(r.rate_date || '') > String(cur.rate_date || ''))) {
-    byCode.set(k, r);
+
+  let targetCodes = new Set();
+  if (opts.allowedCodes) {
+   for (const c of opts.allowedCodes) { const nc = normCode(c); if (nc) targetCodes.add(nc); }
+  } else {
+   targetCodes = await window.getProjectRequiredResCodes(p);
+   if (!targetCodes.size) {
+    lrRows.forEach(r => { const nc = normCode(r.resource_code); if (nc) targetCodes.add(nc); });
    }
-  });
-  let appliedCount = 0, skippedExpired = 0;
-  lrRows.forEach(r => { if (!window.getRateFreshnessInfo(r.rate_date).marketplaceEligible) skippedExpired++; });
-  byCode.forEach((r, code) => {
+  }
+
+  let appliedCount = 0, exactDistCount = 0, otherDistCount = 0, skippedExpired = 0;
+  targetCodes.forEach(code => {
+   const m = window.findBestLocalRate(code, p.meta, opts);
+   if (!m) return;
+   if (m.hasExpiredOnly) { skippedExpired++; return; }
+   const r = m.rec;
+   if (!r) return;
    p.estimate.resOverrides[code] = {
     ...(p.estimate.resOverrides[code] || {}),
     localUnit: r.local_unit || r.hsr_unit || '',
-    factor: +r.conv_factor || 1,
+    factor: +r.conv_factor > 0 ? +r.conv_factor : 1,
     localRate: +r.local_rate || 0,
     rateDate: String(r.rate_date || todayIso()).slice(0, 10),
     gstMode: r.gst_mode || 'excl',
-    district: r.district || ''
+    district: r.district || '',
+    block: r.block_tehsil || '',
+    source: 'local_lib',
+    cleared: false
    };
    appliedCount++;
+   if (m.matchTier === 'other_district') otherDistCount++;
+   else exactDistCount++;
   });
-  return { appliedCount, skippedExpired };
+  return { appliedCount, exactDistCount, otherDistCount, skippedExpired };
  };
 
  window.syncProjectOverridesToLocalRates = async function syncProjectOverridesToLocalRates(p) {
-  if (!p?.estimate?.resOverrides) return 0;
+  if (!p?.estimate?.resOverrides) return { syncedCount: 0, skippedCustom: 0, missingLocation: false };
   await loadRatesFromStore();
   if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded();
   const catMap = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP : new Map();
-  const entries = Object.entries(p.estimate.resOverrides).filter(([, ov]) => ov && ov.localRate !== '' && ov.localRate !== undefined && !Number.isNaN(+ov.localRate) && +ov.localRate > 0);
-  if (!entries.length) return 0;
   const loc = {
    district: String(p.meta?.district || (typeof PREFS === 'object' ? PREFS?.district : '') || '').trim(),
    block: String(p.meta?.tehsil || (typeof PREFS === 'object' ? PREFS?.block : '') || '').trim(),
    dept: String(p.meta?.dept || (typeof PREFS === 'object' ? PREFS?.dept : '') || 'Haryana PWD (B&R)').trim(),
    area: (p.meta?.area || (typeof PREFS === 'object' ? PREFS?.area : '') || 'rural') === 'urban' ? 'urban' : 'rural'
   };
-  let cnt = 0;
-  for (const [codeRaw, ov] of entries) {
+  if (!loc.district) {
+   return { syncedCount: 0, skippedCustom: 0, missingLocation: true };
+  }
+
+  let syncedCount = 0, skippedCustom = 0;
+  for (const [codeRaw, ov] of Object.entries(p.estimate.resOverrides)) {
+   if (!ov || ov.cleared || ov.source === 'community') continue;
+   if (ov.localRate === '' || ov.localRate === undefined || Number.isNaN(+ov.localRate) || +ov.localRate <= 0) continue;
    const code = normCode(codeRaw);
+   const isStdRes = catMap.has(code) || /^(B|LB|JB|PM)\d+/i.test(code);
+   if (!isStdRes) { skippedCustom++; continue; }
    const cat = catMap.get(code) || {};
    await upsertLocalRateRecord({
     resource_code: code,
@@ -836,14 +1072,15 @@
     local_rate: +ov.localRate,
     gst_mode: ov.gstMode || 'excl',
     district: ov.district || loc.district,
-    block_tehsil: loc.block,
+    block_tehsil: ov.block || loc.block,
     dept: loc.dept,
     area_type: loc.area,
     rate_date: ov.rateDate || todayIso()
    });
-   cnt++;
+   syncedCount++;
   }
-  return cnt;
+  if (syncedCount > 0 && $('lrTableWrap')) renderLocalRatesTable();
+  return { syncedCount, skippedCustom, missingLocation: false };
  };
 
  document.addEventListener('DOMContentLoaded', () => {
@@ -987,16 +1224,25 @@
   $('btnLrPullProj')?.addEventListener('click', async () => {
    const p = typeof curProj === 'function' ? curProj() : null;
    if (!p) { toast('Open a project first'); return; }
-   const n = await window.syncProjectOverridesToLocalRates(p);
+   const res = await window.syncProjectOverridesToLocalRates(p);
+   if (res.missingLocation) {
+    lrEditingLoc = true; renderLocationHeader();
+    toast('Set District / UT in Project Details or above before pulling rates');
+    return;
+   }
    renderLocalRatesTable();
-   toast(n ? `Pulled ${n} local rate(s) from "${p.meta?.work || 'Project'}"` : 'No local rate overrides found in active project Abstract');
+   const extra = res.skippedCustom ? ` (${res.skippedCustom} custom/NS skipped)` : '';
+   toast(res.syncedCount ? `Pulled ${res.syncedCount} local rate(s) from "${p.meta?.work || 'Project'}"${extra}` : `No Ch. 1 & 2 local rate overrides found in "${p.meta?.work || 'Project'}"${extra}`);
   });
   $('btnLrApplyProj')?.addEventListener('click', async () => {
    const p = typeof curProj === 'function' ? curProj() : null;
    if (!p) { toast('Open a project first'); return; }
-   const { appliedCount, skippedExpired } = await window.applyLocalRatesToProject(p);
+   const { appliedCount, otherDistCount, skippedExpired } = await window.applyLocalRatesToProject(p);
    if (typeof saveProjectsLocal === 'function') saveProjectsLocal();
-   toast(`Applied ${appliedCount} local rate(s) to "${p.meta?.work || 'Project'}"${skippedExpired ? ` (${skippedExpired} expired >1 yr skipped)` : ''}`);
+   const notes = [];
+   if (otherDistCount) notes.push(`${otherDistCount} from other district`);
+   if (skippedExpired) notes.push(`${skippedExpired} expired >1y skipped`);
+   toast(`Applied ${appliedCount} local rate(s) to "${p.meta?.work || 'Project'}"${notes.length ? ` (${notes.join(', ')})` : ''}`);
   });
 
   $('lrTableWrap')?.addEventListener('change', async e => {
