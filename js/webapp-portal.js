@@ -1394,23 +1394,193 @@ window.loadHewpQueue=async()=>{
 $('btnHewpRefresh').onclick=()=>loadHewpQueue();
 window.deleteHewpExport=async id=>{if(!sbClient)return;try{await sbClient.from('staged_exports').delete().eq('id',id);loadHewpQueue();toast('Removed HEWP upload package');}catch(_){}};
 
-// Sheets Add-On & Extensions
+// CivilMate Extensions & Approved Google Sheets Add-On
 window.renderIntegrations=()=>{
- const el=$('addonStatusBox'); if(!el)return;
- const email=sbSession?.user?.email, st=String(sbUserProfile?.status||'none').toLowerCase();
- const badge=st==='approved'?'pill-green':(st==='waitlisted'?'pill-amber':'pill-gray');
- const lbl=st==='approved'?'Approved (Active Seat)':(st==='waitlisted'?'Waitlisted (Pending Admin Approval)':(st==='opted_out'?'Opted Out':'Not Requested'));
- el.innerHTML=`<div><div style="font-weight:700;font-size:13.5px;">Status: <span class="pill ${badge}">${lbl}</span></div><div class="mu" style="margin-top:4px;">${email?`Account: <b>${esc(email)}</b>`:'Sign in to manage Google Sheets™ Add-On access.'}</div></div>
- <div class="bar">${email?(st==='approved'?`<button class="btn btn-danger btn-sm" onclick="updateAddonStatus('opted_out')">Opt Out</button>`:`<button class="btn btn-primary btn-sm" onclick="updateAddonStatus('waitlisted')">Request / Rejoin Waitlist</button>`):`<button class="btn btn-primary btn-sm" onclick="setAuthGateView('login')">Sign In</button>`}</div>`;
+ const approved=typeof window.isSheetsAddonApproved==='function'?window.isSheetsAddonApproved():(String(sbUserProfile?.status||'').toLowerCase()==='approved');
+ const sheetsCard=$('intSheetsCard'), statusCard=$('intAddonStatusCard'), el=$('addonStatusBox');
+ if(sheetsCard) sheetsCard.style.display=approved?'flex':'none';
+ if(statusCard) statusCard.style.display=approved?'block':'none';
+ const intTitle=approved?'Sheets Add-On & Extensions':'CivilMate Extensions for HEWP';
+ if($('ddIntegrationsLbl')) $('ddIntegrationsLbl').textContent=approved?'Extensions & Sheets Add-On':'CivilMate Extensions for HEWP';
+ if(typeof ACTIVE_VIEW!=='undefined'&&ACTIVE_VIEW==='integrations'&&$('topTitle')) $('topTitle').textContent=intTitle;
+ if(!approved||!el)return;
+ const email=sbSession?.user?.email;
+ el.innerHTML=`<div><div style="font-weight:700;font-size:13.5px;">Status: <span class="pill pill-green">Approved (Active Seat)</span></div><div class="mu" style="margin-top:4px;">${email?`Account: <b>${esc(email)}</b>`:''}</div></div>
+ <div class="bar">${email?`<button class="btn btn-danger btn-sm" onclick="updateAddonStatus('opted_out')">Opt Out</button>`:''}</div>`;
 };
 window.updateAddonStatus=async newSt=>{
  if(!sbClient||!sbSession?.user)return;
  try{
-  await sbClient.from('user_profiles').update({status:newSt}).or(`id.eq.${sbSession.user.id},email.ilike.${sbSession.user.email}`);
+  await sbClient.from('user_profiles').update({status:newSt}).eq('id',sbSession.user.id);
   if(sbUserProfile) sbUserProfile.status=newSt;
   renderIntegrations(); toast(`Updated Add-On status to ${newSt.toUpperCase()}`);
  }catch(e){toast('Update failed: '+(e.message||'Error'));}
 };
+
+// Interactive Animated 4-Step Google Sheets Add-On Setup Guide
+(function initSheetsSetupGuide(){
+ let sgStep=0;
+ const SG_STEPS=[
+  {
+   title:'Install from Google Workspace Marketplace',
+   body:'Click "Install Sheets Add-On" using your approved Google account. On the Marketplace listing, click Install → Continue to add CivilMate to Google Sheets (takes under 10 seconds, zero desktop downloads).',
+   tip:'Make sure the browser profile matches the exact Google email approved in CivilMate so your seat activates immediately.',
+   svg:`<svg class="sg-svg-frame" viewBox="0 0 640 220" role="img" aria-label="Installing CivilMate from Google Workspace Marketplace">
+    <rect x="40" y="20" width="560" height="180" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="40" y="20" width="560" height="34" rx="12" fill="#f1f5f9"/>
+    <rect x="40" y="42" width="560" height="12" fill="#f1f5f9"/>
+    <circle cx="64" cy="37" r="5" fill="#f87171"/><circle cx="80" cy="37" r="5" fill="#fbbf24"/><circle cx="96" cy="37" r="5" fill="#4ade80"/>
+    <rect x="120" y="28" width="260" height="18" rx="9" fill="#e2e8f0"/>
+    <text x="134" y="40.5" font-family="Roboto,sans-serif" font-size="9.5" fill="#475569">workspace.google.com/marketplace/app/civilmate</text>
+    <rect x="76" y="76" width="66" height="66" rx="14" fill="#e6f4ea" stroke="#86efac" stroke-width="1.5"/>
+    <rect x="93" y="93" width="32" height="32" rx="4" fill="#0f9d58"/>
+    <line x1="93" y1="104" x2="125" y2="104" stroke="#fff" stroke-width="2"/><line x1="93" y1="115" x2="125" y2="115" stroke="#fff" stroke-width="2"/><line x1="106" y1="93" x2="106" y2="125" stroke="#fff" stroke-width="2"/>
+    <text x="160" y="102" font-family="Google Sans,sans-serif" font-size="18" font-weight="700" fill="#0f172a">CivilMate for Google Sheets™</text>
+    <text x="160" y="122" font-family="Roboto,sans-serif" font-size="11.5" fill="#64748b">HSR 2021 • DOQ / AOC • BBS • HEWP Queue Sync</text>
+    <g transform="translate(160,136)">
+     <rect width="128" height="32" rx="7" fill="#1a73e8"/>
+     <text x="64" y="20" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">Install</text>
+    </g>
+    <circle class="sg-anim-pulse" cx="224" cy="152" r="22" fill="none" stroke="#1a73e8" stroke-width="3"/>
+    <g class="sg-anim-cursor" transform="translate(106,170)">
+     <path d="M0 0 L0 18 L5 13 L9 21 L12 19.5 L8 11.5 L14 11.5 Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.4"/>
+    </g>
+    <rect x="440" y="84" width="128" height="72" rx="10" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <text x="504" y="108" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="11" font-weight="700" fill="#166534">Fast &amp; Light</text>
+    <text x="504" y="126" text-anchor="middle" font-family="Roboto,sans-serif" font-size="10" fill="#15803d">&lt; 10 sec install</text>
+    <text x="504" y="142" text-anchor="middle" font-family="Roboto,sans-serif" font-size="10" fill="#15803d">No .exe setup</text>
+   </svg>`
+  },
+  {
+   title:'Open a Google Sheet & Launch CivilMate',
+   body:'Open any blank or existing spreadsheet in sheets.google.com, click Extensions → CivilMate in the top menu bar, and choose Open / Launch Sidebar to load HSR rates, DOQ, BBS, and Billing tools.',
+   tip:'If CivilMate does not appear immediately after install, press F5 (Refresh) once on the Google Sheet tab — Google Workspace typically propagates menu items in 5–10 seconds.',
+   svg:`<svg class="sg-svg-frame" viewBox="0 0 640 220" role="img" aria-label="Opening CivilMate from Google Sheets Extensions menu">
+    <rect x="30" y="18" width="580" height="184" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="30" y="18" width="580" height="44" rx="12" fill="#f8fafc"/><rect x="30" y="48" width="580" height="14" fill="#f8fafc"/>
+    <rect x="46" y="29" width="22" height="22" rx="4" fill="#0f9d58"/>
+    <text x="78" y="39" font-family="Google Sans,sans-serif" font-size="12" font-weight="700" fill="#0f172a">Estimate_BOQ.gsheet</text>
+    <text x="78" y="54" font-family="Roboto,sans-serif" font-size="9.5" fill="#64748b">File   Edit   View   Insert   Format   Data   Tools</text>
+    <rect x="284" y="42" width="66" height="17" rx="4" fill="#dbeafe" stroke="#93c5fd"/>
+    <text x="317" y="54" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" font-weight="700" fill="#1d4ed8">Extensions</text>
+    <!-- Spreadsheet grid -->
+    <g stroke="#e2e8f0" stroke-width="1">
+     <line x1="30" y1="90" x2="430" y2="90"/><line x1="30" y1="118" x2="430" y2="118"/><line x1="30" y1="146" x2="430" y2="146"/><line x1="30" y1="174" x2="430" y2="174"/>
+     <line x1="90" y1="62" x2="90" y2="202"/><line x1="210" y1="62" x2="210" y2="202"/><line x1="320" y1="62" x2="320" y2="202"/><line x1="430" y1="62" x2="430" y2="202"/>
+    </g>
+    <!-- Animated Extensions dropdown -->
+    <g class="sg-anim-drop">
+     <rect x="284" y="61" width="136" height="62" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+     <text x="296" y="79" font-family="Roboto,sans-serif" font-size="10" fill="#64748b">Add-ons</text>
+     <rect x="288" y="87" width="128" height="28" rx="5" fill="#eff6ff"/>
+     <text x="298" y="105" font-family="Google Sans,sans-serif" font-size="10.5" font-weight="700" fill="#0b57d0">CivilMate → Open</text>
+    </g>
+    <!-- Animated Right Sidebar -->
+    <g class="sg-anim-slide">
+     <rect x="438" y="66" width="164" height="130" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.6"/>
+     <rect x="438" y="66" width="164" height="26" rx="8" fill="#16a34a"/><rect x="438" y="82" width="164" height="10" fill="#16a34a"/>
+     <text x="520" y="83" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="11" font-weight="700" fill="#ffffff">CivilMate Sidebar</text>
+     <rect x="450" y="102" width="140" height="18" rx="5" fill="#ffffff" stroke="#bbf7d0"/><text x="520" y="114.5" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#166534">HSR 2021 Search</text>
+     <rect x="450" y="126" width="140" height="18" rx="5" fill="#ffffff" stroke="#bbf7d0"/><text x="520" y="138.5" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#166534">DOQ / AOC Builder</text>
+     <rect x="450" y="150" width="140" height="18" rx="5" fill="#ffffff" stroke="#bbf7d0"/><text x="520" y="162.5" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#166534">BBS &amp; HEWP Export</text>
+    </g>
+   </svg>`
+  },
+  {
+   title:'First-Time Google Authorization (One-Time Only)',
+   body:'On your first launch, Google shows a standard permission prompt so CivilMate can read and write formulas inside your spreadsheet. Pick your approved Google email and click Allow.',
+   tip:'Privacy guarantee: all your Measurement Books, Estimates, and Bills stay strictly inside your personal Google Drive™. CivilMate never views or sells your project sheets.',
+   svg:`<svg class="sg-svg-frame" viewBox="0 0 640 220" role="img" aria-label="First-time Google authorization dialog">
+    <rect x="130" y="18" width="380" height="184" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="320" y="48" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="15" font-weight="700" fill="#0f172a">CivilMate wants access to this Sheet</text>
+    <text x="320" y="66" text-anchor="middle" font-family="Roboto,sans-serif" font-size="10.5" fill="#64748b">Choose your approved Google account</text>
+    <rect x="166" y="78" width="308" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <circle cx="186" cy="94" r="9" fill="#0b57d0"/><text x="186" y="97.5" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="9.5" font-weight="700" fill="#fff">E</text>
+    <text x="204" y="98" font-family="Roboto,sans-serif" font-size="11" fill="#0f172a">your.approved.email@gmail.com</text>
+    <rect x="166" y="118" width="308" height="30" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <text x="180" y="137" font-family="Roboto,sans-serif" font-size="10.5" fill="#166534">&#10003;  See &amp; edit spreadsheets used with CivilMate only</text>
+    <rect x="298" y="160" width="80" height="28" rx="6" fill="#f1f5f9"/><text x="338" y="178" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="11" fill="#475569">Cancel</text>
+    <rect x="388" y="160" width="86" height="28" rx="6" fill="#1a73e8"/><text x="431" y="178" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="11" font-weight="700" fill="#ffffff">Allow</text>
+    <circle class="sg-anim-pulse" cx="431" cy="174" r="20" fill="none" stroke="#16a34a" stroke-width="3"/>
+    <g transform="translate(534,82)">
+     <path d="M26 0 L52 10 V28 C52 44 39 56 26 62 C13 56 0 44 0 28 V10 Z" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+     <path d="M16 30 L23 37 L38 22" fill="none" stroke="#15803d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+     <text x="26" y="80" text-anchor="middle" font-family="Roboto,sans-serif" font-size="10" font-weight="700" fill="#166534">100% Private</text>
+    </g>
+   </svg>`
+  },
+  {
+   title:'Compile & Sync Directly to HEWP',
+   body:'Build your Estimate or Bill inside Google Sheets (or here in the Web App), push it to your CivilMate Cloud HEWP Queue, and let the Chrome or Edge Extension auto-fill HEWP in seconds.',
+   tip:'Tip: On Android tablets & phones, install Microsoft Edge + the CivilMate Edge Extension so you can sync HEWP packages away from your desk.',
+   svg:`<svg class="sg-svg-frame" viewBox="0 0 640 220" role="img" aria-label="Syncing Google Sheets through CivilMate Cloud to HEWP">
+    <!-- Flow arrows -->
+    <line x1="168" y1="108" x2="232" y2="108" stroke="#0f9d58" stroke-width="3" class="sg-anim-flow"/>
+    <line x1="388" y1="108" x2="452" y2="108" stroke="#1a73e8" stroke-width="3" class="sg-anim-flow"/>
+    <!-- Node 1: Sheets -->
+    <rect x="28" y="64" width="140" height="88" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+    <rect x="82" y="78" width="32" height="32" rx="6" fill="#0f9d58"/>
+    <text x="98" y="99" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="14" font-weight="700" fill="#fff">GS</text>
+    <text x="98" y="128" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="12" font-weight="700" fill="#166534">Google Sheets™</text>
+    <text x="98" y="143" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#15803d">DOQ • AOC • BBS</text>
+    <!-- Node 2: Cloud Queue -->
+    <rect x="234" y="64" width="152" height="88" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+    <circle cx="310" cy="94" r="16" fill="#2563eb"/>
+    <text x="310" y="99" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="12" font-weight="700" fill="#fff">CM</text>
+    <text x="310" y="128" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">HEWP Cloud Queue</text>
+    <text x="310" y="143" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#1e40af">Staged &amp; Verified</text>
+    <!-- Node 3: Extension -> HEWP -->
+    <rect x="454" y="64" width="158" height="88" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+    <rect x="515" y="78" width="36" height="32" rx="6" fill="#0284c7"/>
+    <text x="533" y="99" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="11" font-weight="700" fill="#fff">EXT</text>
+    <text x="533" y="128" text-anchor="middle" font-family="Google Sans,sans-serif" font-size="12" font-weight="700" fill="#0369a1">Chrome / Edge → HEWP</text>
+    <text x="533" y="143" text-anchor="middle" font-family="Roboto,sans-serif" font-size="9.5" fill="#075985">Auto-Upload Complete</text>
+    <text x="320" y="188" text-anchor="middle" font-family="Roboto,sans-serif" font-size="11" font-weight="600" fill="#475569">Zero manual re-typing on works.haryana.gov.in</text>
+   </svg>`
+  }
+ ];
+
+ function renderSheetsGuideStep(idx){
+  sgStep=Math.max(0,Math.min(SG_STEPS.length-1,idx));
+  const st=SG_STEPS[sgStep];
+  $('sgStepper')?.querySelectorAll('[data-sgstep]').forEach((b,i)=>{
+   b.classList.toggle('on',i===sgStep);
+   b.classList.toggle('done',i<sgStep);
+  });
+  const body=$('sgStageBody');
+  if(body){
+   body.innerHTML=`${st.svg}<div class="sg-copy"><h4>Step ${sgStep+1} of ${SG_STEPS.length}: ${esc(st.title)}</h4><p>${esc(st.body)}</p><div class="sg-tip-row"><span class="material-icons">tips_and_updates</span><span>${esc(st.tip)}</span></div></div>`;
+  }
+  const prev=$('btnSgPrev'), next=$('btnSgNext');
+  if(prev) prev.disabled=(sgStep===0);
+  if(next){
+   next.innerHTML=sgStep===SG_STEPS.length-1
+    ?'<span class="material-icons" style="font-size:15px;">download</span> Open Marketplace'
+    :'Next Step <span class="material-icons" style="font-size:15px;">arrow_forward</span>';
+  }
+ }
+ window.openSheetsSetupGuide=(startStep=0)=>{
+  renderSheetsGuideStep(startStep);
+  $('sheetsSetupModal')?.classList.add('open');
+ };
+ $('btnOpenSheetsGuide')?.addEventListener('click',()=>window.openSheetsSetupGuide(0));
+ $('sgStepper')?.addEventListener('click',e=>{
+  const b=e.target.closest('[data-sgstep]');
+  if(b) renderSheetsGuideStep(+b.dataset.sgstep);
+ });
+ $('btnSgPrev')?.addEventListener('click',()=>renderSheetsGuideStep(sgStep-1));
+ $('btnSgNext')?.addEventListener('click',()=>{
+  if(sgStep<SG_STEPS.length-1) renderSheetsGuideStep(sgStep+1);
+  else window.open('https://workspace.google.com/marketplace/app/civilmate/716518784539','_blank','noopener,noreferrer');
+ });
+ $('btnSgReplay')?.addEventListener('click',()=>{
+  const body=$('sgStageBody');
+  if(!body) return;
+  const cur=sgStep;
+  body.innerHTML='';
+  requestAnimationFrame(()=>renderSheetsGuideStep(cur));
+ });
+})();
 
 // HSR 2021 & NS Library View (Aligned with Add HSR Modal + Chapter Count Rail)
 let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDept='', libNsDist='', libNsBlock='', libNsBrand='', _libNsLastFocusId='', _libLastQuery='';
@@ -1738,19 +1908,32 @@ window.openPwdDoc=async(docId,btnEl)=>{
   if(btnEl){btnEl.disabled=false;btnEl.innerHTML=old;}
  }
 };
+function isAllowlistedEmbedUrl(url){
+ try{
+  const h=new URL(String(url||'')).hostname.toLowerCase();
+  return h==='drive.google.com'||h==='docs.google.com'||/\.gov\.in$/i.test(h)||/\.nic\.in$/i.test(h);
+ }catch(_){return false;}
+}
 window.previewPwdDoc=async(docId,btnEl)=>{
  const old=btnEl?btnEl.innerHTML:'';
  if(btnEl){btnEl.disabled=true;btnEl.textContent='Loading...';}
  try{
   const {url,doc}=await resolvePwdDocUrl(docId);
-  docPrevCurrentUrl=url;
+  const safeUrl=safeHttpUrl(url);
+  if(!safeUrl) throw new Error('Invalid document URL.');
+  if(!isAllowlistedEmbedUrl(safeUrl)){
+   window.open(safeUrl,'_blank','noopener,noreferrer');
+   toast('Opened external link safely in a new tab');
+   return;
+  }
+  docPrevCurrentUrl=safeUrl;
   if($('docPrevTitle')) $('docPrevTitle').textContent=doc?.title||doc?.name||'Document Preview';
   const dt=doc?.issue_date?fmtDMY(String(doc.issue_date).slice(0,10)):(doc?.created_at?fmtDMY(String(doc.created_at).slice(0,10)):'');
   if($('docPrevMeta')) $('docPrevMeta').textContent=[doc?.category,doc?.department,doc?.reference_no?`Ref: ${doc.reference_no}`:'',dt].filter(Boolean).join(' • ');
-  if($('btnDocPrevExt')) $('btnDocPrevExt').href=url;
+  if($('btnDocPrevExt')) $('btnDocPrevExt').href=safeUrl;
   if($('docPrevFrame')){
-   if(typeof window.setIframeSrcNoHistory==='function') window.setIframeSrcNoHistory($('docPrevFrame'),toEmbedPreviewUrl(url),true);
-   else $('docPrevFrame').src=toEmbedPreviewUrl(url);
+   if(typeof window.setIframeSrcNoHistory==='function') window.setIframeSrcNoHistory($('docPrevFrame'),toEmbedPreviewUrl(safeUrl),true);
+   else $('docPrevFrame').src=toEmbedPreviewUrl(safeUrl);
   }
   $('docPreviewModal')?.classList.add('open');
  }catch(err){
@@ -1872,7 +2055,7 @@ function renderDocsHub(){
  visibleBase.forEach(d=>{const c=d.category||'Circular';catCounts.set(c,(catCounts.get(c)||0)+1);});
  const cats=[...catCounts.keys()].sort((a,b)=>a.localeCompare(b));
  if($('docsCatChips')){
-  $('docsCatChips').innerHTML=[{k:'all',l:`All (${visibleBase.length})`},...cats.map(c=>({k:c,l:`${c} (${catCounts.get(c)})`}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${esc(x.k).replace(/'/g,"\\'")}';renderDocsHub();">${esc(x.l)}</button>`).join('');
+  $('docsCatChips').innerHTML=[{k:'all',l:`All (${visibleBase.length})`},...cats.map(c=>({k:c,l:`${c} (${catCounts.get(c)})`}))].map(x=>`<button type="button" class="f-chip ${docsHubCat===x.k?'on':''}" onclick="docsHubCat='${escJsAttr(x.k)}';renderDocsHub();">${esc(x.l)}</button>`).join('');
  }
  if($('docsSourceFilter')){
   if(typeof upgradeSearchableSelect==='function') upgradeSearchableSelect($('docsSourceFilter'));
@@ -2511,7 +2694,7 @@ function renderAdmUsersTable(){
    </td>
    <td style="white-space:nowrap;"><div class="mu" style="font-size:11px;margin-bottom:3px;">${laStr}</div>${devBadge}</td>
    <td style="white-space:nowrap;"><span class="pill ${pill}">${esc(st)}</span> ${!isBlk?(st!=='approved'?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','approved')">Approve</button>`:`<button class="btn btn-ghost btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','revoked')">Revoke</button>`):''}</td>
-   <td style="white-space:nowrap;">${isBlk?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${esc(u.id)}','none')">Restore</button>`:`<button class="btn btn-danger btn-sm" onclick="openAdmBlockModal('${esc(u.id)}','${esc(u.email)}')">Block All</button>`}</td>
+   <td style="white-space:nowrap;">${isBlk?`<button class="btn btn-soft btn-sm" onclick="setAdmAddonStatus('${escJsAttr(u.id)}','none')">Restore</button>`:`<button class="btn btn-danger btn-sm" data-uid="${esc(u.id)}" data-uemail="${esc(u.email)}" onclick="openAdmBlockModal(this.dataset.uid,this.dataset.uemail)">Block All</button>`}</td>
   </tr>`;
  }).join('')}</tbody></table>`:'<p class="mu">No matching users.</p>';
 }
@@ -2521,7 +2704,7 @@ function renderAdmDocs(){
  if($('admDocFlagCnt')){ $('admDocFlagCnt').textContent=flaggedCnt; $('admDocFlagCnt').style.display=flaggedCnt?'inline-flex':'none'; }
  const cats=[...new Set(admDocsCache.map(d=>d.category||'Circular').filter(Boolean))];
  if($('admDocCatChips')){
-  $('admDocCatChips').innerHTML=[{k:'all',l:'All'},...cats.map(c=>({k:c,l:c}))].map(x=>`<button type="button" class="f-chip ${admDocCat===x.k?'on':''}" onclick="admDocCat='${esc(x.k).replace(/'/g,"\\'")}';renderAdmDocs();">${esc(x.l)}</button>`).join('');
+  $('admDocCatChips').innerHTML=[{k:'all',l:'All'},...cats.map(c=>({k:c,l:c}))].map(x=>`<button type="button" class="f-chip ${admDocCat===x.k?'on':''}" onclick="admDocCat='${escJsAttr(x.k)}';renderAdmDocs();">${esc(x.l)}</button>`).join('');
  }
  const rows=admDocsCache.filter(d=>{
   const src=getDocSource(d), st=getDocStatus(d), rc=+d.report_count||0;

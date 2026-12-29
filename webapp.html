@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>CivilMate — Haryana Estimation &amp; Billing Workspace</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
@@ -23,7 +24,7 @@
   <!-- 0. Loading Session Spinner (prevents Login flash on reload) -->
   <div id="authGateLoading" class="auth-gate-card" style="text-align:center; max-width:360px; display:none;">
     <img src="logo.png" alt="CivilMate" width="48" height="48" style="border-radius:8px; margin-bottom:14px;">
-    <div style="width:36px;height:36px;border:3px solid #e8f0fe;border-top-color:#0b57d0;border-radius:50%;margin:0 auto 14px;animation:cmSpin 0.8s linear infinite;"></div>
+    <div style="width:36px;height:36px;border:3px solid var(--primary-soft);border-top-color:var(--primary);border-radius:50%;margin:0 auto 14px;animation:cmSpin 0.8s linear infinite;"></div>
     <div style="font-family:'Google Sans',sans-serif;font-weight:600;font-size:15px;">Loading CivilMate Workspace...</div>
     <div class="mu" style="font-size:12px;margin-top:4px;">Verifying secure session</div>
   </div>
@@ -89,7 +90,7 @@
         <div style="display:flex; align-items:center; gap:11px;">
           <img src="logo.png" alt="CivilMate" width="42" height="42" style="border-radius:10px; border:1px solid #e2e8f0; object-fit:contain; padding:2px; background:#fff;">
           <div>
-            <h3 style="margin:0; font-family:'Google Sans',sans-serif; font-size:18px; color:#0f172a;">Welcome to CivilMate India</h3>
+            <h3 style="margin:0; font-family:'Google Sans',sans-serif; font-size:18px; color:var(--text);">Welcome to CivilMate India</h3>
             <div class="mu" style="font-size:12.5px; margin-top:2px;">Tell us a little about yourself to personalize your estimates &amp; headers.</div>
           </div>
         </div>
@@ -136,7 +137,7 @@
 
     <!-- Step 2: Flexible Project Capabilities & Defaults -->
     <div id="obStep2" class="ob-pane" style="display:none;">
-      <h3 style="margin:0 0 4px; font-family:'Google Sans',sans-serif; font-size:18px; color:#0f172a;">Everything Inside One Project Folder</h3>
+      <h3 style="margin:0 0 4px; font-family:'Google Sans',sans-serif; font-size:18px; color:var(--text);">Everything Inside One Project Folder</h3>
       <div class="mu" style="font-size:12.5px; margin-bottom:10px; line-height:1.45;">Create a Project and build <strong>RCE, Detailed Estimate, or Bills</strong> — use all three, just one, or any combination in any order you like.</div>
 
       <!-- Flexible Hub-and-Spoke Project Graphic (Non-linear) -->
@@ -159,20 +160,20 @@
 
       <div class="ob-cap-grid">
         <div class="ob-cap-card">
-          <span class="material-icons" style="color:#0b57d0;font-size:19px;flex-shrink:0;margin-top:1px;">domain</span>
-          <div><div style="font-size:12px;font-weight:700;color:#0f172a;">Rough Cost Estimates (PAR)</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Latest Plinth Area Rates published by Haryana PWD (B&amp;R) Department.</div></div>
+          <span class="material-icons" style="color:var(--primary);font-size:19px;flex-shrink:0;margin-top:1px;">domain</span>
+          <div><div style="font-size:12px;font-weight:700;color:var(--text);">Rough Cost Estimates (PAR)</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Latest Plinth Area Rates published by Haryana PWD (B&amp;R) Department.</div></div>
         </div>
         <div class="ob-cap-card">
-          <span class="material-icons" style="color:#137333;font-size:19px;flex-shrink:0;margin-top:1px;">calculate</span>
-          <div><div style="font-size:12px;font-weight:700;color:#0f172a;">Detailed Estimates</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">HSR 2021 &amp; latest amendments, NS &amp; AOR with DoQ, AoC &amp; Resources Analysis.</div></div>
+          <span class="material-icons" style="color:var(--success);font-size:19px;flex-shrink:0;margin-top:1px;">calculate</span>
+          <div><div style="font-size:12px;font-weight:700;color:var(--text);">Detailed Estimates</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">HSR 2021 &amp; latest amendments, NS &amp; AOR with DoQ, AoC &amp; Resources Analysis.</div></div>
         </div>
         <div class="ob-cap-card">
-          <span class="material-icons" style="color:#b06000;font-size:19px;flex-shrink:0;margin-top:1px;">receipt_long</span>
-          <div><div style="font-size:12px;font-weight:700;color:#0f172a;">Running &amp; Final Bills</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Prepare R.A. &amp; Final bills with variation tracking and cumulative carry-forward.</div></div>
+          <span class="material-icons" style="color:var(--warning);font-size:19px;flex-shrink:0;margin-top:1px;">receipt_long</span>
+          <div><div style="font-size:12px;font-weight:700;color:var(--text);">Running &amp; Final Bills</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Prepare R.A. &amp; Final bills with variation tracking and cumulative carry-forward.</div></div>
         </div>
         <div class="ob-cap-card">
-          <span class="material-icons" style="color:#7e22ce;font-size:19px;flex-shrink:0;margin-top:1px;">cloud_upload</span>
-          <div><div style="font-size:12px;font-weight:700;color:#0f172a;">HEWP Auto-Upload</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Upload your Estimates &amp; Bills to Haryana Engineering Works Portal automatically.</div></div>
+          <span class="material-icons" style="color:#a855f7;font-size:19px;flex-shrink:0;margin-top:1px;">cloud_upload</span>
+          <div><div style="font-size:12px;font-weight:700;color:var(--text);">HEWP Auto-Upload</div><div class="mu" style="font-size:11px;margin-top:2px;line-height:1.38;">Upload your Estimates &amp; Bills to Haryana Engineering Works Portal automatically.</div></div>
         </div>
       </div>
 
@@ -185,7 +186,7 @@
         </label>
       </div>
 
-      <label class="ck" style="width:100%; background:#f8fafc; border-color:#e2e8f0; padding:9px 12px; border-radius:9px;">
+      <label class="ck" style="width:100%; background:var(--surface-2); border-color:var(--border); padding:9px 12px; border-radius:9px;">
         <input type="checkbox" id="obReqSheets">
         <span style="font-size:12.2px;"><strong>Request CivilMate Google Sheets™ Add-On</strong> <span class="mu">(Subject to availability)</span></span>
       </label>
@@ -211,13 +212,13 @@
       <div style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:99px; background:var(--success-bg); color:var(--success); font-size:11px; font-weight:700; letter-spacing:0.35px; margin-bottom:6px;">
         <span class="material-icons" style="font-size:14px;">verified</span> WORKSPACE PERSONALIZED
       </div>
-      <h3 id="obWelcomeName" style="margin:0 0 4px; font-family:'Google Sans',sans-serif; font-size:21px; color:#0f172a;">You're all set!</h3>
+      <h3 id="obWelcomeName" style="margin:0 0 4px; font-family:'Google Sans',sans-serif; font-size:21px; color:var(--text);">You're all set!</h3>
       <div id="obWelcomeMeta" class="mu" style="font-size:12.5px; margin-bottom:14px;">Your Haryana Estimation &amp; Billing Workspace is ready.</div>
 
       <div class="ob-privacy-box">
         <span class="material-icons">verified_user</span>
         <div style="font-size:12px; line-height:1.45;">
-          <strong style="font-size:12.5px; color:#14532d; display:block; margin-bottom:2px;">Our Privacy Promise — You Control Your Data</strong>
+          <strong style="font-size:12.5px; color:var(--success); display:block; margin-bottom:2px;">Our Privacy Promise — You Control Your Data</strong>
           Your projects, estimates, bills, and custom rates stay private to your account by default with row-level security. You remain in full control — export backups, delete your data anytime, or optionally share rate libraries to help the engineering community. We respect your privacy and will never sell your data.
         </div>
       </div>
@@ -402,8 +403,10 @@
             <div class="prof-dd-lbl">Account &amp; Office</div>
             <button type="button" class="prof-dd-item" data-profview="profile" onclick="switchView('profile');closeProfMenu();"><span class="material-icons">manage_accounts</span> Profile &amp; Office Defaults</button>
             <button type="button" class="prof-dd-item" onclick="openOnboardingTour();closeProfMenu();"><span class="material-icons">waving_hand</span> Welcome Setup Tour</button>
+            <button type="button" class="prof-dd-item mob-only-dd" id="ddMobThemeBtn"><span class="material-icons">palette</span> Appearance &amp; Eye Care</button>
+            <button type="button" class="prof-dd-item" id="ddKbdHelpBtn"><span class="material-icons">keyboard</span> Keyboard Shortcuts <span class="mu mono" style="margin-left:auto;font-size:10.5px;">?</span></button>
             <div class="prof-dd-lbl">Ecosystem &amp; Support</div>
-            <button type="button" class="prof-dd-item" data-profview="integrations" onclick="switchView('integrations');closeProfMenu();"><span class="material-icons">extension</span> Extensions &amp; Sheets Add-On</button>
+            <button type="button" class="prof-dd-item" id="ddIntegrationsBtn" data-profview="integrations" onclick="switchView('integrations');closeProfMenu();"><span class="material-icons">extension</span> <span id="ddIntegrationsLbl">CivilMate Extensions for HEWP</span></button>
             <button type="button" class="prof-dd-item" data-profview="support" onclick="switchView('support');closeProfMenu();"><span class="material-icons">rate_review</span> Feedback &amp; Support</button>
             <div id="ddAdminSection" style="display:none;">
               <div class="prof-dd-lbl">Administration</div>
@@ -537,7 +540,7 @@
                 </div>
               </div>
               <div class="dash-hero-actions">
-                <div class="bar" style="gap:8px; flex-shrink:0;">
+                <div class="dash-hero-cta-dock">
                   <label class="btn btn-ghost btn-sm dash-hero-imp" style="cursor:pointer; padding:8px 12px;" title="Import Encrypted Project Vault (.civilmate)">
                     <span class="material-icons" style="font-size:16px;">upload_file</span> Import
                     <input type="file" id="importBackupInput" accept=".civilmate" style="display:none;">
@@ -559,7 +562,17 @@
             </div>
           </div>
 
-          <!-- 3. Projects Workspace (Primary Focus) -->
+          <!-- 3. Quick Libraries & Tools Bar (Above Projects Table) -->
+          <div class="dash-tools-bar" style="margin-bottom:12px;">
+            <span class="mu" style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">Quick Libraries &amp; Tools</span>
+            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="dash-tool-pill" id="btnDashCreateNs"><span class="material-icons">add_box</span> Create NS Item</button>
+              <button type="button" class="dash-tool-pill" id="btnDashMarketplace"><span class="material-icons">storefront</span> Marketplace</button>
+              <button type="button" class="dash-tool-pill" onclick="switchView('integrations')"><span class="material-icons">extension</span> Install Extensions</button>
+            </div>
+          </div>
+
+          <!-- 4. Projects Workspace (Primary Focus) -->
           <div class="dash-projects-card">
             <div class="proj-toolbar">
               <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:240px;">
@@ -588,16 +601,6 @@
               <button type="button" class="proj-stage-chip" data-pstage="bill">Billed <span class="pfc-cnt" id="pfcBill">0</span></button>
             </div>
             <div id="projectList"></div>
-          </div>
-
-          <!-- 4. Quiet Secondary Tools Bar -->
-          <div class="dash-tools-bar">
-            <span class="mu" style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">Quick Libraries &amp; Tools</span>
-            <div class="bar" style="gap:8px; flex-wrap:wrap;">
-              <button type="button" class="dash-tool-pill" id="btnDashCreateNs"><span class="material-icons">add_box</span> Create NS Item</button>
-              <button type="button" class="dash-tool-pill" id="btnDashMarketplace"><span class="material-icons">storefront</span> Marketplace</button>
-              <button type="button" class="dash-tool-pill" onclick="switchView('integrations')"><span class="material-icons">extension</span> Install Extensions</button>
-            </div>
           </div>
         </div>
       </section>
@@ -858,7 +861,7 @@
                   <button type="button" class="btn btn-ghost btn-sm" id="btnEstFilterToggle" title="Filter by Component" style="border:none;padding:3px;background:transparent;"><span class="material-icons" style="font-size:17px;color:var(--primary);">filter_alt</span></button>
                   <select id="estCompFilter" style="display:none; width:auto; min-width:155px; border:none; background:transparent; padding:3px 4px;"><option value="">All Components</option></select>
                 </div>
-                <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="2-line descriptions (click for full)" style="padding:4px 7px;gap:3px;"><span class="material-icons" style="font-size:15px;">subject</span><span style="font-size:11px;font-weight:700;">2L</span></button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="2-line descriptions (click for full)" style="padding:4px 7px;gap:3px;"><span class="material-icons" style="font-size:15px;">subject</span><span style="font-size:11px;font-weight:700;">2-Line</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstZeroOnly" title="Show only unmeasured (0.000 qty) items" style="display:none; padding:4px 9px; font-size:11.5px;">0-qty only</button>
               </div>
@@ -882,6 +885,7 @@
               </div>
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="est-tb-group" role="group" aria-label="Rates and Overheads">
+                <button class="btn btn-ghost btn-sm" type="button" id="btnOpenUnitDiv" title="Unit Rate Derivation &amp; Push to RCE"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
                 <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges" title="Configure GST, Contingency &amp; Departmental Charges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
               </div>
               <span class="tb-sep" aria-hidden="true"></span>
@@ -1030,7 +1034,7 @@
           </div>
           <div id="billListWrap" class="est-clip"></div>
         </div>
-        <div class="card"><h2><span id="billSummaryTitle">Bill Calculations (Add-On Standard Bill)</span></h2><div id="billCalcRows"></div></div>
+        <div class="card"><h2><span id="billSummaryTitle">Bill Abstract &amp; Statutory Deductions</span></h2><div id="billCalcRows"></div></div>
       </section>
 
       <section class="view" id="view-bbs">
@@ -1109,7 +1113,7 @@
 
             <!-- Sub-form A: Straight / Main / Extra Bars -->
             <div id="bbsBasicBarForm">
-              <div class="grid" style="grid-template-columns:1.3fr 86px 130px 92px 106px 96px 96px 96px; gap:8px; align-items:end;">
+              <div class="bbs-bar-grid">
                 <label class="fld">Member / Location<input id="bbName" placeholder="e.g. Beam B1"></label>
                 <label class="fld">Members<input type="number" id="bbMem" value="1" min="1"></label>
                 <label class="fld">Role<select id="bbRole" data-native="1"><option>Main Bars</option><option>Extra Top/Bot</option><option>Distribution</option><option>Top Bars</option><option>Bottom Bars</option></select></label>
@@ -1127,7 +1131,7 @@
 
             <!-- Sub-form B: Stirrups / Lateral Ties / Helical -->
             <div id="bbsBasicStirForm" style="display:none;">
-              <div class="grid" style="grid-template-columns:155px 1.2fr 80px 88px 92px 92px 84px 104px 96px 96px; gap:8px; align-items:end;">
+              <div class="bbs-stir-grid">
                 <label class="fld">Type<select id="bsType" data-native="1"><option value="2leg">2-Legged Stirrup</option><option value="4leg">4-Legged / Tie</option><option value="circ">Circular Ring</option><option value="helical">Helical / Spiral</option></select></label>
                 <label class="fld">Member<input id="bsName" placeholder="e.g. Beam B1 / Col C1"></label>
                 <label class="fld">Members<input type="number" id="bsMem" value="1" min="1"></label>
@@ -1336,24 +1340,24 @@
 
           <div class="pdf-dropzone" id="extPdfDropzone">
             <span class="material-icons">picture_as_pdf</span>
-            <div style="font-weight:700; font-size:14px; color:#0f172a;">Drop HEWP Detailed Estimate, DNIT, Running Bill or BoQ PDF here</div>
+            <div style="font-weight:700; font-size:14px; color:var(--text);">Drop HEWP Detailed Estimate, DNIT, Running Bill or BoQ PDF here</div>
             <div class="mu" style="font-size:12px; margin-top:3px;">or click to browse a <code>.pdf</code> file (100% client-side extraction)</div>
             <input type="file" id="extPdfFile" accept="application/pdf" style="display:none;">
           </div>
 
-          <div id="extProgressWrap" style="display:none; margin-top:12px; padding:10px 12px; background:#eff6ff; border:1px solid var(--primary-border); border-radius:9px;">
+          <div id="extProgressWrap" class="cm-panel-info" style="display:none; margin-top:12px; padding:10px 12px; border-radius:9px;">
             <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; color:var(--primary); margin-bottom:6px;">
               <span id="extProgressLbl">Analyzing PDF...</span>
               <span id="extProgressPct">0%</span>
             </div>
-            <div style="height:6px; background:#dbeafe; border-radius:99px; overflow:hidden;"><div id="extProgressBar" style="height:100%; width:0%; background:var(--primary); transition:width 0.2s;"></div></div>
+            <div class="cm-progress-track"><div id="extProgressBar" style="height:100%; width:0%; background:var(--primary); transition:width 0.2s;"></div></div>
           </div>
 
-          <div id="extParsedWrap" style="display:none; margin-top:14px; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; background:#fff;">
+          <div id="extParsedWrap" class="cm-panel-surface" style="display:none; margin-top:14px; border-radius:10px; padding:12px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
                 <span class="pill pill-blue" id="extDocTypeBadge" style="font-size:10.5px;">Detailed Estimate</span>
-                <strong id="extParsedCount" style="margin-left:6px; font-size:13.5px; color:#0f172a;">0 items extracted</strong>
+                <strong id="extParsedCount" style="margin-left:6px; font-size:13.5px; color:var(--text);">0 items extracted</strong>
               </div>
               <div class="bar" style="gap:6px; flex-wrap:wrap;">
                 <input id="extPkgName" placeholder="Package / Work Name" style="width:240px; font-size:12.5px;">
@@ -1409,54 +1413,141 @@
 
       <!-- VIEW 9: BROWSER EXTENSIONS & GOOGLE SHEETS ADD-ON -->
       <section class="view" id="view-integrations">
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-bottom:12px;">
-          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+        <div class="int-grid">
+          <!-- Chrome Extension Card -->
+          <div class="int-card is-chrome">
             <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                <div style="width:40px; height:40px; border-radius:10px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">extension</span></div>
-                <span class="pill pill-blue" style="font-size:10.5px;">Chrome Web Store</span>
+              <div class="int-card-head">
+                <div class="int-svg-ic" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="28" height="28">
+                    <circle cx="24" cy="24" r="21" fill="#fbbc04"/>
+                    <path d="M24 3 A21 21 0 0 1 42.2 13.5 L24 13.5 Z" fill="#ea4335"/>
+                    <path d="M5.8 13.5 A21 21 0 0 1 24 3 L24 13.5 L15 29 Z" fill="#ea4335" opacity="0.92"/>
+                    <path d="M5.8 13.5 L15 29 L24 45 A21 21 0 0 1 5.8 13.5 Z" fill="#34a853"/>
+                    <path d="M24 45 L33 29 L42.2 13.5 A21 21 0 0 1 24 45 Z" fill="#fbbc04"/>
+                    <circle cx="24" cy="24" r="10.5" fill="#fff"/>
+                    <circle cx="24" cy="24" r="8" fill="#4285f4"/>
+                  </svg>
+                </div>
+                <div class="int-card-badges">
+                  <span class="pill pill-blue" style="font-size:10.5px;">Chrome Web Store</span>
+                </div>
               </div>
-              <div style="font-weight:700; font-size:15px; color:#0f172a;">Google Chrome™ Extension</div>
-              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Automate HEWP Estimate &amp; Bill uploads, extract tender BoQ PDFs directly in-browser, and sync with your CivilMate Cloud queue.</p>
+              <div class="int-card-title">Google Chrome™ Extension</div>
+              <p class="int-card-desc">Fast desktop HEWP portal automation — push Detailed Estimates &amp; Running Bills directly from your CivilMate Cloud Queue.</p>
+              <div class="int-device-strip">
+                <span class="int-dev-chip" title="Desktop &amp; Laptop">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+                  PC / Laptop (Win · Mac · Linux)
+                </span>
+              </div>
+              <ul class="int-feat-list">
+                <li><span class="material-icons">check_circle</span><span>One-click Estimate &amp; Bill auto-upload to HEWP</span></li>
+                <li><span class="material-icons">check_circle</span><span>Extract tender BoQ PDFs directly in browser</span></li>
+                <li><span class="material-icons">check_circle</span><span>Instant sync with CivilMate Cloud HEWP Queue</span></li>
+              </ul>
             </div>
-            <div class="bar" style="gap:8px; flex-wrap:wrap;">
+            <div class="int-card-foot">
               <a href="https://chromewebstore.google.com/detail/paadmpfoldjolnnojnihfobplhplbobh?utm_source=item-share-cb" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Chrome</a>
               <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('hewp')">Open HEWP Queue</button>
             </div>
           </div>
 
-          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <!-- Microsoft Edge Extension Card (Desktop + Android Tablet & Phone) -->
+          <div class="int-card is-edge">
             <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                <div style="width:40px; height:40px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">public</span></div>
-                <span class="pill pill-blue" style="font-size:10.5px; background:#e0f2fe; color:#0369a1;">Edge Add-ons</span>
+              <div class="int-card-head">
+                <div class="int-svg-ic" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="28" height="28">
+                    <defs>
+                      <linearGradient id="cmEdgeG1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#0f4c81"/>
+                        <stop offset="55%" stop-color="#0078d4"/>
+                        <stop offset="100%" stop-color="#10b981"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M41.6 31.8C38.1 39.2 30.8 44 22.8 44C12.4 44 4 35.6 4 25.2C4 14.3 13.1 4 24.7 4C35.2 4 43.2 11.4 43.8 21.1C43.9 23.6 42.3 25.5 39.8 25.8C33.1 26.5 27.6 21.6 25.4 17.8C22.4 18.6 19.6 21.5 19.6 25.6C19.6 31.5 24.8 35.5 31.1 35.5C35.1 35.5 38.7 34.1 41.6 31.8Z" fill="url(#cmEdgeG1)"/>
+                    <path d="M24 27.5C24 22.8 27.4 18.9 32.1 18.4C35.8 18 39.4 19.6 41.6 22.2C41.8 13.2 34.4 6 24.8 6C15.5 6 7.8 13.5 7.8 23.4C7.8 29.8 11.6 35.5 17.3 38.1C15.7 34.9 15.5 31 17 27.8C18.5 24.6 21.1 23 24 27.5Z" fill="#38bdf8" opacity="0.45"/>
+                  </svg>
+                </div>
+                <div class="int-card-badges">
+                  <span class="pill int-badge-sky" style="font-size:10.5px;">Edge Add-ons</span>
+                  <span class="pill pill-green" style="font-size:9.8px;padding:2px 7px;">PC · Tablet · Phone</span>
+                </div>
               </div>
-              <div style="font-weight:700; font-size:15px; color:#0f172a;">Microsoft Edge™ Extension</div>
-              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Official Microsoft Edge add-on for Haryana PWD &amp; HEWP portal automation on Windows PCs and Laptops without installing Chrome.</p>
+              <div class="int-card-title">Microsoft Edge™ Extension</div>
+              <p class="int-card-desc">Official Edge add-on for Haryana PWD &amp; HEWP automation — works on desktop Windows/Mac <strong>and</strong> Android tablets &amp; phones.</p>
+              <div class="int-device-strip" aria-label="Supported Devices">
+                <span class="int-dev-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+                  PC / Laptop
+                </span>
+                <span class="int-dev-chip is-hi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+                  Android Tablet
+                </span>
+                <span class="int-dev-chip is-hi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+                  Android Phone
+                </span>
+              </div>
+              <div class="int-mob-callout">
+                <span class="material-icons">devices</span>
+                <span><strong>Best for Mobile &amp; Tablets:</strong> Microsoft Edge is currently the recommended browser that supports installing extensions on <strong>Android phones &amp; tablets</strong> for site / emergency HEWP uploads.</span>
+              </div>
+              <ul class="int-feat-list">
+                <li><span class="material-icons">check_circle</span><span>No Chrome required on Windows office PCs</span></li>
+                <li><span class="material-icons">check_circle</span><span>Install via Edge Mobile &rarr; Menu &rarr; Extensions</span></li>
+                <li><span class="material-icons">check_circle</span><span>Synced automatically with your HEWP Queue</span></li>
+              </ul>
             </div>
-            <div class="bar" style="gap:8px; flex-wrap:wrap;">
-              <a href="https://microsoftedge.microsoft.com/addons/detail/civilmate-extension/lgagpkhicfddhcihofkkbjgmfhangbel" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none; background:#0284c7;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Edge</a>
+            <div class="int-card-foot">
+              <a href="https://microsoftedge.microsoft.com/addons/detail/civilmate-extension/lgagpkhicfddhcihofkkbjgmfhangbel" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none; background:#0284c7; border-color:#0284c7;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Edge</a>
               <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('hewp')">Open HEWP Queue</button>
             </div>
           </div>
 
-          <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <!-- Google Sheets Add-On Card (Visible ONLY when approved) -->
+          <div class="int-card is-sheets" id="intSheetsCard" style="display:none;">
             <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                <div style="width:40px; height:40px; border-radius:10px; background:#e6f4ea; color:#137333; display:flex; align-items:center; justify-content:center;"><span class="material-icons" style="font-size:22px;">table_chart</span></div>
-                <span class="pill pill-green" style="font-size:10.5px;">Google Workspace™</span>
+              <div class="int-card-head">
+                <div class="int-svg-ic" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="28" height="28">
+                    <path d="M12 4h18l10 10v28a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#0f9d58"/>
+                    <path d="M30 4l10 10H32a2 2 0 0 1-2-2V4z" fill="#87ceac"/>
+                    <rect x="15" y="21" width="18" height="15" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/>
+                    <line x1="15" y1="26" x2="33" y2="26" stroke="#fff" stroke-width="1.8"/>
+                    <line x1="15" y1="31" x2="33" y2="31" stroke="#fff" stroke-width="1.8"/>
+                    <line x1="22" y1="21" x2="22" y2="36" stroke="#fff" stroke-width="1.8"/>
+                  </svg>
+                </div>
+                <div class="int-card-badges">
+                  <span class="pill pill-green" style="font-size:10.5px;">Google Workspace™</span>
+                  <span class="pill pill-green" style="font-size:9.8px;padding:2px 7px;">Approved Seat</span>
+                </div>
               </div>
-              <div style="font-weight:700; font-size:15px; color:#0f172a;">CivilMate Google Sheets™ Add-On</div>
-              <p class="mu" style="margin:6px 0 0; line-height:1.45;">Live HSR 2021 lookup, measurement sheets, DOQ/AOC generators, and Resource Analysis right inside Google Sheets.</p>
+              <div class="int-card-title">CivilMate Google Sheets™ Add-On</div>
+              <p class="int-card-desc">Live HSR 2021 lookup, measurement books, DOQ/AOC reports, BBS, and Resource Analysis right inside your own Google Sheets.</p>
+              <div class="int-device-strip">
+                <span class="int-dev-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+                  Google Sheets (Web)
+                </span>
+              </div>
+              <ul class="int-feat-list">
+                <li><span class="material-icons">check_circle</span><span>Files stay privately in your own Google Drive™</span></li>
+                <li><span class="material-icons">check_circle</span><span>DOQ, AOC, BBS &amp; Resource Analysis in 1 click</span></li>
+                <li><span class="material-icons">check_circle</span><span>Push compiled data straight to HEWP Queue</span></li>
+              </ul>
             </div>
-            <div class="bar" style="gap:8px; flex-wrap:wrap;">
-              <a href="https://workspace.google.com/marketplace/app/civilmate/716518784539" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none; color:#137333; background:#e6f4ea;"><span class="material-icons" style="font-size:15px;">download</span> Install Sheets Add-On</a>
-              <a href="faq.html" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Setup Guide</a>
+            <div class="int-card-foot">
+              <a href="https://workspace.google.com/marketplace/app/civilmate/716518784539" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-int-sheets"><span class="material-icons" style="font-size:15px;">download</span> Install Sheets Add-On</a>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnOpenSheetsGuide"><span class="material-icons" style="font-size:15px;">play_circle_outline</span> Setup Guide</button>
             </div>
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="intAddonStatusCard" style="display:none;">
           <h2><span>Google Sheets™ Add-On Seat Status</span></h2>
           <div id="addonStatusBox" class="bar" style="justify-content:space-between; padding:12px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);"></div>
         </div>
@@ -1511,7 +1602,7 @@
             <div class="bar" style="justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <div class="seg-toggle" id="lrSubToggle">
                 <button type="button" class="on" data-lrsub="mine">My Local Rates</button>
-                <button type="button" data-lrsub="map">Haryana District Map (25)</button>
+                <button type="button" data-lrsub="map">Haryana Map (23 Dist. + CHD/Delhi)</button>
               </div>
               <div class="lr-share-banner" title="All saved local market rates are pooled anonymously across Haryana &amp; NCR — zero emails, names, or project info are ever shared">
                 <span class="material-icons" style="font-size:16px;color:var(--success);">verified_user</span>
@@ -2254,7 +2345,7 @@
       </div>
     </div>
     <div class="mu" style="font-size:11.5px; margin-bottom:8px;">If an official portal blocks inline preview, click <b>Open in New Tab</b> above to view or download the PDF directly.</div>
-    <iframe id="docPrevFrame" title="Document Preview" style="width:100%; height:70vh; border:1px solid var(--border); border-radius:9px; background:#f8fafc;"></iframe>
+    <iframe id="docPrevFrame" title="Document Preview" sandbox="allow-scripts allow-same-origin allow-popups allow-downloads" style="width:100%; height:70vh; border:1px solid var(--border); border-radius:9px; background:#f8fafc;"></iframe>
   </div>
 </div>
 
@@ -2277,7 +2368,7 @@
     <div class="modal-hdr" style="margin-bottom:16px;">
       <div style="display:flex; align-items:center; gap:10px;">
         <div style="width:36px;height:36px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;"><span class="material-icons">create_new_folder</span></div>
-        <div><h3 style="margin:0; font-size:16px;">Project Folder Details</h3><div class="mu" style="font-size:11.5px;">Syncs automatically across RCE, Detailed Estimate &amp; Bills</div></div>
+        <div><h3 style="margin:0; font-size:16px;">Project Details</h3><div class="mu" style="font-size:11.5px;">Common details for Rough Cost (PAR), Detailed Estimate &amp; Bills</div></div>
       </div>
       <button class="btn btn-ghost btn-sm" data-close="projModal">Close</button>
     </div>
@@ -2285,7 +2376,7 @@
       <label class="fld">Name of Work *<input id="pmWork" placeholder="e.g. Construction of Primary Health Centre at..." style="font-weight:500; padding:9px 12px;"></label>
       <div class="grid" style="grid-template-columns:1fr 1fr; gap:12px;">
         <label class="fld">Area Type<select id="pmArea"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
-        <label class="fld">Estimate Date<input type="date" id="pmDate"></label>
+        <label class="fld">Date<div class="cm-date-wrap"><input type="date" id="pmDate"><button type="button" class="cm-date-pick-btn" id="btnPmDatePick" title="Pick Date" aria-label="Pick Date"><span class="material-icons">calendar_today</span></button></div></label>
       </div>
       <details id="pmOptDetails" style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface-2);">
         <summary style="cursor:pointer; font-weight:600; font-size:12.5px; color:var(--primary);">Optional Office &amp; Location Details (Site, District, Division...)</summary>
@@ -2306,12 +2397,19 @@
         </div>
       </details>
     </div>
-    <div class="bar" style="justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--border); flex-wrap:wrap; gap:8px;">
-      <button class="btn btn-ghost" data-close="projModal">Cancel</button>
-      <button class="btn btn-ghost" id="pmSaveBtn">Save Folder</button>
-      <button class="btn btn-soft" id="pmSaveRceBtn">Rough Cost (PAR)</button>
-      <button class="btn btn-primary" id="pmSaveOpenBtn">Detailed Estimate</button>
-      <button class="btn btn-soft" id="pmSaveBillBtn">Bills</button>
+    <div class="pm-footer-wrap">
+      <div class="pm-stage-row">
+        <span class="pm-stage-lbl">Save &amp; Open in:</span>
+        <div class="pm-stage-btns">
+          <button type="button" class="pm-stage-btn pm-stg-rce" id="pmSaveRceBtn"><span class="material-icons">domain</span> Rough Cost (PAR)</button>
+          <button type="button" class="pm-stage-btn pm-stg-est" id="pmSaveOpenBtn"><span class="material-icons">calculate</span> Detailed Estimate</button>
+          <button type="button" class="pm-stage-btn pm-stg-bill" id="pmSaveBillBtn"><span class="material-icons">receipt_long</span> Bills</button>
+        </div>
+      </div>
+      <div class="pm-act-row">
+        <button type="button" class="btn btn-danger" data-close="projModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="pmSaveBtn"><span class="material-icons" style="font-size:16px;">save</span> Save Project</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2319,7 +2417,7 @@
 <!-- MODAL: MEASUREMENT RULER POPUP (Always-ready blank row, Metric/Imperial toggle, Direct Qty, Link Qty, Auto-Deduct) -->
 <div class="modal-bg" id="measModal">
   <div class="modal" style="max-width:900px;">
-    <div class="modal-hdr" style="position:sticky; top:-20px; background:#fff; z-index:10; padding-top:4px;">
+    <div class="modal-hdr is-sticky">
       <h3><span class="material-icons">straighten</span> <span id="mmTitle">Measurements</span></h3>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-soft btn-sm" id="btnToggleMmLink"><span class="material-icons" style="font-size:14px;">link</span> Link / Copy Qty</button>
@@ -2342,8 +2440,8 @@
       <button type="button" class="btn btn-soft btn-sm" id="mmLinkBtn">Link Qty</button>
       <button type="button" class="btn btn-ghost btn-sm" id="mmCopyBtn">Copy Rows...</button>
     </div>
-    <div id="mmLinkedBox" style="display:none; margin-bottom:10px; border:1px solid var(--primary-border); border-radius:8px; background:#f8faff; padding:8px 10px;"></div>
-    <div id="mmCopyPanel" style="display:none; margin-bottom:10px; padding:10px; background:#f8fafc; border:1px solid var(--primary-border); border-radius:8px;">
+    <div id="mmLinkedBox" class="cm-panel-info" style="display:none; margin-bottom:10px; border-radius:8px; padding:8px 10px;"></div>
+    <div id="mmCopyPanel" class="cm-panel-inset" style="display:none; margin-bottom:10px; padding:10px; border-color:var(--primary-border); border-radius:8px;">
       <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
         <strong style="font-size:12px; color:var(--primary);">Select Rows to Copy <span class="mu" style="font-weight:400;">(Shift+Click for range)</span></strong>
         <div class="bar">
@@ -2378,14 +2476,14 @@
         <button class="btn btn-ghost btn-sm" data-close="deChargesModal">Close</button>
       </div>
     </div>
-    <div style="border:1px solid var(--primary-border); border-radius:8px; padding:10px; background:#f8fbff; margin-bottom:10px;">
+    <div class="cm-panel-info" style="border-radius:8px; padding:10px; margin-bottom:10px;">
       <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
         <div class="bar"><strong style="font-size:12.5px; color:var(--primary);">HSR Items Charges &amp; Taxes</strong><span class="pill pill-blue" id="deHsrBasePill">A1: ₹0.00</span></div>
         <button type="button" class="btn btn-soft btn-sm" id="btnDeAddHsrCharge"><span class="material-icons" style="font-size:14px;">add</span> Add HSR Charge</button>
       </div>
       <div id="deHsrChargeRows"></div>
     </div>
-    <div style="border:1px solid #fde68a; border-radius:8px; padding:10px; background:#fffbeb; margin-bottom:10px;">
+    <div class="cm-panel-warn" style="border-radius:8px; padding:10px; margin-bottom:10px;">
       <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
         <div class="bar"><strong style="font-size:12.5px; color:var(--warning);">Non-Schedule (NS) Items Charges &amp; Taxes</strong><span class="pill pill-amber" id="deNsBasePill">A2: ₹0.00</span></div>
         <button type="button" class="btn btn-soft btn-sm" id="btnDeAddNsCharge"><span class="material-icons" style="font-size:14px;">add</span> Add NS Charge</button>
@@ -2549,7 +2647,7 @@
       <div style="padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;">
         <div style="font-weight:700; font-size:12.5px; color:var(--text); margin-bottom:8px;">Choose How to Import Into Your Workspace</div>
         <div id="mpPrevImportModes" style="display:grid; gap:7px; margin-bottom:10px;"></div>
-        <div id="mpPrevImportTargetWrap" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; background:#fff; border:1px solid var(--border); border-radius:8px;"></div>
+        <div id="mpPrevImportTargetWrap" class="cm-panel-surface" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; border-radius:8px;"></div>
         <div class="bar" style="justify-content:flex-end; gap:8px;">
           <button type="button" class="btn btn-ghost btn-sm" data-close="mpPreviewModal">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnMpConfirmImport"><span class="material-icons" style="font-size:15px;">download_done</span> Import Into Workspace</button>
@@ -2649,7 +2747,7 @@
         <div id="ts-pane-earth" class="ts-pane">
           <div class="ts-split-grid">
             <div style="min-width:0;">
-              <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+              <div class="grid ts-grid-4" style="gap:8px;">
                 <label class="fld" style="grid-column:span 2;">Trench / Structure<input id="ewName" placeholder="e.g. Foundation Pit F1"></label>
                 <label class="fld">Operation<select id="ewMode"><option value="1">Excavation (+)</option><option value="-1">Backfill / Deduct (-)</option></select></label>
                 <label class="fld">Nos.<input type="number" id="ewNos" value="1" min="1"></label>
@@ -2667,7 +2765,7 @@
                 </div>
               </div>
               <div id="ewTrapBox" style="display:none; margin-top:8px;">
-                <div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px;">
+                <div class="grid ts-grid-5" style="gap:6px;">
                   <label class="fld">Top L<input type="number" step="any" id="ewTLt" placeholder="0.00"></label>
                   <label class="fld">Top W<input type="number" step="any" id="ewTWt" placeholder="0.00"></label>
                   <label class="fld">Bot L<input type="number" step="any" id="ewTLb" placeholder="0.00"></label>
@@ -2677,20 +2775,20 @@
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
-              <div id="ewSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;height:134px;display:flex;align-items:center;justify-content:center;"></div>
+              <div id="ewSvgBox" class="ts-svg-box" style="height:134px;"></div>
               <span class="pill pill-blue" id="ewLivePreview" style="justify-content:center;">Vol: 0.000 m³</span>
             </div>
           </div>
           <div class="bar" style="justify-content:flex-end; margin-top:10px;"><button type="button" class="btn btn-primary btn-sm" id="btnAddEarth"><span class="material-icons" style="font-size:15px;">add</span> Queue Earthwork</button></div>
         </div>
         <div id="ts-pane-footing" class="ts-pane" style="display:none;">
-          <div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;">
+          <div class="grid ts-grid-5" style="gap:8px;">
             <label class="fld" style="grid-column:span 2;">Footing Name<input id="ftName" placeholder="e.g. Footing F1"></label>
             <label class="fld">Material<select id="ftMat"><option value="RCC">RCC</option><option value="PCC">PCC</option><option value="Excavation">Excavation</option><option value="Brickwork">Brickwork</option></select></label>
             <label class="fld">Plan Shape<select id="ftPlan"><option value="rect">Rectangular</option><option value="circ">Circular</option><option value="trap">Trapezoidal</option></select></label>
             <label class="fld">Elevation<select id="ftElev"><option value="flat">Flat</option><option value="sloped">Sloped (Frustum)</option><option value="stepped">Stepped</option></select></label>
           </div>
-          <div id="ftSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:4px 8px;height:122px;margin-top:8px;display:flex;align-items:center;justify-content:center;"></div>
+          <div id="ftSvgBox" class="ts-svg-box" style="padding:4px 8px;height:122px;margin-top:8px;"></div>
           <div id="ftDimsWrap" style="margin-top:8px;"></div>
           <div id="ftTargetsRow" class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
             <label class="fld" style="font-size:11px;">Concrete / Masonry Target Item (m³)<select id="ftVolTarget" style="font-size:11.5px;padding:4px 6px;"></select></label>
@@ -2708,13 +2806,13 @@
           </div>
         </div>
         <div id="ts-pane-pipe" class="ts-pane" style="display:none;">
-          <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+          <div class="grid ts-grid-4" style="gap:8px;">
             <label class="fld" style="grid-column:span 2;">Line / Chainage<input id="pipeName" placeholder="e.g. Storm Water Drain CH 0-30"></label>
             <label class="fld">Pipe Type<select id="pipeType"><option value="RCC_NP3">RCC NP3</option><option value="DWC_G091">DWC Pipe (&gt;0.91m)</option></select></label>
             <label class="fld">Internal Dia<select id="pipeDia"></select></label>
           </div>
           <div class="ts-split-grid" style="margin-top:8px; align-items:center;">
-            <div id="pipeSvgBox" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;height:130px;min-width:0;"></div>
+            <div id="pipeSvgBox" class="ts-svg-box" style="height:130px;min-width:0;"></div>
             <div style="display:grid; gap:6px; min-width:0;">
               <div id="pipeSpecs" class="mu mono" style="font-size:11px;background:var(--surface-2);padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
               <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 70px; gap:6px;">
@@ -2743,7 +2841,7 @@
             <div class="seg-toggle" id="stModeToggle"><button type="button" class="on" data-stmode="std">Standard IS_SP_6</button><button type="button" data-stmode="cus">Custom Plate / Flat</button></div>
             <span class="pill pill-blue" id="stPreview">Select section &amp; length</span>
           </div>
-          <div id="stStdBox" class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+          <div id="stStdBox" class="grid ts-grid-4" style="gap:8px;">
             <label class="fld" style="grid-column:span 2;">Location / Details<input id="stStdName" placeholder="e.g. Roof Truss Girders"></label>
             <label class="fld">Category<select id="stCat"></select></label>
             <label class="fld">Designation<select id="stProfile"></select></label>
@@ -2751,7 +2849,7 @@
             <label class="fld">Nos.<input type="number" id="stStdNos" value="1" min="1"></label>
             <div style="grid-column:span 2; display:flex; align-items:end; justify-content:flex-end;"><button type="button" class="btn btn-primary btn-sm" id="btnAddStructStd"><span class="material-icons" style="font-size:15px;">add</span> Queue IS Section</button></div>
           </div>
-          <div id="stCusBox" class="grid" style="display:none; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;">
+          <div id="stCusBox" class="grid ts-grid-4" style="display:none; gap:8px;">
             <label class="fld" style="grid-column:span 2;">Location / Details<input id="stCusName" placeholder="e.g. Base Plate"></label>
             <label class="fld">Type<select id="stCusType"><option>Plate</option><option>MS Flat</option><option>Sheet</option><option>Strip</option></select></label>
             <label class="fld">Density (kg/m³)<input type="number" id="stCusDen" value="7850"></label>
@@ -2810,9 +2908,9 @@
     </div>
 
     <!-- Fixture Manager Drawer -->
-    <div id="eiFixManagerPanel" style="display:none; margin-bottom:10px; padding:10px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+    <div id="eiFixManagerPanel" class="cm-panel-inset" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:10px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="font-size:12px; color:#0f172a;">Fixtures Manager (Reorder, Rename, Bulk Add or Remove)</strong>
+        <strong style="font-size:12px; color:var(--text);">Fixtures Manager (Reorder, Rename, Bulk Add or Remove)</strong>
         <div class="bar" style="gap:6px;">
           <input id="eiBulkFixInp" placeholder="Quick add multiple (comma-separated)..." style="width:240px; font-size:11.5px; padding:4px 8px;">
           <button type="button" class="btn btn-primary btn-sm" id="btnEiBulkFixAdd">+ Add</button>
@@ -2823,16 +2921,16 @@
     </div>
 
     <!-- Quick Create & Link New Estimate Item Panel (Searchable Comboboxes with New Entry Allowed) -->
-    <div id="eiQuickLinkPanel" style="display:none; margin-bottom:10px; padding:11px 13px; background:#f0f7ff; border:1px solid var(--primary-border); border-radius:10px;">
+    <div id="eiQuickLinkPanel" class="cm-panel-info" style="display:none; margin-bottom:10px; padding:11px 13px; border-radius:10px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <strong style="font-size:12px; color:var(--primary);">Create &amp; Link New Estimate Item for <span id="eiQlColName"></span></strong>
         <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;" onclick="$('eiQuickLinkPanel').style.display='none';">Cancel</button>
       </div>
-      <div class="grid" style="grid-template-columns:220px 1fr 1fr 130px; gap:8px; align-items:end;">
+      <div class="ei-ql-grid">
         <label class="fld">Search HSR / NS Code or Keyword
           <div class="ei-cb-wrap">
             <input id="eiQlCode" autocomplete="off" placeholder="e.g. 23.5.1.2, LED, or NS">
-            <div class="ei-cb-menu" id="eiQlCodeMenu" style="right:auto; min-width:390px; max-width:min(540px, 86vw);"></div>
+            <div class="ei-cb-menu" id="eiQlCodeMenu" style="right:auto; min-width:min(390px, calc(100vw - 32px)); max-width:min(540px, 86vw);"></div>
           </div>
         </label>
         <label class="fld">Main Component (Search or New)
@@ -2961,9 +3059,9 @@
         <div class="bar" id="tmVarBtns" style="margin-bottom:6px;"></div>
         <div class="bar"><button type="button" class="f-chip" data-tmins=" + ">+</button><button type="button" class="f-chip" data-tmins=" - ">&minus;</button><button type="button" class="f-chip" data-tmins=" * ">&times;</button><button type="button" class="f-chip" data-tmins=" / ">&divide;</button><button type="button" class="f-chip" data-tmins="(">(</button><button type="button" class="f-chip" data-tmins=")">)</button><button type="button" class="f-chip" id="tmBackBtn">&#9003;</button><button type="button" class="f-chip" id="tmClearBtn">Clear</button></div>
       </div>
-      <div id="tmSlabWrap" style="display:none; padding:8px 10px; border:1px solid #fde68a; border-radius:8px; background:#fffbeb; font-size:12px; gap:6px; flex-direction:column;">
-        <label class="ck" style="background:transparent; border:none; padding:2px 0; font-weight:600; color:#92400e;"><input type="checkbox" id="tmAutoSlabChk"> Auto PWD Contingency Slab (1% &le;1Cr, 0.75% &le;5Cr, 0.5% &le;20Cr, 0.25% &gt;20Cr)</label>
-        <label class="ck" id="tmSlabFloorWrap" style="background:transparent; border:none; padding:2px 0; font-size:11.5px; color:#92400e;"><input type="checkbox" id="tmSlabFloorChk"> Apply PWD Contingency Minimum Floor (&#8377;1L / &#8377;3.75L / &#8377;10L)</label>
+      <div id="tmSlabWrap" class="cm-panel-warn" style="display:none; padding:8px 10px; border-radius:8px; font-size:12px; gap:6px; flex-direction:column;">
+        <label class="ck" style="background:transparent; border:none; padding:2px 0; font-weight:600; color:var(--warning);"><input type="checkbox" id="tmAutoSlabChk"> Auto PWD Contingency Slab (1% &le;1Cr, 0.75% &le;5Cr, 0.5% &le;20Cr, 0.25% &gt;20Cr)</label>
+        <label class="ck" id="tmSlabFloorWrap" style="background:transparent; border:none; padding:2px 0; font-size:11.5px; color:var(--warning);"><input type="checkbox" id="tmSlabFloorChk"> Apply PWD Contingency Minimum Floor (&#8377;1L / &#8377;3.75L / &#8377;10L)</label>
       </div>
       <div id="tmPreview" class="pill pill-blue" style="padding:8px 12px;"></div>
       <div class="bar" style="justify-content:flex-end;"><button class="btn btn-ghost" data-close="taxModal">Cancel</button><button class="btn btn-primary" id="tmSaveBtn">Save</button></div>
@@ -3143,7 +3241,7 @@
       <div style="padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface-2);">
         <div style="font-weight:700; color:#0f172a; font-size:13.5px;" id="veProjName">Project</div>
         <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
-          <span class="pill pill-green" style="font-size:10.5px;"><span class="material-icons" style="font-size:12px;">verified_user</span> AES-256-GCM &bull; PBKDF2-SHA256 &bull; Tamper-Proof</span>
+          <span class="pill pill-amber" id="veSecBadge" style="font-size:10.5px;"><span class="material-icons" style="font-size:12px;">info</span> Portable Backup &bull; Integrity-Checked (Enable Passphrase for Confidentiality)</span>
         </div>
       </div>
 
@@ -3163,8 +3261,8 @@
         </div>
       </label>
 
-      <div id="vePassWrap" style="display:none; padding:10px 12px; border:1px solid var(--primary-border); border-radius:9px; background:#f8fbff; gap:8px;">
-        <label class="fld">Passphrase (min. 6 characters)<input type="password" id="vePass1" autocomplete="new-password" placeholder="Enter passphrase (min 6 chars)"></label>
+      <div id="vePassWrap" class="cm-panel-info" style="display:none; padding:10px 12px; border-radius:9px; gap:8px;">
+        <label class="fld">Passphrase (min. 8 characters, 12+ recommended)<input type="password" id="vePass1" autocomplete="new-password" placeholder="Enter strong passphrase (min 8 chars)"></label>
         <label class="fld">Confirm Passphrase<input type="password" id="vePass2" autocomplete="new-password" placeholder="Confirm passphrase"></label>
         <label class="ck" style="border:none; background:transparent; padding:2px 0; font-size:11.5px;"><input type="checkbox" id="veShowPass"> Show passphrase</label>
       </div>
@@ -3213,7 +3311,7 @@
             <span class="pill pill-gray" id="hpiCountsPill">0 items</span>
             <span class="pill pill-green" id="hpiRateLockPill" style="display:none;"><span class="material-icons" style="font-size:12px;">lock</span> Finalised Rates from PDF — Live HSR/NS rates will NOT be applied</span>
           </div>
-          <div style="font-weight:700; font-size:13.5px; color:#0f172a;" id="hpiWorkName">Work Name</div>
+          <div style="font-weight:700; font-size:13.5px; color:var(--text);" id="hpiWorkName">Work Name</div>
           <div id="hpiMetaLine" class="mu" style="font-size:11.5px; margin-top:2px;"></div>
         </div>
         <div id="hpiBillFinBadges" style="display:none; gap:6px; flex-wrap:wrap; justify-content:flex-end;"></div>
@@ -3325,6 +3423,59 @@
     <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:12px;">
       <button type="button" class="btn btn-ghost btn-sm" data-close="hewpUnitGuardModal">Cancel</button>
       <button type="button" class="btn btn-primary btn-sm" id="btnHugConfirm"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Stage &amp; Export to HEWP Queue</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: KEYBOARD SHORTCUTS CHEATSHEET -->
+<div class="modal-bg" id="kbdHelpModal">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">keyboard</span> Keyboard Shortcuts</h3>
+      <button class="btn btn-ghost btn-sm" data-close="kbdHelpModal">Close</button>
+    </div>
+    <div class="kbd-grid">
+      <div class="kbd-sec-lbl">Global &amp; Navigation</div>
+      <span><kbd>/</kbd></span><span>Focus global HSR, NS &amp; Local Rates search</span>
+      <span><kbd>?</kbd></span><span>Open / close this shortcuts cheatsheet</span>
+      <span><kbd>Alt</kbd>+<kbd>T</kbd></span><span>Cycle Light &rarr; Warm Paper &rarr; Dark theme</span>
+      <span><kbd>Esc</kbd></span><span>Close popup / drawer / Flash Entry, or go back</span>
+      <div class="kbd-sec-lbl">Detailed Estimate &amp; History</div>
+      <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span><span>Undo / Redo project edit (when outside text input)</span>
+      <span><kbd>Alt</kbd>+<kbd>F</kbd></span><span>Toggle Flash Entry Mode</span>
+      <span><kbd>;</kbd></span><span>Multi-term HSR keyword search separator</span>
+      <div class="kbd-sec-lbl">Measurement Modal &amp; Flash Entry</div>
+      <span><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></span><span>Next cell (auto-adds row) / Previous cell</span>
+      <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span><span>Apply Qty &amp; Close modal (Next Item in Flash)</span>
+      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Navigate cells like a spreadsheet</span>
+      <span><kbd>Shift</kbd>+Click</span><span>Select range when copying measurement rows</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: INTERACTIVE GOOGLE SHEETS ADD-ON SETUP GUIDE -->
+<div class="modal-bg" id="sheetsSetupModal">
+  <div class="modal" style="max-width:700px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons" style="color:var(--success);">table_chart</span> Google Sheets™ Add-On — Setup Guide</h3>
+      <button class="btn btn-ghost btn-sm" data-close="sheetsSetupModal">Close</button>
+    </div>
+    <div class="sg-stepper" id="sgStepper" role="tablist" aria-label="Setup Steps">
+      <button type="button" class="sg-step-pill on" data-sgstep="0"><span class="sg-step-num">1</span><span>Install</span></button>
+      <button type="button" class="sg-step-pill" data-sgstep="1"><span class="sg-step-num">2</span><span>Open in Sheets</span></button>
+      <button type="button" class="sg-step-pill" data-sgstep="2"><span class="sg-step-num">3</span><span>First-Time Allow</span></button>
+      <button type="button" class="sg-step-pill" data-sgstep="3"><span class="sg-step-num">4</span><span>Sync to HEWP</span></button>
+    </div>
+    <div class="sg-stage" id="sgStageBody"></div>
+    <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+      <div class="bar" style="gap:6px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSgReplay"><span class="material-icons" style="font-size:15px;">replay</span> Replay</button>
+        <a href="faq.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Full FAQ</a>
+      </div>
+      <div class="bar" style="gap:8px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSgPrev"><span class="material-icons" style="font-size:15px;">arrow_back</span> Prev</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnSgNext">Next Step <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+      </div>
     </div>
   </div>
 </div>

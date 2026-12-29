@@ -158,11 +158,12 @@
   html[data-theme="dark"] .modal-window { background: var(--card); border-color: var(--border-strong); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { overflow-x: hidden; }
   body {
     font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
     background: var(--bg);
     color: var(--text);
-    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
     transition: background 0.25s ease, color 0.25s ease;
     font-size: 13.5px;
@@ -266,6 +267,17 @@
   body.cm-embedded .cm-sync-bar { display: flex; }
   body.cm-hostbar .cm-sync-bar { display: none !important; }
   body.cm-embedded main, body.cm-embedded .container { padding-top: 12px; padding-bottom: 84px; }
+
+  @media (max-width: 768px) {
+    header { position: static; }
+    .header-inner { padding: 8px 12px; gap: 8px; }
+    .logo-text p { display: none; }
+    .header-right { width: 100%; justify-content: space-between; min-width: 0; }
+    .nav-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .container { padding: 10px 10px 44px; }
+    #cmTargetCat, #boqSearch, #boqCatFilter { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+  }
 
   /* ===== LAYOUT & CONTAINERS ===== */
   .container { max-width: 1520px; margin: 0 auto; padding: 16px 18px 56px; }
@@ -395,7 +407,7 @@
   table.std tr.tot td { background: var(--total-row-bg); font-weight: 700; }
   table.std td.r, table.std th.r { text-align: right; }
   table.std td.c, table.std th.c { text-align: center; }
-  table.boq-tbl { min-width: 1480px; }
+  table.boq-tbl { min-width: 1120px; }
   table.boq-tbl input, table.boq-tbl select {
     padding: 4px 6px; font-size: 12px; border-radius: 6px;
   }
@@ -1451,7 +1463,7 @@ let _saveTimer = null;
 
 // Helpers
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 const f2 = n => (+n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const f3 = n => (+n || 0).toFixed(3);
 const uid = (p = 'el') => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -1573,8 +1585,9 @@ function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); } catch (_) {}
   } else {
     clearTimeout(_saveTimer);
+    const pid = _CM_PROJECT_ID, sk = _CM_SCOPE_KEY;
     _saveTimer = setTimeout(() => {
-      try { window.parent.postMessage({ type: 'CM_ELC_SAVE', data: serializeForCivilMate() }, (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*'); } catch (_) {}
+      try { window.parent.postMessage({ type: 'CM_ELC_SAVE', projectId: pid || undefined, scopeKey: sk || undefined, data: serializeForCivilMate() }, (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*'); } catch (_) {}
     }, 300);
   }
 }
@@ -3719,7 +3732,7 @@ function triggerNativePrint() {
 
 function exportCSV() {
   const sum = buildExportSummary();
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const q = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const lines = [
     ['CivilMate Electrical QS Studio — Official BOQ & Material Take-Off'],
     ['Work', STATE.meta.work, 'WO/TS No', STATE.meta.wo, 'Date', STATE.meta.date],
@@ -3836,7 +3849,8 @@ function importStudioJson(ev) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = JSON.parse(reader.result);
+      const parsedRaw = JSON.parse(reader.result);
+      const data = JSON.parse(JSON.stringify(parsedRaw, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v));
       const next = data.rawState || (Array.isArray(data.rows) ? data : null);
       if (!next || !Array.isArray(next.rows)) throw new Error('Invalid Electrical Studio JSON');
       STATE = { ...STATE, ...next, meta: { ...STATE.meta, ...(next.meta || {}) } };
@@ -3853,8 +3867,9 @@ function importStudioJson(ev) {
 
 // CivilMate Parent Bridge (for future iframe / module merge in webapp.html)
 const _CM_PARENT_ORIGIN = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+let _CM_PROJECT_ID = '', _CM_SCOPE_KEY = '';
 function cmSyncToCivilMate() {
-  try { window.parent.postMessage({ type: 'CM_ELC_SYNC', data: serializeForCivilMate() }, _CM_PARENT_ORIGIN); } catch (_) {}
+  try { window.parent.postMessage({ type: 'CM_ELC_SYNC', projectId: _CM_PROJECT_ID || undefined, scopeKey: _CM_SCOPE_KEY || undefined, data: serializeForCivilMate() }, _CM_PARENT_ORIGIN); } catch (_) {}
   toast('Synced Electrical BOQ & MB to CivilMate Estimate');
 }
 function cmBackToParent() {
@@ -3871,6 +3886,9 @@ window.addEventListener('message', ev => {
     return;
   }
   if (m.type === 'CM_ELC_INIT' || m.type === 'CM_STUDIO_INIT') {
+    clearTimeout(_saveTimer);
+    _CM_PROJECT_ID = m.projectId || '';
+    _CM_SCOPE_KEY = m.scopeKey || '';
     if (m.theme) applyTheme(m.theme);
     const fresh = createFreshElcState();
     const saved = m.elcData || m.studioData || null;

@@ -275,6 +275,9 @@
   if (Number.isNaN(dt.getTime())) {
    return { tier: 'expired', ageDays: 999, label: 'No Date', pillCls: 'pill-red', marketplaceEligible: false };
   }
+  if (dt.getTime() > Date.now() + 86400000) {
+   return { tier: 'expired', ageDays: 0, label: 'Future Date', pillCls: 'pill-red', marketplaceEligible: false };
+  }
   const ageDays = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 86400000));
   if (ageDays <= 90) return { tier: 'fresh', ageDays, label: 'Fresh', pillCls: 'pill-green', marketplaceEligible: true };
   if (ageDays <= 180) return { tier: 'aging', ageDays, label: `3+ mo (${Math.floor(ageDays / 30)}m)`, pillCls: 'pill-amber', marketplaceEligible: true };
@@ -708,7 +711,7 @@
      <td><div class="lr-unit-wrap" style="width:108px;"><input id="lrp_u_${esc(item.code)}" data-unit-combo="1" data-hsr-unit="${esc(item.unit)}" data-fac-id="lrp_f_${esc(item.code)}" autocomplete="off" value="${esc(ex?.local_unit || item.unit)}" style="width:100%;padding:3px 20px 3px 6px;font-size:11.5px;"><span class="material-icons lr-unit-chev" style="font-size:14px !important;" aria-hidden="true">expand_more</span></div></td>
      <td class="r"><input type="number" step="any" class="mono no-spin" id="lrp_f_${esc(item.code)}" value="${esc(ex?.conv_factor || 1)}" style="width:64px;text-align:right;padding:3px 6px;font-size:11.5px;"></td>
      <td class="r"><input type="number" step="any" class="mono no-spin" id="lrp_r_${esc(item.code)}" value="${ex ? esc(ex.local_rate) : ''}" placeholder="0.00" style="width:94px;text-align:right;padding:3px 6px;font-size:12px;"></td>
-     <td class="c">${hasFresh ? '<span class="pill pill-green" style="font-size:9.5px;padding:1px 5px;display:block;margin-bottom:2px;">Saved</span>' : ''}<button type="button" class="btn btn-primary btn-sm" style="padding:2px 9px;font-size:11px;" onclick="window._lrSaveProjRow('${esc(item.code).replace(/'/g, "\\'")}')">Save</button></td>
+     <td class="c">${hasFresh ? '<span class="pill pill-green" style="font-size:9.5px;padding:1px 5px;display:block;margin-bottom:2px;">Saved</span>' : ''}<button type="button" class="btn btn-primary btn-sm" style="padding:2px 9px;font-size:11px;" onclick="window._lrSaveProjRow('${escJsAttr(item.code)}')">Save</button></td>
     </tr>`;
    }).join('')}</tbody>
   </table>`;
@@ -898,6 +901,7 @@
     if (sameBlk && sameArea && sameDept) score = 6;
     else if (sameBlk && sameArea) score = 5;
     else if (sameArea && sameDept) score = 4;
+    else if (sameBlk && sameDept) score = 3.5;
     else if (sameArea) score = 3;
     else if (sameDept) score = 2.5;
     else score = 2;
@@ -1218,7 +1222,7 @@
   $('lrDistFilter')?.addEventListener('change', e => { lrDistFilter = e.target.value; renderLocalRatesTable(); });
   $('lrSearchInp')?.addEventListener('input', e => { lrSearchQ = e.target.value; renderLocalRatesTable(); });
   $('btnLrCopySql')?.addEventListener('click', async () => {
-   try { const r = await fetch('supabase_local_market_rates.sql'); await navigator.clipboard.writeText(await r.text()); toast('Copied supabase_local_market_rates.sql!'); }
+   try { const r = await fetch('supabase_local_market_rates.sql'); if (!r.ok) throw new Error('HTTP ' + r.status); await navigator.clipboard.writeText(await r.text()); toast('Copied supabase_local_market_rates.sql!'); }
    catch (_) { toast('Open supabase_local_market_rates.sql in repo root to copy'); }
   });
   $('btnLrPullProj')?.addEventListener('click', async () => {

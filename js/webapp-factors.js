@@ -283,7 +283,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
     const covHtml = isEval
      ? `<span class="pill pill-green" style="font-size:10px;padding:2px 7px;">Evaluated${srcTag ? ' · ' + srcTag : ''}</span><div class="mu mono" style="font-size:10px;margin-top:2px;">M:${r.mfd_count || 0} · L:${r.lfd_count || 0} · P:${r.pmfd_count || 0}</div>`
      : `<span class="pill pill-amber" style="font-size:10px;padding:2px 7px;">Pending Factors</span>`;
-    const encCode = esc(r.hsr_item_code).replace(/'/g, "\\'");
+    const encCode = escJsAttr(r.hsr_item_code);
     return `<tr>
      <td><span class="pill pill-blue mono" style="font-size:11px;font-weight:700;">${esc(r.hsr_item_code)}</span></td>
      <td><div class="fac-desc-clamp" title="${esc(r.description || '')}">${esc(r.description || '—')}</div></td>
@@ -610,7 +610,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   const evalSet = new Set(evalSubHsrCatalog.map(x => x.code));
   const cloneHits = evalSubHsrCatalog.filter(x => x.code !== code && x.code.startsWith(prefix)).slice(0, 5);
   if (cloneHits.length) {
-   cloneRow.innerHTML = `<span class="fe-suggest-lbl">Clone from evaluated sibling:</span>` + cloneHits.map(h => `<button type="button" class="fe-suggest-chip is-eval" title="${esc(h.desc || 'Clone factors from ' + h.code)}" onclick="window._feCloneFrom('${esc(h.code).replace(/'/g, "\\'")}')"><span class="mono">${esc(h.code)}</span> <span style="opacity:0.85;">M:${h.mfdCnt} L:${h.lfdCnt} P:${h.pmfdCnt}</span></button>`).join('');
+   cloneRow.innerHTML = `<span class="fe-suggest-lbl">Clone from evaluated sibling:</span>` + cloneHits.map(h => `<button type="button" class="fe-suggest-chip is-eval" title="${esc(h.desc || 'Clone factors from ' + h.code)}" onclick="window._feCloneFrom('${escJsAttr(h.code)}')"><span class="mono">${esc(h.code)}</span> <span style="opacity:0.85;">M:${h.mfdCnt} L:${h.lfdCnt} P:${h.pmfdCnt}</span></button>`).join('');
    cloneRow.style.display = 'flex';
   } else {
    cloneRow.style.display = 'none';
@@ -624,7 +624,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
     const isCur = s.code === code;
     const isEval = evalSet.has(s.code);
     const cls = isCur ? 'is-cur' : (isEval ? 'is-eval' : 'is-pend');
-    const enc = esc(s.code).replace(/'/g, "\\'");
+    const enc = escJsAttr(s.code);
     const copyBtn = (!isCur && !isEval && canCopy) ? `<button type="button" class="fe-copy-mini" title="Copy current rows into ${esc(s.code)}" onclick="event.stopPropagation();window._feCopyToSibling('${enc}')">Copy →</button>` : '';
     return `<span class="fe-suggest-chip ${cls}" title="${esc(s.desc || s.code)}" onclick="window.openFacEvaluator('${enc}')"><span class="mono">${esc(s.code)}</span>${isCur ? '' : (isEval ? ' ✓' : ' ·')}${copyBtn}</span>`;
    }).join('');
@@ -922,6 +922,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
       sbClient.from('mfd').select('hsr_item_code,material_id,factor').ilike('hsr_item_code', curCode),
       sbClient.from('lfd').select('hsr_item_code,labour_id,factor').ilike('hsr_item_code', curCode)
      ]);
+     if (sM.error || sL.error) throw (sM.error || sL.error);
      await Promise.all([
       sbClient.from('mfd').delete().ilike('hsr_item_code', curCode),
       sbClient.from('lfd').delete().ilike('hsr_item_code', curCode)

@@ -434,8 +434,9 @@ async function ensurePdfLib(){
 }
 function downloadBytes(bytes, filename){
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
- a.download=filename; a.click();
+ const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+ a.href=url; a.download=filename; a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 $('tsUnitToggle').onclick=e=>{const b=e.target.closest('[data-tsunit]');if(b){tsUnit=b.dataset.tsunit;syncTsUnitLabels();}};
 $('ewShape').onchange=()=>{$('ewRectBox').style.display=$('ewShape').value==='rect'?'block':'none';$('ewTrapBox').style.display=$('ewShape').value==='trap'?'block':'none';updateEarthPreview();};
@@ -981,11 +982,12 @@ function pushProjectToBbsFrame(){
  const targetOrg=typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*';
  fr.contentWindow.postMessage({
   type:'CM_BBS_INIT',
+  projectId:p.id,
   theme:curTheme,
   scopeKey:sc.key,
   scopeLabel:sc.label,
   projectMeta:p.meta||{},
-  prefs:PREFS||{},
+  prefs:{sig1d:PREFS?.sig1d||'',sig2d:PREFS?.sig2d||'',sig3d:PREFS?.sig3d||''},
   estimateItems:items,
   bbsData:{...(store.bbsStudio||{}), targetItemId:store.steelTargetId||store.bbsStudio?.targetItemId||'', syncMode:store.steelSyncMode||store.bbsStudio?.syncMode||'dia', includeWastage:!!(store.steelIncludeWastage||store.bbsStudio?.includeWastage)}
  },targetOrg);
@@ -996,26 +998,37 @@ window.addEventListener('message',e=>{
  if(expectedOrigin&&expectedOrigin!=='null'&&e.origin!==expectedOrigin)return;
  const msg=e.data; if(!msg||typeof msg!=='object'||!String(msg.type||'').startsWith('CM_BBS_'))return;
  const fr=$('bbsStudioFrame');
- if(fr&&e.source!==fr.contentWindow)return;
+ if(!fr||!fr.contentWindow||e.source!==fr.contentWindow)return;
  const p=curProj();
  if(msg.type==='CM_BBS_READY'){
   pushProjectToBbsFrame();
  } else if(msg.type==='CM_BBS_BACK'){
   $('btnBbsWsBack')?.click();
  } else if(msg.type==='CM_BBS_SAVE'&&p){
-  getBbsStore(p).bbsStudio=msg.data||{};
+  const targetProj=msg.projectId?PROJECTS.find(x=>x.id===msg.projectId):p;
+  if(!targetProj)return;
+  const activeSc=getActiveBbsScope(targetProj);
+  if(msg.scopeKey && msg.scopeKey!==activeSc.key && typeof window.getBbsStoreForKey==='function'){
+   const valid=getBbsScopes(targetProj).some(s=>s.key===msg.scopeKey);
+   if(!valid)return;
+   window.getBbsStoreForKey(targetProj,msg.scopeKey).store.bbsStudio=msg.data||{};
+  } else {
+   getBbsStore(targetProj).bbsStudio=msg.data||{};
+  }
   saveProjectsLocal();
  } else if(msg.type==='CM_BBS_SYNC'&&p){
-  const sc=getActiveBbsScope(p), store=getBbsStore(p), data=msg.data||{};
+  const targetProj=msg.projectId?PROJECTS.find(x=>x.id===msg.projectId):p;
+  if(!targetProj)return;
+  const sc=getActiveBbsScope(targetProj);
+  if(msg.scopeKey && msg.scopeKey!==sc.key){toast('BBS sync ignored (project/scope changed)');return;}
+  const store=getBbsStore(targetProj), data=msg.data||{};
   store.bbsStudio=data;
   store.steelTargetId=data.targetItemId||store.steelTargetId;
-  const items=getBbsScopeItems(p);
-  let targetIt=null;
-  items.forEach(x=>{
-   x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);
-   if(x.id===data.targetItemId) targetIt=x.ref;
-  });
-  if(!targetIt){saveProjectsLocal();toast(`Target ${sc.label} item not found`);return;}
+  const items=getBbsScopeItems(targetProj);
+  const targetEntry=items.find(x=>x.id===data.targetItemId);
+  if(!targetEntry){saveProjectsLocal();toast(`Target ${sc.label} item not found`);return;}
+  const targetIt=targetEntry.ref;
+  items.forEach(x=>{x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);});
   const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
   const wPct=+data.wastagePct||0, wMult=data.includeWastage?(1+(wPct/100)):1;
   const rows=[];

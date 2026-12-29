@@ -293,12 +293,20 @@
                 if (!allowNew) {
                     html += `<div class="doc-combo-opt" style="font-weight:600; color:var(--text-secondary);" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value=''; document.getElementById('${listId}').style.display='none'; ${onPick ? onPick + '()' : ''}">All (Clear Filter)</div>`;
                 }
-                html += matches.map(o => `<div class="doc-combo-opt" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(o).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none'; ${onPick ? onPick + '()' : ''}">${escapeHtml(o)}</div>`).join('');
+                html += matches.map(o => `<div class="doc-combo-opt" data-comboval="${escapeHtml(o)}">${escapeHtml(o)}</div>`).join('');
                 const raw = (q || '').trim();
                 if (allowNew && raw && !opts.some(o => o.toLowerCase() === term)) {
-                    html += `<div class="doc-combo-opt" style="color:#1a73e8; font-weight:600;" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(raw).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">+ Add "${escapeHtml(raw)}"</div>`;
+                    html += `<div class="doc-combo-opt" style="color:#1a73e8; font-weight:600;" data-comboval="${escapeHtml(raw)}">+ Add "${escapeHtml(raw)}"</div>`;
                 }
                 list.innerHTML = html || '<div style="padding:8px 12px; font-size:12px; color:var(--text-secondary);">No match</div>';
+                list.onmousedown = ev => {
+                    const opt = ev.target.closest('[data-comboval]');
+                    if (!opt) return;
+                    ev.preventDefault();
+                    inp.value = opt.dataset.comboval || '';
+                    list.style.display = 'none';
+                    if (onPick && typeof window[onPick] === 'function') window[onPick]();
+                };
                 list.style.display = 'block';
             };
 
@@ -393,7 +401,7 @@
                             </div>
                             ${doc.summary ? `<p class="doc-summary">${escapeHtml(doc.summary)}</p>` : ''}
                         </div>
-                        <button type="button" class="doc-open-btn" onclick="openProtectedDocument('${escapeHtml(doc.id)}', this)">
+                        <button type="button" class="doc-open-btn" data-docid="${escapeHtml(doc.id)}" onclick="openProtectedDocument(this.dataset.docid, this)">
                             <span class="material-icons" style="font-size:17px;">${currentSession ? 'open_in_new' : 'lock'}</span>
                             ${currentSession ? 'Open Verified Document' : 'Sign In to Open Document'}
                         </button>

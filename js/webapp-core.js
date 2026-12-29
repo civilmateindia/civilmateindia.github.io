@@ -318,7 +318,8 @@ function switchView(v,opts){
  if($('projUndoBar')) $('projUndoBar').style.display=showStageBar?'inline-flex':'none';
  if($('workspaceScroll')) $('workspaceScroll').classList.toggle('has-stage-tabs',showStageBar);
  if($('projStageTabs')) $('projStageTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.stage===v;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});
- const titles={
+window.isSheetsAddonApproved=()=>String(sbUserProfile?.status||'').toLowerCase()==='approved';
+const titles={
   projects:['dashboard','Dashboard & Projects'],
   projinfo:['folder_open','Project Workspace — Project Details'],
   rce:['account_tree','Project Workspace — Rough Cost (PAR)'],
@@ -329,7 +330,7 @@ function switchView(v,opts){
   reports:['assessment','Project Workspace — Reports & Analytics'],
   extractor:['document_scanner','PDF BoQ Extractor'],
   hewp:['cloud_upload','HEWP Sync Queue'],
-  integrations:['extension','Sheets Add-On & Extensions'],
+  integrations:['extension',window.isSheetsAddonApproved()?'Sheets Add-On & Extensions':'CivilMate Extensions for HEWP'],
   hsr:['menu_book','Rates & HSR Library'],
   marketplace:['storefront','Community Marketplace'],
   docs:['folder_shared','PWD Documents Hub'],
@@ -714,15 +715,7 @@ function initDashHeroParallax(){
    hero.style.setProperty('--py','0');
   });
   const badge=$('dashTodBadge');
-  if(badge){
-   badge.style.cursor='pointer';
-   badge.addEventListener('click',()=>{
-    const order=['morning','afternoon','evening','night'];
-    const cur=hero.getAttribute('data-tod')||'morning';
-    const nxt=order[(order.indexOf(cur)+1)%order.length];
-    window.setDashGreetingTheme(nxt);
-   });
-  }
+  if(badge){ badge.style.cursor='default'; }
   if(ws){
    let rafScroll=0;
    ws.addEventListener('scroll',()=>{
@@ -739,7 +732,7 @@ window.setDashGreetingTheme=tod=>{
   const hero=$('dashHero'); if(!hero) return;
   const icons={morning:'wb_twilight',afternoon:'wb_sunny',evening:'nights_stay',night:'dark_mode'};
   const greets={morning:'Good morning',afternoon:'Good afternoon',evening:'Good evening',night:'Good night'};
-  const tips={morning:'Morning Workspace — click to preview sky',afternoon:'Afternoon Workspace — click to preview sky',evening:'Evening Workspace — click to preview sky',night:'Night Shift Workspace — click to preview sky'};
+  const tips={morning:'Morning Workspace',afternoon:'Afternoon Workspace',evening:'Evening Workspace',night:'Night Shift Workspace'};
   const t=icons[tod]?tod:'morning';
   hero.setAttribute('data-tod',t);
   if($('dashTodBadge')){
@@ -872,8 +865,7 @@ function renderProjects(){
    const curMeta=stgMeta[stg]||stgMeta.estimate;
    const stageChipTxt=curMeta.amt>0?`${curMeta.lbl} • ${fmtCompactRs(curMeta.amt)}`:curMeta.lbl;
    const metaSub=[targetP.meta?.dept,targetP.meta?.district].filter(Boolean).join(' • ');
-   const jumpBtns=[
-    ['projinfo','Details'],
+   const jumpBtns=`<button type="button" class="dash-res-jump is-meta ${stg==='projinfo'?'is-cur':''}" onclick="openProjectStage('${targetP.id}','projinfo')"><span class="material-icons" style="font-size:11.5px;">tune</span>Details</button><span class="dash-res-sep" aria-hidden="true"></span>`+[
     ['rce','RCE'],
     ['estimate','Estimate'],
     ['bill','Bills']
@@ -1045,7 +1037,7 @@ async function encryptProjectVault(project,{passphrase='',accountLock=false,acco
  const cleanProj=sanitizeVaultData(project);
  const canonicalJson=JSON.stringify(cleanProj);
  const checksum=await sha256Hex(new TextEncoder().encode(canonicalJson));
- const envelope={v:CMVT_VER,app:'CivilMate-India',exportedAt:new Date().toISOString(),exportedBy:acct,checksum,project:cleanProj};
+ const envelope={v:CMVT_VER,app:'CivilMate-India',exportedAt:new Date().toISOString(),exportedBy:accountLock?acct:'',checksum,project:cleanProj};
  const salt=crypto.getRandomValues(new Uint8Array(16));
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const header=new Uint8Array(CMVT_HDR_LEN);
@@ -1126,6 +1118,8 @@ window.backupProject=id=>{
  $('veAccountEmail').textContent=email?`Only ${email} can decrypt this vault file.`:'Sign in to enable account-bound locking.';
  $('veUsePass').checked=false;
  $('vePassWrap').style.display='none';
+ const veBadge=$('veSecBadge');
+ if(veBadge){veBadge.className='pill pill-amber';veBadge.innerHTML='<span class="material-icons" style="font-size:12px;">info</span> Portable Backup &bull; Integrity-Checked (Enable Passphrase for Confidentiality)';}
  $('vePass1').value=''; $('vePass2').value=''; $('veShowPass').checked=false;
  $('vePass1').type='password'; $('vePass2').type='password';
  $('veErr').style.display='none';
@@ -1133,6 +1127,11 @@ window.backupProject=id=>{
 };
 $('veUsePass')?.addEventListener('change',e=>{
  $('vePassWrap').style.display=e.target.checked?'grid':'none';
+ const veBadge=$('veSecBadge');
+ if(veBadge){
+  if(e.target.checked){veBadge.className='pill pill-green';veBadge.innerHTML='<span class="material-icons" style="font-size:12px;">verified_user</span> AES-256-GCM &bull; PBKDF2-SHA256 Encrypted Vault';}
+  else{veBadge.className='pill pill-amber';veBadge.innerHTML='<span class="material-icons" style="font-size:12px;">info</span> Portable Backup &bull; Integrity-Checked (Enable Passphrase for Confidentiality)';}
+ }
  $('veErr').style.display='none';
  if(e.target.checked) setTimeout(()=>$('vePass1')?.focus(),30);
 });
@@ -1147,7 +1146,7 @@ $('btnVeDownload')?.addEventListener('click',async()=>{
  let pw='';
  if(usePass){
   pw=$('vePass1').value;
-  if(pw.length<6){errEl.textContent='Passphrase must be at least 6 characters.';errEl.style.display='block';$('vePass1').focus();return;}
+  if(pw.length<8){errEl.textContent='Passphrase must be at least 8 characters (12+ recommended).';errEl.style.display='block';$('vePass1').focus();return;}
   if(pw!==$('vePass2').value){errEl.textContent='Passphrases do not match.';errEl.style.display='block';$('vePass2').focus();return;}
  }
  const btn=$('btnVeDownload'), oldHtml=btn.innerHTML;
@@ -1221,7 +1220,7 @@ $('vpForm')?.addEventListener('submit',async e=>{
 
 let editProjId=null;
 window.openProjModal=id=>{
- editProjId=id||null; const m=id?PROJECTS.find(x=>x.id===id).meta:{...PREFS,work:'',loc:'',tehsil:PREFS.block||'',district:PREFS.district||'',date:new Date().toISOString().slice(0,10)};
+ editProjId=id||null; const proj=id?PROJECTS.find(x=>x.id===id):null; const m=(proj&&proj.meta)?proj.meta:{...PREFS,work:'',loc:'',tehsil:PREFS.block||'',district:PREFS.district||'',date:new Date().toISOString().slice(0,10)};
  const normM={...m,area:(m.area||PREFS.area||'rural')};
  ['work','area','date','loc','tehsil','district','dept','circle','division','subdiv','office'].forEach(k=>{
   const el=$('pm'+k[0].toUpperCase()+k.slice(1));
@@ -1258,6 +1257,14 @@ $('pmSaveBtn').onclick=()=>saveProjModal(null);
 $('pmSaveRceBtn').onclick=()=>saveProjModal('rce');
 $('pmSaveOpenBtn').onclick=()=>saveProjModal('estimate');
 if($('pmSaveBillBtn')) $('pmSaveBillBtn').onclick=()=>saveProjModal('bill');
+$('btnPmDatePick')?.addEventListener('click',()=>{
+ const inp=$('pmDate'); if(!inp) return;
+ if(typeof inp.showPicker==='function'){ try{inp.showPicker();return;}catch(_){} }
+ inp.focus();
+});
+$('pmWork')?.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); saveProjModal(null); }
+});
 
 // Shared Safe Formula Evaluator
 function evalExpr(expr,vals){
@@ -1540,7 +1547,8 @@ function calcRce(p){
     const n=(it.n!==''&&it.n!=null)?(+it.n||0):1; total=n*rate;
     row={sr:itemSr,d:nm,q:n,u:'L.S.',r:rate,a:total};
    } else {
-    const q=(it.q!==''&&it.q!=null)?(+it.q||0):(+it.n||1)*(+it.l||1)*(+it.b||1)*(+it.h||1); total=q*rate;
+    const hasDim=[it.n,it.l,it.b,it.h].some(v=>v!==''&&v!=null);
+    const q=(it.q!==''&&it.q!=null)?(+it.q||0):(hasDim?(+it.n||1)*(+it.l||1)*(+it.b||1)*(+it.h||1):0); total=q*rate;
     row={sr:itemSr,d:nm,q,u:it.u||'unit',r:rate,a:total};
    }
    pushRow(row,itemSplit,false);
@@ -1771,7 +1779,7 @@ function renderRceAttn(p){
  if(iss.rceMissingEiQty) msgs.push(`${iss.rceMissingEiQty} E.I. line(s) missing qty`);
  if(iss.rceNoEiPkg) msgs.push(`${iss.rceNoEiPkg} building(s) missing E.I. package`);
  if(iss.rceLbOver3) msgs.push(`${iss.rceLbOver3} load-bearing item(s) >3 storeys`);
- w.innerHTML=`<button type="button" class="attn-pill warn" onclick="setRceStep(1);toast('${esc(msgs.join(' • '))}');"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.rceTotalCount} alert${iss.rceTotalCount>1?'s':''}</button>`;
+ w.innerHTML=`<button type="button" class="attn-pill warn" onclick="setRceStep(1);toast('${escJsAttr(msgs.join(' • '))}');"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.rceTotalCount} alert${iss.rceTotalCount>1?'s':''}</button>`;
 }
 let rceStep=1, rceCondTarget='common', rceSiteQuickTab='civil';
 function getActiveCondObj(p){
@@ -2206,7 +2214,7 @@ function renderRceStep1(p,r){
    return `<tr><td class="c"><input type="checkbox" ${elv.on?'checked':''} onchange="toggleRceEl(${i},'${l.c}','on',this.checked)"></td><td>${esc(l.l)}${needQty?` <span style="color:var(--warning);font-size:10px;font-weight:700;">(enter ${hintMap[l.b]||'qty'})</span>`:''}</td><td>${qtyHtml}</td><td>${RCE_EI_U[l.b]||l.b}</td><td><input type="number" step="any" value="${esc(elv.r??'')}" placeholder="${l.r}" oninput="toggleRceEl(${i},'${l.c}','r',this.value)" style="padding:2px 5px;font-size:11px;text-align:right;"></td>${splitOn?`<td>${splitSelHtml(rowSplit,`onchange="toggleRceEl(${i},'${l.c}','split',this.value)"`)}</td>`:''}</tr>`;
   }).join(''):'';
   const bmtBanner=['bs1','bs2','bs3'].includes(it.cat)&&disc.ei&&!(it.el&&it.el.x_pmv&&it.el.x_pmv.on)?`<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#eff6ff;border:1px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#1e40af;"><span><b>Basement Tip:</b> Add Pressurised Mechanical Ventilation @ ₹800/sqm (Electrical Memo Note 7)?</span><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="applyRceBasementVent(${i})">+ Add Vent. (₹800/sqm)</button></div>`:'';
-  const liftWarnBanner=liftExtra.needed>liftExtra.current?`<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#92400e;"><span><b>Lift &gt;3 Floors:</b> ${bExt.storeys} storeys × ${liftExtra.liftQty} lift(s) = <b>${liftExtra.needed}</b> additional floor-stop(s) @ ₹90,000/stop.</span><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="applyRceLiftExtra(${i},${liftExtra.needed})">Apply +${liftExtra.needed} Stops</button></div>`:'';
+  const liftWarnBanner=liftExtra.needed>liftExtra.current?`<div class="cm-panel-warn" style="margin-top:6px;padding:6px 10px;border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;"><span><b>Lift &gt;3 Floors:</b> ${bExt.storeys} storeys × ${liftExtra.liftQty} lift(s) = <b>${liftExtra.needed}</b> additional floor-stop(s) @ ₹90,000/stop.</span><button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="applyRceLiftExtra(${i},${liftExtra.needed})">Apply +${liftExtra.needed} Stops</button></div>`:'';
   const eiOpenAttr=(!disc.civil?(it.eiOpen!==false):(!!it.eiOpen))?'open':'';
   const elQuickBtns=`<span class="mu" style="font-size:11px;">Add E.I.:</span><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},0)">+ Lift</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},1)">+ Fire Alarm</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},2)">+ DG Set</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},3)">+ Solar</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},4)">+ ACD</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},5)">+ Metering</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},6)">+ Modular</button><button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;font-size:11px;" onclick="addRceCustomEl(${i},null)">+ Custom E.I.</button>`;
   const elBlockHtml=disc.ei?`<div class="rce-sub-panel is-ei"><details ${eiOpenAttr} ontoggle="if(curProj()?.rce?.items[${i}])curProj().rce.items[${i}].eiOpen=this.open;"><summary style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; list-style:none;"><span class="rce-sub-panel-title"><span class="material-icons">bolt</span>Electrical (E.I.) Services <span class="mu" style="font-weight:500;">${pkg?`(${esc(pkg.n)})`:'(Custom / None)'}</span></span><span class="rce-sub-panel-amt" data-rceeisum="${i}">${st.eiActiveCount?`${st.eiActiveCount} active • ₹${f2(st.itemEi)}`:'None selected'}</span></summary><div style="margin-top:10px;"><div class="grid" style="grid-template-columns:1fr auto auto; align-items:end; gap:8px;"><label class="fld">E.I. Package<select data-rcei="${i}" data-rcef="pk"><option value="">None</option>${eiOpts}</select></label>${pkg?`<button type="button" class="btn btn-soft btn-sm" onclick="rceElBulk(${i},'std')">Tick all per-sqm</button><button type="button" class="btn btn-ghost btn-sm" onclick="rceElBulk(${i},'none')">Clear all</button>`:''}</div>${bmtBanner}${liftWarnBanner}${(pkg||custEls.length)?`<div data-rceeiscroll="${i}" style="max-height:240px; overflow-y:auto; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"><table class="std" style="font-size:11.5px;"><thead><tr><th style="width:28px;"></th><th>Service</th><th style="width:118px;">Qty</th><th style="width:58px;">Unit</th><th style="width:108px;">Rate (₹)</th>${splitOn?'<th style="width:96px;">Split</th>':''}</tr></thead><tbody>${eiRowsHtml}${customEiRows}</tbody></table></div>`:''}<div class="bar" style="margin-top:8px;gap:5px;flex-wrap:wrap;">${elQuickBtns}</div></div></details></div>`:'';
@@ -2942,7 +2950,7 @@ $('btnRceCsv')?.addEventListener('click',()=>{
  if(doqRows.length){
   lines.push([],['DETAIL OF MEASUREMENTS (DOQ)'],['Item','Description','Unit System','No.','L','B','H','Direct Qty','Net Metric Qty'],...doqRows);
  }
- const csv=lines.map(row=>row.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+ const csv=lines.map(row=>row.map(csvCell).join(',')).join('\r\n');
  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}));
  a.download=(p.meta.work||'RCE').replace(/[^a-z0-9_-]/gi,'_')+'_RCE_Complete.csv'; a.click();
  toast('Exported RCE Abstract + Metadata + DOQ to CSV!');
@@ -2983,7 +2991,7 @@ function renderRatesModal(){
   const slabTbl=`<div style="margin-bottom:12px;"><div style="font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;margin-bottom:6px;">Haryana PWD Official Contingency Slabs (Sr. 18)</div><table class="std"><thead><tr><th>Estimated Cost Slab</th><th class="r">Contingency %</th><th class="r">Minimum Amount</th></tr></thead><tbody><tr><td>Up to ₹1.00 Crore</td><td class="r mono">1.00%</td><td class="r mono">—</td></tr><tr><td>Above ₹1.00 Cr up to ₹5.00 Cr</td><td class="r mono">0.75%</td><td class="r mono">₹1,00,000</td></tr><tr><td>Above ₹5.00 Cr up to ₹20.00 Cr</td><td class="r mono">0.50%</td><td class="r mono">₹3,75,000</td></tr><tr><td>Above ₹20.00 Crore</td><td class="r mono">0.25%</td><td class="r mono">₹10,00,000</td></tr></tbody></table></div>`;
   const civConds=PAR_CONDS.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:5px;">${esc(x)}</li>`).join('');
   const eiNotes=PAR_EI_NOTES.filter(x=>!q||x.toLowerCase().includes(q)).map(x=>`<li style="margin-bottom:5px;">${esc(x)}</li>`).join('');
-  const discBox=`<div style="margin-top:12px;padding:9px 12px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;"><b>Official Disclaimer:</b> ${esc(PAR_DISCLAIMER)}</div>`;
+  const discBox=`<div class="cm-panel-warn" style="margin-top:12px;padding:9px 12px;border-radius:8px;font-size:12px;"><b>Official Disclaimer:</b> ${esc(PAR_DISCLAIMER)}</div>`;
   body=slabTbl
    +(civConds?`<div style="font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;margin:8px 0 6px;">Civil Building Conditions (Memo No. 85806-85818/WI dt. 26.05.2021)</div><ul style="margin:0 0 12px;padding-left:18px;font-size:12.5px;line-height:1.5;list-style:disc;">${civConds}</ul>`:'')
    +(eiNotes?`<div style="font-size:11.5px;font-weight:700;color:#b45309;text-transform:uppercase;margin:8px 0 6px;">Electrical (E.I.) Notes (Memo No. 97580-97594 dt. 11.06.2021)</div><ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;list-style:disc;">${eiNotes}</ul>`:'')
@@ -3166,7 +3174,7 @@ function getItemBaseRate(it){
  const rt=getItemRateType(it);
  return +((it.rates&&it.rates[rt])??it.rate??0);
 }
-function calcFinalRate(it){return Math.round(getItemBaseRate(it)*(+(it.factor??1))*(1+(+(it.premPct??0))/100));}
+function calcFinalRate(it){const f=(it.factor===''||it.factor==null)?1:+it.factor;return Math.round(getItemBaseRate(it)*(Number.isFinite(f)?f:1)*(1+(+(it.premPct??0))/100));}
 
 const isDeductDesc=d=>/\b(deduct|deduction)\b/i.test(d||'');
 // Canonical parser covering all 163 unique units in Haryana HSR_DB (16,848 items)
@@ -3180,7 +3188,7 @@ function parseHsrUnit(u){
  }
  // 2. Compound / hybrid / sub-metre / km / scalar units (checked BEFORE cum/sqm/metre)
  const isHybrid=/(?:cum\s+per\s+met|kg\s+per\s+met|sqm\s+per\s+met|per\s+sqm\s+per\s+year|per\s+0\.30\s+met|per\s+cm\s+depth|per\s+met(?:re|er)\s+per\s+cm|per\s+letter|cm\s+height|cm\s+per\s+met|tonne\/km|km\/cum|sq\.?\s*cm|100sqcm|cudm|cubic\s+centimet|\bkm\b|\bcm\b|\bmm\b)/i.test(s);
- const isScalar=/(?:^|\b)(?:deleted|na|each|nos?\.?|pairs?|sets?|jobs?|cuts?|joints?|trays?|pots?|holes?|chutes?|flowers?|outlets?|branch(?:es)?|connections?|foundations?|columns?|tests?|trips?|one\s+unit|kgs?\.?|quintals?|tonnes?|litres?|klitres?|kilolitres?|days?|hours?|months?|tr|hp|kwp|mld|bags?)(?:\b|$)/i.test(s)||/^\d+$/.test(s);
+ const isScalar=/(?:^|\b)(?:deleted|na|each|nos?\.?|pairs?|sets?|jobs?|cuts?|joints?|trays?|pots?|holes?|chutes?|flowers?|outlets?|branch(?:es)?|connections?|foundations?|columns?|tests?|trips?|one\s+unit|kgs?\.?|quintals?|tonnes?|m\.t\.?|m\.ton|m\/s|m\/c|litres?|klitres?|kilolitres?|days?|hours?|months?|tr|hp|kwp|mld|bags?)(?:\b|$)/i.test(s)||/^\d+$/.test(s);
  if(isHybrid||isScalar){
   return {raw,kind:isHybrid?'compound':'scalar',dims:0,div:1,isAlreadyImperial:false,isCompound:isHybrid,impDirectLabel:`Direct (${raw})`};
  }
@@ -3247,7 +3255,7 @@ function rawImpQty(m, qMap){
  const hasDirect=dv!=='', hasAnyDim=(lv!=='')||(bv!=='')||(hv!=='');
  if(!hasDirect && !hasAnyDim) return 0;
  let q=(nv!==''?nv:0)*(lv!==''?lv:1)*(bv!==''?bv:1)*(hv!==''?hv:1)*(hasDirect?dv:1);
- if((m.deduct||isDeductDesc(m.desc))&&q>0) q=-q;
+ if((m.deduct||isDeductDesc(m.note||m.desc))&&q>0) q=-q;
  return q;
 }
 function rowMeasQty(m, unitSys, qMap, itemUnit=''){
@@ -3259,7 +3267,7 @@ function rowMeasQty(m, unitSys, qMap, itemUnit=''){
   const bv=evalMeasNum(m.b), hv=evalMeasNum(m.h), dv=evalMeasNum(m.direct);
   let q=srcQ*(pct/100)*(bv!==''?bv:1)*(hv!==''?hv:1)*(dv!==''?dv:1);
   if(isImpConv){
-   const dims=[bv!==''&&bv!==1,hv!==''&&hv!==1].filter(Boolean).length;
+   const dims=[bv!=='',hv!==''].filter(Boolean).length;
    if(dims>0) q = q * Math.pow(FT, dims);
   }
   if((m.deduct||isDeductDesc(m.note||m.desc)) && q>0) q=-q;
@@ -3270,7 +3278,7 @@ function rowMeasQty(m, unitSys, qMap, itemUnit=''){
  if(!hasDirect && !hasAnyDim) return 0;
  let q = (nv!==''?nv:0) * (lv!==''?lv:1) * (bv!==''?bv:1) * (hv!==''?hv:1) * (hasDirect?dv:1);
  if(isImpConv){
-  if(hasAnyDim){
+  if(hasAnyDim && (uInfo.dims>0 || !uInfo.raw)){
    const dims=[lv!=='',bv!=='',hv!==''].filter(Boolean).length;
    if(dims>0) q = q * Math.pow(FT, dims);
   } else if(hasDirect && uInfo.dims>0){
@@ -3279,7 +3287,7 @@ function rowMeasQty(m, unitSys, qMap, itemUnit=''){
   }
  }
  if(hasAnyDim && uInfo.div>1) q = q / uInfo.div;
- if((m.deduct||isDeductDesc(m.desc)) && q>0) q=-q;
+ if((m.deduct||isDeductDesc(m.note||m.desc)) && q>0) q=-q;
  return q;
 }
 function itemQty(it, estItemsMap, unitHint=''){
@@ -3310,9 +3318,20 @@ function calcEst(p){
  if(!p)return{hsr:0,ns:0,sub:0,hsrTotal:0,nsTotal:0,hsrRaw:0,nsRaw:0,grandRaw:0,grand:0,T:[],hsrTaxInfo:[],nsTaxInfo:[],hsrVals:{A1:0},nsVals:{A2:0},qMap:{}};
  if(!p.estimate.hsrCharges){p.estimate.hsrCharges=p.estimate.charges?p.estimate.charges.filter(c=>!(c.expr||'').includes('A2')):defDeHsrCharges();}
  if(!p.estimate.nsCharges){p.estimate.nsCharges=defDeNsCharges();}
- const qMap={};
- p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{ if(!it.linkId && !(it.meas||[]).some(m=>m.linkId)) qMap[it.id]=itemQty(it,null); })));
- p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{ if(qMap[it.id]==null) qMap[it.id]=itemQty(it,qMap); })));
+ const qMap={}, allEstItems=[];
+ p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{ allEstItems.push(it); if(!it.linkId && !(it.meas||[]).some(m=>m.linkId)) qMap[it.id]=itemQty(it,null); })));
+ const linkedEstItems=allEstItems.filter(it=>qMap[it.id]==null);
+ const maxPasses=Math.min(linkedEstItems.length+1,12);
+ for(let pass=0;pass<maxPasses;pass++){
+  let maxDelta=0;
+  linkedEstItems.forEach(it=>{
+   const next=itemQty(it,qMap), prev=qMap[it.id];
+   const delta=(prev===undefined)?Infinity:Math.abs(next-prev);
+   if(delta>maxDelta) maxDelta=delta;
+   qMap[it.id]=next;
+  });
+  if(maxDelta<=1e-9) break;
+ }
  let hsr=0, ns=0;
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{
   const qty=itemQty(it,qMap), amt=r2(qty*calcFinalRate(it));
@@ -3381,10 +3400,10 @@ function syncEstToolbarState(){
  const btn=$('btnToggleDescLines');
  if(btn){
   const cfg={
-   '2':{cls:'btn-soft',ic:'subject',lbl:'2L',tip:'2-line descriptions (click for full text)'},
+   '2':{cls:'btn-soft',ic:'subject',lbl:'2-Line',tip:'2-line descriptions (click for full text)'},
    'all':{cls:'btn-primary',ic:'wrap_text',lbl:'Full',tip:'Full descriptions (click for 1-line compact)'},
-   '1':{cls:'btn-ghost',ic:'short_text',lbl:'1L',tip:'1-line compact descriptions (click for 2-line)'}
-  }[estDescLines]||{cls:'btn-soft',ic:'subject',lbl:'2L',tip:'Toggle description lines'};
+   '1':{cls:'btn-ghost',ic:'short_text',lbl:'1-Line',tip:'1-line compact descriptions (click for 2-line)'}
+  }[estDescLines]||{cls:'btn-soft',ic:'subject',lbl:'2-Line',tip:'Toggle description lines'};
   btn.classList.remove('btn-primary','btn-soft','btn-ghost');
   btn.classList.add(cfg.cls);
   btn.innerHTML=`<span class="material-icons" style="font-size:15px;">${cfg.ic}</span><span style="font-size:11px;font-weight:700;">${cfg.lbl}</span>`;
@@ -3416,6 +3435,30 @@ function renderEstAttn(p){
  }
  w.innerHTML=`<button type="button" class="attn-pill warn" onclick="const m=this.nextElementSibling;const wOpen=!m.classList.contains('open');document.querySelectorAll('.studio-menu.open,.attn-menu.open').forEach(x=>x.classList.remove('open'));if(wOpen){m.classList.add('open');if(window.positionFloatingMenu)window.positionFloatingMenu(m,this);}"><span class="material-icons" style="font-size:14px;">warning_amber</span> ${iss.estTotalCount} need attention <span class="material-icons" style="font-size:14px;">expand_more</span></button><div class="attn-menu">${rows.join('')}</div>`;
 }
+window.deleteEstMainComp=mi=>{
+ const p=curProj(), mc=p?.estimate?.components?.[mi]; if(!mc)return;
+ p.estimate.components.splice(mi,1); renderAll();
+ showUndoToast(`Main Component "${(mc.name||'Component').slice(0,28)}" deleted`,()=>{
+  const cp=curProj(); if(!cp)return;
+  cp.estimate.components.splice(Math.min(mi,cp.estimate.components.length),0,mc); renderAll();
+ });
+};
+window.deleteEstSubComp=(mi,si)=>{
+ const p=curProj(), mc=p?.estimate?.components?.[mi], sc=mc?.subs?.[si]; if(!sc)return;
+ mc.subs.splice(si,1); renderAll();
+ showUndoToast(`Sub-Component "${(sc.name||'Sub-Component').slice(0,28)}" deleted`,()=>{
+  const cp=curProj(), tmc=cp?.estimate?.components?.[mi]; if(!tmc)return;
+  tmc.subs.splice(Math.min(si,tmc.subs.length),0,sc); renderAll();
+ });
+};
+window.deleteEstItem=(mi,si,ii)=>{
+ const p=curProj(), sc=p?.estimate?.components?.[mi]?.subs?.[si], it=sc?.items?.[ii]; if(!it)return;
+ sc.items.splice(ii,1); renderAll();
+ showUndoToast(`Item "${(it.code||'NS').slice(0,18)}" deleted`,()=>{
+  const cp=curProj(), tsc=cp?.estimate?.components?.[mi]?.subs?.[si]; if(!tsc)return;
+  tsc.items.splice(Math.min(ii,tsc.items.length),0,it); renderAll();
+ });
+};
 function renderEstimate(){
  const prevActiveNewKey=document.activeElement?.dataset?.newitem;
  const prevActiveNewVal=prevActiveNewKey!==undefined?document.activeElement.value:null;
@@ -3454,7 +3497,7 @@ function renderEstimate(){
       <button class="btn btn-soft btn-sm" onclick="curProj().estimate.components[${mi}].subs.push({id:'sc_'+Date.now(),name:'Sub-Component',items:[]});renderEstimate();">+ Sub-Component</button>
      </div>
      <span class="comp-tot-pill mono" title="Component Total">₹${f2(mcSum)}</span>
-     <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="curProj().estimate.components.splice(${mi},1);renderAll();" title="Delete Main Component">×</button></span>
+     <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="deleteEstMainComp(${mi})" title="Delete Main Component">×</button></span>
     </div>
    </div>
    ${mc.subs.map((sc,si)=>{
@@ -3470,7 +3513,7 @@ function renderEstimate(){
        <button class="btn btn-soft btn-sm" style="padding:3px 7px;" onclick="dupSub(${mi},${si})" title="Duplicate Sub-Component"><span class="material-icons" style="font-size:14px;">content_copy</span></button>
       </div>
       <span class="subcomp-tot-pill mono" title="Sub-Component Total">₹${f2(scSum)}</span>
-      <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="curProj().estimate.components[${mi}].subs.splice(${si},1);renderAll();" title="Delete Sub-Component">×</button></span>
+      <span class="hdr-del-slot"><button class="btn btn-danger btn-sm" style="padding:3px 8px;" onclick="deleteEstSubComp(${mi},${si})" title="Delete Sub-Component">×</button></span>
      </div>
     </div>
      <div class="est-tbl-wrap"><table class="std est-tbl">
@@ -3520,7 +3563,7 @@ function renderEstimate(){
        <td class="r mono" style="color:${isZero?'var(--subtext)':'var(--primary)'};font-weight:${isZero?'500':'700'};" title="${isZero?'Unmeasured item (0.000 qty)':'Exact: ₹'+f2(amt2)}">${isZero?'₹0.00<div><span class="est-zero-badge" title="Unmeasured item (0.000 qty)">0-qty</span></div>':`₹${f2(amt2)}`}</td>
        <td class="r" style="white-space:nowrap;">
         <button class="btn btn-soft btn-sm" style="padding:2px 4px;" onclick="dupItem(${mi},${si},${ii})" title="Duplicate Item"><span class="material-icons" style="font-size:13px;">content_copy</span></button>
-        <button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="curProj().estimate.components[${mi}].subs[${si}].items.splice(${ii},1);renderAll();">×</button>
+        <button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="deleteEstItem(${mi},${si},${ii})" title="Delete Item">×</button>
        </td>
       </tr>`;
      }).join('')}
@@ -4401,10 +4444,12 @@ async function searchNsDatabase(q, terms=[], filters={}){
  });
 }
 async function fetchItemBreakup(it, silent=true){
- if(!it||it.isNs||it._breakupLoaded||!sbClient||!sbSession?.user) return false;
+ if(!it||it.isNs||it._breakupLoaded||it._breakupAttempted||it._breakupInFlight||!sbClient||!sbSession?.user) return false;
+ it._breakupInFlight=true;
  try{
   const {data,error}=await sbClient.rpc('get_hsr_item_breakup',{p_item_no:it.code,p_source:it.source||'HSR 2021'});
-  if(error||!Array.isArray(data)||!data[0]) return false;
+  if(error) return false;
+  if(!Array.isArray(data)||!data[0]){it._breakupAttempted=true;return false;}
   const row=data[0]; it.rates=it.rates||{};
   if(+row.labour>0)it.rates['Labour Rate']=+row.labour;
   if(+row.material>0)it.rates['Material Rate']=+row.material;
@@ -4413,6 +4458,7 @@ async function fetchItemBreakup(it, silent=true){
   if(it.rates[it.rateType]>0){it.baseRate=it.rates[it.rateType];it.rate=calcFinalRate(it);}
   renderEstimate(); return true;
  }catch(_){if(!silent)toast('Could not load breakup rates');return false;}
+ finally{it._breakupInFlight=false;}
 }
 async function quickLookupItem(codeRaw){
  const code=codeRaw.trim(); if(!code)return null;
@@ -4583,7 +4629,7 @@ $('btnRptCsv').onclick=()=>{
    const cells=[...tr.children].map(td=>{
     const inp=td.querySelector('input');
     const txt=(inp?inp.value:td.innerText).replace(/\s+/g,' ').trim();
-    return '"'+txt.replace(/"/g,'""')+'"';
+    return csvCell(txt);
    });
    lines.push(cells.join(','));
   });
@@ -4860,9 +4906,9 @@ function buildBillAnnexuresHtml(p, sc){
  const bbsPart=hasBbs
   ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
    <h3 style="margin:0;color:var(--primary);font-size:14px;">Steel Bar Bending Schedule — ${esc(sc.label)}</h3>
-   <button type="button" class="btn btn-soft btn-sm" onclick="openBbsForScope('${esc(sc.key)}')"><span class="material-icons" style="font-size:14px;">grid_on</span> Edit Steel &amp; BBS for ${esc(sc.label)}</button>
+   <button type="button" class="btn btn-soft btn-sm" onclick="openBbsForScope('${escJsAttr(sc.key)}')"><span class="material-icons" style="font-size:14px;">grid_on</span> Edit Steel &amp; BBS for ${esc(sc.label)}</button>
   </div>${buildBbsAnnexureHtml(p,sc.key)}`
-  : renderEmptyState({icon:'grid_on',title:`No Steel BBS Recorded for ${sc.label}`,subtitle:`Steel reinforcement quantities vary by R.A. / Final Bill. Open Steel & BBS specifically for ${sc.label} to compute Lumpsum, Basic or IS 2502 BBS.`,ctaLabel:`Open Steel & BBS for ${sc.label}`,ctaOnclick:`openBbsForScope('${esc(sc.key)}')`});
+  : renderEmptyState({icon:'grid_on',title:`No Steel BBS Recorded for ${sc.label}`,subtitle:`Steel reinforcement quantities vary by R.A. / Final Bill. Open Steel & BBS specifically for ${sc.label} to compute Lumpsum, Basic or IS 2502 BBS.`,ctaLabel:`Open Steel & BBS for ${sc.label}`,ctaOnclick:`openBbsForScope('${escJsAttr(sc.key)}')`});
  const studioPart=typeof buildRegisteredStudioAnnexuresHtml==='function'?buildRegisteredStudioAnnexuresHtml(p,sc):'';
  return bbsPart + (studioPart||'');
 }
@@ -5054,7 +5100,7 @@ async function mountResourcesIntoContainer(targetEl, p, scopeOpt=null){
   const c=convMap.get(nid)||convMap.get(v.id)||{localUnit:'',factor:''};
   const libMatch=(typeof window.findBestLocalRate==='function')?window.findBestLocalRate(nid,p.meta):null;
   const commRec=(commSummaryMap instanceof Map)?(commSummaryMap.get(nid)||null):null;
-  const hasExplicit=ov&&!ov.cleared&&ov.localRate!==''&&ov.localRate!==undefined&&!isNaN(+ov.localRate);
+  const hasExplicit=ov&&!ov.cleared&&ov.localRate!==''&&ov.localRate!==null&&ov.localRate!==undefined&&!isNaN(+ov.localRate);
   if(hasExplicit){
    const lUnit=ov.localUnit!==undefined?ov.localUnit:(c.localUnit||'');
    const cFac=ov.factor!==undefined?ov.factor:(c.factor||'');
@@ -5541,7 +5587,7 @@ $('btnRepCsv')?.addEventListener('click',()=>{
    const cells=[...tr.children].map(td=>{
     const inp=td.querySelector('input');
     const txt=(inp?inp.value:td.innerText).replace(/\s+/g,' ').trim();
-    return '"'+txt.replace(/"/g,'""')+'"';
+    return csvCell(txt);
    });
    lines.push(cells.join(','));
   });
@@ -6432,7 +6478,7 @@ function renderBill(){
  if($('varMetaFields')) $('varMetaFields').style.display=isVar?'grid':'none';
  if($('billMetaFields')) $('billMetaFields').style.display=(!isDnit&&!isVar)?'grid':'none';
  if($('billRegTitle')) $('billRegTitle').textContent=isDnit?'DNIT Abstract — Sanctioned Agreement BOQ':(isVar?`${v.title||'Variation'} — Previous Approval vs Site Conditions`:'Bill Measurement & Variation Register');
- if($('billSummaryTitle')) $('billSummaryTitle').textContent=isDnit?'DNIT Abstract Cost Summary':(isVar?'Variation Summary Abstract (Previous vs Proposed)':'Bill Calculations (Add-On Standard Bill)');
+ if($('billSummaryTitle')) $('billSummaryTitle').textContent=isDnit?'DNIT Abstract Cost Summary':(isVar?'Variation Summary Abstract (Previous vs Proposed)':'Bill Abstract & Statutory Deductions');
  if($('billTabsBar')){
   const dTab=`<button type="button" class="${isDnit?'on':''}" data-btab="dnit" title="Sanctioned Agreement / DNIT Schedule"><span class="material-icons" style="font-size:13px;">assignment</span><span class="tab-lbl">DNIT Abstract</span></button>`;
   const vTabs=(p.variations||[]).map((vr,vi)=>`<button type="button" class="${(isVar&&vi===p.activeVarIdx)?'on':''}" data-vidx="${vi}" title="Site Variation"><span class="material-icons" style="font-size:13px;">compare_arrows</span><span class="tab-lbl">${esc(vr.title||`Variation ${vi+1}`)}${vr.appliedToDnit?' ✓':''}</span></button>`).join('');
@@ -7137,7 +7183,7 @@ $('btnBillCsv').onclick=()=>{
  if(tab==='dnit'){
   const d=p.dnit, dc=calcDnit(p), fb=resolveBillFallbackComp(p);
   const lines=['"Sr.","Main Component","Sub-Component","Item No.","Rate Type","Description","Unit","DNIT Qty","Final Rate","Amount"'];
-  (d.items||[]).forEach((it,i)=>{const dq=dnitRowQty(it), amt=r2(dq*(+it.rate||0));lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(dq),f2(it.rate),f2(amt)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));});
+  (d.items||[]).forEach((it,i)=>{const dq=dnitRowQty(it), amt=r2(dq*(+it.rate||0));lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(dq),f2(it.rate),f2(amt)].map(csvCell).join(','));});
   lines.push(''); lines.push(`"Total DNIT / Agreement Cost (HEWP Rounded)","${f2(dc.total)}"`);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
   a.download=('DNIT_Abstract_'+(p.meta?.work||'Project')).replace(/[^a-z0-9]+/gi,'_')+'.csv'; a.click(); toast('Exported DNIT Abstract CSV!');
@@ -7149,7 +7195,7 @@ $('btnBillCsv').onclick=()=>{
   const lines=['"Sr.","Item No.","Rate Type","Main Component","Sub-Component","Description","Unit","Rate","Prev Qty","Prev Amount","Proposed Qty","Proposed Amount","Diff Qty","Diff Amount","Remarks"'];
   v.items.forEach((it,i)=>{
    const pv=+it.prevQty||0, pr=varRowPropQty(it), rt=+it.rate||0, pa=r3(pv*rt), ra=r3(pr*rt), dq=r3(pr-pv), da=r3(ra-pa);
-   lines.push([i+1,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.component||fb,it.subWork||it.component||fb,it.desc,it.unit,f2(rt),f3(pv),f3(pa),f3(pr),f3(ra),f3(dq),f3(da),it.remarks||''].map(val=>'"'+String(val||'').replace(/"/g,'""')+'"').join(','));
+   lines.push([i+1,it.isNs?(it.code||'NS'):it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.component||fb,it.subWork||it.component||fb,it.desc,it.unit,f2(rt),f3(pv),f3(pa),f3(pr),f3(ra),f3(dq),f3(da),it.remarks||''].map(csvCell).join(','));
   });
   lines.push(''); lines.push(`"Previous Approval Total","${f3(vc.prevTotal)}"`); lines.push(`"Proposed Variation Total","${f3(vc.propTotal)}"`); lines.push(`"Net Difference","${f3(vc.diffAmt)}"`);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}));
@@ -7160,7 +7206,7 @@ $('btnBillCsv').onclick=()=>{
  const lines=['"Sr.","Main Component","Sub-Component","Item No.","Rate Type","Description","Unit","DNIT Qty","Prev Qty","Present Qty","Rate","% Pay","Amount","Variation"'];
  b.items.forEach((it,i)=>{
   const {q:pq,pctPay,netAmt:amt}=billRowAmounts(it), vari=(+it.dnitQty||0)-(+it.prevQty||0)-pq;
-  lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?'NS':it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(pctPay),f2(amt),f3(vari)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+  lines.push([i+1,it.component||fb,it.subWork||it.component||fb,it.isNs?'NS':it.code,it.isNs?'NS Rate':(it.rateType||'Through Rate'),it.desc,it.unit,f3(it.dnitQty),f3(it.prevQty),f3(pq),f2(it.rate),f2(pctPay),f2(amt),f3(vari)].map(csvCell).join(','));
  });
  lines.push('');
  lines.push(`"Total Gross Amount","${f2(c.gross)}"`);
@@ -7369,8 +7415,8 @@ function renderMeasRows(){
     <strong style="font-size:11.5px;color:var(--primary);display:inline-flex;align-items:center;gap:5px;"><span class="material-icons" style="font-size:15px;">lock</span> LINKED ${srcTitle} MEASUREMENTS (${linkedRows.length})</strong>
     <div class="bar" style="gap:6px;">
      ${hasEi?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="$('measModal').classList.remove('open');$('btnToolEi').click();"><span class="material-icons" style="font-size:13px;">electrical_services</span> Edit in EI Matrix</button>`:''}
-     ${hasElc?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="$('measModal').classList.remove('open');openStudio('electrical','${esc(activeSk)}');"><span class="material-icons" style="font-size:13px;">bolt</span> Edit in Electrical Studio</button>`:''}
-     ${hasBbs?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="$('measModal').classList.remove('open');openBbsForScope('${esc(activeSk)}');"><span class="material-icons" style="font-size:13px;">grid_on</span> Edit in BBS Studio</button>`:''}
+     ${hasElc?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="$('measModal').classList.remove('open');openStudio('electrical','${escJsAttr(activeSk)}');"><span class="material-icons" style="font-size:13px;">bolt</span> Edit in Electrical Studio</button>`:''}
+     ${hasBbs?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="$('measModal').classList.remove('open');openBbsForScope('${escJsAttr(activeSk)}');"><span class="material-icons" style="font-size:13px;">grid_on</span> Edit in BBS Studio</button>`:''}
      ${hasTool&&firstToolIdx!=null?`<button type="button" class="btn btn-soft btn-sm" style="padding:2px 8px;font-size:11px;" onclick="openToolsSuite(true);setTimeout(()=>loadTsMetaToForm(mmRows[${firstToolIdx}].tsMeta),60);"><span class="material-icons" style="font-size:13px;">construction</span> Edit in Eng. Tools</button>`:''}
     </div>
    </div>
@@ -7416,11 +7462,11 @@ function renderMeasRows(){
      </div>
      <input data-mi="${i}" data-mf="note" value="${esc(m.note||'')}" placeholder="Add note..." style="flex:1;min-width:85px;padding:4px 5px;font-size:12px;">
     </div></td>
-    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="linkFactor" value="${fmtM3(pct/100)}" title="Factor (e.g. 0.600 = 60%)"></td>
+    <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="linkFactor" value="${fmtM3(pct/100)}" title="Factor (e.g. 0.600 = 60%)"></td>
     <td><input type="text" class="mm-num" readonly value="${f3(srcQ)}" title="Linked Qty (Frozen)" style="background:#f8fafc;color:var(--primary);font-weight:700;"></td>
-    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="b" value="${fmtM3(m.b)}"></td>
-    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="h" value="${fmtM3(m.h)}"></td>
-    <td><input type="text" class="mm-num" data-mi="${i}" data-mf="direct" value="${fmtM3(m.direct)}" placeholder="Direct"></td>
+    <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="b" value="${fmtM3(m.b)}"></td>
+    <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="h" value="${fmtM3(m.h)}"></td>
+    <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="direct" value="${fmtM3(m.direct)}" placeholder="Direct"></td>
     ${isImp?`<td class="r mono mu mm-imp">${f2(impQ)}</td>`:''}
     <td class="r mono"><b class="mm-qty">${f3(q)}</b></td>
     <td style="white-space:nowrap;">${dedBtn} <button class="btn btn-danger btn-sm" title="Unlink row" onclick="mmRows.splice(${i},1);renderMeasRows();autoSaveMeas();">×</button></td>
@@ -7429,11 +7475,11 @@ function renderMeasRows(){
   return `<tr class="${cls}" ${i<mmRows.length-1?`draggable="true" data-mmi="${i}"`:''}>
    <td class="${i<mmRows.length-1?'mm-drag':''}" title="${i<mmRows.length-1?'Drag to reorder':''}">${i<mmRows.length-1?'⋮⋮':''}</td>
    <td><input data-mi="${i}" data-mf="desc" value="${esc(m.desc)}" placeholder="Location / Deduct..."></td>
-   <td><input type="text" class="mm-num" data-mi="${i}" data-mf="no" value="${fmtM3(m.no)}"></td>
-   <td><input type="text" class="mm-num" data-mi="${i}" data-mf="l" value="${fmtM3(m.l)}"></td>
-   <td><input type="text" class="mm-num" data-mi="${i}" data-mf="b" value="${fmtM3(m.b)}"></td>
-   <td><input type="text" class="mm-num" data-mi="${i}" data-mf="h" value="${fmtM3(m.h)}"></td>
-   <td><input type="text" class="mm-num" data-mi="${i}" data-mf="direct" value="${fmtM3(m.direct)}" placeholder="Direct"></td>
+   <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="no" value="${fmtM3(m.no)}"></td>
+   <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="l" value="${fmtM3(m.l)}"></td>
+   <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="b" value="${fmtM3(m.b)}"></td>
+   <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="h" value="${fmtM3(m.h)}"></td>
+   <td><input type="text" inputmode="decimal" class="mm-num" data-mi="${i}" data-mf="direct" value="${fmtM3(m.direct)}" placeholder="Direct"></td>
    ${isImp?`<td class="r mono mu mm-imp">${f2(impQ)}</td>`:''}
    <td class="r mono"><b class="mm-qty">${f3(q)}</b></td>
    <td style="white-space:nowrap;">${dedBtn}${i<mmRows.length-1?` <button class="btn btn-danger btn-sm" onclick="mmRows.splice(${i},1);renderMeasRows();autoSaveMeas();">×</button>`:''}</td>
@@ -7667,8 +7713,31 @@ $('mmBody').addEventListener('keydown',e=>{
  }
 });
 $('measModal').addEventListener('keydown',e=>{
- if(e.key==='Enter' && $('measModal').classList.contains('open') && e.target.tagName!=='SELECT' && e.target.tagName!=='BUTTON'){
-  e.preventDefault(); $('mmDoneBtn').click();
+ if(e.key!=='Enter' || !$('measModal').classList.contains('open')) return;
+ if(e.ctrlKey||e.metaKey){ e.preventDefault(); $('mmDoneBtn').click(); return; }
+ if(e.target.tagName==='SELECT'||e.target.tagName==='BUTTON') return;
+ const t=e.target;
+ if(t.dataset.mi!==undefined && t.closest('#mmBody')){
+  e.preventDefault();
+  const fields=['desc','no','l','b','h','direct'];
+  const fi=fields.indexOf(t.dataset.mf), ri=+t.dataset.mi;
+  const dir=e.shiftKey?-1:1;
+  const focusCell=(r,f)=>{const el=$('mmBody').querySelector(`[data-mi="${r}"][data-mf="${f}"]`);if(el){el.focus();if(el.select)try{el.select();}catch(_){}return true;}return false;};
+  if(fi>=0){
+   for(let k=fi+dir;k>=0&&k<fields.length;k+=dir){
+    if(focusCell(ri,fields[k])) return;
+   }
+  }
+  const nr=ri+dir;
+  if(dir>0){
+   if(!focusCell(nr,'desc')){
+    mmRows.push({desc:'',no:1,l:'',b:'',h:'',direct:''});
+    renderMeasRows();
+    focusCell(nr,'desc');
+   }
+  } else if(nr>=0){
+   for(let k=fields.length-1;k>=0;k--){ if(focusCell(nr,fields[k])) return; }
+  }
  }
 });
 $('mmDoneBtn').onclick=()=>{
@@ -8076,7 +8145,7 @@ function renderHsrCodeCell(it, terms, verMap=hsrVersionsMap, mapScope='modal'){
  const vers=verMap[it.item_no]||[it];
  const verBadge=vers.length>1?` <span class="pill pill-blue" style="font-size:9.5px;padding:0 5px;">${vers.length} ver</span>`:'';
  const codeBtn=vers.length>1
-  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="event.stopPropagation();openHsrVersions('${esc(it.item_no)}','${mapScope}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
+  ? `<button type="button" style="background:none;border:none;padding:0;cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline;" onclick="event.stopPropagation();openHsrVersions('${escJsAttr(it.item_no)}','${escJsAttr(mapScope)}')" title="Compare HSR 2021 & Amendments">${hlText(it.item_no,terms)}</button>${verBadge}`
   : `<b>${hlText(it.item_no,terms)}</b>`;
  const srcBadge=it.isNs
   ?((it.scope==='personal'||!it.fromCloud?'<span class="pill pill-green" style="font-size:9.5px;padding:1px 6px;">Personal</span>':'')
@@ -8491,7 +8560,7 @@ function renderProfile(){
  const subStatus=email?'Active (Beta)':'Guest Mode';
  if($('profIdentityWrap')){
   $('profIdentityWrap').innerHTML=`
-   ${avatar?`<img src="${esc(avatar)}" alt="Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--primary-border);">`:`<div style="width:52px;height:52px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;border:2px solid var(--primary-border);flex-shrink:0;">${esc(initials)}</div>`}
+   ${safeHttpUrl(avatar)?`<img src="${esc(safeHttpUrl(avatar))}" alt="Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--primary-border);">`:`<div style="width:52px;height:52px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;border:2px solid var(--primary-border);flex-shrink:0;">${esc(initials)}</div>`}
    <div style="min-width:0; flex:1;">
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:14px;">${esc(fullName)}</strong><span class="pill ${email?'pill-green':'pill-gray'}" style="font-size:10.5px;">${subStatus}</span></div>
     <div class="mu" style="font-size:12px;">${esc(email||'Local Workspace (Sign in via Portal for Cloud Sync)')}</div>
@@ -8797,7 +8866,7 @@ function syncTopProfileUI(){
  const name=(PREFS.firstName||PREFS.lastName)?`${PREFS.firstName||''} ${PREFS.lastName||''}`.trim():(meta.full_name||meta.name||(email?email.split('@')[0]:'Guest Engineer'));
  const avatar=meta.avatar_url||meta.picture||'';
  const init=name.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'CE';
- if($('topProfileBtn')) $('topProfileBtn').innerHTML=avatar?`<img src="${esc(avatar)}" alt="Profile">`:esc(init);
+ if($('topProfileBtn')) $('topProfileBtn').innerHTML=safeHttpUrl(avatar)?`<img src="${esc(safeHttpUrl(avatar))}" alt="Profile">`:esc(init);
  if($('ddProfName')) $('ddProfName').textContent=name;
  if($('ddProfEmail')) $('ddProfEmail').textContent=email||'Local Workspace';
  if($('ddProfRole')){
@@ -8808,20 +8877,29 @@ function syncTopProfileUI(){
  if($('ddSignOutLbl')) $('ddSignOutLbl').textContent=email?'Sign Out':'Sign In';
  if($('ddAdminSection')) $('ddAdminSection').style.display=isAdmin?'block':'none';
  if($('ddAdminBtn')) $('ddAdminBtn').style.display=isAdmin?'flex':'none';
+ const intApproved=typeof window.isSheetsAddonApproved==='function'?window.isSheetsAddonApproved():false;
+ if($('ddIntegrationsLbl')) $('ddIntegrationsLbl').textContent=intApproved?'Extensions & Sheets Add-On':'CivilMate Extensions for HEWP';
+ if(ACTIVE_VIEW==='integrations'){
+  if($('topTitle')) $('topTitle').textContent=intApproved?'Sheets Add-On & Extensions':'CivilMate Extensions for HEWP';
+  if(typeof window.renderIntegrations==='function') window.renderIntegrations();
+ }
 }
 async function ensureUserProfile(user){
  if(!sbClient||!user)return null;
  const email=(user.email||'').toLowerCase().trim();
  try{
-  const {data:existing}=await sbClient.from('user_profiles').select('*').or(email?`id.eq.${user.id},email.ilike.${email}`:`id.eq.${user.id}`).maybeSingle();
+  const {data:existing}=await sbClient.from('user_profiles').select('*').eq('id',user.id).maybeSingle();
   if(existing) return existing;
   const displayName=user.user_metadata?.full_name||user.user_metadata?.name||(email?email.split('@')[0]:'Engineer');
   const {data:inserted}=await sbClient.from('user_profiles').insert([{id:user.id,email,full_name:displayName,status:ADMIN_EMAILS.includes(email)?'approved':'waitlisted',subscription_tier:'free'}]).select().maybeSingle();
   return inserted||null;
  }catch(_){return null;}
 }
-async function refreshAuthSession(){
- if(!sbClient)return;
+let _authRefreshPromise=null, LOADING_USER_ID=null;
+function refreshAuthSession(){
+ if(!sbClient) return Promise.resolve();
+ if(_authRefreshPromise) return _authRefreshPromise;
+ _authRefreshPromise=(async()=>{
  try{
   const sessRes=await Promise.race([sbClient.auth.getSession(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
   sbSession=sessRes?.data?.session||null;
@@ -8836,15 +8914,15 @@ async function refreshAuthSession(){
    }
    sbUserProfile=await ensureUserProfile(sbSession.user);
    const st=String(sbUserProfile?.status||'').toLowerCase(), acctSt=String(sbUserProfile?.account_status||'').toLowerCase();
-   if(!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()) && (st==='blocked'||acctSt==='blocked')){
+   if(!ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase()) && (st==='blocked'||st==='blacklisted'||acctSt==='blocked'||acctSt==='blacklisted')){
     $('gateBlockedReason').innerHTML=`<strong>Account:</strong> ${esc(sbSession.user.email)}<br><strong>Reason:</strong> ${esc(sbUserProfile?.block_reason||'Suspended by administrator')}`;
     setAuthGateView('blocked'); syncTopProfileUI(); return;
    }
-   if(LOADED_USER_ID!==u.id){
+   if(LOADED_USER_ID!==u.id && LOADING_USER_ID!==u.id){
     await loadUserCloudData(u);
    }
    const onObActive=$('authGateOverlay')?.classList.contains('open') && $('authGateOnboarding')?.style.display==='block';
-   const isNew=!sbUserProfile?.phone && !sbUserProfile?.department && !PREFS.phone && !PREFS.dept && !localStorage.getItem('cm_onboarded_'+sbSession.user.id);
+   const isNew=!!sbUserProfile && !sbUserProfile.phone && !sbUserProfile.department && !PREFS.phone && !PREFS.dept && !localStorage.getItem('cm_onboarded_'+sbSession.user.id);
    if(onObActive){
     // Keep active onboarding flow open until user finishes and clicks Launch My Dashboard
    } else if(isNew && !ADMIN_EMAILS.includes(sbSession.user.email.toLowerCase())){
@@ -8861,6 +8939,9 @@ async function refreshAuthSession(){
   }
   syncTopProfileUI();
  }catch(_){if(!sbSession?.user)setAuthGateView('login');}
+ finally{_authRefreshPromise=null;}
+ })();
+ return _authRefreshPromise;
 }
 let authFocusTimer=null;
 window.addEventListener('focus',()=>{clearTimeout(authFocusTimer);authFocusTimer=setTimeout(refreshAuthSession,300);});
@@ -8972,7 +9053,7 @@ $('btnObSave').onclick=async()=>{
  if(sbSession?.user?.id) try{localStorage.setItem(uKey('cm_prefs',sbSession.user.id),JSON.stringify(PREFS));}catch(_){}
  if(sbClient&&sbSession?.user){
   localStorage.setItem('cm_onboarded_'+sbSession.user.id,'1');
-  try{await sbClient.from('user_profiles').update({full_name:(fn+' '+ln).trim(),status:req?'waitlisted':'none'}).or(`id.eq.${sbSession.user.id},email.ilike.${sbSession.user.email}`);}catch(_){}
+  try{await sbClient.from('user_profiles').update({full_name:(fn+' '+ln).trim(),status:req?'waitlisted':'none'}).eq('id',sbSession.user.id);}catch(_){}
   try{await sbClient.rpc('save_rce_preferences',{p_prefs:PREFS});}catch(_){}
  }
  syncTopProfileUI();
@@ -9011,10 +9092,10 @@ window.renderTopNotifications=()=>{
   if(!iss||!iss.totalCount) return;
   const badges=[];
   if(iss.estZeroQty.length) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.estZeroQty.length} unmeasured</span>`);
-  if(iss.estZeroRate.length) badges.push(`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.estZeroRate.length} ₹0 rate</span>`);
+  if(iss.estZeroRate.length) badges.push(`<span class="pill pill-red" style="font-size:10px;padding:1px 6px;">${iss.estZeroRate.length} ₹0 rate</span>`);
   if(iss.eiUnlinked.length) badges.push(`<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;">${iss.eiUnlinked.length} unlinked EI</span>`);
   if(iss.rceTotalCount) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.rceTotalCount} RCE alert${iss.rceTotalCount>1?'s':''}</span>`);
-  if(iss.billOverDnit) badges.push(`<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;color:var(--danger);border-color:#fecaca;background:#fef2f2;">${iss.billOverDnit} over-DNIT</span>`);
+  if(iss.billOverDnit) badges.push(`<span class="pill pill-red" style="font-size:10px;padding:1px 6px;">${iss.billOverDnit} over-DNIT</span>`);
   else if(iss.billZeroQty) badges.push(`<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;">${iss.billZeroQty} bill 0-qty</span>`);
   const crit=!!(iss.billOverDnit||iss.estZeroRate.length);
   const fixStage=iss.estTotalCount?'estimate':(iss.rceTotalCount?'rce':'bill');
@@ -9249,6 +9330,7 @@ document.addEventListener('keydown',e=>{
  if(!isUndo&&!isRedo) return;
  const ae=document.activeElement;
  if(ae && ae.closest('#authGateOverlay')) return;
+ if(ae && (ae.tagName==='TEXTAREA'||ae.isContentEditable||(ae.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|range|color|file)$/i.test(ae.type||'text')))) return;
  if(ae && ae.matches('#dashGlobalSearch,#estSearch,#projSearchInput,#docsSearch,#libQuery,#mpSearchInput,.ss-search,.flash-list-search')) return;
  const mmOpen=!!$('measModal')?.classList.contains('open');
  const reOpen=!!$('rateEditModal')?.classList.contains('open');
@@ -9363,6 +9445,7 @@ async function deleteProjectFromCloud(projId){
   setGlobalSyncStatus('error',e?.message||'Delete sync failed');
  }
 }
+let SYNC_IN_FLIGHT=false, SYNC_REQUEUE=false;
 async function syncProjectsToCloud(manual=false){
  if(!sbClient||!sbSession?.user?.email){
   setGlobalSyncStatus('offline','Sign in to sync to Cloud');
@@ -9374,6 +9457,9 @@ async function syncProjectsToCloud(manual=false){
   if(manual) toast('Offline — changes saved locally and will sync when back online');
   return;
  }
+ if(SYNC_IN_FLIGHT){ SYNC_REQUEUE=true; return; }
+ SYNC_IN_FLIGHT=true;
+ try{
  const curSnaps=new Map();
  const dirtyProjects=[];
  PROJECTS.forEach(p=>{
@@ -9390,7 +9476,6 @@ async function syncProjectsToCloud(manual=false){
  }
  const targetProjects=(manual && dirtyProjects.length===0)?PROJECTS:dirtyProjects;
  setGlobalSyncStatus('syncing',targetProjects.length===1?`Syncing "${targetProjects[0].meta?.work||'Project'}" to Cloud...`:`Syncing ${targetProjects.length||'all'} project(s) to Cloud...`);
- try{
   const uid=sbSession.user.id, ts=Date.now(), nowIso=new Date(ts).toISOString();
   let usedTable=false, usedNormalized=false;
   if(uid && targetProjects.length){
@@ -9425,23 +9510,31 @@ async function syncProjectsToCloud(manual=false){
    if(error) throw error;
    LAST_SYNCED_PREFS_SNAP=getPrefsSyncSnap();
   }
-  targetProjects.forEach(p=>{const s=curSnaps.get(p.id);if(s!==undefined){LAST_SYNCED_SNAPS.set(p.id,s);LAST_LOCAL_SNAPS.set(p.id,s);DIRTY_PROJ_IDS.delete(p.id);}});
-  LAST_LOCAL_ID_LIST=PROJECTS.map(p=>p.id).join('|');
-  localStorage.setItem(uKey('cm_projects_ts',uid),String(ts));
+  targetProjects.forEach(p=>{
+   const s=curSnaps.get(p.id);
+   if(s!==undefined && JSON.stringify(p)===s){LAST_SYNCED_SNAPS.set(p.id,s);DIRTY_PROJ_IDS.delete(p.id);}
+  });
+  try{localStorage.setItem(uKey('cm_projects_ts',uid),String(ts));}catch(_){}
   LAST_CLOUD_SYNC_TS=ts;
   setGlobalSyncStatus('synced',usedNormalized?'Synced changed project(s) to Cloud':'All Projects synced to Cloud');
   if(manual) toast(usedNormalized?`Synced ${targetProjects.length} project(s) to Supabase!`:'All Project Folders synced to Cloud!');
  }catch(e){
   setGlobalSyncStatus('error',e?.message||'Cloud Sync failed');
   if(manual) toast('Cloud Sync failed: '+(e.message||'Try again'));
+ }finally{
+  SYNC_IN_FLIGHT=false;
+  if(SYNC_REQUEUE){SYNC_REQUEUE=false;setTimeout(()=>syncProjectsToCloud(false),300);}
  }
 }
 if($('btnCloudSyncProj')) $('btnCloudSyncProj').onclick=()=>syncProjectsToCloud(true);
 if($('globalSyncPill')) $('globalSyncPill').onclick=()=>syncProjectsToCloud(true);
 async function loadUserCloudData(user){
  if(!sbClient||!user?.id) return;
- setGlobalSyncStatus('syncing','Loading Projects & Rates from Cloud...');
  const uid=user.id;
+ if(LOADING_USER_ID===uid) return;
+ LOADING_USER_ID=uid;
+ try{
+ setGlobalSyncStatus('syncing','Loading Projects & Rates from Cloud...');
  // Strictly reset in-memory state before loading this user's own data
  PROJECTS=[]; ACTIVE_ID=''; LAST_OPENED=null; PREFS={...DEFAULT_PREFS};
  // Clear any legacy unscoped keys so Account A can never bleed into Account B
@@ -9456,7 +9549,7 @@ async function loadUserCloudData(user){
   LAST_OPENED=JSON.parse(localStorage.getItem(uKey('cm_last_opened',uid))||'null');
  }catch(_){}
  if(!PROJECTS.length && $('projectList')) $('projectList').innerHTML=renderSkeletonRows(3,'tiles');
- let loadedFromTable=false;
+ let loadedFromTable=false, cloudLoadErr=null, prefsLoadedOk=false;
  try{
   const [pRes,rRes,eRes,bRes]=await Promise.all([
    sbClient.from('user_projects').select('id,work_name,data,updated_at').eq('user_id',uid).order('updated_at',{ascending:false}),
@@ -9464,11 +9557,13 @@ async function loadUserCloudData(user){
    sbClient.from('project_estimates').select('project_id,data').eq('user_id',uid),
    sbClient.from('project_bills').select('project_id,data').eq('user_id',uid)
   ]);
-  if(!pRes.error && Array.isArray(pRes.data)){
+  if(pRes.error||rRes.error||eRes.error||bRes.error){
+   cloudLoadErr=pRes.error||rRes.error||eRes.error||bRes.error;
+  } else if(Array.isArray(pRes.data)){
    loadedFromTable=true;
-   const rceMap=Object.fromEntries((!rRes.error&&Array.isArray(rRes.data)?rRes.data:[]).map(x=>[x.project_id,x.data]));
-   const estMap=Object.fromEntries((!eRes.error&&Array.isArray(eRes.data)?eRes.data:[]).map(x=>[x.project_id,x.data]));
-   const billMap=Object.fromEntries((!bRes.error&&Array.isArray(bRes.data)?bRes.data:[]).map(x=>[x.project_id,x.data]));
+   const rceMap=Object.fromEntries((Array.isArray(rRes.data)?rRes.data:[]).map(x=>[x.project_id,x.data]));
+   const estMap=Object.fromEntries((Array.isArray(eRes.data)?eRes.data:[]).map(x=>[x.project_id,x.data]));
+   const billMap=Object.fromEntries((Array.isArray(bRes.data)?bRes.data:[]).map(x=>[x.project_id,x.data]));
    PROJECTS=pRes.data.map(r=>{
     const base=r.data&&typeof r.data==='object'?{...r.data}:{id:r.id,meta:{work:r.work_name||'Untitled Work'}};
     base.id=base.id||r.id;
@@ -9493,28 +9588,35 @@ async function loadUserCloudData(user){
     base.bill=base.bill||defBillState(false);
     return base;
    }).filter(x=>x&&x.id!=='proj_demo_1');
-   localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
-   localStorage.setItem(uKey('cm_projects_ts',uid),String(Date.now()));
+   try{
+    localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
+    localStorage.setItem(uKey('cm_projects_ts',uid),String(Date.now()));
+   }catch(_){}
   }
- }catch(_){}
+ }catch(e){cloudLoadErr=e;}
  try{
-  const {data:rp}=await sbClient.rpc('get_rce_preferences');
-  if(rp&&typeof rp==='object'){
-   PREFS={...DEFAULT_PREFS,...PREFS,...rp};
-   localStorage.setItem(uKey('cm_prefs',uid),JSON.stringify(PREFS));
-   if(rp.rateLibraries&&typeof rp.rateLibraries==='object'){
-    let localLibs={}; try{localLibs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
-    localStorage.setItem(uKey('cm_rate_libraries',uid),JSON.stringify({...rp.rateLibraries,...localLibs}));
-   }
-   if(!loadedFromTable){
-    const localTs=+(localStorage.getItem(uKey('cm_projects_ts',uid))||0), cloudTs=+(rp.cloudProjectsTs||0);
-    if(Array.isArray(rp.cloudProjects) && (cloudTs>=localTs || !PROJECTS.length)){
-     PROJECTS=rp.cloudProjects.filter(x=>x&&x.id!=='proj_demo_1');
-     localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
-     localStorage.setItem(uKey('cm_projects_ts',uid),String(cloudTs||Date.now()));
+  const {data:rp,error:rpErr}=await sbClient.rpc('get_rce_preferences');
+  if(!rpErr){
+   prefsLoadedOk=true;
+   if(rp&&typeof rp==='object'){
+    PREFS={...DEFAULT_PREFS,...PREFS,...rp};
+    try{localStorage.setItem(uKey('cm_prefs',uid),JSON.stringify(PREFS));}catch(_){}
+    if(rp.rateLibraries&&typeof rp.rateLibraries==='object'){
+     let localLibs={}; try{localLibs=JSON.parse(localStorage.getItem(uKey('cm_rate_libraries',uid))||'{}');}catch(_){}
+     try{localStorage.setItem(uKey('cm_rate_libraries',uid),JSON.stringify({...rp.rateLibraries,...localLibs}));}catch(_){}
     }
+    if(!loadedFromTable && !cloudLoadErr){
+     const localTs=+(localStorage.getItem(uKey('cm_projects_ts',uid))||0), cloudTs=+(rp.cloudProjectsTs||0);
+     if(Array.isArray(rp.cloudProjects) && (cloudTs>=localTs || !PROJECTS.length)){
+      PROJECTS=rp.cloudProjects.filter(x=>x&&x.id!=='proj_demo_1');
+      try{
+       localStorage.setItem(uKey('cm_projects_v1',uid),JSON.stringify(PROJECTS));
+       localStorage.setItem(uKey('cm_projects_ts',uid),String(cloudTs||Date.now()));
+      }catch(_){}
+     }
+    }
+    renderProfile();
    }
-   renderProfile();
   }
  }catch(_){}
  if(!PROJECTS.find(x=>x.id===ACTIVE_ID)) ACTIVE_ID=PROJECTS[0]?.id||'';
@@ -9527,13 +9629,20 @@ async function loadUserCloudData(user){
   const devs=(Array.isArray(PREFS._devices)?PREFS._devices:[]).filter(d=>d&&d.id!==devId&&new Date(d.lastSeen||0).getTime()>cutoff);
   devs.unshift({id:devId,lastSeen:nowIso});
   PREFS={...PREFS,_lastActive:nowIso,_devices:devs.slice(0,10)};
-  localStorage.setItem(uKey('cm_prefs',uid),JSON.stringify(PREFS));
-  sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
+  try{localStorage.setItem(uKey('cm_prefs',uid),JSON.stringify(PREFS));}catch(_){}
+  if(prefsLoadedOk) sbClient.rpc('save_rce_preferences',{p_prefs:PREFS}).catch(()=>{});
  }catch(_){}
  LAST_CLOUD_SYNC_TS=+(localStorage.getItem(uKey('cm_projects_ts',uid))||Date.now());
  seedProjectSyncBaselines({resetHistory:true});
- setGlobalSyncStatus(navigator.onLine?'synced':'offline',navigator.onLine?'All Projects & Office Settings synced with Cloud':'Offline — viewing locally cached Projects');
+ if(cloudLoadErr){
+  setGlobalSyncStatus('error','Cloud load partial — kept local cache');
+ } else {
+  setGlobalSyncStatus(navigator.onLine?'synced':'offline',navigator.onLine?'All Projects & Office Settings synced with Cloud':'Offline — viewing locally cached Projects');
+ }
  renderAll({save:false});
+ }finally{
+  if(LOADING_USER_ID===uid) LOADING_USER_ID=null;
+ }
 }
 async function initCloud(){
  try{
@@ -9911,8 +10020,28 @@ $('btnSaveProfile').onclick=async()=>{
    const order=['light','warm','dark'];
    const next=order[(order.indexOf(cur)+1)%order.length];
    window.setAppTheme(next);
+  } else if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   const ae=document.activeElement;
+   if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'||ae.isContentEditable)) return;
+   if($('authGateOverlay')?.classList.contains('open')) return;
+   e.preventDefault();
+   $('kbdHelpModal')?.classList.toggle('open');
   } else if(e.key==='Escape'){
    window.closeThemeMenu?.();
   }
+ });
+ $('ddKbdHelpBtn')?.addEventListener('click',()=>{
+  if(typeof closeProfMenu==='function') closeProfMenu();
+  $('kbdHelpModal')?.classList.add('open');
+ });
+ $('ddMobThemeBtn')?.addEventListener('click',e=>{
+  e.stopPropagation();
+  if(typeof closeProfMenu==='function') closeProfMenu();
+  window.closeNotifMenu?.();
+  const m=$('topThemeMenu'), b=$('topThemeBtn');
+  if(!m) return;
+  const open=m.classList.toggle('open');
+  b?.classList.toggle('is-open',open);
+  b?.setAttribute('aria-expanded',open?'true':'false');
  });
 })();

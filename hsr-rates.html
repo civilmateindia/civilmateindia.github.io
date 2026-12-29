@@ -740,7 +740,7 @@
                                     </div>
                                 </div>
                                 <div style="display:flex; align-items:flex-start;">
-                                    <button type="button" class="hsr-btn-sm" onclick="viewBreakup('${escapeHtml(itemNo)}', '${escapeHtml(v.source || 'HSR 2021')}')">
+                                    <button type="button" class="hsr-btn-sm" data-item="${escapeHtml(itemNo)}" data-src="${escapeHtml(v.source || 'HSR 2021')}" onclick="viewBreakup(this.dataset.item, this.dataset.src)">
                                         <span class="material-icons" style="font-size:14px;">analytics</span> Breakup
                                     </button>
                                 </div>

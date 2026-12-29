@@ -508,7 +508,7 @@ function renderMpLeaderboard() {
   podium.innerHTML = top3.length ? top3.map((c, idx) => {
    const rCls = idx === 0 ? 'r1' : (idx === 1 ? 'r2' : 'r3');
    const avgR = c.ratedCount ? (c.ratingSum / c.ratedCount).toFixed(1) : '—';
-   return `<div class="mp-podium-card ${rCls}" style="cursor:pointer;" onclick="mpFilterByAuthor('${esc(c.key).replace(/'/g, "\\'")}')">
+   return `<div class="mp-podium-card ${rCls}" style="cursor:pointer;" onclick="mpFilterByAuthor('${escJsAttr(c.key)}')">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
      <span class="mp-rank-badge">#${idx + 1}</span>
      <span class="pill pill-blue" style="font-family:'Roboto Mono',monospace;">Score ${c.score}</span>
@@ -527,7 +527,7 @@ function renderMpLeaderboard() {
 
  if ($('mpContribTableWrap')) {
   $('mpContribTableWrap').innerHTML = contributors.length
-   ? `<table class="std"><thead><tr><th style="width:42px;">Rank</th><th>Engineer</th><th class="r">Shares</th><th class="r">Imports</th><th class="r">Verified</th><th class="r">Score</th></tr></thead><tbody>${contributors.map((c, idx) => `<tr style="cursor:pointer;" onclick="mpFilterByAuthor('${esc(c.key).replace(/'/g, "\\'")}')">
+   ? `<table class="std"><thead><tr><th style="width:42px;">Rank</th><th>Engineer</th><th class="r">Shares</th><th class="r">Imports</th><th class="r">Verified</th><th class="r">Score</th></tr></thead><tbody>${contributors.map((c, idx) => `<tr style="cursor:pointer;" onclick="mpFilterByAuthor('${escJsAttr(c.key)}')">
      <td class="c mono"><b>#${idx + 1}</b></td>
      <td><div style="font-weight:700;">${esc(c.name)}</div>${c.dept ? `<div class="mu" style="font-size:10.5px;">${esc(c.dept)}</div>` : ''}</td>
      <td class="r mono">${c.listings}</td>
@@ -848,8 +848,9 @@ function executeMpImport(item, mode, opts = {}) {
   newComps.forEach(mc => (mc.subs || []).forEach(sc => targetMc.subs.push(sc)));
   navView = 'estimate';
  } else if (mode === 'save_res_lib' || mode === 'apply_res_active') {
-  const libName = pl.libraryName || item.title || 'Marketplace Local Market Rates';
-  const ov = JSON.parse(JSON.stringify(pl.overrides || {}));
+  const libNameRaw = String(pl.libraryName || item.title || 'Marketplace Local Market Rates');
+  const libName = (libNameRaw === '__proto__' || libNameRaw === 'constructor' || libNameRaw === 'prototype') ? 'Imported Local Market Rates' : libNameRaw;
+  const ov = deepSanitizeJson(pl.overrides || {});
   const libs = typeof getResOverrideLibs === 'function' ? getResOverrideLibs() : {};
   libs[libName] = ov;
   if (typeof saveResOverrideLibs === 'function') saveResOverrideLibs(libs);
@@ -859,7 +860,8 @@ function executeMpImport(item, mode, opts = {}) {
   }
  } else if (mode === 'save_ns_lib' || mode === 'add_ns_to_est') {
   const arr = Array.isArray(pl.items) ? pl.items : [];
-  const libName = pl.libraryName || item.title || 'Marketplace NS Pack';
+  const libNameRaw = String(pl.libraryName || item.title || 'Marketplace NS Pack');
+  const libName = (libNameRaw === '__proto__' || libNameRaw === 'constructor' || libNameRaw === 'prototype') ? 'Imported NS Pack' : libNameRaw;
   const rLibs = typeof getRateLibraries === 'function' ? getRateLibraries() : {};
   rLibs[libName] = arr.map(x => ({ code: x.code || 'NS', desc: x.desc || x.description || '', unit: x.unit || 'Unit', rate: +x.rate || 0 }));
   if (typeof saveRateLibraries === 'function') saveRateLibraries(rLibs);
@@ -1037,12 +1039,13 @@ window.loadMarketplaceView = async () => {
 // Admin Console Marketplace Moderation + SQL Setup Copy
 window.copyMarketplaceSql = async () => {
  try {
-  const res = await fetch('supabase_marketplace.sql');
+  const res = await fetch('archive/sql/supabase_marketplace.sql');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
   const sql = await res.text();
   await navigator.clipboard?.writeText(sql);
   toast('Copied supabase_marketplace.sql! Paste & Run in Supabase SQL Editor.');
  } catch (_) {
-  toast('Open supabase_marketplace.sql from repo root and run in Supabase SQL Editor.');
+  toast('Open archive/sql/supabase_marketplace.sql from repo and run in Supabase SQL Editor.');
  }
 };
 
@@ -1221,7 +1224,7 @@ $('mpImportFile')?.addEventListener('change', e => {
  const r = new FileReader();
  r.onload = () => {
   try {
-   const raw = JSON.parse(r.result);
+   const raw = deepSanitizeJson(JSON.parse(r.result));
    let itemObj = null;
    if (raw && raw.cmpack_version && raw.payload) {
     itemObj = {

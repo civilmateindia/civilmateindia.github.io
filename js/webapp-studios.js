@@ -86,7 +86,7 @@
             <h3 style="margin:0;color:var(--primary);font-size:14px;display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:17px;">bolt</span> Electrical &amp; ELV Schedule, Load &amp; Material Take-Off — ${esc(sc.label)}</h3>
             <div class="mu" style="font-size:11.5px;margin-top:2px;">Connected Load: <b>${connKw.toFixed(2)} kW</b> • Demand: <b>${demKva.toFixed(2)} kVA</b> • Net BOQ: <b>₹ ${f2(netCost)}</b> • Gross (incl. GST): <b>₹ ${f2(grossCost)}</b></div>
           </div>
-          <button type="button" class="btn btn-soft btn-sm" onclick="openStudio('electrical','${esc(sc.key)}')"><span class="material-icons" style="font-size:14px;">bolt</span> Open Electrical Studio</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openStudio('electrical','${escJsAttr(sc.key)}')"><span class="material-icons" style="font-size:14px;">bolt</span> Open Electrical Studio</button>
         </div>
         ${zones.length ? `
           <h4 style="margin:10px 0 6px;font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:0.4px;">Zone / DB-Wise Load &amp; Cost Matrix</h4>
@@ -133,7 +133,7 @@
       badge: 'HSR Ch.23 & 38',
       tagline: 'HSR Ch. 23 & Ch. 38 • MTO • IS 732 / 3043 / 2309',
       icon: 'bolt',
-      description: 'Building E&M Wizard (for Civil Engg.), 3D Room Estimator, Cables, Earthing & Ch.38 ELV',
+      description: 'Full HSR Ch.23/24/38 studio — Building E&M Wizard, 3D Room Estimator, Cables, Earthing & MTO',
       scopes: ['estimate', 'bill'],
       hostType: 'iframe',
       src: 'electrical-studio.html?hostbar=1',
@@ -159,7 +159,7 @@
       discipline: 'Electrical & ELV',
       badge: 'Quick Matrix',
       icon: 'electrical_services',
-      description: 'Room-by-Fixture spreadsheet linked directly to existing Estimate items',
+      description: 'Quick room-by-fixture count matrix linked directly to existing Estimate BOQ items',
       scopes: ['estimate'],
       hostType: 'modal',
       open: () => { $('btnToolEi')?.click(); },
@@ -217,6 +217,7 @@
     const payload = {
       type: ACTIVE_STUDIO_ID === 'electrical' ? 'CM_ELC_INIT' : 'CM_STUDIO_INIT',
       studioId: ACTIVE_STUDIO_ID,
+      projectId: p.id,
       theme: curTheme,
       scopeKey: sc.key,
       scopeLabel: `${sc.label} — ${p.meta?.work || 'Project'}`,
@@ -661,7 +662,7 @@
     const expectedOrigin = window.location.origin;
     if (expectedOrigin && expectedOrigin !== 'null' && ev.origin !== expectedOrigin) return;
     const hostFr = $('studioHostFrame');
-    if (hostFr && ev.source !== hostFr.contentWindow) return;
+    if (!hostFr || !hostFr.contentWindow || ev.source !== hostFr.contentWindow) return;
     const m = ev.data;
     if (!m || typeof m !== 'object') return;
     if (m.type === 'CM_ELC_READY' || m.type === 'CM_STUDIO_READY') {
@@ -676,16 +677,23 @@
       return;
     }
     if (m.type === 'CM_ELC_SAVE' || m.type === 'CM_STUDIO_SAVE') {
-      const p = curProj();
+      const p = m.projectId ? PROJECTS.find(x => x.id === m.projectId) : curProj();
       if (p && m.data) {
-        setStudioContainer(p, ACTIVE_STUDIO_SCOPE, m.studioId || ACTIVE_STUDIO_ID, m.data);
+        const sk = m.scopeKey || ACTIVE_STUDIO_SCOPE;
+        const valid = resolveStudioScopes(p).some(s => s.key === sk);
+        if (!valid) return;
+        setStudioContainer(p, sk, m.studioId || ACTIVE_STUDIO_ID, m.data);
         saveProjectsLocal();
       }
       return;
     }
     if (m.type === 'CM_ELC_SYNC' || m.type === 'CM_STUDIO_SYNC') {
-      const p = curProj();
-      if (p && m.data) syncElectricalToScope(p, ACTIVE_STUDIO_SCOPE, m.data);
+      const p = m.projectId ? PROJECTS.find(x => x.id === m.projectId) : curProj();
+      if (p && m.data) {
+        const sk = m.scopeKey || ACTIVE_STUDIO_SCOPE;
+        if (!resolveStudioScopes(p).some(s => s.key === sk)) return;
+        syncElectricalToScope(p, sk, m.data);
+      }
       return;
     }
     if (m.type === 'CM_STUDIO_CREATE_NS') {

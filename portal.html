@@ -2700,20 +2700,10 @@
         }
 
         // ================= USER PROFILE =================
-        function createFallbackProfile(user) {
+function createFallbackProfile(user) {
             if (!user) return null;
             const cleanEmail = (user.email || '').toLowerCase().trim();
             const isAdmin = ADMIN_EMAILS.includes(cleanEmail);
-
-            try {
-                const cachedStr = localStorage.getItem('civilmate_cached_profile');
-                if (cachedStr) {
-                    const cached = JSON.parse(cachedStr);
-                    if (cached && (cached.id === user.id || (cached.email && cached.email.toLowerCase() === cleanEmail))) {
-                        return cached;
-                    }
-                }
-            } catch (_) {}
 
             const displayName = user.user_metadata?.full_name || 
                                 user.user_metadata?.name || 
@@ -2738,15 +2728,12 @@
             try {
                 const cleanEmail = (user.email || '').toLowerCase().trim();
 
-                // 1. Check if user profile already exists (by Auth ID or Email)
-                let query = client.from('user_profiles').select('*');
-                if (cleanEmail) {
-                    query = query.or(`id.eq.${user.id},email.ilike.${cleanEmail}`);
-                } else {
-                    query = query.eq('id', user.id);
-                }
-
-                const { data: existing, error: selectErr } = await query.maybeSingle();
+                // 1. Check if user profile already exists (strictly by Auth UID)
+                const { data: existing, error: selectErr } = await client
+                    .from('user_profiles')
+                    .select('*')
+                    .eq('id', user.id)
+                    .maybeSingle();
 
                 if (selectErr) {
                     console.warn("Profile query notice:", selectErr);
@@ -2825,14 +2812,11 @@
             try {
                 if (!client) throw new Error("Database service not initialized.");
 
-                const cleanEmail = (currentUser.email || '').toLowerCase().trim();
-                let query = client.from('user_profiles').select('*');
-                if (cleanEmail) {
-                    query = query.or(`id.eq.${currentUser.id},email.ilike.${cleanEmail}`);
-                } else {
-                    query = query.eq('id', currentUser.id);
-                }
-                const { data, error } = await query.maybeSingle();
+                const { data, error } = await client
+                    .from('user_profiles')
+                    .select('*')
+                    .eq('id', currentUser.id)
+                    .maybeSingle();
 
                 if (error) throw error;
                 if (data) {
@@ -3223,12 +3207,19 @@
             const renderList = (q) => {
                 const term = (q || '').trim().toLowerCase();
                 const matches = options.filter(o => o.toLowerCase().includes(term));
-                let html = matches.map(o => `<div class="ms-opt" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(o).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">${escapeHtml(o)}</div>`).join('');
+                let html = matches.map(o => `<div class="ms-opt" data-val="${escapeHtml(o)}">${escapeHtml(o)}</div>`).join('');
                 const raw = (q || '').trim();
                 if (raw && !options.some(o => o.toLowerCase() === term)) {
-                    html += `<div class="ms-opt" style="color:var(--portal-primary); font-weight:600;" onmousedown="event.preventDefault(); document.getElementById('${inputId}').value='${escapeHtml(raw).replace(/'/g,"\\'")}'; document.getElementById('${listId}').style.display='none';">+ Add "${escapeHtml(raw)}"</div>`;
+                    html += `<div class="ms-opt" style="color:var(--portal-primary); font-weight:600;" data-val="${escapeHtml(raw)}">+ Add "${escapeHtml(raw)}"</div>`;
                 }
                 list.innerHTML = html || '<div style="padding:8px 10px; font-size:12px; color:var(--text-secondary);">Type to add new...</div>';
+                list.onmousedown = ev => {
+                    const opt = ev.target.closest('[data-val]');
+                    if (!opt) return;
+                    ev.preventDefault();
+                    inp.value = opt.dataset.val || '';
+                    list.style.display = 'none';
+                };
                 list.style.display = 'block';
             };
 
@@ -3273,13 +3264,11 @@
                         <div>${escapeHtml(doc.issue_date || '')}</div>
                     </td>
                     <td style="text-align:right; white-space:nowrap;">
-                        <a href="${escapeHtml(doc.doc_url)}" target="_blank" rel="noopener noreferrer" class="btn-action-small" title="Open document link">
-                            <span class="material-icons" style="font-size:13px;">open_in_new</span>
-                        </a>
-                        <button type="button" class="btn-action-small" onclick="openAdminDocModal('${escapeHtml(doc.id)}')" title="Rename or edit document">
+                        ${/^https?:\/\/[^\s"'<>]+$/i.test(String(doc.doc_url || '').trim()) ? `<a href="${escapeHtml(String(doc.doc_url).trim())}" target="_blank" rel="noopener noreferrer" class="btn-action-small" title="Open document link"><span class="material-icons" style="font-size:13px;">open_in_new</span></a>` : ''}
+                        <button type="button" class="btn-action-small" data-editdoc="${escapeHtml(doc.id)}" onclick="openAdminDocModal(this.dataset.editdoc)" title="Rename or edit document">
                             <span class="material-icons" style="font-size:13px;">edit</span> Rename / Edit
                         </button>
-                        <button type="button" class="btn-action-small btn-danger" onclick="deleteAdminDocument('${escapeHtml(doc.id)}', '${escapeHtml(doc.title).replace(/'/g, "\\'")}')" title="Delete document">
+                        <button type="button" class="btn-action-small btn-danger" data-deldoc="${escapeHtml(doc.id)}" data-deltitle="${escapeHtml(doc.title)}" onclick="deleteAdminDocument(this.dataset.deldoc, this.dataset.deltitle)" title="Delete document">
                             <span class="material-icons" style="font-size:13px;">delete</span>
                         </button>
                     </td>
@@ -3537,7 +3526,7 @@
                         <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(u.email || '-')}</div>
                     </td>
                     <td>
-                        <span class="status-pill ${st}">${st}</span>
+                        <span class="status-pill ${['approved','waitlisted','opted_out','blocked','blacklisted','none'].includes(st) ? st : 'none'}">${escapeHtml(st)}</span>
                     </td>
                     <td>
                         <div style="margin-bottom: 2px;">${inactivityBadge}</div>
@@ -3557,8 +3546,8 @@
                                 Waitlist
                             </button>
                         `}
-                        <button class="btn-action-small btn-danger" onclick="setAdminUserStatus('${u.id}', 'blacklisted')">
-                            Blacklist
+                        <button class="btn-action-small btn-danger" onclick="setAdminUserStatus('${escapeHtml(u.id)}', 'blocked')">
+                            Block
                         </button>
                     </td>
                 `;
@@ -3644,7 +3633,7 @@
             const body = document.getElementById('warnModalBody').value;
 
             const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipient)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-            window.open(gmailUrl, '_blank');
+            window.open(gmailUrl, '_blank', 'noopener,noreferrer');
         }
 
         async function handleModalRevoke() {
@@ -5008,7 +4997,7 @@
                 if (hasChildren) {
                     let rowsHtml = '';
                     children.forEach((c, cIdx) => {
-                        const cDesc = (c.description || c.desc || '-').replace(/\n/g, '<br>');
+                        const cDesc = escapeHtml(c.description || c.desc || '-').replace(/\n/g, '<br>');
                         const cNo = (c.no !== undefined && c.no !== null && c.no !== '') ? c.no : (c.qty ? c.qty : '-');
                         const cL = (c.length !== undefined && c.length !== null && c.length !== '') ? c.length : (c.l || '-');
                         const cB = (c.breadth !== undefined && c.breadth !== null && c.breadth !== '') ? c.breadth : (c.b || '-');
@@ -5080,7 +5069,7 @@
                         <div style="padding: 12px 16px; background: #ffffff; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #f1f3f4;">
                             <div style="flex: 1; min-width: 260px;">
                                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    <span style="font-size: 11px; font-weight: 700; color: #5f6368; background: #f1f3f4; padding: 2px 7px; border-radius: 4px;">#${sr}</span>
+                                    <span style="font-size: 11px; font-weight: 700; color: #5f6368; background: #f1f3f4; padding: 2px 7px; border-radius: 4px;">#${escapeHtml(sr)}</span>
                                     <span style="font-size: 15px; font-weight: 700; color: #1a73e8; letter-spacing: 0.2px;">Item ${escapeHtml(itemNo)}</span>
                                     ${typeBadge}
                                     ${rateTypeBadge}

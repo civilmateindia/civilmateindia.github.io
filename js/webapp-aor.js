@@ -601,7 +601,7 @@
  const AOR_SHEETS_MAP = new Map();
  async function loadAorHsrDb(force = false) {
   if (AOR_SHEETS_MAP.size && !force) return AOR_SHEETS_MAP;
-  if (!AOR_STATIC_LOADED || force) {
+  if ((!AOR_STATIC_LOADED || force) && window.CM_ENABLE_STATIC_AOR === true) {
    AOR_STATIC_LOADED = true;
    try {
     if (typeof fetch === 'function') {
@@ -678,16 +678,14 @@
   if (RES_LOADED && !force && RES_CATALOG.length) { mergeCustomIntoCatalog(); return RES_CATALOG; }
   if (!sbClient) { mergeCustomIntoCatalog(); return RES_CATALOG; }
   try {
-   const [mcdRows, lcdRows, pmdRows, hsrCh12Rows] = await Promise.all([
+   const [mcdRows, lcdRows, hsrCh12Rows] = await Promise.all([
     fetchAllTableRows('mcd', 1000, 10),
     fetchAllTableRows('lcd', 1000, 5),
-    fetchAllTableRows('pmd', 1000, 5),
     sbSession?.user ? fetchHsrCh12Rows() : Promise.resolve([])
    ]);
    const { list, map } = buildLatestResCatalog([
     [mcdRows, 'Material', 0],
     [lcdRows, 'Labour', 0],
-    [pmdRows, 'Machinery', 0],
     [hsrCh12Rows, 'Material', 1] // Same source date -> prefer amended/latest HSR_DB Ch.1 & 2 entry cleanly
    ]);
    RES_CATALOG = list;
@@ -749,16 +747,15 @@
   if (!hCode || !sbClient || !sbSession?.user) return null;
   await ensureResCatalogLoaded();
   try {
-   const [sheetRes, mfdRes, lfdRes, pmfdRes] = await Promise.all([
+   const [sheetRes, mfdRes, lfdRes] = await Promise.all([
     sbClient.from('hsr_aor_sheets').select('*').ilike('hsr_item_code', hCode).limit(1),
     sbClient.from('mfd').select('*').ilike('hsr_item_code', hCode).limit(100),
-    sbClient.from('lfd').select('*').ilike('hsr_item_code', hCode).limit(100),
-    sbClient.from('pmfd').select('*').ilike('hsr_item_code', hCode).limit(100).then(r => r).catch(() => ({ data: [] }))
+    sbClient.from('lfd').select('*').ilike('hsr_item_code', hCode).limit(100)
    ]);
    const sheet = !sheetRes.error && sheetRes.data && sheetRes.data[0] ? sheetRes.data[0] : null;
    const mfd = mfdRes.data || [];
    const lfd = lfdRes.data || [];
-   const pmfd = pmfdRes.data || [];
+   const pmfd = [];
 
     if (sheet && Array.isArray(sheet.rows) && sheet.rows.length) {
      return {
@@ -1272,7 +1269,7 @@
     if ($('admAorSavedCnt')) $('admAorSavedCnt').textContent = AOR_SHEETS_CACHE.length;
     if ($('admAorSavedDrawer')) {
      $('admAorSavedDrawer').innerHTML = AOR_SHEETS_CACHE.length
-      ? AOR_SHEETS_CACHE.map(s => `<div class="aor-ac-item" onclick="window._admPickSavedAor('${esc(s.hsr_item_code).replace(/'/g, "\\'")}')"><div><b>${esc(s.hsr_item_code)}</b> <span class="mu">(${esc(s.unit)}, Base ${s.base_qty})</span> — ${esc((s.description || '').slice(0, 75))}</div><div class="mono" style="white-space:nowrap;">₹${f2(s.computed_rate)} • M:${s.mfd_count}/L:${s.lfd_count}</div></div>`).join('')
+      ? AOR_SHEETS_CACHE.map(s => `<div class="aor-ac-item" onclick="window._admPickSavedAor('${escJsAttr(s.hsr_item_code)}')"><div><b>${esc(s.hsr_item_code)}</b> <span class="mu">(${esc(s.unit)}, Base ${s.base_qty})</span> — ${esc((s.description || '').slice(0, 75))}</div><div class="mono" style="white-space:nowrap;">₹${f2(s.computed_rate)} • M:${s.mfd_count}/L:${s.lfd_count}</div></div>`).join('')
       : '<div class="mu c" style="padding:8px;font-size:11.5px;">No saved AOR sheets yet.</div>';
     }
    } catch (_) {}
@@ -1646,6 +1643,7 @@
         sbClient.from('mfd').select('hsr_item_code,material_id,factor').ilike('hsr_item_code', code),
         sbClient.from('lfd').select('hsr_item_code,labour_id,factor').ilike('hsr_item_code', code)
        ]);
+       if (sM.error || sL.error) throw (sM.error || sL.error);
        await Promise.all([
         sbClient.from('mfd').delete().ilike('hsr_item_code', code),
         sbClient.from('lfd').delete().ilike('hsr_item_code', code)

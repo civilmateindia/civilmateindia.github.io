@@ -856,7 +856,7 @@ const TPL_COMMUNITY_BUILTIN=[
 let S=blank();
 
 const f2=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const up=x=>Math.ceil(+x.toFixed(6));
 
 function extras(){
@@ -984,7 +984,7 @@ function calc(){
 
 function estTable(r){const n=v=>v===''||v==null?'':v;
  let h='<table><tr><th>S.No.</th><th>Description</th><th>NO.</th><th>L</th><th>B</th><th>H</th><th>Unit</th><th>Qty.</th><th>Rate</th><th>Amount</th></tr>';
- r.R.forEach(x=>{const t=x.it;h+=`<tr><td class="c">${x.sr}</td><td>${esc(x.d)}</td><td class="c">${t&&cat(t.cat).k!=='b'?n(t.n):''}</td><td class="c">${t&&'alm'.includes(cat(t.cat).k)?n(t.l):''}</td><td class="c">${t&&'am'.includes(cat(t.cat).k)?n(t.b):''}</td><td class="c">${t&&cat(t.cat).k==='m'?n(t.h):''}</td><td class="c">${x.u}</td><td class="r">${x.q===''?'':f2(x.q)}</td><td class="r">${x.r===''?'':f2(x.r)}</td><td class="r">${f2(x.a)}</td></tr>`});
+ r.R.forEach(x=>{const t=x.it;h+=`<tr><td class="c">${esc(x.sr)}</td><td>${esc(x.d)}</td><td class="c">${t&&cat(t.cat).k!=='b'?esc(n(t.n)):''}</td><td class="c">${t&&'alm'.includes(cat(t.cat).k)?esc(n(t.l)):''}</td><td class="c">${t&&'am'.includes(cat(t.cat).k)?esc(n(t.b)):''}</td><td class="c">${t&&cat(t.cat).k==='m'?esc(n(t.h)):''}</td><td class="c">${esc(x.u)}</td><td class="r">${x.q===''?'':f2(x.q)}</td><td class="r">${x.r===''?'':f2(x.r)}</td><td class="r">${f2(x.a)}</td></tr>`});
  r.T.forEach(t=>h+=`<tr class="tot ${t[2]||''}"><td></td><td colspan="8" class="c">${esc(t[0])}</td><td class="r">${typeof t[1]==='number'?f2(t[1]):t[1]}</td></tr>`);
  return h+'</table>'}
 
@@ -1167,7 +1167,7 @@ function print_(){const sz=$('psz').value,or=$('por').value,mg=$('pmg').value,fs
  $('pa').innerHTML=`<style>${RCSS(fs)}${page}</style>${body}`;window.print();toast('Pop-ups blocked - printed in-page.')}
 
 function $(id){return document.getElementById(id)}
-function toast(t){const e=$('toast');e.innerHTML=`<span class="material-icons" style="font-size:16px; vertical-align:middle;">info</span> ${t}`;e.style.display='block';setTimeout(()=>e.style.display='none',3000)}
+function toast(t){const e=$('toast');e.innerHTML='<span class="material-icons" style="font-size:16px; vertical-align:middle;">info</span> <span class="t-msg"></span>';e.querySelector('.t-msg').textContent=String(t??'');e.style.display='block';setTimeout(()=>e.style.display='none',3000)}
 function show(t){document.querySelectorAll('.rc-sec').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='rates')ratesTab();$('btnToggleRates').classList.toggle('s',t!=='rates');}
 function setPath(k,v){const p=k.split('.');let o=S;while(p.length>1)o=o[p.shift()];o[p[0]]=v}
 function bind(){document.querySelectorAll('[data-k]').forEach(e=>{const p=e.dataset.k.split('.');const v=S[p[0]][p[1]];if(e.type==='checkbox')e.checked=!!v;else e.value=v??''})}

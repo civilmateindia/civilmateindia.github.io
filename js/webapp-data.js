@@ -2,7 +2,11 @@ const SQFT=0.09290304, FT=0.3048;
 const $=id=>document.getElementById(id);
 const f2=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const f3=n=>(+n||0).toFixed(3);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const escJsAttr=s=>esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\r/g,'\\r').replace(/\n/g,'\\n').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029'));
+const safeHttpUrl=u=>{const s=String(u??'').trim();return /^https?:\/\/[^\s"'<>]+$/i.test(s)?s:'';};
+const deepSanitizeJson=v=>JSON.parse(JSON.stringify(v,(k,val)=>(k==='__proto__'||k==='constructor'||k==='prototype')?undefined:val));
+const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
 const fmtDMY=iso=>{if(!iso)return '';const p=iso.split('-');return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:iso;};
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800);}
 let modalMouseDownBg=null;

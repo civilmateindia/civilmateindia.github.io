@@ -168,6 +168,8 @@
   html[data-theme="dark"] .modal-close-btn { color: var(--text2); }
   html[data-theme="dark"] .modal-close-btn:hover { background: var(--card-hover); color: var(--text); }
   html[data-theme="dark"] .leg-badge { background: #2563eb; color: #f8fafc; }
+  html[data-theme="dark"] #toast { background: #1e293b; color: #f8fafc; border-color: #3b82f6; }
+  html[data-theme="dark"] .nav-tab.active { background: #2563eb; color: #f8fafc; border-color: #3b82f6; }
   html[data-theme="dark"] input,
   html[data-theme="dark"] select,
   html[data-theme="dark"] textarea { background: #111824; color: var(--text); border-color: #34445c; }
@@ -188,7 +190,7 @@
     font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
     background: var(--bg);
     color: var(--text);
-    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
     transition: background 0.25s ease, color 0.25s ease;
   }
@@ -271,27 +273,36 @@
   .theme-toggle-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border-radius: 30px;
-    border: 2px solid var(--accent);
-    background: rgba(0, 0, 0, 0.25);
-    color: #ffffff;
-    font-size: 0.82rem;
-    font-weight: 800;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 700;
     cursor: pointer;
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
+    transition: all 0.2s ease;
+    box-shadow: none;
+    letter-spacing: 0.2px;
   }
   .theme-toggle-btn:hover {
-    background: var(--accent);
-    color: #000000;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px var(--accent-glow);
+    background: var(--accent-badge-bg);
+    border-color: var(--primary);
+    color: var(--primary);
+    transform: translateY(-0.5px);
   }
-  .theme-toggle-icon { font-size: 1.15rem; line-height: 1; }
+  .theme-toggle-icon { font-size: 1rem; line-height: 1; }
+
+  @media (max-width: 768px) {
+    header { position: static; }
+    .header-inner { padding: 8px 12px; gap: 8px; }
+    .logo-text p { display: none; }
+    .header-controls { width: 100%; min-width: 0; }
+    .nav-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    #cmTargetItem { min-width: 0 !important; width: 100% !important; max-width: 100% !important; }
+  }
 
   /* ===== MAIN CONTAINER ===== */
   main { padding: 22px 20px 40px; max-width: 1600px; margin: 0 auto; }
@@ -568,7 +579,7 @@
     border: 2px solid var(--accent);
     border-radius: 12px;
     max-width: 920px; width: 100%;
-    max-height: 92vh;
+    max-height: 92dvh;
     display: flex; flex-direction: column;
     box-shadow: 0 20px 50px rgba(0,0,0,0.5);
     color: var(--text);
@@ -2092,7 +2103,7 @@ function toast(msg, type='success') {
 }
 
 function unitWeight(d) {
-  return (d * d) / 162.0;
+  return (d * d) / 162.2;
 }
 
 // ================================================================
@@ -2466,6 +2477,14 @@ const ALL_SHAPES = [
   'Spiral / Helix', 'Cross-Tie', 'Octagonal'
 ];
 
+function escBbs(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+}
+function csvBbs(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
 function addRow(data) {
   rowCount++;
   const tbody = document.getElementById('bbs-body');
@@ -2476,11 +2495,11 @@ function addRow(data) {
   
   tr.innerHTML = `
     <td style="font-weight:700;color:var(--text3);text-align:center;">${rowCount}</td>
-    <td><input type="text" value="${d.mark || 'B' + rowCount}" style="width:64px" onchange="calculateAll()"/></td>
-    <td><input type="text" value="${d.loc || 'Main Span'}" placeholder="Location" style="width:120px" onchange="calculateAll()"/></td>
+    <td><input type="text" value="${escBbs(d.mark || 'B' + rowCount)}" style="width:64px" onchange="calculateAll()"/></td>
+    <td><input type="text" value="${escBbs(d.loc || 'Main Span')}" placeholder="Location" style="width:120px" onchange="calculateAll()"/></td>
     <td>
       <select style="width:115px" onchange="calculateAll()">
-        ${ALL_SHAPES.map(s => `<option${s === (d.shape || 'Straight') ? ' selected' : ''}>${s}</option>`).join('')}
+        ${ALL_SHAPES.map(s => `<option${s === (d.shape || 'Straight') ? ' selected' : ''}>${escBbs(s)}</option>`).join('')}
       </select>
     </td>
     <td>
@@ -2968,15 +2987,15 @@ function preparePrintView(config) {
             </svg>
           </div>` : ''}
           <div>
-            <div style="font-size:12.5pt;font-weight:900;color:#0f2b48;letter-spacing:0.4px;line-height:1.2;">${conf.deptName}</div>
-            <div style="font-size:8.2pt;font-weight:700;color:#334155;letter-spacing:0.3px;margin-top:2px;">${conf.subDept}</div>
-            <div style="font-size:10pt;font-weight:900;color:#b45309;letter-spacing:0.3px;margin-top:3px;">${conf.reportTitle}</div>
+            <div style="font-size:12.5pt;font-weight:900;color:#0f2b48;letter-spacing:0.4px;line-height:1.2;">${escBbs(conf.deptName)}</div>
+            <div style="font-size:8.2pt;font-weight:700;color:#334155;letter-spacing:0.3px;margin-top:2px;">${escBbs(conf.subDept)}</div>
+            <div style="font-size:10pt;font-weight:900;color:#b45309;letter-spacing:0.3px;margin-top:3px;">${escBbs(conf.reportTitle)}</div>
             <div style="font-size:6.8pt;color:#64748b;font-style:italic;margin-top:2px;">Compiled Strictly per IS 2502:1963 • IS 456:2000 • IS 1786:2008 • SP 34</div>
           </div>
         </div>
         <div style="text-align:right;font-size:7.5pt;color:#334155;border-left:1.5px solid #cbd5e1;padding-left:12px;">
-          <div><strong>Report Date:</strong> ${conf.projDate}</div>
-          <div><strong>Paper Format:</strong> ${conf.pageSize.toUpperCase()} ${conf.orientation.toUpperCase()}</div>
+          <div><strong>Report Date:</strong> ${escBbs(conf.projDate)}</div>
+          <div><strong>Paper Format:</strong> ${escBbs(conf.pageSize.toUpperCase())} ${escBbs(conf.orientation.toUpperCase())}</div>
           <div><strong>Standard:</strong> CPWD / MoRTH Spec</div>
           <div><strong>Status:</strong> OFFICIAL AUDIT RECORD</div>
         </div>
@@ -2988,39 +3007,39 @@ function preparePrintView(config) {
         <tbody>
           <tr>
             <td style="width:16%;font-weight:bold;background:#f1f5f9;color:#0f2b48;">Project Name:</td>
-            <td style="width:34%;font-weight:600;">${conf.projName}</td>
+            <td style="width:34%;font-weight:600;">${escBbs(conf.projName)}</td>
             <td style="width:16%;font-weight:bold;background:#f1f5f9;color:#0f2b48;">Work Order No:</td>
-            <td style="width:34%;font-weight:600;">${conf.woNo}</td>
+            <td style="width:34%;font-weight:600;">${escBbs(conf.woNo)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Project ID (PID):</td>
-            <td style="font-weight:600;">${conf.pid}</td>
+            <td style="font-weight:600;">${escBbs(conf.pid)}</td>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Tech. Sanction (TS):</td>
-            <td style="font-weight:600;">${conf.tsNo}</td>
+            <td style="font-weight:600;">${escBbs(conf.tsNo)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Site Location:</td>
-            <td style="font-weight:600;">${conf.siteLoc}</td>
+            <td style="font-weight:600;">${escBbs(conf.siteLoc)}</td>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Contractor / Agency:</td>
-            <td style="font-weight:600;">${conf.contractor}</td>
+            <td style="font-weight:600;">${escBbs(conf.contractor)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Drawing Ref No:</td>
-            <td style="font-weight:600;">${conf.dwgRef}</td>
+            <td style="font-weight:600;">${escBbs(conf.dwgRef)}</td>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Structural Element:</td>
-            <td style="font-weight:600;">${conf.structElem}</td>
+            <td style="font-weight:600;">${escBbs(conf.structElem)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Concrete Grade:</td>
-            <td style="font-weight:600;">${conf.concGrade}</td>
+            <td style="font-weight:600;">${escBbs(conf.concGrade)}</td>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Steel Grade (IS 1786):</td>
-            <td style="font-weight:600;">${conf.steelGrade}</td>
+            <td style="font-weight:600;">${escBbs(conf.steelGrade)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Nominal Clear Cover:</td>
-            <td style="font-weight:600;">${conf.coverMm} mm</td>
+            <td style="font-weight:600;">${escBbs(conf.coverMm)} mm</td>
             <td style="font-weight:bold;background:#f1f5f9;color:#0f2b48;">Exposure Condition:</td>
-            <td style="font-weight:600;">${conf.exposureCond}</td>
+            <td style="font-weight:600;">${escBbs(conf.exposureCond)}</td>
           </tr>
         </tbody>
       </table>` : ''}
@@ -3047,10 +3066,10 @@ function preparePrintView(config) {
           ${rows.map((r, idx) => `
             <tr style="background:${idx % 2 === 1 ? '#f8fafc' : '#fff'};">
               <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
-              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${r.mark}</td>
-              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:left;">${r.loc}</td>
-              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:left;">${r.shape}</td>
-              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${r.dia}</td>
+              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${escBbs(r.mark)}</td>
+              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:left;">${escBbs(r.loc)}</td>
+              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:left;">${escBbs(r.shape)}</td>
+              <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${escBbs(r.dia)}</td>
               <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;">${r.mem}</td>
               <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;">${r.bpm}</td>
               <td style="padding:3.5px 4px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${r.totBars}</td>
@@ -3138,25 +3157,25 @@ function preparePrintView(config) {
           <tr>
             <td style="padding:8px 6px;border:1px solid #94a3b8;background:#fafafa;vertical-align:top;">
               <div style="margin-bottom:12px;"><strong>Signature:</strong> ____________________________________</div>
-              <div><strong>Name:</strong> ${conf.prepSig}</div>
+              <div><strong>Name:</strong> ${escBbs(conf.prepSig)}</div>
               <div><strong>Designation:</strong> Site / Junior Engineer (Civil)</div>
-              <div><strong>Date:</strong> ${conf.projDate}</div>
+              <div><strong>Date:</strong> ${escBbs(conf.projDate)}</div>
               <div style="border:1px dashed #64748b;height:34px;margin-top:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:6.8pt;">
                 [ OFFICIAL SITE OFFICE STAMP ]
               </div>
             </td>
             <td style="padding:8px 6px;border:1px solid #94a3b8;background:#fafafa;vertical-align:top;">
               <div style="margin-bottom:12px;"><strong>Signature:</strong> ____________________________________</div>
-              <div><strong>Name:</strong> ${conf.chkSig}</div>
+              <div><strong>Name:</strong> ${escBbs(conf.chkSig)}</div>
               <div><strong>Designation:</strong> Assistant Executive Engineer / RE</div>
-              <div><strong>Date:</strong> ${conf.projDate}</div>
+              <div><strong>Date:</strong> ${escBbs(conf.projDate)}</div>
               <div style="border:1px dashed #64748b;height:34px;margin-top:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:6.8pt;">
                 [ CHECKED & VERIFIED PER DRAWINGS ]
               </div>
             </td>
             <td style="padding:8px 6px;border:1px solid #94a3b8;background:#fafafa;vertical-align:top;">
               <div style="margin-bottom:12px;"><strong>Signature:</strong> ____________________________________</div>
-              <div><strong>Name:</strong> ${conf.appSig}</div>
+              <div><strong>Name:</strong> ${escBbs(conf.appSig)}</div>
               <div><strong>Designation:</strong> Executive Engineer / SE Civil</div>
               <div><strong>Date:</strong> ${conf.projDate}</div>
               <div style="border:1px dashed #64748b;height:34px;margin-top:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:6.8pt;">
@@ -3567,16 +3586,16 @@ function generateOfficialPDF() {
 
 function exportCSV() {
   const conf = getPdfConfig();
-  let csv = `"${conf.deptName} - ${conf.reportTitle}"\n`;
-  csv += `"Work Order No:","${conf.woNo}","PID:","${conf.pid}","Technical Sanction:","${conf.tsNo}","Date:","${conf.projDate}"\n`;
-  csv += `"Project:","${conf.projName}","Location:","${conf.siteLoc}","Contractor:","${conf.contractor}"\n`;
-  csv += `"Drawing Ref:","${conf.dwgRef}","Element:","${conf.structElem}","Concrete:","${conf.concGrade}","Steel:","${conf.steelGrade}"\n\n`;
+  let csv = `${csvBbs(`${conf.deptName} - ${conf.reportTitle}`)}\n`;
+  csv += `${['Work Order No:', conf.woNo, 'PID:', conf.pid, 'Technical Sanction:', conf.tsNo, 'Date:', conf.projDate].map(csvBbs).join(',')}\n`;
+  csv += `${['Project:', conf.projName, 'Location:', conf.siteLoc, 'Contractor:', conf.contractor].map(csvBbs).join(',')}\n`;
+  csv += `${['Drawing Ref:', conf.dwgRef, 'Element:', conf.structElem, 'Concrete:', conf.concGrade, 'Steel:', conf.steelGrade].map(csvBbs).join(',')}\n\n`;
 
   csv += 'Sl No,Bar Mark,Member / Location,Shape,Dia (mm),No. Members,Bars/Member,Total Bars,Cutting Length (m),Total Length (m),Unit Wt (kg/m),Total Wt (kg)\n';
 
   const rows = getBbsTableRows();
   rows.forEach((r, idx) => {
-    csv += `"${idx + 1}","${r.mark}","${r.loc}","${r.shape}","${r.dia}","${r.mem}","${r.bpm}","${r.totBars}","${r.cutLen}","${r.totLen}","${r.uw}","${r.totWt}"\n`;
+    csv += `${[idx + 1, r.mark, r.loc, r.shape, r.dia, r.mem, r.bpm, r.totBars, r.cutLen, r.totLen, r.uw, r.totWt].map(csvBbs).join(',')}\n`;
   });
 
   const diaData = getDiaConsumptionData(conf.wastagePct);
@@ -3591,7 +3610,7 @@ function exportCSV() {
     csv += `"${it.dia}","${it.uw.toFixed(3)}","${it.len.toFixed(2)}","${it.wt.toFixed(2)}","${(it.wt / 1000).toFixed(3)}","${it.share}%"\n`;
   });
 
-  csv += `\n"PREPARED BY:","${conf.prepSig}","CHECKED BY:","${conf.chkSig}","APPROVED BY:","${conf.appSig}"\n`;
+  csv += `\n${['PREPARED BY:', conf.prepSig, 'CHECKED BY:', conf.chkSig, 'APPROVED BY:', conf.appSig].map(csvBbs).join(',')}\n`;
 
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
@@ -6410,7 +6429,7 @@ function cmUpdateUnitHint() {
   const it = _cmEstItems.find(x => x.id === sel.value);
   if (!it) { hint.textContent = 'Unit: auto'; return; }
   const info = cmSteelFactor(it.unit);
-  hint.innerHTML = `Target Unit: <strong>${it.unit || 'kg'}</strong> (×${info.fac})`;
+  hint.innerHTML = `Target Unit: <strong>${escBbs(it.unit || 'kg')}</strong> (×${info.fac})`;
 }
 
 function cmSerializeBbs() {
@@ -6450,7 +6469,10 @@ function cmSerializeBbs() {
 }
 
 function cmHydrateBbs(msg) {
+  clearTimeout(_cmSaveTimer);
   _cmHydrating = true;
+  _cmProjectId = msg.projectId || '';
+  _cmScopeKey = msg.scopeKey || '';
   try {
     const pMeta = msg.projectMeta || {};
     const prefs = msg.prefs || {};
@@ -6481,7 +6503,7 @@ function cmHydrateBbs(msg) {
     _cmEstItems = Array.isArray(msg.estimateItems) ? msg.estimateItems : [];
     const sel = document.getElementById('cmTargetItem');
     if (sel) {
-      const opts = _cmEstItems.map(it => `<option value="${it.id}">#${it.sr} | ${it.code} — ${it.desc} (${it.unit})</option>`).join('');
+      const opts = _cmEstItems.map(it => `<option value="${escBbs(it.id)}">#${escBbs(it.sr)} | ${escBbs(it.code)} — ${escBbs(it.desc)} (${escBbs(it.unit)})</option>`).join('');
       sel.innerHTML = `<option value="">-- Select Target Steel Item --</option>${opts}`;
       if (saved.targetItemId && _cmEstItems.some(x => x.id === saved.targetItemId)) sel.value = saved.targetItemId;
       else {
@@ -6510,11 +6532,13 @@ function cmHydrateBbs(msg) {
 }
 
 const _CM_PARENT_ORIGIN = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+let _cmProjectId = '', _cmScopeKey = '';
 function cmNotifySave() {
   if (_cmHydrating || window.parent === window) return;
   clearTimeout(_cmSaveTimer);
+  const pid = _cmProjectId, sk = _cmScopeKey;
   _cmSaveTimer = setTimeout(() => {
-    try { window.parent.postMessage({ type: 'CM_BBS_SAVE', data: cmSerializeBbs() }, _CM_PARENT_ORIGIN); } catch (_) {}
+    try { window.parent.postMessage({ type: 'CM_BBS_SAVE', projectId: pid || undefined, scopeKey: sk || undefined, data: cmSerializeBbs() }, _CM_PARENT_ORIGIN); } catch (_) {}
   }, 300);
 }
 
@@ -6522,7 +6546,7 @@ function cmSyncToEstimate() {
   const data = cmSerializeBbs();
   if (!data.rows.length) { toast('Add at least 1 BBS bar row first!', 'warning'); return; }
   if (!data.targetItemId) { toast('Select a Target Estimate Item first!', 'warning'); return; }
-  window.parent.postMessage({ type: 'CM_BBS_SYNC', data }, _CM_PARENT_ORIGIN);
+  window.parent.postMessage({ type: 'CM_BBS_SYNC', projectId: _cmProjectId || undefined, scopeKey: _cmScopeKey || undefined, data }, _CM_PARENT_ORIGIN);
 }
 
 function cmBackToEstimate() {
