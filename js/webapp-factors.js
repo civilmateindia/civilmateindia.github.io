@@ -226,27 +226,126 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   return rows.sort((a, b) => b.total_uses - a.total_uses || a.hsr_item_code.localeCompare(b.hsr_item_code));
  }
 
+ let facChapterFilter = 'all';
+ window.getAdmFactorsSummary = () => {
+  const total = facRowsCache.length;
+  const pendingRows = facRowsCache.filter(r => r.factor_status !== 'evaluated').sort((a, b) => (b.total_uses || 0) - (a.total_uses || 0));
+  const pending = pendingRows.length;
+  const evaluated = total - pending;
+  const pct = total ? Math.round((evaluated / total) * 100) : 0;
+  return { total, evaluated, pending, pct, topPending: pendingRows.slice(0, 4) };
+ };
+ window.ensureAdmFactorsSummary = async () => {
+  if (facRowsCache.length) return window.getAdmFactorsSummary();
+  if (typeof window.loadAdmFactorsTab === 'function' && sbClient && (!window.isCurrentUserAdmin || window.isCurrentUserAdmin())) {
+   try {
+    const [{ data, error }, cov] = await Promise.all([
+     sbClient.from('hsr_usage_factors').select('*').order('total_uses', { ascending: false }).limit(500),
+     typeof loadFactorCoverageMap === 'function' ? loadFactorCoverageMap() : Promise.resolve(null)
+    ]);
+    if (!error && Array.isArray(data)) {
+     facUsingFallback = false;
+     facRowsCache = data.map(r => r.factor_status === 'evaluated' ? r : applyCoverageToRow({ ...r }, cov));
+    } else if (isMissingTableErr(error)) {
+     facUsingFallback = true;
+     facRowsCache = await buildFallbackUsageRows();
+    }
+   } catch (_) {}
+  }
+  return window.getAdmFactorsSummary();
+ };
+ window._setFacChapFilter = ch => {
+  facChapterFilter = ch || 'all';
+  renderAdmFactorsTable();
+ };
+
  function renderFacStats() {
   const wrap = $('admFacStats'); if (!wrap) return;
   const total = facRowsCache.length;
   const pending = facRowsCache.filter(r => r.factor_status !== 'evaluated').length;
   const evaluated = total - pending;
+  const aorCnt = facRowsCache.filter(r => r.factor_status === 'evaluated' && r.factor_source === 'hsr_aor_sheets').length;
+  const legCnt = Math.max(0, evaluated - aorCnt);
   const pct = total ? Math.round((evaluated / total) * 100) : 0;
+  if ($('admFacHeroCov')) {
+   $('admFacHeroCov').innerHTML = `<div class="fac-hero-cov">
+    <div class="fac-hero-top">
+     <div><strong style="font-size:14px;color:var(--text);">${evaluated} of ${total} Unique HSR Codes Evaluated</strong> <span class="pill pill-green" style="font-size:10px;padding:1px 7px;margin-left:4px;">${pct}% Coverage</span></div>
+     <div class="mu mono" style="font-size:11px;">AOR: <b>${aorCnt}</b> · Legacy MFD/LFD: <b>${legCnt}</b> · Pending: <b>${pending}</b></div>
+    </div>
+    <div class="fac-hero-bar"><div class="fac-hero-fill" style="width:${Math.max(pct, total && evaluated ? 2 : 0)}%;"></div></div>
+   </div>`;
+  }
   const card = (l, v, c, sub) => `<div class="fac-stat-card" style="border-left-color:${c};"><div class="mu" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.35px;">${l}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;"><strong class="mono" style="font-size:20px;color:${c};">${v}</strong>${sub ? `<span class="mu" style="font-size:11px;">${sub}</span>` : ''}</div></div>`;
   wrap.innerHTML =
    card('Unique HSR Codes', total, 'var(--primary)', facUsingFallback ? 'local + marketplace preview' : 'all users') +
    card('Pending Factors', pending, 'var(--warning)', 'need evaluation') +
    card('Evaluated Coverage', evaluated, 'var(--success)', `${pct}% ready`);
+  if ($('admFacChapChips')) {
+   const chMap = new Map();
+   facRowsCache.forEach(r => {
+    const ch = String(r.hsr_item_code || '').split('.')[0].trim();
+    if (!ch || !/^\d+$/.test(ch)) return;
+    if (!chMap.has(ch)) chMap.set(ch, { ch, tot: 0, pend: 0 });
+    const e = chMap.get(ch);
+    e.tot++;
+    if (r.factor_status !== 'evaluated') e.pend++;
+   });
+   const chips = [...chMap.values()].sort((a, b) => Number(a.ch) - Number(b.ch));
+   $('admFacChapChips').innerHTML = chips.length
+    ? `<button type="button" class="fac-chap-chip ${facChapterFilter === 'all' ? 'on' : ''}" onclick="window._setFacChapFilter('all')">All (${total})</button>` +
+      chips.slice(0, 14).map(c => `<button type="button" class="fac-chap-chip ${facChapterFilter === c.ch ? 'on' : ''}" onclick="window._setFacChapFilter('${escJsAttr(c.ch)}')">Ch.${esc(c.ch)} <span style="opacity:0.75;">(${c.pend}/${c.tot})</span></button>`).join('')
+    : '';
+  }
+  if (typeof window.renderAdmOverview === 'function') window.renderAdmOverview();
  }
+
+ function findEvalSiblingForCode(code, evalByPrefix) {
+  const parts = String(code || '').split('.');
+  if (parts.length >= 3) {
+   const p3 = parts.slice(0, 3).join('.');
+   const hit3 = (evalByPrefix.get(p3) || []).find(c => c !== code);
+   if (hit3) return hit3;
+  }
+  if (parts.length >= 2) {
+   const p2 = parts.slice(0, 2).join('.');
+   const hit2 = (evalByPrefix.get(p2) || []).find(c => c !== code);
+   if (hit2) return hit2;
+  }
+  return '';
+ }
+
+ window._openFacAndClone = async (targetCode, srcCode) => {
+  await window.openFacEvaluator(targetCode);
+  if (srcCode && typeof window._feCloneFrom === 'function') {
+   setTimeout(() => window._feCloneFrom(srcCode), 180);
+  }
+ };
 
  function renderAdmFactorsTable() {
   const el = $('admFacTableWrap'); if (!el) return;
   renderFacStats();
   if ($('admFacSqlNotice')) $('admFacSqlNotice').style.display = facUsingFallback ? 'flex' : 'none';
+  const evalByPrefix = new Map();
+  facRowsCache.forEach(r => {
+   if (r.factor_status !== 'evaluated') return;
+   const parts = String(r.hsr_item_code || '').split('.');
+   if (parts.length >= 2) {
+    const p2 = parts.slice(0, 2).join('.');
+    if (!evalByPrefix.has(p2)) evalByPrefix.set(p2, []);
+    evalByPrefix.get(p2).push(r.hsr_item_code);
+   }
+   if (parts.length >= 3) {
+    const p3 = parts.slice(0, 3).join('.');
+    if (!evalByPrefix.has(p3)) evalByPrefix.set(p3, []);
+    evalByPrefix.get(p3).push(r.hsr_item_code);
+   }
+  });
   const q = facSearchQ.trim().toLowerCase();
   const rows = facRowsCache.filter(r => {
    if (facFilter === 'pending' && r.factor_status === 'evaluated') return false;
    if (facFilter === 'evaluated' && r.factor_status !== 'evaluated') return false;
+   if (facChapterFilter !== 'all' && String(r.hsr_item_code || '').split('.')[0].trim() !== facChapterFilter) return false;
    if (q && !`${r.hsr_item_code} ${r.description} ${r.unit}`.toLowerCase().includes(q)) return false;
    return true;
   }).sort((a, b) => {
@@ -274,7 +373,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
      <th style="width:72px;">Unit</th>
      <th class="c" style="width:142px;">Usage (Est / Bill / MP)</th>
      <th style="width:155px;">Factor Coverage</th>
-     <th class="r" style="width:138px;">Action</th>
+     <th class="r" style="width:208px;">Action</th>
     </tr>
    </thead>
    <tbody>${rows.map(r => {
@@ -284,13 +383,15 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
      ? `<span class="pill pill-green" style="font-size:10px;padding:2px 7px;">Evaluated${srcTag ? ' · ' + srcTag : ''}</span><div class="mu mono" style="font-size:10px;margin-top:2px;">M:${r.mfd_count || 0} · L:${r.lfd_count || 0} · P:${r.pmfd_count || 0}</div>`
      : `<span class="pill pill-amber" style="font-size:10px;padding:2px 7px;">Pending Factors</span>`;
     const encCode = escJsAttr(r.hsr_item_code);
+    const sib = !isEval ? findEvalSiblingForCode(r.hsr_item_code, evalByPrefix) : '';
+    const cloneBtn = sib ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:3px 7px;margin-right:4px;" title="Clone factors from evaluated sibling ${esc(sib)}" onclick="window._openFacAndClone('${encCode}','${escJsAttr(sib)}')">Clone ${esc(sib)}</button>` : '';
     return `<tr>
      <td><span class="pill pill-blue mono" style="font-size:11px;font-weight:700;">${esc(r.hsr_item_code)}</span></td>
      <td><div class="fac-desc-clamp" title="${esc(r.description || '')}">${esc(r.description || '—')}</div></td>
      <td class="mu">${esc(r.unit || '—')}</td>
      <td class="c mono" style="white-space:nowrap;"><strong>${r.total_uses || 0}</strong><div class="mu" style="font-size:10px;">E:${r.est_count || 0} · B:${r.bill_count || 0} · M:${r.mp_count || 0}</div></td>
      <td>${covHtml}</td>
-     <td class="r"><button type="button" class="btn ${isEval ? 'btn-soft' : 'btn-primary'} btn-sm" onclick="openFacEvaluator('${encCode}')">${isEval ? 'Edit Factors' : 'Evaluate'}</button></td>
+     <td class="r" style="white-space:nowrap;">${cloneBtn}<button type="button" class="btn ${isEval ? 'btn-soft' : 'btn-primary'} btn-sm" onclick="openFacEvaluator('${encCode}')">${isEval ? 'Edit Factors' : 'Evaluate'}</button></td>
     </tr>`;
    }).join('')}</tbody>
   </table>`;
@@ -648,8 +749,8 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   if (!r) return;
   const subCode = normCode(r.code);
   if (!subCode) return;
-  // Sync latest edited identity values into state before stacking
-  facEvalState.desc = ($('feDesc')?.value || facEvalState.desc || '').trim();
+  // Keep official HSR description immutable when stacking
+  facEvalState.desc = String(facEvalState.desc || '').trim();
   facEvalState.unit = ($('feUnit')?.value || facEvalState.unit || 'Cum').trim();
   facEvalState.baseQty = +($('feBaseQty')?.value || facEvalState.baseQty || 1) || 1;
   facDraftStack.push({ state: JSON.parse(JSON.stringify(facEvalState)), subCode });
@@ -658,21 +759,21 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
 
  function setFeDescValue(txt) {
   const val = String(txt || '');
-  if ($('feDesc')) $('feDesc').value = val;
+  const box = $('feDesc');
+  if (box) box.textContent = val || 'No official HSR description available.';
   const pv = $('feDescPreview');
   if (pv) {
-   pv.textContent = val || 'Click to add HSR item description...';
+   pv.textContent = val || 'Official HSR item description';
    pv.classList.toggle('is-empty', !val);
   }
  }
  function toggleFeDesc(forceOpen) {
-  const ta = $('feDesc'), bar = $('feDescBar'), ic = $('feDescToggleIc');
-  if (!ta || !bar) return;
-  const open = typeof forceOpen === 'boolean' ? forceOpen : (ta.style.display === 'none');
-  ta.style.display = open ? 'block' : 'none';
+  const box = $('feDesc'), bar = $('feDescBar'), ic = $('feDescToggleIc');
+  if (!box || !bar) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : (box.style.display === 'none');
+  box.style.display = open ? 'block' : 'none';
   bar.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (ic) ic.textContent = open ? 'expand_less' : 'expand_more';
-  if (open) { ta.focus(); }
  }
 
  window._feReturnToParent = async () => {
@@ -882,7 +983,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   const curCode = facEvalState.code;
   const sheetPayload = {
    hsr_item_code: curCode,
-   description: ($('feDesc')?.value || facEvalState.desc || '').trim(),
+   description: String(facEvalState.desc || '').trim(),
    unit: ($('feUnit')?.value || facEvalState.unit || 'Cum').trim(),
    base_qty: +($('feBaseQty')?.value || facEvalState.baseQty || 1) || 1,
    formula_mode: 'hsr2021',
@@ -1015,12 +1116,8 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   $('admFacSearch')?.addEventListener('input', e => { facSearchQ = e.target.value; renderAdmFactorsTable(); });
   $('admFacSort')?.addEventListener('change', e => { facSort = e.target.value; renderAdmFactorsTable(); });
 
-  // Collapsible 1-line description bar
+  // Collapsible 1-line read-only official HSR description bar
   $('feDescBar')?.addEventListener('click', () => toggleFeDesc());
-  $('feDesc')?.addEventListener('input', e => {
-   if (facEvalState) facEvalState.desc = e.target.value;
-   setFeDescValue(e.target.value);
-  });
 
   // Workbench header buttons
   $('btnFeBackQueue')?.addEventListener('click', () => window.loadAdmFactorsTab());

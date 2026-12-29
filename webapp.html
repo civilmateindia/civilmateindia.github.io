@@ -396,6 +396,7 @@
             <div class="prof-dd-hdr">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
                 <div style="font-weight:700; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="ddProfName">Guest Engineer</div>
+                <span id="ddProfRankBadge" class="prof-dd-rank" style="display:none;"></span>
                 <span class="pill pill-blue" id="ddProfRole" style="display:none; font-size:9.5px; padding:1px 6px; white-space:nowrap;"></span>
               </div>
               <div class="mu" style="font-size:11px; overflow:hidden; text-overflow:ellipsis; margin-top:2px;" id="ddProfEmail">Local Workspace</div>
@@ -649,7 +650,7 @@
                 <label class="fld">Name of Work *<input id="piWork" data-pimeta="work" placeholder="e.g. Construction of Primary Health Centre at..."></label>
                 <div class="pi-field-row">
                   <label class="fld">Area Type<select id="piArea" data-pimeta="area"><option value="rural">Rural</option><option value="urban">Urban</option></select></label>
-                  <label class="fld">Estimate Date<input type="date" id="piDate" data-pimeta="date"></label>
+                  <label class="fld">Date<div class="cm-date-wrap"><input type="date" id="piDate" data-pimeta="date"><button type="button" class="cm-date-pick-btn" id="btnPiDatePick" title="Pick Date" aria-label="Pick Date"><span class="material-icons">calendar_today</span></button></div></label>
                 </div>
                 <label class="fld">Site / Location<input id="piLoc" data-pimeta="loc" placeholder="Village, town or campus location"></label>
                 <div class="pi-field-row">
@@ -847,9 +848,13 @@
         <div class="kpi-bar est-kpi-bar">
           <div class="est-kpi-top">
             <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-              <div class="kpi-cell"><div class="kpi-label">HSR Items Total</div><div class="kpi-val" id="estKpiHsr">₹ 0.00</div></div>
-              <div class="kpi-cell"><div class="kpi-label">NS Items Total</div><div class="kpi-val" id="estKpiNs">₹ 0.00</div></div>
-              <div class="kpi-cell"><div class="kpi-label">Grand Total (incl. Charges)</div><div class="kpi-val is-primary" id="estKpiGrand">₹ 0.00</div></div>
+              <div class="kpi-cell cm-mob-hide-kpi"><div class="kpi-label">HSR Items Total</div><div class="kpi-val" id="estKpiHsr">₹ 0.00</div></div>
+              <div class="kpi-cell cm-mob-hide-kpi"><div class="kpi-label">NS Items Total</div><div class="kpi-val" id="estKpiNs">₹ 0.00</div></div>
+              <div class="kpi-cell cm-brk-wrap has-pop" id="estKpiGrandCell" role="button" tabindex="0" aria-expanded="false" title="Click to view &amp; edit charges breakdown">
+                <div class="kpi-label">Grand Total (incl. Charges) <span class="cm-brk-cue" id="estBrkCue" aria-hidden="true"><span class="material-icons">tune</span></span></div>
+                <div class="kpi-val is-primary" id="estKpiGrand">₹ 0.00</div>
+                <div class="cm-brk-pop" id="estBrkPop" role="dialog" aria-label="Estimate Cost and Charges Breakdown" style="display:none;"></div>
+              </div>
             </div>
             <div class="est-inline-tools-wrap">
               <div id="estInlineTools" class="est-inline-tools">
@@ -863,6 +868,7 @@
                 </div>
                 <button type="button" class="btn btn-soft btn-sm" id="btnToggleDescLines" title="2-line descriptions (click for full)" style="padding:4px 7px;gap:3px;"><span class="material-icons" style="font-size:15px;">subject</span><span style="font-size:11px;font-weight:700;">2-Line</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">checklist</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnEstReorderToggle" title="Toggle Branched Tree Reorder Mode (drag or move Components, Sub-Components &amp; Items)" aria-pressed="false" style="padding:4px 7px;"><span class="material-icons" style="font-size:16px;">swap_vert</span></button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnEstZeroOnly" title="Show only unmeasured (0.000 qty) items" style="display:none; padding:4px 9px; font-size:11.5px;">0-qty only</button>
               </div>
               <div class="attn-wrap" id="estAttnWrap"></div>
@@ -884,16 +890,16 @@
                 </span>
               </div>
               <span class="tb-sep" aria-hidden="true"></span>
-              <div class="est-tb-group" role="group" aria-label="Rates and Overheads">
-                <button class="btn btn-ghost btn-sm" type="button" id="btnOpenUnitDiv" title="Unit Rate Derivation &amp; Push to RCE"><span class="material-icons" style="font-size:15px;">calculate</span> Unit Rate</button>
-                <button class="btn btn-ghost btn-sm" id="btnOpenDeCharges" title="Configure GST, Contingency &amp; Departmental Charges"><span class="material-icons" style="font-size:15px;">receipt_long</span> Charges</button>
-              </div>
-              <span class="tb-sep" aria-hidden="true"></span>
-              <div class="est-tb-group" role="group" aria-label="Import, Export and Reports">
-                <button class="btn btn-ghost btn-sm" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons" style="font-size:15px;">upload_file</span> Import PDF</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnEstReports" title="Detailed Estimate Reports (DOQ, AOC, Resources &amp; Analytics)"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
+              <div class="bill-menu-wrap">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnEstActionsMenu" aria-expanded="false" title="Import HEWP PDF, Export HEWP &amp; Unit Rate Derivation"><span class="material-icons" style="font-size:15px;">ios_share</span> Import / Export <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+                <div class="bill-actions-drop" id="estActionsDrop" style="display:none;">
+                  <button type="button" class="bill-dd-item" id="btnEstImportPdf" title="Import Detailed Estimate, DNIT or BoQ PDF from HEWP"><span class="material-icons">upload_file</span> Import HEWP PDF</button>
+                  <button type="button" class="bill-dd-item" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons">cloud_upload</span> Export HEWP</button>
+                  <div class="bill-dd-sep"></div>
+                  <button type="button" class="bill-dd-item" id="btnOpenUnitDiv" title="Unit Rate Derivation &amp; Push to RCE"><span class="material-icons">calculate</span> Unit Rate Derivation</button>
+                </div>
                 <input type="file" id="estPdfInput" accept="application/pdf" style="display:none;">
-                <button class="btn btn-soft btn-sm" id="btnExportHewp" title="Export JSON for HEWP Portal Extension"><span class="material-icons" style="font-size:15px;">cloud_upload</span> Export HEWP</button>
-                <button class="btn btn-soft btn-sm" id="btnEstReports" title="Detailed Estimate Reports (DOQ, AOC, Resources &amp; Analytics)"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
               </div>
             </div>
             <div id="estBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
@@ -905,21 +911,34 @@
             </div>
           </div>
         </div>
-        <div id="estFlashWrap" class="est-flash-wrap" style="display:none;"></div>
-        <div id="estTree"></div>
+        <div id="estSetupCard" class="cm-setup-banner" style="display:none;"></div>
+        <div class="cm-split-shell" id="estSplitShell">
+          <div class="cm-split-main">
+            <div class="cm-split-ctx-bar" id="estSplitCtxBar" style="display:none;"></div>
+            <div id="estTree"></div>
+            <div id="estReorderWrap" class="est-reorder-wrap" style="display:none;"></div>
+          </div>
+        </div>
       </section>
 
       <!-- VIEW 4: DNIT ABSTRACT + RUNNING / FINAL BILL -->
       <section class="view" id="view-bill">
+        <div class="est-toc" id="billToc">
+          <div class="est-toc-hdr"><span class="material-icons" style="font-size:18px;">toc</span><span>Contents</span></div>
+          <div class="est-toc-body" id="billTocBody"></div>
+        </div>
         <div class="kpi-bar bill-kpi-bar">
           <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-            <div class="kpi-cell"><div class="kpi-label" id="billKpiLbl1">Total Gross Amount</div><div class="kpi-val" id="billKpiGross">₹ 0.00</div></div>
-            <div class="kpi-cell bill-ded-wrap" id="billKpiDedCell">
-              <div class="kpi-label" id="billKpiLbl2">Total Deductions <span class="material-icons bill-ded-ic" id="billDedCue" aria-hidden="true">info_outline</span></div>
+            <div class="kpi-cell cm-mob-hide-kpi" id="billKpiGrossCell"><div class="kpi-label" id="billKpiLbl1">Total Gross Amount</div><div class="kpi-val" id="billKpiGross">₹ 0.00</div></div>
+            <div class="kpi-cell bill-ded-wrap cm-brk-wrap cm-mob-hide-kpi" id="billKpiDedCell">
+              <div class="kpi-label" id="billKpiLbl2">Total Deductions</div>
               <div class="kpi-val is-danger" id="billKpiDed">- ₹ 0.00</div>
-              <div class="bill-ded-pop" id="billDedPop" role="tooltip" style="display:none;"></div>
             </div>
-            <div class="kpi-cell"><div class="kpi-label" id="billKpiLbl3">Net Payable Amount</div><div class="kpi-val is-success" id="billKpiNet">₹ 0.00</div></div>
+            <div class="kpi-cell bill-ded-wrap cm-brk-wrap" id="billKpiNetCell" role="button" tabindex="0" aria-expanded="false" title="Click to view &amp; edit bill breakdown">
+              <div class="kpi-label" id="billKpiLbl3">Net Payable Amount <span class="cm-brk-cue" id="billDedCue" aria-hidden="true"><span class="material-icons">tune</span></span></div>
+              <div class="kpi-val is-success" id="billKpiNet">₹ 0.00</div>
+              <div class="bill-ded-pop cm-brk-pop" id="billDedPop" role="dialog" aria-label="Bill Cost and Deductions Breakdown" style="display:none;"></div>
+            </div>
           </div>
           <div class="bar" style="gap:6px;">
             <div class="attn-wrap" id="billAttnWrap"></div>
@@ -930,9 +949,9 @@
               <div class="studio-menu" id="billStudiosMenu"></div>
             </div>
             <button class="btn btn-soft btn-sm" id="btnBillBbs" style="display:none;" aria-hidden="true" title="Open Steel &amp; BBS specifically for the active Bill"><span class="material-icons" style="font-size:15px;">grid_on</span> Steel &amp; BBS</button>
-            <button class="btn btn-ghost btn-sm" id="btnBillReports" title="Reports, DOQ / M.B., Abstract &amp; Resources for active Bill / DNIT / Variation"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnBillReports" title="Reports, DOQ / M.B., Abstract &amp; Resources for active Bill / DNIT / Variation"><span class="material-icons" style="font-size:15px;">assessment</span> Reports</button>
             <div class="bill-menu-wrap">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnBillActionsMenu" aria-expanded="false" title="Import, Export &amp; Print actions"><span class="material-icons" style="font-size:15px;">ios_share</span> Actions <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnBillActionsMenu" aria-expanded="false" title="Import, Export &amp; Print actions"><span class="material-icons" style="font-size:15px;">ios_share</span> Import / Export <span class="material-icons" style="font-size:15px;margin-left:-2px;">expand_more</span></button>
               <div class="bill-actions-drop" id="billActionsDrop" style="display:none;">
                 <button type="button" class="bill-dd-item" id="btnBillImportPdf" title="Import Detailed Estimate, DNIT, Approved Variation, or Running/Final Bill PDF from HEWP (Finalised Rates)"><span class="material-icons">upload_file</span> Import HEWP PDF</button>
                 <button type="button" class="bill-dd-item" id="btnBillImportEst"><span class="material-icons">sync</span> Pull from Estimate</button>
@@ -943,6 +962,7 @@
               </div>
               <input type="file" id="billPdfInput" accept="application/pdf" style="display:none;">
             </div>
+            <button class="btn btn-soft btn-sm" type="button" id="btnBillFlashMode" title="Flash Entry Mode — rapid item &amp; measurement entry for active Bill / DNIT / Variation (Alt+F)"><span class="material-icons" style="font-size:15px;">bolt</span> Flash Entry</button>
             <button class="btn btn-primary btn-sm" id="btnBillAddHsr"><span class="material-icons" style="font-size:15px;">add</span> Add Item</button>
           </div>
         </div>
@@ -986,13 +1006,21 @@
               <label class="fld">Agreement Tender % (on HSR)<input type="number" step="0.01" id="varTenderPct"></label>
               <label class="fld">Variation Date<input type="date" id="varDateInput"></label>
             </div>
-            <div class="grid" id="billMetaFields">
+            <div class="grid" id="billMetaFields" style="grid-template-columns:1.2fr 165px 145px 185px;">
               <label class="fld">Bill Title / Number<input id="billTitleInput" placeholder="e.g. 1st R.A. Bill / Final Bill"></label>
               <label class="fld">Tender % Above / Below (on HSR)<input type="number" step="0.01" id="billTenderPct"></label>
               <label class="fld">Bill Date<input type="date" id="billDateInput"></label>
+              <label class="fld">Bill Quantity Mode
+                <select id="billModeSelect" data-native="1" title="Incremental: Present Qty is work done since last bill. Cumulative: Present Qty is total up-to-date work done.">
+                  <option value="incremental">Incremental (Since Last Bill)</option>
+                  <option value="cumulative">Cumulative (Up-to-Date)</option>
+                </select>
+              </label>
             </div>
           </div>
         </div>
+
+        <div id="billSetupCard" class="cm-setup-banner" style="display:none;"></div>
 
         <div class="card bill-reg-card">
           <div class="bill-reg-bar">
@@ -1014,7 +1042,7 @@
                   </div>
                 </div>
               </div>
-              <button type="button" class="btn btn-soft btn-sm" id="btnBillToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 7px;"><span class="material-icons" style="font-size:15px;">short_text</span></button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnBillToggleDescLines" title="Toggle Single-Line / Multi-Line Descriptions" style="padding:4px 7px;"><span class="material-icons" style="font-size:15px;">short_text</span><span class="btn-wrap-lbl">2-Line</span></button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnBillSelectToggle" title="Toggle Bulk-Select Checkboxes" style="padding:4px 7px;"><span class="material-icons" style="font-size:15px;">checklist</span></button>
             </div>
             <div id="billBulkBar" class="bar" style="display:none; background:var(--primary-soft); padding:4px 10px; border-radius:8px; border:1px solid var(--primary-border);">
@@ -1032,9 +1060,14 @@
               <button type="button" class="btn btn-ghost btn-sm" id="billBulkClr">Clear</button>
             </div>
           </div>
-          <div id="billListWrap" class="est-clip"></div>
+          <div id="billDevBanner" class="bill-dev-banner" style="display:none;"></div>
+          <div class="cm-split-shell is-bill" id="billSplitShell">
+            <div class="cm-split-main">
+              <div class="cm-split-ctx-bar" id="billSplitCtxBar" style="display:none;"></div>
+              <div id="billListWrap" class="est-clip"></div>
+            </div>
+          </div>
         </div>
-        <div class="card"><h2><span id="billSummaryTitle">Bill Abstract &amp; Statutory Deductions</span></h2><div id="billCalcRows"></div></div>
       </section>
 
       <section class="view" id="view-bbs">
@@ -1472,7 +1505,6 @@
                 </div>
                 <div class="int-card-badges">
                   <span class="pill int-badge-sky" style="font-size:10.5px;">Edge Add-ons</span>
-                  <span class="pill pill-green" style="font-size:9.8px;padding:2px 7px;">PC · Tablet · Phone</span>
                 </div>
               </div>
               <div class="int-card-title">Microsoft Edge™ Extension</div>
@@ -1491,15 +1523,15 @@
                   Android Phone
                 </span>
               </div>
-              <div class="int-mob-callout">
-                <span class="material-icons">devices</span>
-                <span><strong>Best for Mobile &amp; Tablets:</strong> Microsoft Edge is currently the recommended browser that supports installing extensions on <strong>Android phones &amp; tablets</strong> for site / emergency HEWP uploads.</span>
-              </div>
               <ul class="int-feat-list">
                 <li><span class="material-icons">check_circle</span><span>No Chrome required on Windows office PCs</span></li>
                 <li><span class="material-icons">check_circle</span><span>Install via Edge Mobile &rarr; Menu &rarr; Extensions</span></li>
                 <li><span class="material-icons">check_circle</span><span>Synced automatically with your HEWP Queue</span></li>
               </ul>
+              <div class="int-mob-callout">
+                <span class="material-icons">devices</span>
+                <span><strong>Best for Mobile &amp; Tablets:</strong> Microsoft Edge is currently the recommended browser that supports installing extensions on <strong>Android phones &amp; tablets</strong> for site / emergency HEWP uploads.</span>
+              </div>
             </div>
             <div class="int-card-foot">
               <a href="https://microsoftedge.microsoft.com/addons/detail/civilmate-extension/lgagpkhicfddhcihofkkbjgmfhangbel" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none; background:#0284c7; border-color:#0284c7;"><span class="material-icons" style="font-size:15px;">add_to_queue</span> Install on Edge</a>
@@ -1862,33 +1894,58 @@
         </div>
       </section>
 
-      <!-- VIEW 13: ADMIN CONSOLE (TWO-LEVEL ACCESS CONTROL + DOCS + FEEDBACK) -->
+      <!-- VIEW 13: INTELLIGENT ADMIN COMMAND CENTER -->
       <section class="view" id="view-admin">
-        <div id="admStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:14px;"></div>
+        <div id="admStatsGrid" class="adm-kpi-grid"></div>
         <div class="card">
           <h2>
-            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">admin_panel_settings</span> Admin Console</span>
-            <button type="button" class="btn btn-soft btn-sm" id="btnAdmRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:18px;color:var(--primary);">admin_panel_settings</span> Admin Command Center</span>
+            <div class="bar" style="gap:6px;">
+              <span id="admLastSyncLbl" class="mu mono" style="font-size:11px;"></span>
+              <button type="button" class="btn btn-soft btn-sm" id="btnAdmRefresh"><span class="material-icons" style="font-size:15px;">refresh</span> Refresh</button>
+            </div>
           </h2>
           <div class="cm-line-tabs-bar is-flush">
             <div class="cm-line-tabs" id="admTabBar" role="tablist" aria-label="Admin Console Sections">
-              <button type="button" class="on" data-atab="users" role="tab" aria-selected="true">Users &amp; Access</button>
-              <button type="button" data-atab="docs" role="tab" aria-selected="false">PWD Documents</button>
-              <button type="button" data-atab="feedback" role="tab" aria-selected="false">Feedback Tracker</button>
-              <button type="button" data-atab="marketplace" role="tab" aria-selected="false">Marketplace</button>
-              <button type="button" data-atab="factors" role="tab" aria-selected="false">HSR Resource Factors</button>
+              <button type="button" class="on" data-atab="overview" role="tab" aria-selected="true"><span class="material-icons" style="font-size:15px;">space_dashboard</span> Overview</button>
+              <button type="button" data-atab="users" role="tab" aria-selected="false"><span class="material-icons" style="font-size:15px;">group</span> Users &amp; Access <span class="adm-tab-badge" id="admTabBadgeUsers" style="display:none;">0</span></button>
+              <button type="button" data-atab="docs" role="tab" aria-selected="false"><span class="material-icons" style="font-size:15px;">folder_shared</span> PWD Documents <span class="adm-tab-badge is-danger" id="admTabBadgeDocs" style="display:none;">0</span></button>
+              <button type="button" data-atab="feedback" role="tab" aria-selected="false"><span class="material-icons" style="font-size:15px;">bug_report</span> Feedback Triage <span class="adm-tab-badge is-warn" id="admTabBadgeFb" style="display:none;">0</span></button>
+              <button type="button" data-atab="marketplace" role="tab" aria-selected="false"><span class="material-icons" style="font-size:15px;">storefront</span> Marketplace <span class="adm-tab-badge is-danger" id="admTabBadgeMp" style="display:none;">0</span></button>
+              <button type="button" data-atab="factors" role="tab" aria-selected="false"><span class="material-icons" style="font-size:15px;">science</span> HSR Factors <span class="adm-tab-badge" id="admTabBadgeFac" style="display:none;">0</span></button>
             </div>
           </div>
-          <div id="adm-pane-users">
+
+          <div id="adm-pane-overview">
+            <div class="adm-ov-grid">
+              <div class="adm-ov-card">
+                <div class="adm-sec-hdr">
+                  <span class="adm-sec-title"><span class="material-icons" style="font-size:16px;color:var(--warning);">bolt</span> Priority Action Queue</span>
+                  <span class="mu" id="admOvQueueCount" style="font-size:11.5px;"></span>
+                </div>
+                <div id="admOverviewQueue" class="adm-queue-list"></div>
+              </div>
+              <div class="adm-ov-stack" id="admOverviewPulse"></div>
+            </div>
+          </div>
+
+          <div id="adm-pane-users" style="display:none;">
             <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
               <div class="bar" style="gap:6px; flex-wrap:wrap;">
-                <input id="admUserSearch" placeholder="Search name, email or dept..." style="width:220px;">
-                <select id="admUserFilter" style="width:auto; min-width:140px;">
+                <input id="admUserSearch" placeholder="Search name, email, dept, district..." style="width:235px;">
+                <select id="admUserFilter" style="width:auto; min-width:148px;">
                   <option value="all">All Users</option>
                   <option value="waitlisted">Waitlisted</option>
                   <option value="approved">Approved</option>
+                  <option value="shared">Shared Risk (3+ dev)</option>
                   <option value="opted_out">Opted Out / Revoked</option>
                   <option value="blocked">Blocked</option>
+                </select>
+                <select id="admUserSort" style="width:auto; min-width:140px;">
+                  <option value="active">Sort: Last Active</option>
+                  <option value="projects">Sort: Most Projects</option>
+                  <option value="newest">Sort: Newest</option>
+                  <option value="name">Sort: Name (A–Z)</option>
                 </select>
               </div>
               <div class="bar" style="gap:6px; flex-wrap:wrap;">
@@ -1900,9 +1957,10 @@
             <div id="admUsersTableWrap" style="overflow-x:auto;"></div>
           </div>
           <div id="adm-pane-docs" style="display:none;">
+            <div id="admDocsSummary" class="adm-mini-strip"></div>
             <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
               <div class="bar" style="gap:8px; flex:1; flex-wrap:wrap;">
-                <div class="proj-search-box" style="max-width:260px;">
+                <div class="proj-search-box" style="max-width:250px;">
                   <span class="material-icons">search</span>
                   <input id="admDocSearch" placeholder="Search title, group, ref...">
                 </div>
@@ -1912,6 +1970,10 @@
                   <button type="button" data-dsf="community">Community</button>
                   <button type="button" data-dsf="official">Official</button>
                 </div>
+                <div class="seg-toggle" id="admDocGroupToggle">
+                  <button type="button" class="on" data-dgv="table">Table</button>
+                  <button type="button" data-dgv="grouped">By Set</button>
+                </div>
                 <div class="bar" id="admDocCatChips" style="gap:4px; flex-wrap:wrap;"></div>
               </div>
               <button type="button" class="btn btn-primary btn-sm" id="btnAdmAddDoc"><span class="material-icons" style="font-size:15px;">add</span> Add Document</button>
@@ -1919,34 +1981,67 @@
             <div id="admDocsTableWrap" style="overflow-x:auto;"></div>
           </div>
           <div id="adm-pane-feedback" style="display:none;">
+            <div id="admFbSummary" class="adm-mini-strip"></div>
             <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-              <div class="seg-toggle" id="admFbFilterToggle">
-                <button type="button" class="on" data-fbf="all">All</button>
-                <button type="button" data-fbf="new">New</button>
-                <button type="button" data-fbf="in_progress">In Progress</button>
-                <button type="button" data-fbf="resolved">Resolved</button>
+              <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
+                <div class="seg-toggle" id="admFbFilterToggle">
+                  <button type="button" class="on" data-fbf="all">All</button>
+                  <button type="button" data-fbf="new">New</button>
+                  <button type="button" data-fbf="in_progress">In Progress</button>
+                  <button type="button" data-fbf="resolved">Resolved</button>
+                </div>
+                <div class="proj-search-box" style="max-width:230px;">
+                  <span class="material-icons">search</span>
+                  <input id="admFbSearch" placeholder="Search feedback or email...">
+                </div>
+                <select id="admFbTypeFilter" style="width:auto; min-width:130px;">
+                  <option value="all">All Types</option>
+                  <option value="bug">Bug Reports</option>
+                  <option value="feature">Feature Ideas</option>
+                  <option value="hsr">HSR / Rates</option>
+                  <option value="general">General</option>
+                </select>
               </div>
               <span class="mu" id="admFbCountLbl" style="font-size:12px;"></span>
             </div>
-            <div id="admFbTableWrap" style="display:grid; gap:8px;"></div>
+            <div id="admFbTableWrap" style="display:grid; gap:10px;"></div>
           </div>
           <div id="adm-pane-marketplace" style="display:none;">
+            <div id="admMpSummary" class="adm-mini-strip"></div>
             <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-              <div class="seg-toggle" id="admMpFilterToggle">
-                <button type="button" class="on" data-ampf="all">All Listings</button>
-                <button type="button" data-ampf="flagged">Flagged / Reported</button>
-                <button type="button" data-ampf="unverified">Pending Verification</button>
-                <button type="button" data-ampf="verified">Verified</button>
+              <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
+                <div class="seg-toggle" id="admMpFilterToggle">
+                  <button type="button" class="on" data-ampf="all">All Listings</button>
+                  <button type="button" data-ampf="flagged">Flagged / Reported</button>
+                  <button type="button" data-ampf="unverified">Pending Verification</button>
+                  <button type="button" data-ampf="verified">Verified</button>
+                </div>
+                <div class="proj-search-box" style="max-width:220px;">
+                  <span class="material-icons">search</span>
+                  <input id="admMpSearch" placeholder="Search title or author...">
+                </div>
+                <select id="admMpTypeFilter" style="width:auto; min-width:130px;">
+                  <option value="all">All Types</option>
+                  <option value="project">Projects</option>
+                  <option value="rce">RCE</option>
+                  <option value="estimate">Estimates</option>
+                </select>
+                <select id="admMpSort" style="width:auto; min-width:140px;">
+                  <option value="reports">Reports First</option>
+                  <option value="imports">Most Imported</option>
+                  <option value="newest">Newest First</option>
+                </select>
               </div>
               <div class="bar" style="gap:6px;">
                 <button type="button" class="btn btn-soft btn-sm" id="btnAdmCopyMpSql" title="Copy Supabase Marketplace SQL Setup Script"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL Schema</button>
                 <span class="mu" id="admMpCountLbl" style="font-size:12px;"></span>
               </div>
             </div>
-            <div id="admMpTableWrap" style="display:grid; gap:8px;"></div>
+            <div id="admMpTableWrap" style="display:grid; gap:10px;"></div>
           </div>
           <div id="adm-pane-factors" style="display:none;">
             <div id="admFacQueueView">
+              <div id="admFacHeroCov"></div>
               <div class="fac-stats-grid" id="admFacStats"></div>
               <div class="fac-sql-notice" id="admFacSqlNotice" style="display:none;">
                 <div style="flex:1;min-width:200px;">
@@ -1954,6 +2049,7 @@
                 </div>
                 <button type="button" class="btn btn-soft btn-sm" id="btnAdmFacCopySql2"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL Schema</button>
               </div>
+              <div id="admFacChapChips" class="bar" style="gap:5px; flex-wrap:wrap; margin-bottom:9px;"></div>
               <div class="bar" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
                 <div class="bar" style="gap:8px; flex-wrap:wrap; flex:1;">
                   <div class="seg-toggle" id="admFacFilterToggle">
@@ -2010,11 +2106,11 @@
                 <div class="bar fe-meta-row" style="gap:10px; flex-wrap:wrap; align-items:flex-start;">
                   <div class="fld fe-desc-wrap">
                     <span>Description</span>
-                    <button type="button" class="fe-desc-bar" id="feDescBar" aria-expanded="false" title="Click to expand or collapse full description">
-                      <span id="feDescPreview" class="fe-desc-preview">HSR item description</span>
+                    <button type="button" class="fe-desc-bar" id="feDescBar" aria-expanded="false" title="Click to expand or collapse official HSR specification">
+                      <span id="feDescPreview" class="fe-desc-preview">Official HSR item description</span>
                       <span class="material-icons" id="feDescToggleIc" style="font-size:16px;flex-shrink:0;">expand_more</span>
                     </button>
-                    <textarea id="feDesc" rows="3" placeholder="HSR item description" style="display:none;resize:vertical;line-height:1.4;margin-top:4px;"></textarea>
+                    <div id="feDesc" class="fe-desc-readonly" style="display:none;" role="region" aria-label="Official HSR Item Description"></div>
                   </div>
                   <label class="fld" style="width:96px;">Unit<input id="feUnit" placeholder="Cum"></label>
                   <label class="fld" style="width:104px;" title="Enter component quantities for this Base Qty (e.g. 1, 10, 100); per-unit factors divide automatically by Base Qty">Base Qty<input type="number" step="any" id="feBaseQty" value="1" class="mono no-spin"></label>
@@ -2159,7 +2255,7 @@
 <div class="modal-bg" id="docShareModal">
   <div class="modal" style="max-width:690px;">
     <div class="modal-hdr">
-      <h3><span class="material-icons">add_link</span> Share Document with Community</h3>
+      <h3><span class="material-icons" id="dsModalIcon">add_link</span> <span id="dsModalTitle">Share Document with Community</span></h3>
       <button type="button" class="btn btn-ghost btn-sm" data-close="docShareModal">Close</button>
     </div>
     <div class="doc-share-info">
@@ -2171,7 +2267,7 @@
       <button type="button" class="btn btn-soft btn-sm" id="btnDocCopySql"><span class="material-icons" style="font-size:14px;">content_copy</span> Copy SQL</button>
     </div>
 
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:11px; padding:8px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
+    <div id="dsModeBar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:11px; padding:8px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
       <span style="font-size:12px; font-weight:700; color:var(--text);">Do you want to group multiple documents / drawings?</span>
       <div class="seg-toggle" id="dsModeToggle">
         <button type="button" class="on" data-dsmode="single">Single Document</button>
@@ -2248,60 +2344,58 @@
 
 <!-- OVERLAY: CENTRALIZED 20-20-20 EYE BREAK REMINDER -->
 <div class="eb-backdrop" id="eyeBreakModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="ebTitle">
-  <div class="eb-card">
-    <div class="eb-sound-ctrls">
-      <button type="button" class="eb-ctrl-btn" id="btnEbSound" title="Mute / Unmute Eye Break sounds" aria-label="Toggle Eye Break sound"><span class="material-icons">volume_up</span></button>
-      <button type="button" class="eb-ctrl-btn" id="btnEbTestBell" title="Preview Temple Bell sound" aria-label="Preview Temple Bell sound"><span class="material-icons">notifications_active</span></button>
+  <div class="eb-card" id="ebCard">
+    <div class="eb-topbar">
+      <div class="eb-sound-ctrls">
+        <button type="button" class="eb-ctrl-btn" id="btnEbSound" title="Mute / Unmute Eye Break cues" aria-label="Toggle Eye Break sound"><span class="material-icons">volume_up</span></button>
+        <button type="button" class="eb-ctrl-btn" id="btnEbTestBell" title="Preview Singing Bowl finish bell" aria-label="Preview finish bell"><span class="material-icons">notifications_active</span></button>
+      </div>
+      <span class="eb-rule-pill">20 · 20 · 20 RULE</span>
+      <button type="button" class="eb-x" id="btnEbX" title="Close (Esc)" aria-label="Close"><span class="material-icons">close</span></button>
     </div>
-    <button type="button" class="eb-x" id="btnEbX" title="Close (Esc)" aria-label="Close"><span class="material-icons">close</span></button>
-    <div class="eb-scene" aria-hidden="true">
-      <svg viewBox="0 0 360 120" class="eb-svg" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="ebSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.06"/>
-          </linearGradient>
-          <radialGradient id="ebSunG" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
-            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <rect width="360" height="120" rx="12" fill="url(#ebSky)"/>
-        <circle cx="272" cy="38" r="28" fill="url(#ebSunG)" class="eb-sun-pulse"/>
-        <circle cx="272" cy="38" r="12" fill="#fbbf24" opacity="0.92"/>
-        <g class="eb-cloud eb-cloud-1" fill="#ffffff" opacity="0.65">
-          <ellipse cx="76" cy="34" rx="22" ry="8"/>
-          <ellipse cx="92" cy="30" rx="14" ry="7"/>
-        </g>
-        <g class="eb-cloud eb-cloud-2" fill="#ffffff" opacity="0.45">
-          <ellipse cx="192" cy="24" rx="18" ry="6"/>
-          <ellipse cx="206" cy="21" rx="10" ry="5"/>
-        </g>
-        <path d="M0 92 Q70 58 150 82 T300 72 T360 88 L360 120 L0 120 Z" fill="#0d9488" opacity="0.28"/>
-        <path d="M0 100 Q95 72 195 96 T360 82 L360 120 L0 120 Z" fill="#0f766e" opacity="0.42"/>
-        <g transform="translate(180 56)">
-          <ellipse cx="0" cy="0" rx="26" ry="13" fill="#ffffff" opacity="0.92" class="eb-eye-blink"/>
-          <circle cx="0" cy="0" r="6" fill="#0f766e" class="eb-eye-blink"/>
-          <circle cx="2" cy="-2" r="2" fill="#ffffff" class="eb-eye-blink"/>
-        </g>
-      </svg>
-    </div>
-    <div class="eb-ring-wrap">
-      <svg viewBox="0 0 108 108" class="eb-ring-svg">
-        <circle cx="54" cy="54" r="44" class="eb-ring-track"/>
-        <circle cx="54" cy="54" r="44" class="eb-ring-prog" id="ebRingProg" stroke-dasharray="276.46" stroke-dashoffset="0"/>
-      </svg>
-      <div class="eb-ring-center">
-        <span class="eb-count mono" id="ebCountNum">20</span>
-        <span class="eb-count-sub" id="ebCountLbl">seconds</span>
+
+    <div class="eb-halo-wrap" aria-hidden="true">
+      <div class="eb-halo eb-halo-1"></div>
+      <div class="eb-halo eb-halo-2"></div>
+      <div class="eb-ring-wrap">
+        <svg viewBox="0 0 136 136" class="eb-ring-svg">
+          <circle cx="68" cy="68" r="56" class="eb-ring-track"/>
+          <circle cx="68" cy="68" r="56" class="eb-ring-prog" id="ebRingProg" stroke-dasharray="351.86" stroke-dashoffset="0"/>
+        </svg>
+        <div class="eb-ring-center">
+          <span class="eb-count mono" id="ebCountNum">20</span>
+          <span class="eb-count-sub" id="ebCountLbl">sec ready</span>
+        </div>
       </div>
     </div>
+
     <h3 id="ebTitle" class="eb-title">Time for a 20-20-20 Eye Break</h3>
-    <p id="ebTip" class="eb-tip">Look gently at something <b>20+ feet away</b> to relax your focus muscles.</p>
-    <div class="eb-actions">
-      <button type="button" class="btn btn-soft btn-sm" id="btnEbSnooze"><span class="material-icons" style="font-size:15px;">snooze</span> Snooze 5 min</button>
-      <button type="button" class="btn btn-primary btn-sm" id="btnEbDismiss">Skip / Back to Work</button>
+    <p id="ebTip" class="eb-tip">Look at something <b>20+ feet away</b> for <b>20 seconds</b> to relax your eye focus muscles.</p>
+
+    <div class="eb-cue-strip" id="ebCueStrip" aria-label="Eyes-free audio cues">
+      <div class="eb-cue-step" data-ebstep="start"><span class="eb-cue-dot"></span><span><b>0s</b> Start chime</span></div>
+      <span class="eb-cue-sep" aria-hidden="true">›</span>
+      <div class="eb-cue-step" data-ebstep="mid"><span class="eb-cue-dot"></span><span><b>10s</b> Halfway tap</span></div>
+      <span class="eb-cue-sep" aria-hidden="true">›</span>
+      <div class="eb-cue-step" data-ebstep="done"><span class="eb-cue-dot"></span><span><b>20s</b> Soft bell</span></div>
     </div>
+    <p class="eb-cue-note" id="ebCueNote">Tap Start, then look away — gentle audio cues guide you without watching the screen.</p>
+
+    <div class="eb-actions" id="ebActionsPrompt">
+      <button type="button" class="btn btn-primary eb-start-btn" id="btnEbStart"><span class="material-icons" style="font-size:18px;">play_arrow</span> Start 20s Break</button>
+      <div class="eb-actions-sub">
+        <button type="button" class="btn btn-soft btn-sm" id="btnEbSnooze"><span class="material-icons" style="font-size:15px;">snooze</span> Snooze 5 min</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnEbDismiss">Skip</button>
+      </div>
+    </div>
+    <div class="eb-actions" id="ebActionsRun" style="display:none;">
+      <button type="button" class="btn btn-soft btn-sm" id="btnEbStopEarly"><span class="material-icons" style="font-size:15px;">stop_circle</span> End Early</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnEbRestart"><span class="material-icons" style="font-size:15px;">replay</span> Restart</button>
+    </div>
+    <div class="eb-actions" id="ebActionsDone" style="display:none;">
+      <button type="button" class="btn btn-primary btn-sm" id="btnEbDoneClose"><span class="material-icons" style="font-size:16px;">check_circle</span> Back to Work</button>
+    </div>
+
     <button type="button" class="eb-pause-link" id="btnEbPauseToday">In a hurry? Pause reminders for this session</button>
   </div>
 </div>
@@ -2458,8 +2552,13 @@
         <tbody id="mmBody"></tbody>
       </table>
     </div>
-    <div class="bar" style="justify-content:space-between; margin-top:12px;">
+    <div class="bar" style="justify-content:space-between; margin-top:12px; gap:8px; flex-wrap:wrap;">
       <button type="button" class="btn btn-soft btn-sm" id="mmAddRowBtn"><span class="material-icons" style="font-size:15px;">add</span> Add Row</button>
+      <div id="mmNavWrap" class="bar" style="gap:4px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnMmPrevItem" title="Save &amp; Previous Item (Alt+Left)"><span class="material-icons" style="font-size:15px;">chevron_left</span> Prev</button>
+        <span id="mmItemPos" class="mu mono" style="font-size:11px;min-width:44px;text-align:center;"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnMmNextItem" title="Save &amp; Next Item (Alt+Right)">Next <span class="material-icons" style="font-size:15px;">chevron_right</span></button>
+      </div>
       <button class="btn btn-primary btn-sm" id="mmDoneBtn"><span class="material-icons" style="font-size:15px;">check</span> Apply Qty</button>
     </div>
   </div>
@@ -3007,7 +3106,56 @@
   </div>
 </div>
 
+<!-- MODAL: BILL / DNIT / VARIATION FINALISED RATE EDITOR -->
+<div class="modal-bg" id="billRateEditModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons">edit</span> Edit Agreement / Bill Rate</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="billRateEditModal">Close</button>
+    </div>
+    <div class="bre-item-card">
+      <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+        <span class="pill pill-blue" id="breCodePill" style="font-size:10.5px;"></span>
+        <span class="pill pill-gray" id="breUnitPill" style="font-size:10.5px;"></span>
+        <span class="mu" id="breQtyLbl" style="font-size:11px; margin-left:auto;"></span>
+      </div>
+      <div id="breItemLabel" class="bre-desc"></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1.1fr 1fr; gap:10px; margin-top:12px;">
+      <label class="fld">Finalised Rate (₹) *
+        <input type="number" step="0.01" min="0" id="breRate" class="mono" placeholder="0.00">
+      </label>
+      <label class="fld">Rate Type
+        <select id="breRateType" data-native="1">
+          <option value="Through Rate">Through Rate</option>
+          <option value="Labour Rate">Labour Rate</option>
+          <option value="Material Rate">Material Rate</option>
+          <option value="Machinery Rate">Machinery Rate</option>
+          <option value="NS Rate">NS Rate</option>
+        </select>
+      </label>
+    </div>
+    <label class="fld" style="margin-top:10px;">Source / Basis (opt.)
+      <input id="breSource" placeholder="e.g. Agreement / DNIT PDF / Manual">
+    </label>
+    <label class="ck" style="margin-top:10px; font-size:12px;">
+      <input type="checkbox" id="breLocked" checked>
+      <span>Lock as Finalised Rate (never overwritten by live HSR/NS sync)</span>
+    </label>
+    <div class="bre-preview-bar" id="brePreview">Amount: ₹0.00</div>
+    <div class="bar" style="justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="billRateEditModal">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="breSaveBtn"><span class="material-icons" style="font-size:15px;">check</span> Save Rate</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: RATE EDIT POPUP (Base Rate, Factor, Premium %) -->
+<!-- DRAWER: ADMIN SINGLE-USER 360° INSPECTOR -->
+<div class="adm-drawer-bg" id="admUserDrawerBg" style="display:none;">
+  <aside class="adm-drawer" id="admUserDrawer" role="dialog" aria-modal="true" aria-labelledby="admDrwName"></aside>
+</div>
+
 <div class="modal-bg" id="rateEditModal">
   <div class="modal" style="max-width:420px;">
     <div class="modal-hdr"><h3><span class="material-icons">edit</span> Edit Item Rate</h3><button class="btn btn-ghost btn-sm" data-close="rateEditModal">Close</button></div>
@@ -3453,33 +3601,149 @@
   </div>
 </div>
 
-<!-- MODAL: INTERACTIVE GOOGLE SHEETS ADD-ON SETUP GUIDE -->
+<!-- MODAL: GOOGLE SHEETS ADD-ON SETUP GUIDE -->
 <div class="modal-bg" id="sheetsSetupModal">
-  <div class="modal" style="max-width:700px;">
+  <div class="modal" style="max-width:620px;">
     <div class="modal-hdr">
       <h3><span class="material-icons" style="color:var(--success);">table_chart</span> Google Sheets™ Add-On — Setup Guide</h3>
       <button class="btn btn-ghost btn-sm" data-close="sheetsSetupModal">Close</button>
     </div>
-    <div class="sg-stepper" id="sgStepper" role="tablist" aria-label="Setup Steps">
-      <button type="button" class="sg-step-pill on" data-sgstep="0"><span class="sg-step-num">1</span><span>Install</span></button>
-      <button type="button" class="sg-step-pill" data-sgstep="1"><span class="sg-step-num">2</span><span>Open in Sheets</span></button>
-      <button type="button" class="sg-step-pill" data-sgstep="2"><span class="sg-step-num">3</span><span>First-Time Allow</span></button>
-      <button type="button" class="sg-step-pill" data-sgstep="3"><span class="sg-step-num">4</span><span>Sync to HEWP</span></button>
+    <ol class="sg-steps-list">
+      <li class="sg-step-item">
+        <span class="sg-step-badge">1</span>
+        <div class="sg-step-content">
+          <strong>Open the Google Workspace Marketplace</strong>
+          <p>Go to <a href="https://workspace.google.com/marketplace/app/civilmate/716518784539" target="_blank" rel="noopener noreferrer" class="sg-link">CivilMate on Google Workspace Marketplace</a> while signed in with your <strong>approved Google account</strong>.</p>
+        </div>
+      </li>
+      <li class="sg-step-item">
+        <span class="sg-step-badge">2</span>
+        <div class="sg-step-content">
+          <strong>Install &amp; Complete Verification</strong>
+          <p>Click <strong>Install</strong> &rarr; <strong>Continue</strong>, select your approved Google email in the verification popup, review the standard spreadsheet permissions, and click <strong>Allow</strong> (one-time only &mdash; your sheets always remain private in your Google Drive&trade;).</p>
+        </div>
+      </li>
+      <li class="sg-step-item">
+        <span class="sg-step-badge">3</span>
+        <div class="sg-step-content">
+          <strong>Open Google Sheets</strong>
+          <p>Open any blank or existing spreadsheet at <a href="https://sheets.google.com" target="_blank" rel="noopener noreferrer" class="sg-link">sheets.google.com</a>.</p>
+        </div>
+      </li>
+      <li class="sg-step-item">
+        <span class="sg-step-badge">4</span>
+        <div class="sg-step-content">
+          <strong>Launch the CivilMate Sidebar</strong>
+          <p>In the top menu bar, click <strong>Extensions</strong> &rarr; <strong>CivilMate</strong> &rarr; <strong>Open Sidebar</strong>. <em>(If CivilMate doesn&rsquo;t appear right away after installing, wait 5&ndash;10 seconds and refresh the sheet once with <code>F5</code>.)</em></p>
+        </div>
+      </li>
+      <li class="sg-step-item">
+        <span class="sg-step-badge">5</span>
+        <div class="sg-step-content">
+          <strong>Build &amp; Sync to HEWP</strong>
+          <p>Search HSR 2021 rates, prepare Measurement Sheets, DOQ, AOC, or BBS inside Sheets, and push ready packages to your CivilMate Cloud HEWP Queue.</p>
+        </div>
+      </li>
+    </ol>
+    <div class="sg-note-box">
+      <span class="material-icons">tips_and_updates</span>
+      <span>Make sure your Chrome or Edge browser profile is signed in to the exact Google email approved in CivilMate so your seat activates immediately.</span>
     </div>
-    <div class="sg-stage" id="sgStageBody"></div>
-    <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-      <div class="bar" style="gap:6px;">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnSgReplay"><span class="material-icons" style="font-size:15px;">replay</span> Replay</button>
-        <a href="faq.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Full FAQ</a>
-      </div>
+    <div class="bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:14px;">
+      <a href="faq.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">help_outline</span> Full FAQ</a>
       <div class="bar" style="gap:8px;">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnSgPrev"><span class="material-icons" style="font-size:15px;">arrow_back</span> Prev</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btnSgNext">Next Step <span class="material-icons" style="font-size:15px;">arrow_forward</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="sheetsSetupModal">Close</button>
+        <a href="https://workspace.google.com/marketplace/app/civilmate/716518784539" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-int-sheets" style="text-decoration:none;"><span class="material-icons" style="font-size:15px;">open_in_new</span> Open Workspace Marketplace</a>
       </div>
     </div>
   </div>
 </div>
 
+<div class="cm-brk-backdrop" id="cmBrkBackdrop"></div>
+
+<div class="cm-sheet-bg" id="compSheetModal" aria-hidden="true">
+  <div class="cm-sheet-card" role="dialog" aria-modal="true" aria-labelledby="compSheetTitle">
+    <div class="cm-sheet-handle" aria-hidden="true"></div>
+    <div class="cm-sheet-hdr">
+      <h3 id="compSheetTitle"><span class="material-icons">account_tree</span> Switch Component</h3>
+      <div class="bar" style="gap:6px;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnCompSheetAdd"><span class="material-icons" style="font-size:15px;">add</span> Add</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCompSheetClose">Close</button>
+      </div>
+    </div>
+    <div class="cm-sheet-body" id="compSheetBody"></div>
+  </div>
+</div>
+
+<!-- MODAL: NEW BILL SETUP CONFIRMATION (PREFILLED FROM DEFAULTS / PREV BILL) -->
+<div class="modal-bg" id="billSetupModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons" style="color:var(--primary);">receipt_long</span> <span id="bsModalTitle">Confirm New Bill Setup</span></h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="billSetupModal">Cancel</button>
+    </div>
+    <div class="mu" style="font-size:12px;margin-bottom:11px;line-height:1.45;" id="bsModalSub">Review prefilled tender % and statutory deductions so your live Net Payable stays accurate from the first item.</div>
+    <div class="bs-grid">
+      <label class="fld" style="grid-column:1 / -1;">Bill Title / Number<input id="bsTitle" placeholder="e.g. 2nd R.A. Bill / Final Bill"></label>
+      <label class="fld">Bill Date<div class="cm-date-wrap"><input type="date" id="bsDate"><button type="button" class="cm-date-pick-btn" id="btnBsDatePick" title="Pick Date" aria-label="Pick Date"><span class="material-icons">calendar_today</span></button></div></label>
+      <label class="fld">Tender % (Above / Below HSR)<input type="number" step="0.01" id="bsTenderPct" class="mono"></label>
+      <label class="fld" style="grid-column:1 / -1;">Bill Quantity Mode
+        <select id="bsBillMode" data-native="1">
+          <option value="incremental">Incremental — Present Qty is work done since last bill (Recommended)</option>
+          <option value="cumulative">Cumulative — Present Qty is total up-to-date qty (HEWP Record Style)</option>
+        </select>
+      </label>
+    </div>
+    <div id="bsModeNote" class="mu" style="font-size:11px;margin:6px 0 2px;line-height:1.4;"></div>
+    <div class="bs-sec-lbl">Statutory Deductions (%)</div>
+    <div class="bs-pct-grid">
+      <label class="fld">Security Dep. %<input type="number" step="0.01" id="bsSdPct" class="mono"></label>
+      <label class="fld">Income Tax %<input type="number" step="0.01" id="bsItPct" class="mono"></label>
+      <label class="fld">Labour Cess %<input type="number" step="0.01" id="bsLcPct" class="mono"></label>
+      <label class="fld">TDS on GST %<input type="number" step="0.01" id="bsTdsPct" class="mono"></label>
+      <label class="fld">Co-Op Tax %<input type="number" step="0.01" id="bsCoopPct" class="mono"></label>
+      <label class="fld">Already Paid (₹)<input type="number" step="0.01" id="bsAlreadyPaid" class="mono"></label>
+    </div>
+    <div id="bsPrevHint" class="bs-hint" style="display:none;"></div>
+    <label class="ck" style="margin-top:11px;font-size:12px;"><input type="checkbox" id="bsSaveDefault"> Save deduction % &amp; tender % as my default for future bills</label>
+    <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button type="button" class="btn btn-danger btn-sm" data-close="billSetupModal">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnBsConfirm"><span class="material-icons" style="font-size:15px;">check</span> Confirm &amp; Create Bill</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PULL FROM ESTIMATE (MERGE VS REPLACE) -->
+<div class="modal-bg" id="pullEstConfirmModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons" style="color:var(--primary);">sync</span> Pull Items from Detailed Estimate</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close="pullEstConfirmModal">Cancel</button>
+    </div>
+    <div id="pullEstConfirmBody" style="font-size:12.5px;line-height:1.5;color:var(--text);margin-bottom:14px;"></div>
+    <div class="bar" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-ghost btn-sm" data-close="pullEstConfirmModal">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnPullEstReplace"><span class="material-icons" style="font-size:15px;">delete_sweep</span> Replace All</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnPullEstMerge"><span class="material-icons" style="font-size:15px;">merge_type</span> Merge (Keep MBs &amp; Locked Rates)</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: BILL ABSTRACT, ESCALATION & STATUTORY DEDUCTIONS -->
+<div class="modal-bg" id="billAbstractModal">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-hdr">
+      <h3><span class="material-icons" style="color:var(--primary);">receipt_long</span> <span id="billSummaryTitle">Bill Abstract &amp; Statutory Deductions</span></h3>
+      <div class="bar" style="gap:6px;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnBillSaveDefModal" title="Save current Tender % &amp; Statutory Deduction % as default for future bills"><span class="material-icons" style="font-size:15px;">bookmark_add</span> Save as Default</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="billAbstractModal">Close</button>
+      </div>
+    </div>
+    <div id="billCalcRows" style="overflow-x:auto;"></div>
+  </div>
+</div>
+
+<div id="estFlashWrap" class="est-flash-wrap" style="display:none;"></div>
 <div class="toast" id="toast"></div>
 
 <script src="js/webapp-data.js"></script>

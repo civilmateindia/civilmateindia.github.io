@@ -501,6 +501,7 @@ function renderMpLeaderboard() {
   c.score += calcMpScore(it);
  });
  const contributors = [...contribMap.values()].sort((a, b) => b.score - a.score || b.imports - a.imports);
+ if (typeFilter === 'all') syncUserLeaderboardRank(contributors);
 
  const podium = $('mpPodiumWrap');
  if (podium) {
@@ -963,6 +964,7 @@ window.toggleMpApproval = async (itemId) => {
  saveMpLocalCache(mpItemsCache);
  openMpPreview(item);
  setMpSubView(mpActiveSubView, true);
+ if (typeof window.syncUserLeaderboardRankFromItems === 'function') window.syncUserLeaderboardRankFromItems(mpItemsCache);
 };
 
 window.downloadMpPack = (idOrObj) => {
@@ -1034,6 +1036,7 @@ window.loadMarketplaceView = async () => {
   mpItemsCache = loadMpLocalCache();
  }
  setMpSubView(mpActiveSubView, true);
+ if (typeof window.syncUserLeaderboardRankFromItems === 'function') window.syncUserLeaderboardRankFromItems(mpItemsCache);
 };
 
 // Admin Console Marketplace Moderation + SQL Setup Copy
@@ -1049,43 +1052,95 @@ window.copyMarketplaceSql = async () => {
  }
 };
 
+let admMpReportsMap = {};
+window.getAdmMpCache = () => admMpCache || [];
 window.renderAdmMarketplace = () => {
  const wrap = $('admMpTableWrap');
  if (!wrap) return;
- const rows = (admMpCache || []).filter(it => {
-  if (admMpFilter === 'flagged') return it.status === 'flagged' || (it.spam_reports_count || 0) > 0;
-  if (admMpFilter === 'unverified') return !it.admin_verified && it.status !== 'hidden';
-  if (admMpFilter === 'verified') return !!it.admin_verified;
+ const q = ($('admMpSearch')?.value || '').trim().toLowerCase();
+ const typeF = $('admMpTypeFilter')?.value || 'all';
+ const sortF = $('admMpSort')?.value || 'reports';
+ const all = admMpCache || [];
+ const flaggedCnt = all.filter(it => it.status === 'flagged' || (it.spam_reports_count || 0) > 0).length;
+ const verCnt = all.filter(it => !!it.admin_verified).length;
+ const pendCnt = all.filter(it => !it.admin_verified && it.status !== 'hidden').length;
+ const totImports = all.reduce((s, it) => s + (Number(it.imports_count) || 0), 0);
+ if ($('admMpSummary')) {
+  $('admMpSummary').innerHTML =
+   `<span class="adm-mini-stat">Total <strong>${all.length}</strong></span>` +
+   `<span class="adm-mini-stat">Verified <strong style="color:var(--success);">${verCnt}</strong></span>` +
+   `<span class="adm-mini-stat">Pending <strong style="color:var(--warning);">${pendCnt}</strong></span>` +
+   `<span class="adm-mini-stat">Flagged <strong style="color:${flaggedCnt ? 'var(--danger)' : 'inherit'};">${flaggedCnt}</strong></span>` +
+   `<span class="adm-mini-stat">Imports <strong style="color:var(--primary);">${totImports}</strong></span>`;
+ }
+ const rows = all.filter(it => {
+  if (admMpFilter === 'flagged' && !(it.status === 'flagged' || (it.spam_reports_count || 0) > 0)) return false;
+  if (admMpFilter === 'unverified' && !(!it.admin_verified && it.status !== 'hidden')) return false;
+  if (admMpFilter === 'verified' && !it.admin_verified) return false;
+  if (typeF !== 'all' && it.item_type !== typeF) return false;
+  if (q && !`${it.title || ''} ${it.author_name || ''} ${it.user_email || ''} ${it.category || ''}`.toLowerCase().includes(q)) return false;
   return true;
+ }).sort((a, b) => {
+  if (sortF === 'imports') return (b.imports_count || 0) - (a.imports_count || 0);
+  if (sortF === 'newest') return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  return (b.spam_reports_count || 0) - (a.spam_reports_count || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0);
  });
- if ($('admMpCountLbl')) $('admMpCountLbl').textContent = `Showing ${rows.length} of ${admMpCache.length} listing(s)`;
+ if ($('admMpCountLbl')) $('admMpCountLbl').textContent = `Showing ${rows.length} of ${all.length} listing(s)`;
  wrap.innerHTML = rows.length ? rows.map(it => {
   const tp = MP_TYPES[it.item_type] || MP_TYPES.ns;
-  return `<div style="border:1px solid ${it.status === 'flagged' ? '#fecaca' : 'var(--border)'};border-radius:10px;padding:10px 12px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-   <div style="min-width:240px;flex:1;">
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
-     <span class="pill ${tp.pill}" style="font-size:10px;">${esc(tp.short)}</span>
-     <strong style="font-size:13px;">${esc(it.title)}</strong>
-     ${mpTrustBadgesHtml(it, false)}
+  const isFlagged = it.status === 'flagged' || (it.spam_reports_count || 0) > 0;
+  const reps = admMpReportsMap[String(it.id)] || [];
+  const repHtml = isFlagged ? `<div class="adm-doc-rep-box"><strong>${it.spam_reports_count || reps.length} report(s)</strong>${reps.length ? ' — ' + reps.slice(0, 3).map(r => `${esc(r.reason || 'Reported')}${r.details ? ` (${esc(String(r.details).slice(0, 60))})` : ''}`).join(' · ') : ' — flagged for moderation review'}</div>` : '';
+  const dtStr = it.created_at ? fmtDMY(String(it.created_at).slice(0, 10)) : '—';
+  const authorKey = escJsAttr(it.user_id || it.user_email || '');
+  return `<div class="adm-mp-card ${isFlagged ? 'is-flagged' : ''}">
+   <div class="adm-mp-top">
+    <div style="min-width:240px;flex:1;">
+     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+      <span class="pill ${tp.pill}" style="font-size:10px;">${esc(tp.short)}</span>
+      <strong style="font-size:13.2px;color:var(--text);">${esc(it.title)}</strong>
+      ${mpTrustBadgesHtml(it, false)}
+      ${it.status === 'hidden' ? '<span class="pill pill-gray" style="font-size:9.5px;">Hidden</span>' : ''}
+     </div>
+     <div class="mu" style="font-size:11.4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span>by <button type="button" class="adm-user-btn" onclick="window.openAdmUserInspector?.('${authorKey}')"><b>${esc(it.author_name || it.user_email || 'Engineer')}</b></button></span>
+      <span>• ${esc(dtStr)}</span>
+      <span>• Imports: <b>${it.imports_count || 0}</b></span>
+      <span>• Approvals: <b>${it.approvals_count || 0}</b></span>
+      <span>• ★ ${Number(it.avg_rating || 0).toFixed(1)}</span>
+      <span>• Reports: <b style="color:${(it.spam_reports_count || 0) > 0 ? 'var(--danger)' : 'inherit'};">${it.spam_reports_count || 0}</b></span>
+     </div>
+     ${repHtml}
     </div>
-    <div class="mu" style="font-size:11.5px;">by ${esc(it.author_name || it.user_email)} • Imports: <b>${it.imports_count || 0}</b> • Approvals: <b>${it.approvals_count || 0}</b> • Reports: <b style="color:${(it.spam_reports_count || 0) > 0 ? 'var(--danger)' : 'inherit'};">${it.spam_reports_count || 0}</b> • Status: <b>${esc(it.status || 'active')}</b></div>
-   </div>
-   <div class="bar" style="gap:6px;">
-    <button type="button" class="btn ${it.admin_verified ? 'btn-ghost' : 'btn-primary'} btn-sm" onclick="admToggleMpVerify('${esc(it.id)}',${!it.admin_verified})">${it.admin_verified ? 'Unverify' : 'Verify by CivilMate'}</button>
-    ${it.status !== 'active' ? `<button type="button" class="btn btn-soft btn-sm" onclick="admSetMpStatus('${esc(it.id)}','active')">Approve / Restore</button>` : `<button type="button" class="btn btn-soft btn-sm" onclick="admSetMpStatus('${esc(it.id)}','hidden')">Hide</button>`}
-    <button type="button" class="btn btn-danger btn-sm" onclick="admDeleteMpItem('${esc(it.id)}')">Delete</button>
+    <div class="bar" style="gap:6px;flex-wrap:wrap;">
+     <button type="button" class="btn btn-ghost btn-sm" onclick="openMpPreview('${esc(it.id)}')" title="Inspect full listing preview"><span class="material-icons" style="font-size:14px;">visibility</span> Preview</button>
+     <button type="button" class="btn ${it.admin_verified ? 'btn-ghost' : 'btn-primary'} btn-sm" onclick="admToggleMpVerify('${esc(it.id)}',${!it.admin_verified})">${it.admin_verified ? 'Unverify' : 'Verify'}</button>
+     ${it.status !== 'active' ? `<button type="button" class="btn btn-soft btn-sm" onclick="admSetMpStatus('${esc(it.id)}','active')">Restore</button>` : `<button type="button" class="btn btn-soft btn-sm" onclick="admSetMpStatus('${esc(it.id)}','hidden')">Hide</button>`}
+     <button type="button" class="btn btn-danger btn-sm" onclick="admDeleteMpItem('${esc(it.id)}')">Delete</button>
+    </div>
    </div>
   </div>`;
- }).join('') : '<div class="mu" style="padding:14px;">No Marketplace listings match this filter (or run supabase_marketplace.sql first).</div>';
+ }).join('') : '<div class="mu" style="padding:14px;">No Marketplace listings match this filter.</div>';
 };
 
 window.loadAdmMarketplace = async () => {
  if (!sbClient || !sbSession?.user || (typeof window.isCurrentUserAdmin === 'function' && !window.isCurrentUserAdmin())) return;
  try {
-  const { data, error } = await sbClient.from('marketplace_items').select('*').order('spam_reports_count', { ascending: false }).order('created_at', { ascending: false }).limit(200);
-  if (!error && Array.isArray(data)) {
-   admMpCache = data;
+  const [itRes, repRes] = await Promise.all([
+   sbClient.from('marketplace_items').select('*').order('spam_reports_count', { ascending: false }).order('created_at', { ascending: false }).limit(200),
+   sbClient.from('marketplace_reports').select('item_id,reason,details,created_at').order('created_at', { ascending: false }).limit(300).then(r => r, () => ({ data: [] }))
+  ]);
+  admMpReportsMap = {};
+  (repRes?.data || []).forEach(r => {
+   const k = String(r.item_id || '');
+   if (!k) return;
+   if (!admMpReportsMap[k]) admMpReportsMap[k] = [];
+   admMpReportsMap[k].push(r);
+  });
+  if (!itRes.error && Array.isArray(itRes.data)) {
+   admMpCache = itRes.data;
    renderAdmMarketplace();
+   if (typeof window.renderAdmOverview === 'function') window.renderAdmOverview();
   }
  } catch (_) {}
 };
@@ -1368,3 +1423,51 @@ $('admMpFilterToggle')?.addEventListener('click', e => {
  renderAdmMarketplace();
 });
 $('btnAdmCopyMpSql')?.addEventListener('click', () => copyMarketplaceSql());
+$('admMpSearch')?.addEventListener('input', () => renderAdmMarketplace());
+$('admMpTypeFilter')?.addEventListener('change', () => renderAdmMarketplace());
+$('admMpSort')?.addEventListener('change', () => renderAdmMarketplace());
+
+// Top-3 Community Leaderboard Metallic Ring Sync (Gold #1 / Silver #2 / Bronze #3)
+window.USER_LEADERBOARD_RANK = null;
+function syncUserLeaderboardRank(contributors) {
+ const uid = sbSession?.user?.id || '';
+ const email = (sbSession?.user?.email || '').toLowerCase();
+ if (!uid && !email) { window.USER_LEADERBOARD_RANK = null; window.applyProfileRankRing?.(); return; }
+ const idx = (contributors || []).findIndex(c => (uid && c.key === uid));
+ if (idx >= 0 && idx < 3) {
+  const tiers = ['gold', 'silver', 'bronze'];
+  window.USER_LEADERBOARD_RANK = { rank: idx + 1, tier: tiers[idx], score: contributors[idx].score };
+ } else {
+  window.USER_LEADERBOARD_RANK = null;
+ }
+ window.applyProfileRankRing?.();
+}
+window.syncUserLeaderboardRankFromItems = items => {
+ const active = (items || []).filter(it => (!it.status || it.status === 'active') && MP_VISIBLE_TYPES.has(it.item_type));
+ const contribMap = new Map();
+ active.forEach(it => {
+  const key = it.user_id || it.author_name || 'Engineer';
+  if (!contribMap.has(key)) contribMap.set(key, { key, imports: 0, score: 0 });
+  const c = contribMap.get(key);
+  c.imports += Number(it.imports_count) || 0;
+  c.score += calcMpScore(it);
+ });
+ const sorted = [...contribMap.values()].sort((a, b) => b.score - a.score || b.imports - a.imports);
+ syncUserLeaderboardRank(sorted);
+};
+let _lbRankFetched = false;
+window.refreshMyLeaderboardRank = async force => {
+ if (!sbClient || !sbSession?.user) return;
+ if (_lbRankFetched && !force) { window.applyProfileRankRing?.(); return; }
+ _lbRankFetched = true;
+ try {
+  const { data, error } = await sbClient
+   .from('marketplace_items')
+   .select('user_id,author_name,item_type,status,imports_count,approvals_count,admin_verified,avg_rating,reviews_count')
+   .eq('status', 'active')
+   .limit(500);
+  if (!error && Array.isArray(data)) {
+   window.syncUserLeaderboardRankFromItems(data);
+  }
+ } catch (_) {}
+};

@@ -404,8 +404,10 @@ const defDeNsCharges=()=>PREFS.defNsCharges?JSON.parse(JSON.stringify(PREFS.defN
 ];
 const defDeCharges=()=>defDeHsrCharges();
 const defBillState=()=>({
- billType:'running',title:'1st R.A. Bill',date:new Date().toISOString().slice(0,10),tenderPct:PREFS.billTend||0,
- escAmt:0,prevSecAdv:0,newSecAdv:0,sdPct:5,itPct:2,lcPct:1,tdsGstPct:2,coopPct:1,
+ id:'bill_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+ billType:'running',billMode:'incremental',title:'1st R.A. Bill',date:new Date().toISOString().slice(0,10),tenderPct:PREFS.billTend||0,
+ escAmt:0,prevSecAdv:0,newSecAdv:0,sdPct:PREFS.billSd??5,itPct:PREFS.billIt??2,lcPct:PREFS.billLc??1,tdsGstPct:PREFS.billTds??2,coopPct:PREFS.billCoop??1,
+ prevSd:0,prevIt:0,prevLc:0,prevTds:0,prevCoop:0,
  alreadyPaid:0,secAdvRec:0,recAmt:0,ldAmt:0,
  items:[]
 });
