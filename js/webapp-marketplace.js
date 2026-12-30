@@ -585,7 +585,7 @@ function renderMpMine() {
    <td class="r mono">★ ${Number(it.avg_rating || 0).toFixed(1)} (${it.reviews_count || 0})</td>
    <td><span class="pill ${it.status === 'active' ? 'pill-green' : 'pill-amber'}">${esc(it.status || 'active')}</span></td>
    <td class="r" style="white-space:nowrap;">
-    <button type="button" class="btn btn-soft btn-sm" onclick="downloadMpPack('${esc(it.id)}')" title="Download .cmpack.json"><span class="material-icons" style="font-size:14px;">download</span></button>
+    <button type="button" class="btn btn-soft btn-sm" onclick="downloadMpPack('${esc(it.id)}')" title="Download CivilMate Package"><span class="material-icons" style="font-size:14px;">download</span></button>
     <button type="button" class="btn btn-danger btn-sm" onclick="deleteMyMpItem('${esc(it.id)}')" title="Unpublish / Delete">×</button>
    </td>
   </tr>`;
@@ -988,7 +988,7 @@ window.downloadMpPack = (idOrObj) => {
  a.href = URL.createObjectURL(new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }));
  a.download = (it.title || 'civilmate_pack').replace(/[^a-z0-9_-]+/gi, '_') + '.cmpack.json';
  a.click();
- toast('Downloaded shareable .cmpack.json file!');
+ toast('Downloaded CivilMate Package!');
 };
 
 window.deleteMyMpItem = async (id) => {
@@ -1027,8 +1027,8 @@ window.loadMarketplaceView = async () => {
     const isAdmin = typeof ADMIN_EMAILS !== 'undefined' && ADMIN_EMAILS.includes((sbSession?.user?.email || '').toLowerCase());
     notice.style.display = 'block';
     notice.innerHTML = `<div style="padding:9px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;font-size:12px;color:#92400e;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-     <span><b>Local Marketplace Mode:</b> Cloud Marketplace tables not yet initialized (${esc(err.message || 'run SQL schema')}). You can still share/import via <code>.cmpack.json</code> files!</span>
-     ${isAdmin ? '<button type="button" class="btn btn-soft btn-sm" onclick="copyMarketplaceSql()">Copy Supabase SQL</button>' : ''}
+     <span><b>Offline Mode:</b> Cloud Community Library is currently unavailable. You can still import or export CivilMate Packages.</span>
+     ${isAdmin ? '<button type="button" class="btn btn-soft btn-sm" onclick="copyMarketplaceSql()">Copy Setup SQL</button>' : ''}
     </div>`;
    }
   }
@@ -1269,7 +1269,7 @@ $('btnMpPublishCloud')?.addEventListener('click', async () => {
  $('mpPublishModal')?.classList.remove('open');
  setMpSubView('explore');
  downloadMpPack(localRow);
- toast('Saved locally & downloaded .cmpack.json (run supabase_marketplace.sql to enable Cloud Marketplace sync).');
+ toast('Saved locally & downloaded CivilMate Package.');
 });
 
 $('mpImportFile')?.addEventListener('change', e => {
@@ -1302,7 +1302,7 @@ $('mpImportFile')?.addEventListener('change', e => {
     };
    } else {
     const arr = Array.isArray(raw?.items) ? raw.items : (Array.isArray(raw) ? raw : []);
-    if (!arr.length) { toast('No items found in uploaded JSON pack'); return; }
+    if (!arr.length) { toast('No items found in uploaded CivilMate Package'); return; }
     const ttl = raw?.title || f.name.replace(/\.(cmpack|cmlib|json)+$/gi, '');
     const payload = { libraryName: ttl, items: arr };
     itemObj = {
@@ -1311,7 +1311,7 @@ $('mpImportFile')?.addEventListener('change', e => {
      title: ttl,
      category: raw?.category || 'General Market Rates',
      district: 'All Haryana',
-     description: raw?.desc || 'Imported JSON Rate Pack',
+     description: raw?.desc || 'Imported CivilMate Rate Package',
      author_name: raw?.author || 'File Import',
      payload,
      preview_stats: computeMpPreviewStats('ns', payload),
@@ -1323,7 +1323,7 @@ $('mpImportFile')?.addEventListener('change', e => {
    }
    openMpPreview(itemObj);
   } catch (_) {
-   toast('Invalid .cmpack.json / .cmlib.json file');
+   toast('Invalid CivilMate Package file');
   }
  };
  r.readAsText(f);

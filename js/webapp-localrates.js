@@ -65,7 +65,7 @@
    try { localStorage.setItem(CUSTOM_UNITS_LS_KEY, JSON.stringify(list)); } catch (_) {}
    if (typeof PREFS === 'object' && PREFS) {
     PREFS.customMarketUnits = list;
-    if (typeof save_rce_preferences === 'function') save_rce_preferences(PREFS);
+    if (typeof window.persistPrefsLocalAndCloud === 'function') window.persistPrefsLocalAndCloud();
    }
   }
  }
@@ -87,14 +87,66 @@
   return out;
  }
 
- function findConvForPickedUnit(pickedUnit, hsrUnit) {
+ // Bidirectional dimension unit factor graph (size = canonical base units per 1 unit)
+ const UNIT_DIM_GRAPH = {
+  // Mass (base: kg)
+  'kg': { dim: 'mass', size: 1 }, 'kgs': { dim: 'mass', size: 1 }, 'kilogram': { dim: 'mass', size: 1 },
+  'quintal': { dim: 'mass', size: 100 }, 'qtl': { dim: 'mass', size: 100 }, 'qt': { dim: 'mass', size: 100 },
+  'tonne': { dim: 'mass', size: 1000 }, 'ton': { dim: 'mass', size: 1000 }, 'mt': { dim: 'mass', size: 1000 }, 'metric tonne': { dim: 'mass', size: 1000 }, 'm.t.': { dim: 'mass', size: 1000 },
+  'bag 50kg': { dim: 'mass', size: 50 }, 'per 50 kg bag': { dim: 'mass', size: 50 }, 'bag': { dim: 'mass', size: 50 }, '50kg bag': { dim: 'mass', size: 50 },
+  // Volume (base: cum)
+  'litre': { dim: 'vol', size: 0.001 }, 'ltr': { dim: 'vol', size: 0.001 }, 'l': { dim: 'vol', size: 0.001 }, 'lit': { dim: 'vol', size: 0.001 },
+  'cum': { dim: 'vol', size: 1 }, 'cu.m': { dim: 'vol', size: 1 }, 'cu.m.': { dim: 'vol', size: 1 }, 'm3': { dim: 'vol', size: 1 }, 'cubic metre': { dim: 'vol', size: 1 }, 'cubic meter': { dim: 'vol', size: 1 },
+  'cft': { dim: 'vol', size: 0.0283168466 }, 'cu.ft': { dim: 'vol', size: 0.0283168466 }, 'ft3': { dim: 'vol', size: 0.0283168466 },
+  'brass': { dim: 'vol', size: 2.83168466 }, '100 cft': { dim: 'vol', size: 2.83168466 },
+  // Area (base: sqm)
+  'sqm': { dim: 'area', size: 1 }, 'sq.m': { dim: 'area', size: 1 }, 'sq.m.': { dim: 'area', size: 1 }, 'm2': { dim: 'area', size: 1 }, 'sq metre': { dim: 'area', size: 1 }, 'sq meter': { dim: 'area', size: 1 },
+  'sqft': { dim: 'area', size: 0.09290304 }, 'sq.ft': { dim: 'area', size: 0.09290304 }, 'ft2': { dim: 'area', size: 0.09290304 },
+  '100 sqft': { dim: 'area', size: 9.290304 }, '100 sq.ft': { dim: 'area', size: 9.290304 },
+  // Length (base: rmt)
+  'rmt': { dim: 'len', size: 1 }, 'metre': { dim: 'len', size: 1 }, 'meter': { dim: 'len', size: 1 }, 'm': { dim: 'len', size: 1 }, 'r.m.': { dim: 'len', size: 1 }, 'rm': { dim: 'len', size: 1 },
+  'rft': { dim: 'len', size: 0.3048 }, 'feet': { dim: 'len', size: 0.3048 }, 'ft': { dim: 'len', size: 0.3048 }, 'foot': { dim: 'len', size: 0.3048 },
+  // Count (base: 1 no.)
+  'no.': { dim: 'cnt', size: 1 }, 'no': { dim: 'cnt', size: 1 }, 'nos.': { dim: 'cnt', size: 1 }, 'nos': { dim: 'cnt', size: 1 }, 'each': { dim: 'cnt', size: 1 }, '1 no.': { dim: 'cnt', size: 1 },
+  '10 nos.': { dim: 'cnt', size: 10 }, '10 nos': { dim: 'cnt', size: 10 },
+  '100 nos.': { dim: 'cnt', size: 100 }, '100 nos': { dim: 'cnt', size: 100 },
+  '1000 nos.': { dim: 'cnt', size: 1000 }, '1000 nos': { dim: 'cnt', size: 1000 }, '1000': { dim: 'cnt', size: 1000 },
+  // Time (base: hour)
+  'per hour': { dim: 'time', size: 1 }, 'hour': { dim: 'time', size: 1 }, 'hr': { dim: 'time', size: 1 }, 'hrs': { dim: 'time', size: 1 },
+  'per day': { dim: 'time', size: 8 }, 'day': { dim: 'time', size: 8 }
+ };
+
+ function lookupUnitDim(u) {
+  const s = String(u || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!s) return null;
+  if (UNIT_DIM_GRAPH[s]) return UNIT_DIM_GRAPH[s];
+  if (/^per\s+/.test(s) && UNIT_DIM_GRAPH[s.replace(/^per\s+/, '')]) return UNIT_DIM_GRAPH[s.replace(/^per\s+/, '')];
+  if (/1000\s*no/i.test(s)) return UNIT_DIM_GRAPH['1000 nos.'];
+  if (/100\s*no/i.test(s)) return UNIT_DIM_GRAPH['100 nos.'];
+  if (/50\s*kg.*bag|bag.*50\s*kg/i.test(s)) return UNIT_DIM_GRAPH['bag 50kg'];
+  if (/100\s*cft/i.test(s)) return UNIT_DIM_GRAPH['100 cft'];
+  if (/100\s*sq\.?\s*ft/i.test(s)) return UNIT_DIM_GRAPH['100 sqft'];
+  return null;
+ }
+
+ function findConvForPickedUnit(pickedUnit, hsrUnit, resourceCode = '') {
   const pu = String(pickedUnit || '').trim().toLowerCase();
   const hu = String(hsrUnit || '').trim().toLowerCase();
   if (!pu || !hu) return null;
   if (pu === hu) return 1;
+  const pd = lookupUnitDim(pu);
+  const hd = lookupUnitDim(hu);
+  if (pd && hd && pd.dim === hd.dim && pd.size > 0) {
+   return +(hd.size / pd.size).toFixed(4);
+  }
+  const map = (typeof PREFS === 'object' && PREFS?.customUnitConvMap && typeof PREFS.customUnitConvMap === 'object') ? PREFS.customUnitConvMap : {};
+  const rc = String(resourceCode || '').replace(/^HSR[\s:-]*/i, '').trim().toUpperCase();
+  if (rc && map[`${rc}|${pu}`] > 0) return +map[`${rc}|${pu}`];
+  if (map[`*|${pu}`] > 0) return +map[`*|${pu}`];
   const hit = UNIT_PRESETS.find(p => p.unit.toLowerCase() === pu && p.match.test(hu));
   return hit ? hit.fac : null;
  }
+ window.computeUnitConvFactor = findConvForPickedUnit;
 
  let activeUnitInput = null;
  let activeUnitKbIdx = -1;
@@ -149,15 +201,17 @@
   const drop = getUnitComboDrop();
   activeUnitInput = inp;
   const raw = String(inp.value || '').trim();
+  const isFiltering = inp.dataset.uFiltering === '1';
   const q = raw.toLowerCase();
   const all = getAllMarketUnits();
-  const matched = q ? all.filter(u => u.toLowerCase().includes(q)) : all;
+  const matched = (isFiltering && q) ? all.filter(u => u.toLowerCase().includes(q)) : all;
   const exact = raw && all.some(u => u.toLowerCase() === q);
   const opts = [];
-  if (raw && !exact) opts.push({ val: raw, create: true });
+  if (isFiltering && raw && !exact) opts.push({ val: raw, create: true });
   matched.forEach(u => opts.push({ val: u, create: false }));
   activeUnitOpts = opts;
-  activeUnitKbIdx = opts.length ? 0 : -1;
+  const selIdx = opts.findIndex(o => !o.create && o.val.toLowerCase() === q);
+  activeUnitKbIdx = (!isFiltering && selIdx >= 0) ? selIdx : (opts.length ? 0 : -1);
 
   drop.innerHTML = opts.length
    ? opts.map((o, i) => o.create
@@ -179,14 +233,14 @@
    if (typeof toast === 'function') toast(`Added custom unit "${unit}"`);
   }
   inp.value = unit;
-  // Smart conversion factor assist
+  // Bidirectional smart conversion factor assist (always updates when switching between known units)
   const hsrUnit = inp.dataset.hsrUnit || (inp.id === 'lrAddUnit' ? lrPendingRes?.unit : '');
+  const resCode = inp.dataset.rescode || inp.dataset.resid || (inp.id === 'lrAddUnit' ? lrPendingRes?.code : '');
   const facId = inp.dataset.facId || (inp.id === 'lrAddUnit' ? 'lrAddConv' : '');
   const facEl = facId ? $(facId) : null;
   if (facEl && hsrUnit) {
-   const suggested = findConvForPickedUnit(unit, hsrUnit);
-   const curF = parseFloat(facEl.value) || 1;
-   if (suggested !== null && (curF === 1 || suggested === 1)) facEl.value = suggested;
+   const suggested = findConvForPickedUnit(unit, hsrUnit, resCode);
+   if (suggested !== null) facEl.value = suggested;
   }
   if (inp.id === 'lrAddUnit') updateAddSanityHint();
   inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -198,17 +252,17 @@
   window._lrUnitComboBound = true;
   document.addEventListener('focusin', e => {
    const inp = e.target.closest?.('input[data-unit-combo="1"]');
-   if (inp) renderUnitComboDrop(inp);
+   if (inp) { inp.dataset.uFiltering = '0'; renderUnitComboDrop(inp); }
   });
   document.addEventListener('click', e => {
    const inp = e.target.closest?.('input[data-unit-combo="1"]');
-   if (inp) { renderUnitComboDrop(inp); return; }
+   if (inp) { inp.dataset.uFiltering = '0'; renderUnitComboDrop(inp); return; }
    const drop = document.getElementById('lrUnitComboDrop');
    if (drop && drop.style.display !== 'none' && !drop.contains(e.target)) hideUnitComboDrop();
   });
   document.addEventListener('input', e => {
    const inp = e.target.closest?.('input[data-unit-combo="1"]');
-   if (inp) renderUnitComboDrop(inp);
+   if (inp) { inp.dataset.uFiltering = '1'; renderUnitComboDrop(inp); }
   });
   document.addEventListener('keydown', e => {
    if (!activeUnitInput || e.target !== activeUnitInput) return;
@@ -249,7 +303,12 @@
  let lrDistFilter = 'all';
  let lrSearchQ = '';
  let lrEditingLoc = false;
+ let lrAddExtraOpen = false;
+ let lrUserPickedScope = false;
+ let lrEditIdx = -1;
  let lrPendingRes = null;
+ window._haryanaMapDirty = false;
+ let _mapLoadPromise = null;
  let projResList = []; // [{ code, name, category, unit, rate, projCount }]
  let projResLoaded = false;
  let legMapCache = null;
@@ -399,7 +458,7 @@
   return out;
  };
 
- // Discover all Ch. 1 & 2 Resources required across user's Detailed Estimates & Bills
+ // Discover all Basic Material, Labour & Machinery Resources required across user's Detailed Estimates & Bills
  async function scanProjectRequiredResources(force = false) {
   if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded();
   const catMap = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP : new Map();
@@ -407,9 +466,22 @@
   const legMap = await ensureLegacyFactorMap(force);
 
   const usage = new Map();
+  const activeProj = typeof curProj === 'function' ? curProj() : null;
+  const activePid = activeProj?.id || '';
   const projs = typeof PROJECTS !== 'undefined' && Array.isArray(PROJECTS) ? PROJECTS : [];
   projs.forEach(p => {
+   const isActive = !!(activePid && p.id === activePid);
    const hsrSet = collectProjectHsrCodes(p);
+   const activeItemQtyMap = new Map();
+   if (isActive && Array.isArray(p.estimate?.components)) {
+    const eCalc = typeof calcEst === 'function' ? calcEst(p) : null;
+    p.estimate.components.forEach(mc => (mc.subs || []).forEach(sc => (sc.items || []).forEach(it => {
+     if (it.isNs) return;
+     const hc = normCode(it.code);
+     const q = typeof itemQty === 'function' ? (+itemQty(it, eCalc?.qMap) || 0) : 0;
+     if (hc && q > 0) activeItemQtyMap.set(hc, (activeItemQtyMap.get(hc) || 0) + q);
+    })));
+   }
    const seenRes = new Set();
    hsrSet.forEach(hc => {
     let recs = [];
@@ -417,6 +489,7 @@
      recs = window.resolveAorFactorsTree(hc, aorMap) || [];
     }
     if (!recs.length && legMap.has(hc)) recs = legMap.get(hc);
+    const aq = isActive ? (activeItemQtyMap.get(hc) || 0) : 0;
     recs.forEach(rr => {
      const rid = normCode(rr.resId);
      if (!rid || /^LS\d*/i.test(rid)) return;
@@ -428,15 +501,27 @@
        category: cat?.kind || rr.kind || (/^PM/i.test(rid) ? 'Machinery' : (/^(LB|JB)/i.test(rid) ? 'Labour' : 'Material')),
        unit: cat?.unit || rr.unit || 'Unit',
        rate: +(cat?.rate ?? rr.rate ?? 0) || 0,
-       projCount: 0
+       projCount: 0,
+       inActiveProj: false,
+       activeImpact: 0
       });
      }
-     if (!seenRes.has(rid)) { seenRes.add(rid); usage.get(rid).projCount++; }
+     const entry = usage.get(rid);
+     if (isActive) {
+      entry.inActiveProj = true;
+      const fac = +(rr.factor || 0);
+      if (aq > 0 && fac > 0 && entry.rate > 0) entry.activeImpact += aq * fac * entry.rate;
+     }
+     if (!seenRes.has(rid)) { seenRes.add(rid); entry.projCount++; }
     });
    });
   });
 
-  projResList = [...usage.values()].sort((a, b) => b.projCount - a.projCount || a.category.localeCompare(b.category) || a.code.localeCompare(b.code));
+  projResList = [...usage.values()].sort((a, b) => {
+   if (a.inActiveProj !== b.inActiveProj) return a.inActiveProj ? -1 : 1;
+   if (a.inActiveProj && b.inActiveProj && Math.abs(b.activeImpact - a.activeImpact) >= 1) return b.activeImpact - a.activeImpact;
+   return b.projCount - a.projCount || a.category.localeCompare(b.category) || a.code.localeCompare(b.code);
+  });
   projResLoaded = true;
   return projResList;
  }
@@ -472,6 +557,13 @@
    updated_at: new Date().toISOString()
   };
   saveCustomMarketUnit(rec.local_unit);
+  if (rec.local_unit && rec.conv_factor > 0 && !lookupUnitDim(rec.local_unit) && typeof PREFS === 'object' && PREFS) {
+   PREFS.customUnitConvMap = (PREFS.customUnitConvMap && typeof PREFS.customUnitConvMap === 'object') ? PREFS.customUnitConvMap : {};
+   const uKeyLow = rec.local_unit.toLowerCase();
+   PREFS.customUnitConvMap[`${rec.resource_code}|${uKeyLow}`] = +rec.conv_factor;
+   PREFS.customUnitConvMap[`*|${uKeyLow}`] = +rec.conv_factor;
+   if (typeof window.persistPrefsLocalAndCloud === 'function') window.persistPrefsLocalAndCloud();
+  }
   rec.canonical_rate = calcCanonicalRate(rec);
 
   const idx = matchLocalIdx(rec);
@@ -528,7 +620,10 @@
     if (typeof toast === 'function') toast(`Cloud save note: ${err?.message || 'Saved locally'}`);
    }
   }
-  if (typeof window.refreshAllHaryanaMaps === 'function') window.refreshAllHaryanaMaps();
+  window._haryanaMapDirty = true;
+  if ($('lrMapDrawerBg')?.classList.contains('open') && typeof window.refreshAllHaryanaMaps === 'function') {
+   window.refreshAllHaryanaMaps();
+  }
   return rec;
  }
 
@@ -556,7 +651,10 @@
    try { await sbClient.from('user_local_rates').delete().eq('id', rec.id).eq('user_id', sbSession.user.id); } catch (_) {}
   }
   renderLocalRatesUI();
-  if (typeof window.refreshAllHaryanaMaps === 'function') window.refreshAllHaryanaMaps();
+  window._haryanaMapDirty = true;
+  if ($('lrMapDrawerBg')?.classList.contains('open') && typeof window.refreshAllHaryanaMaps === 'function') {
+   window.refreshAllHaryanaMaps();
+  }
   toast(`Removed ${rec.resource_code} from Local Rates`);
  }
 
@@ -580,13 +678,57 @@
   fill('lrDistFilter', true, lrDistFilter || 'all');
  }
 
+ function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+   if ([...document.scripts].some(s => (s.getAttribute('src') || '').endsWith(src))) { resolve(); return; }
+   const sc = document.createElement('script');
+   sc.src = src;
+   sc.async = true;
+   sc.onload = () => resolve();
+   sc.onerror = () => reject(new Error('Failed to load ' + src));
+   document.head.appendChild(sc);
+  });
+ }
+ window.closeDistrictRateMapDrawer = () => {
+  const bg = $('lrMapDrawerBg'); if (!bg) return;
+  bg.classList.remove('open');
+  bg.setAttribute('aria-hidden', 'true');
+ };
+ window.openDistrictRateMapDrawer = async (opts = {}) => {
+  const bg = $('lrMapDrawerBg'), body = $('lrMapDrawerBody');
+  if (!bg || !body) return;
+  bg.classList.add('open');
+  bg.setAttribute('aria-hidden', 'false');
+  if (!window.HARYANA_MAP_DATA || typeof window.mountHaryanaMarketMap !== 'function') {
+   body.innerHTML = '<div class="mu c" style="padding:36px 14px;"><span class="material-icons tgs-spin" style="font-size:24px;vertical-align:middle;margin-right:6px;">progress_activity</span> Loading District Rate Map...</div>';
+   try {
+    if (!_mapLoadPromise) {
+     _mapLoadPromise = loadScriptOnce('js/haryana-map-data.js').then(() => loadScriptOnce('js/webapp-marketmap.js'));
+    }
+    await _mapLoadPromise;
+   } catch (_) {
+    _mapLoadPromise = null;
+    body.innerHTML = '<div class="mu c" style="padding:32px;">Unable to load District Rate Map. Check your connection and try again.</div>';
+    return;
+   }
+  }
+  await window.mountHaryanaMarketMap(body, { source: opts.source || 'drawer', resCode: opts.resCode || '' });
+  window._haryanaMapDirty = false;
+ };
+
  function renderLocationHeader() {
   const loc = getEffectiveLocation();
   const missing = !loc.district || !loc.block;
   const showWarn = missing || lrEditingLoc;
-  const warnEl = $('lrLocWarn'), barEl = $('lrLocBar');
+  const warnEl = $('lrLocWarn'), pillEl = $('btnLrEditLoc');
   if (warnEl) warnEl.style.display = showWarn ? 'block' : 'none';
-  if (barEl) barEl.style.display = showWarn ? 'none' : 'flex';
+  if ($('btnLrCancelLoc')) $('btnLrCancelLoc').style.display = missing ? 'none' : '';
+  if (pillEl) pillEl.classList.toggle('is-warn', missing);
+  if ($('lrLocSummary')) {
+   $('lrLocSummary').textContent = missing
+    ? 'Set Posting'
+    : `${loc.district} · ${loc.block}`;
+  }
   if (showWarn) {
    if ($('lrFixDist')) { $('lrFixDist').value = loc.district || ''; $('lrFixDist')._ssSync?.(); }
    if ($('lrFixBlock')) $('lrFixBlock').value = loc.block || '';
@@ -594,16 +736,18 @@
    if ($('lrFixArea')) $('lrFixArea').value = loc.area || 'rural';
    if ($('lrLocWarnTitle')) {
     $('lrLocWarnTitle').textContent = missing
-     ? 'Default Location Not Set — Auto-fills NEW rate entries only (existing rates keep their own location)'
-     : 'Update Default Location for NEW Entries (saved rates keep their recorded District & Block)';
+     ? 'Set default posting for new entries'
+     : 'Update default posting for new entries';
    }
-  } else if ($('lrLocSummary')) {
-   $('lrLocSummary').innerHTML = `<strong>${esc(loc.district)}</strong> · ${esc(loc.block)} · ${esc(loc.dept)} · <span style="text-transform:capitalize;">${esc(loc.area)}</span> <span class="mu" style="font-size:11px;">(auto-fills new entries only — safe on transfer)</span>`;
   }
   if ($('lrAddBlock') && !$('lrAddBlock').value && loc.block) $('lrAddBlock').value = loc.block;
   if ($('lrAddDept') && !$('lrAddDept').value && loc.dept) $('lrAddDept').value = loc.dept;
   if ($('lrAddArea')) $('lrAddArea').value = $('lrAddArea').value || loc.area || 'rural';
-  if ($('lrCloudNotice')) $('lrCloudNotice').style.display = lrCloudMissing ? 'flex' : 'none';
+  if ($('lrCloudNotice')) $('lrCloudNotice').style.display = (lrCloudMissing && window.isCurrentUserAdmin?.()) ? 'flex' : 'none';
+  if ($('lrRuleDot')) {
+   const cfg = typeof window.getEffectiveRateCapConfig === 'function' ? window.getEffectiveRateCapConfig() : { enabled: false };
+   $('lrRuleDot').style.display = cfg?.enabled ? 'inline-block' : 'none';
+  }
  }
 
  function getFreshSavedCodeSet() {
@@ -615,7 +759,6 @@
  }
 
  function renderFreshnessStats() {
-  const strip = $('lrStatsStrip'); if (!strip) return;
   let fresh = 0, aging = 0, outdated = 0, expired = 0;
   lrRows.forEach(r => {
    const t = window.getRateFreshnessInfo(r.rate_date).tier;
@@ -624,16 +767,29 @@
    else if (t === 'outdated') outdated++;
    else expired++;
   });
+  const staleTotal = aging + outdated + expired;
+  const agingCombo = aging + outdated;
+  const fp = $('lrFreshPills');
+  if (fp) {
+   fp.style.display = lrScope === 'saved' ? 'inline-flex' : 'none';
+   if (lrScope === 'saved') {
+    fp.innerHTML = [
+     ['all', 'All', lrRows.length, ''],
+     ['fresh', 'Fresh', fresh, ''],
+     ['aging_combo', 'Aging', agingCombo, 'is-stale'],
+     ['expired', 'Expired', expired, 'is-exp']
+    ].filter(([k, , n]) => k === 'all' || n > 0 || lrFreshFilter === k).map(([k, lbl, n, cls]) =>
+     `<button type="button" class="lr-fpill ${cls}${lrFreshFilter === k ? ' on' : ''}" data-lrfp="${k}">${lbl}${k === 'all' ? '' : ` (${n})`}</button>`
+    ).join('');
+   }
+  }
+  const vaBtn = $('btnLrVerifyAll');
+  if (vaBtn) {
+   vaBtn.style.display = (lrScope === 'saved' && staleTotal > 0) ? 'inline-flex' : 'none';
+   vaBtn.innerHTML = `<span class="material-icons" style="font-size:14px;">done_all</span> Verify All Aging (${staleTotal})`;
+  }
   const savedFresh = getFreshSavedCodeSet();
   const pendCnt = projResList.filter(x => !savedFresh.has(x.code)).length;
-  const pill = (lbl, n, cls) => `<span class="pill ${cls} mono" style="font-size:11px;padding:3px 9px;">${lbl}: <b>${n}</b></span>`;
-  strip.innerHTML =
-   pill('Saved', lrRows.length, 'pill-blue') +
-   pill('Pending (Projects)', pendCnt, pendCnt ? 'pill-amber' : 'pill-green') +
-   pill('Fresh (≤3m)', fresh, 'pill-green') +
-   pill('3–6m', aging, 'pill-amber') +
-   pill('6–12m', outdated, 'pill-amber') +
-   pill('Expired (>1y)', expired, expired ? 'pill-red' : 'pill-gray');
   if ($('lrScopeSavedCnt')) $('lrScopeSavedCnt').textContent = lrRows.length;
   if ($('lrScopePendCnt')) $('lrScopePendCnt').textContent = pendCnt;
   if ($('lrScopeAllCnt')) $('lrScopeAllCnt').textContent = projResList.length;
@@ -656,7 +812,7 @@
   const canon = locR * fac;
   const ratio = canon / (+lrPendingRes.rate);
   if (ratio < 0.2 || ratio > 5) {
-   el.textContent = `⚠ Normalized rate ₹${f2(canon)}/${lrPendingRes.unit} is ${ratio.toFixed(2)}× HSR ₹${f2(lrPendingRes.rate)} — double-check Unit / Conv. Factor!`;
+   el.textContent = `Check unit conversion — ₹${f2(canon)}/${lrPendingRes.unit} differs sharply from HSR ₹${f2(lrPendingRes.rate)}.`;
    el.style.display = 'block';
   } else {
    el.textContent = `Normalized: ₹${f2(canon)} / ${lrPendingRes.unit} (${ratio >= 1 ? '+' : ''}${((ratio - 1) * 100).toFixed(1)}% vs HSR)`;
@@ -680,13 +836,13 @@
     title: lrScope === 'proj_pending' ? 'All Project Resources Covered!' : 'No Project Resources Found',
     subtitle: lrScope === 'proj_pending'
      ? 'Every Material, Labour & Machinery resource used in your Detailed Estimates & Bills has a fresh local rate saved.'
-     : 'Open or create a Detailed Estimate / Bill with HSR items that have MFD / LFD / PMFD factors.'
+     : 'Open or create a Detailed Estimate / Bill with HSR items that have resource breakdowns.'
    });
    return;
   }
   const byCode = new Map();
   lrRows.forEach(r => { if (!byCode.has(normCode(r.resource_code))) byCode.set(normCode(r.resource_code), r); });
-  wrap.innerHTML = `<table class="std">
+  wrap.innerHTML = `<table class="std lr-tbl-cards lr-pend-tbl">
    <thead>
     <tr>
      <th style="width:94px;">Code</th>
@@ -704,17 +860,28 @@
     const hasFresh = savedFresh.has(item.code);
     const catCls = item.category === 'Labour' ? 'pill-amber' : (item.category === 'Machinery' ? 'pill-gray' : 'pill-green');
     return `<tr>
-     <td><div class="mono" style="font-weight:700;font-size:11.5px;">${esc(item.code)}</div><span class="pill ${catCls}" style="font-size:9.5px;padding:1px 5px;margin-top:2px;">${esc(item.category)}</span></td>
-     <td><div style="font-weight:600;font-size:12px;">${esc(item.name)}</div>${ex ? `<div class="mu" style="font-size:10.5px;">Saved: ${esc(ex.district || '—')} · ₹${f2(+ex.local_rate || 0)}/${esc(ex.local_unit || item.unit)}</div>` : '<div class="mu" style="font-size:10.5px;color:var(--warning);">Pending local rate</div>'}</td>
-     <td class="c mono"><b>${item.projCount}</b></td>
-     <td class="r mono">₹${f2(item.rate)}<div class="mu" style="font-size:10px;">/${esc(item.unit)}</div></td>
-     <td><div class="lr-unit-wrap" style="width:108px;"><input id="lrp_u_${esc(item.code)}" data-unit-combo="1" data-hsr-unit="${esc(item.unit)}" data-fac-id="lrp_f_${esc(item.code)}" autocomplete="off" value="${esc(ex?.local_unit || item.unit)}" style="width:100%;padding:3px 20px 3px 6px;font-size:11.5px;"><span class="material-icons lr-unit-chev" style="font-size:14px !important;" aria-hidden="true">expand_more</span></div></td>
-     <td class="r"><input type="number" step="any" class="mono no-spin" id="lrp_f_${esc(item.code)}" value="${esc(ex?.conv_factor || 1)}" style="width:64px;text-align:right;padding:3px 6px;font-size:11.5px;"></td>
-     <td class="r"><input type="number" step="any" class="mono no-spin" id="lrp_r_${esc(item.code)}" value="${ex ? esc(ex.local_rate) : ''}" placeholder="0.00" style="width:94px;text-align:right;padding:3px 6px;font-size:12px;"></td>
-     <td class="c">${hasFresh ? '<span class="pill pill-green" style="font-size:9.5px;padding:1px 5px;display:block;margin-bottom:2px;">Saved</span>' : ''}<button type="button" class="btn btn-primary btn-sm" style="padding:2px 9px;font-size:11px;" onclick="window._lrSaveProjRow('${escJsAttr(item.code)}')">Save</button></td>
+     <td data-lbl="Code"><div class="mono" style="font-weight:700;font-size:11.5px;">${esc(item.code)}</div><span class="pill ${catCls}" style="font-size:10px;padding:1px 5px;margin-top:2px;">${esc(item.category)}</span></td>
+     <td data-lbl="Resource"><div style="font-weight:600;font-size:12px;">${esc(item.name)}${item.inActiveProj ? ' <span class="pill pill-blue" style="font-size:10px;padding:0 5px;margin-left:4px;vertical-align:middle;">Current Project</span>' : ''}</div>${ex ? `<div class="mu" style="font-size:10.5px;">Saved: ${esc(ex.district || '—')} · ₹${f2(+ex.local_rate || 0)}/${esc(ex.local_unit || item.unit)}</div>` : '<div class="mu" style="font-size:10.5px;color:var(--warning);">Pending local rate</div>'}</td>
+     <td class="c mono" data-lbl="Projects"><b>${item.projCount}</b></td>
+     <td class="r mono" data-lbl="HSR Rate">₹${f2(item.rate)}<div class="mu" style="font-size:10px;">/${esc(item.unit)}</div></td>
+     <td data-lbl="Market Unit"><div class="lr-unit-wrap" style="width:108px;"><input id="lrp_u_${esc(item.code)}" data-unit-combo="1" data-hsr-unit="${esc(item.unit)}" data-rescode="${esc(item.code)}" data-fac-id="lrp_f_${esc(item.code)}" autocomplete="off" value="${esc(ex?.local_unit || item.unit)}" style="width:100%;padding:3px 20px 3px 6px;font-size:11.5px;"><span class="material-icons lr-unit-chev" style="font-size:14px !important;" aria-hidden="true">expand_more</span></div></td>
+     <td class="r" data-lbl="Conv. ×"><input type="number" step="any" inputmode="decimal" class="mono no-spin" id="lrp_f_${esc(item.code)}" value="${esc(ex?.conv_factor || 1)}" style="width:64px;text-align:right;padding:3px 6px;font-size:11.5px;"></td>
+     <td class="r" data-lbl="Local Rate (₹)"><input type="number" step="any" inputmode="decimal" class="mono no-spin" id="lrp_r_${esc(item.code)}" data-lrpcode="${esc(item.code)}" value="${ex ? esc(ex.local_rate) : ''}" placeholder="0.00" style="width:94px;text-align:right;padding:3px 6px;font-size:12px;"></td>
+     <td class="c" data-lbl="Action">${hasFresh ? '<span class="pill pill-green" style="font-size:10px;padding:1px 5px;display:block;margin-bottom:2px;">Saved</span>' : ''}<button type="button" class="btn btn-primary btn-sm" style="padding:2px 9px;font-size:11px;" onclick="window._lrSaveProjRow('${escJsAttr(item.code)}')">Save</button></td>
     </tr>`;
    }).join('')}</tbody>
   </table>`;
+ }
+
+ function formatAgeChipHtml(r, origIdx, fi) {
+  const dt = String(r.rate_date || '').slice(0, 10);
+  const ageD = Math.max(0, fi.ageDays || 0);
+  const ageTxt = ageD === 0 ? 'Today' : (ageD < 30 ? `${ageD}d` : (ageD < 365 ? `${Math.floor(ageD / 30)}m` : `${(ageD / 365).toFixed(1)}y`));
+  if (fi.tier === 'fresh') {
+   return `<button type="button" class="lr-age-chip is-fresh" data-lredit="${origIdx}" title="Quoted ${esc(dt)} — click to edit details">${ageTxt}</button>`;
+  }
+  const cls = fi.tier === 'expired' ? 'is-exp' : 'is-stale';
+  return `<button type="button" class="lr-age-chip ${cls}" data-lrverify="${origIdx}" title="Quoted ${esc(dt)} — click to confirm still valid today">${ageTxt} ↻</button>`;
  }
 
  function renderLocalRatesTable() {
@@ -727,7 +894,8 @@
   const q = lrSearchQ.trim().toLowerCase();
   const filtered = lrRows.map((r, origIdx) => ({ r, origIdx, fi: window.getRateFreshnessInfo(r.rate_date) })).filter(({ r, fi }) => {
    if (lrCatFilter !== 'all' && r.category !== lrCatFilter) return false;
-   if (lrFreshFilter !== 'all' && fi.tier !== lrFreshFilter) return false;
+   if (lrFreshFilter === 'aging_combo') { if (fi.tier !== 'aging' && fi.tier !== 'outdated') return false; }
+   else if (lrFreshFilter !== 'all' && fi.tier !== lrFreshFilter) return false;
    if (lrDistFilter !== 'all' && String(r.district || '').toLowerCase() !== lrDistFilter.toLowerCase()) return false;
    if (q && !`${r.resource_code} ${r.resource_name} ${r.district} ${r.block_tehsil} ${r.dept} ${r.brand_source}`.toLowerCase().includes(q)) return false;
    return true;
@@ -739,65 +907,76 @@
     title: lrRows.length ? 'No Matching Local Rates' : 'No Local Market Rates Saved Yet',
     subtitle: lrRows.length
      ? 'Try clearing your category, freshness, or region filters.'
-     : 'Add a rate above, or switch to Pending from My Projects to fill Material, Labour & Machinery rates.'
+     : 'Add a rate above, or switch to Pending to fill Material, Labour & Machinery rates from your projects.'
    });
    return;
   }
-  wrap.innerHTML = `<table class="std">
+  wrap.innerHTML = `<table class="std lr-tbl-cards lr-saved-tbl">
    <thead>
     <tr>
-     <th style="width:94px;">Code</th>
-     <th style="min-width:210px;">Resource &amp; Recorded Location</th>
-     <th class="r" style="width:92px;">HSR Rate</th>
-     <th style="width:118px;">Market Unit / Conv.</th>
+     <th style="width:90px;">Code</th>
+     <th style="min-width:210px;">Resource &amp; Posting</th>
+     <th class="r" style="width:88px;">HSR Rate</th>
+     <th style="width:110px;">Unit / ×</th>
      <th class="r" style="width:104px;">Local Rate (₹)</th>
-     <th class="r" style="width:126px;">Normalized / Var %</th>
-     <th style="width:136px;">Date &amp; Freshness</th>
-     <th class="c" style="width:98px;">Actions</th>
+     <th class="r" style="width:120px;">Normalized / Δ</th>
+     <th class="c" style="width:82px;">Age</th>
+     <th class="c" style="width:68px;">Edit</th>
     </tr>
    </thead>
    <tbody>${filtered.map(({ r, origIdx, fi }) => {
     const canon = calcCanonicalRate(r);
     const pct = (+r.hsr_rate > 0) ? (((canon - +r.hsr_rate) / +r.hsr_rate) * 100) : 0;
     const varColor = Math.abs(pct) < 0.1 ? 'var(--subtext)' : (pct > 0 ? 'var(--danger)' : 'var(--success)');
-    const locMeta = [r.district, r.block_tehsil, r.dept, r.area_type === 'urban' ? 'Urban' : 'Rural', r.brand_source].filter(Boolean).join(' · ');
+    const locMeta = [r.district, r.block_tehsil, r.area_type === 'urban' ? 'Urban' : 'Rural', r.brand_source].filter(Boolean).join(' · ');
     const catCls = r.category === 'Labour' ? 'pill-amber' : (r.category === 'Machinery' ? 'pill-gray' : 'pill-green');
     const rowCls = fi.tier === 'expired' ? 'lr-row-expired' : (fi.tier === 'outdated' ? 'lr-row-outdated' : '');
-    return `<tr class="${rowCls}">
-     <td><div class="mono" style="font-weight:700;font-size:11.5px;">${esc(r.resource_code)}</div><span class="pill ${catCls}" style="font-size:9.5px;padding:1px 5px;margin-top:2px;">${esc(r.category)}</span></td>
-     <td>
+    return `<tr class="${rowCls}" data-lrrow="${origIdx}">
+     <td data-lbl="Code"><div class="mono" style="font-weight:700;font-size:11.5px;">${esc(r.resource_code)}</div><span class="pill ${catCls}" style="font-size:10px;padding:1px 5px;margin-top:2px;">${esc(r.category)}</span></td>
+     <td data-lbl="Resource">
       <div style="font-weight:600;font-size:12px;line-height:1.3;">${esc(r.resource_name || r.resource_code)}</div>
-      <div class="mu" style="font-size:10.5px;margin-top:2px;">${esc(locMeta || 'Location missing')}${r.gst_mode === 'incl' ? ' · <b style="color:var(--warning);">Incl. GST</b>' : ''}</div>
+      <button type="button" class="lr-meta-btn" data-lredit="${origIdx}" title="Click to edit location, GST, brand &amp; date">${esc(locMeta || 'Location missing — edit')}${r.gst_mode === 'incl' ? ' · <b style="color:var(--warning);">Incl. GST</b>' : ''}</button>
      </td>
-     <td class="r mono" style="white-space:nowrap;">₹${f2(+r.hsr_rate || 0)}<div class="mu" style="font-size:10px;">/${esc(r.hsr_unit || 'Unit')}</div></td>
-     <td><div style="font-size:11.5px;font-weight:600;">${esc(r.local_unit || r.hsr_unit || 'Unit')}</div><div class="mu mono" style="font-size:10px;">×${(+r.conv_factor || 1).toFixed(3)}</div></td>
-     <td class="r"><input type="number" step="any" class="mono no-spin" data-lridx="${origIdx}" data-lrf="local_rate" value="${esc(r.local_rate ?? 0)}" style="width:90px;text-align:right;padding:3px 6px;font-size:12px;"></td>
-     <td class="r mono" style="white-space:nowrap;"><b>₹${f2(canon)}</b><div style="font-size:10px;font-weight:700;color:${varColor};">${+r.hsr_rate > 0 ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs HSR` : '—'}</div></td>
-     <td>
-      <input type="date" data-lridx="${origIdx}" data-lrf="rate_date" value="${esc(String(r.rate_date || '').slice(0, 10))}" style="font-size:11px;padding:2px 4px;width:118px;">
-      <div style="margin-top:3px;"><span class="pill ${fi.pillCls}" style="font-size:9.5px;padding:1px 6px;">${esc(fi.label)}</span></div>
-     </td>
-     <td class="c" style="white-space:nowrap;">
-      ${fi.tier !== 'fresh' ? `<button type="button" class="btn btn-soft btn-sm" style="padding:2px 6px;font-size:10.5px;margin-right:3px;" title="Confirm rate is still valid today" onclick="window._lrMarkValid(${origIdx})">✓ Valid</button>` : ''}
-      <button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;" title="Delete local rate" onclick="window._lrDelete(${origIdx})">×</button>
+     <td class="r mono" data-lbl="HSR Rate" style="white-space:nowrap;">₹${f2(+r.hsr_rate || 0)}<div class="mu" style="font-size:10px;">/${esc(r.hsr_unit || 'Unit')}</div></td>
+     <td data-lbl="Unit / ×"><div style="font-size:11.5px;font-weight:600;">${esc(r.local_unit || r.hsr_unit || 'Unit')}</div><div class="mu mono" style="font-size:10px;">×${(+r.conv_factor || 1).toFixed(3)}</div></td>
+     <td class="r" data-lbl="Local Rate (₹)"><input type="number" step="any" inputmode="decimal" class="mono no-spin" data-lridx="${origIdx}" data-lrf="local_rate" value="${esc(r.local_rate ?? 0)}" style="width:90px;text-align:right;padding:3px 6px;font-size:12px;"></td>
+     <td class="r mono" data-lbl="Normalized" data-lrcell="canon" style="white-space:nowrap;"><b>₹${f2(canon)}</b><div style="font-size:10px;font-weight:700;color:${varColor};">${+r.hsr_rate > 0 ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs HSR` : '—'}</div></td>
+     <td class="c" data-lbl="Age" data-lrcell="fresh">${formatAgeChipHtml(r, origIdx, fi)}</td>
+     <td class="c" data-lbl="Edit" style="white-space:nowrap;">
+      <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px;" title="Edit rate details (posting, GST, brand, unit, date)" data-lredit="${origIdx}"><span class="material-icons" style="font-size:15px;">edit</span></button>
      </td>
     </tr>`;
    }).join('')}</tbody>
   </table>`;
  }
 
+ function openLrRowEditModal(origIdx) {
+  const r = lrRows[origIdx]; if (!r) return;
+  lrEditIdx = origIdx;
+  if ($('lreMetaHdr')) $('lreMetaHdr').innerHTML = `<span class="pill pill-blue mono" style="margin-right:6px;">${esc(r.resource_code)}</span><b>${esc(r.resource_name || r.resource_code)}</b> · HSR ₹${f2(+r.hsr_rate || 0)}/${esc(r.hsr_unit || 'Unit')}`;
+  if ($('lreDist') && $('lreDist').dataset.lrPop !== '1') {
+   $('lreDist').innerHTML = `<option value="">Select District / UT...</option>` + DISTRICTS_25.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+   $('lreDist').dataset.lrPop = '1';
+  }
+  if ($('lreUnit')) { $('lreUnit').value = r.local_unit || r.hsr_unit || ''; $('lreUnit').dataset.hsrUnit = r.hsr_unit || ''; $('lreUnit').dataset.rescode = r.resource_code || ''; $('lreUnit').dataset.facId = 'lreConv'; }
+  if ($('lreConv')) $('lreConv').value = r.conv_factor || 1;
+  if ($('lreRate')) $('lreRate').value = r.local_rate ?? 0;
+  if ($('lreDate')) $('lreDate').value = String(r.rate_date || todayIso()).slice(0, 10);
+  if ($('lreGst')) $('lreGst').value = r.gst_mode === 'incl' ? 'incl' : 'excl';
+  if ($('lreBrand')) $('lreBrand').value = r.brand_source || '';
+  if ($('lreDist')) $('lreDist').value = r.district || '';
+  if ($('lreBlock')) $('lreBlock').value = r.block_tehsil || '';
+  if ($('lreDept')) $('lreDept').value = r.dept || 'Haryana PWD (B&R)';
+  if ($('lreArea')) $('lreArea').value = r.area_type === 'urban' ? 'urban' : 'rural';
+  $('lrRowEditModal')?.classList.add('open');
+ }
+
  function renderLocalRatesUI() {
   populateDistrictSelects();
   renderLocationHeader();
-  if ($('lrMinePane')) $('lrMinePane').style.display = lrSubView === 'mine' ? 'block' : 'none';
-  if ($('lrMapPane')) $('lrMapPane').style.display = lrSubView === 'map' ? 'block' : 'none';
-  if ($('lrSubToggle')) $('lrSubToggle').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lrsub === lrSubView));
   if ($('lrScopeToggle')) $('lrScopeToggle').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lrscope === lrScope));
   renderPresetChips();
   renderLocalRatesTable();
-  if (lrSubView === 'map' && $('lrMapPane') && typeof window.mountHaryanaMarketMap === 'function') {
-   window.mountHaryanaMarketMap($('lrMapPane'), { source: 'localrates' });
-  }
  }
 
  window._lrSaveProjRow = async code => {
@@ -838,7 +1017,14 @@
   if (typeof window.ensureResCatalogLoaded === 'function') window.ensureResCatalogLoaded().catch(() => {});
   await loadRatesFromStore(force);
   renderLocalRatesUI();
-  scanProjectRequiredResources(force).then(() => renderFreshnessStats()).catch(() => {});
+  scanProjectRequiredResources(force).then(() => {
+   if (!lrUserPickedScope && lrRows.length === 0 && projResList.length > 0 && !lrSearchQ) {
+    lrScope = 'proj_pending';
+    renderLocalRatesUI();
+   } else {
+    renderFreshnessStats();
+   }
+  }).catch(() => {});
  };
 
  window.getLocalRatesList = () => lrRows;
@@ -848,6 +1034,13 @@
   projResList = []; projResLoaded = false;
   legMapCache = null; legMapLoaded = false;
   commSummaryCache.clear();
+ };
+ window.openLocalRatesSearch = async (q = '') => {
+  lrSubView = 'mine';
+  lrScope = 'saved';
+  lrSearchQ = String(q || '').trim();
+  if ($('lrSearchInp')) $('lrSearchInp').value = lrSearchQ;
+  await window.loadLocalRatesTab(false);
  };
  window.openLocalRatesPendingTab = async (scope = 'proj_pending') => {
   lrScope = scope;
@@ -1088,14 +1281,81 @@
  };
 
  document.addEventListener('DOMContentLoaded', () => {
-  $('lrSubToggle')?.addEventListener('click', e => {
-   const b = e.target.closest('[data-lrsub]'); if (!b) return;
-   lrSubView = b.dataset.lrsub;
-   renderLocalRatesUI();
+  $('btnLrOpenMap')?.addEventListener('click', () => window.openDistrictRateMapDrawer({ source: 'localrates' }));
+  $('btnLrMapClose')?.addEventListener('click', () => window.closeDistrictRateMapDrawer());
+  $('lrMapDrawerBg')?.addEventListener('click', e => { if (e.target === $('lrMapDrawerBg')) window.closeDistrictRateMapDrawer(); });
+  document.addEventListener('keydown', e => {
+   if (e.key === 'Escape' && $('lrMapDrawerBg')?.classList.contains('open')) window.closeDistrictRateMapDrawer();
+  });
+  $('btnLrRateRules')?.addEventListener('click', () => {
+   window.openRateRulesModal?.({ onApplied: () => { renderLocationHeader(); renderLocalRatesTable(); } });
+  });
+  $('btnLrMoreMenu')?.addEventListener('click', e => {
+   e.stopPropagation();
+   const d = $('lrMoreDrop'); if (!d) return;
+   const open = d.style.display !== 'block';
+   d.style.display = open ? 'block' : 'none';
+   $('btnLrMoreMenu').setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', e => {
+   const d = $('lrMoreDrop'), b = $('btnLrMoreMenu');
+   if (d && d.style.display === 'block' && !d.contains(e.target) && e.target !== b && !b?.contains(e.target)) {
+    d.style.display = 'none';
+    b?.setAttribute('aria-expanded', 'false');
+   }
+  });
+  $('btnLrAddDetails')?.addEventListener('click', () => {
+   lrAddExtraOpen = !lrAddExtraOpen;
+   if ($('lrAddExtraRow')) $('lrAddExtraRow').style.display = lrAddExtraOpen ? 'grid' : 'none';
+   $('btnLrAddDetails').textContent = lrAddExtraOpen ? '− Hide Details' : '+ Details';
+  });
+  $('btnLrCancelLoc')?.addEventListener('click', () => { lrEditingLoc = false; renderLocationHeader(); });
+  $('lrFreshPills')?.addEventListener('click', e => {
+   const b = e.target.closest('[data-lrfp]'); if (!b) return;
+   lrFreshFilter = b.dataset.lrfp || 'all';
+   renderLocalRatesTable();
+  });
+  $('btnLrVerifyAll')?.addEventListener('click', async () => {
+   const today = todayIso();
+   const stale = lrRows.filter(r => window.getRateFreshnessInfo(r.rate_date).tier !== 'fresh');
+   if (!stale.length) return;
+   for (const r of stale) await upsertLocalRateRecord({ ...r, rate_date: today });
+   renderLocalRatesTable();
+   toast(`Verified ${stale.length} rate(s) as valid today!`);
+  });
+  $('btnLreSave')?.addEventListener('click', async () => {
+   const r = lrRows[lrEditIdx]; if (!r) return;
+   const rate = parseFloat($('lreRate')?.value);
+   if (!Number.isFinite(rate) || rate <= 0) { toast('Enter a valid Local Rate (₹ > 0)'); return; }
+   const updated = {
+    ...r,
+    local_unit: ($('lreUnit')?.value || r.hsr_unit || 'Unit').trim(),
+    conv_factor: parseFloat($('lreConv')?.value) || 1,
+    local_rate: rate,
+    rate_date: $('lreDate')?.value || todayIso(),
+    gst_mode: $('lreGst')?.value === 'incl' ? 'incl' : 'excl',
+    brand_source: ($('lreBrand')?.value || '').trim(),
+    district: ($('lreDist')?.value || r.district || '').trim(),
+    block_tehsil: ($('lreBlock')?.value || r.block_tehsil || '').trim(),
+    dept: ($('lreDept')?.value || r.dept || 'Haryana PWD (B&R)').trim(),
+    area_type: $('lreArea')?.value === 'urban' ? 'urban' : 'rural'
+   };
+   lrRows.splice(lrEditIdx, 1);
+   await upsertLocalRateRecord(updated);
+   $('lrRowEditModal')?.classList.remove('open');
+   renderLocalRatesTable();
+   toast(`Updated ${updated.resource_code}`);
+  });
+  $('btnLreDelete')?.addEventListener('click', () => {
+   if (lrEditIdx < 0) return;
+   const i = lrEditIdx; lrEditIdx = -1;
+   $('lrRowEditModal')?.classList.remove('open');
+   deleteLocalRateAt(i);
   });
 
   $('lrScopeToggle')?.addEventListener('click', async e => {
    const b = e.target.closest('[data-lrscope]'); if (!b) return;
+   lrUserPickedScope = true;
    lrScope = b.dataset.lrscope;
    $('lrScopeToggle').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
    if ((lrScope === 'proj_pending' || lrScope === 'proj_all') && !projResLoaded) {
@@ -1116,7 +1376,7 @@
    if (!d || !b) { toast('Please select District / UT and enter Block / Tehsil'); return; }
    if (typeof PREFS === 'object' && PREFS) {
     PREFS.district = d; PREFS.block = b; PREFS.dept = dp; PREFS.area = ar;
-    if (typeof save_rce_preferences === 'function') save_rce_preferences(PREFS);
+    if (typeof window.persistPrefsLocalAndCloud === 'function') window.persistPrefsLocalAndCloud();
    }
    // Pre-fill per-entry fields for NEW entries only (never alters already saved rows!)
    if ($('lrAddDist')) { $('lrAddDist').value = d; $('lrAddDist')._ssSync?.(); }
@@ -1133,8 +1393,8 @@
    const r = rDrop?._hits?.[idx]; if (!r) return;
    lrPendingRes = r;
    if (rInp) rInp.value = `${r.code} — ${r.name}`;
-   if ($('lrAddHsrMeta')) $('lrAddHsrMeta').textContent = `HSR: ₹${f2(+r.rate || 0)} / ${r.unit || 'Unit'}`;
-   if ($('lrAddUnit')) $('lrAddUnit').value = r.unit || '';
+   if ($('lrAddHsrMeta')) $('lrAddHsrMeta').textContent = `₹${f2(+r.rate || 0)}/${r.unit || 'Unit'}`;
+   if ($('lrAddUnit')) { $('lrAddUnit').value = r.unit || ''; $('lrAddUnit').dataset.hsrUnit = r.unit || ''; $('lrAddUnit').dataset.rescode = r.code || ''; }
    if ($('lrAddConv')) $('lrAddConv').value = '1';
    if (rDrop) rDrop.style.display = 'none';
    renderPresetChips();
@@ -1151,7 +1411,7 @@
     rDrop._hits = hits;
     rDrop.innerHTML = hits.length
      ? hits.map((r, i) => `<div class="aor-ac-item" data-lrr="${i}"><div style="min-width:0;flex:1;"><span class="pill ${r.kind === 'Material' ? 'pill-green' : (r.kind === 'Machinery' ? 'pill-gray' : 'pill-amber')} mono" style="font-size:9.5px;padding:1px 6px;margin-right:6px;">${esc(r.code)}</span><span class="aor-ac-name" style="font-weight:600;">${esc(r.name)}</span></div><span class="mu mono" style="white-space:nowrap;font-size:11px;">₹${f2(+r.rate || 0)}/${esc(r.unit || 'Unit')}</span></div>`).join('')
-     : '<div class="mu" style="padding:8px 10px;font-size:12px;">No matching Ch. 1 &amp; 2 resources</div>';
+     : '<div class="mu" style="padding:8px 10px;font-size:12px;">No matching materials, labour, or machinery</div>';
     rDrop.style.display = 'block';
    }, 90);
   });
@@ -1177,9 +1437,12 @@
    updateAddSanityHint();
   });
   ['lrAddRate', 'lrAddConv'].forEach(id => $(id)?.addEventListener('input', updateAddSanityHint));
+  $('lrAddRate')?.addEventListener('keydown', e => {
+   if (e.key === 'Enter') { e.preventDefault(); $('btnLrAddSave')?.click(); }
+  });
 
   $('btnLrAddSave')?.addEventListener('click', async () => {
-   if (!lrPendingRes) { toast('Select a Ch. 1 & 2 resource first'); rInp?.focus(); return; }
+   if (!lrPendingRes) { toast('Select a material, labour, or machinery resource first'); rInp?.focus(); return; }
    const loc = getEffectiveLocation();
    const dist = ($('lrAddDist')?.value || loc.district || '').trim();
    const blk = ($('lrAddBlock')?.value || loc.block || '').trim();
@@ -1222,8 +1485,9 @@
   $('lrDistFilter')?.addEventListener('change', e => { lrDistFilter = e.target.value; renderLocalRatesTable(); });
   $('lrSearchInp')?.addEventListener('input', e => { lrSearchQ = e.target.value; renderLocalRatesTable(); });
   $('btnLrCopySql')?.addEventListener('click', async () => {
-   try { const r = await fetch('supabase_local_market_rates.sql'); if (!r.ok) throw new Error('HTTP ' + r.status); await navigator.clipboard.writeText(await r.text()); toast('Copied supabase_local_market_rates.sql!'); }
-   catch (_) { toast('Open supabase_local_market_rates.sql in repo root to copy'); }
+   if (!window.isCurrentUserAdmin?.()) return;
+   try { const r = await fetch('supabase_local_market_rates.sql'); if (!r.ok) throw new Error('HTTP ' + r.status); await navigator.clipboard.writeText(await r.text()); toast('Copied setup script!'); }
+   catch (_) { toast('Setup script copy unavailable'); }
   });
   $('btnLrPullProj')?.addEventListener('click', async () => {
    const p = typeof curProj === 'function' ? curProj() : null;
@@ -1236,7 +1500,7 @@
    }
    renderLocalRatesTable();
    const extra = res.skippedCustom ? ` (${res.skippedCustom} custom/NS skipped)` : '';
-   toast(res.syncedCount ? `Pulled ${res.syncedCount} local rate(s) from "${p.meta?.work || 'Project'}"${extra}` : `No Ch. 1 & 2 local rate overrides found in "${p.meta?.work || 'Project'}"${extra}`);
+   toast(res.syncedCount ? `Pulled ${res.syncedCount} local rate(s) from "${p.meta?.work || 'Project'}"${extra}` : `No local market rate overrides found in "${p.meta?.work || 'Project'}"${extra}`);
   });
   $('btnLrApplyProj')?.addEventListener('click', async () => {
    const p = typeof curProj === 'function' ? curProj() : null;
@@ -1249,13 +1513,82 @@
    toast(`Applied ${appliedCount} local rate(s) to "${p.meta?.work || 'Project'}"${notes.length ? ` (${notes.join(', ')})` : ''}`);
   });
 
+  function flashLrCell(el) {
+   if (!el) return;
+   el.classList.remove('cm-cell-saved');
+   void el.offsetWidth;
+   el.classList.add('cm-cell-saved');
+  }
+  function patchLrRowInPlace(origIdx, inputEl) {
+   const r = lrRows[origIdx];
+   const tr = $('lrTableWrap')?.querySelector(`tr[data-lrrow="${origIdx}"]`);
+   if (!r || !tr) { renderLocalRatesTable(); return; }
+   const fi = window.getRateFreshnessInfo(r.rate_date);
+   const canon = calcCanonicalRate(r);
+   const pct = (+r.hsr_rate > 0) ? (((canon - +r.hsr_rate) / +r.hsr_rate) * 100) : 0;
+   const varColor = Math.abs(pct) < 0.1 ? 'var(--subtext)' : (pct > 0 ? 'var(--danger)' : 'var(--success)');
+   tr.classList.toggle('lr-row-expired', fi.tier === 'expired');
+   tr.classList.toggle('lr-row-outdated', fi.tier === 'outdated');
+   const cEl = tr.querySelector('[data-lrcell="canon"]');
+   if (cEl) cEl.innerHTML = `<b>₹${f2(canon)}</b><div style="font-size:10px;font-weight:700;color:${varColor};">${+r.hsr_rate > 0 ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs HSR` : '—'}</div>`;
+   const dEl = tr.querySelector('[data-lrcell="date"]');
+   if (dEl) dEl.value = String(r.rate_date || '').slice(0, 10);
+   const fEl = tr.querySelector('[data-lrcell="fresh"]');
+   if (fEl) fEl.innerHTML = formatAgeChipHtml(r, origIdx, fi);
+   renderFreshnessStats();
+   flashLrCell(inputEl);
+  }
+  $('lrTableWrap')?.addEventListener('click', async e => {
+   const edBtn = e.target.closest('[data-lredit]');
+   if (edBtn) { openLrRowEditModal(+edBtn.dataset.lredit); return; }
+   const vfBtn = e.target.closest('[data-lrverify]');
+   if (vfBtn) {
+    const idx = +vfBtn.dataset.lrverify;
+    const r = lrRows[idx]; if (!r) return;
+    const prevDate = r.rate_date;
+    await upsertLocalRateRecord({ ...r, rate_date: todayIso() });
+    patchLrRowInPlace(idx, vfBtn);
+    toast(`Verified ${r.resource_code} valid today`, {
+     actionLabel: 'Undo',
+     onAction: async () => { await upsertLocalRateRecord({ ...lrRows[idx], rate_date: prevDate }); patchLrRowInPlace(idx); }
+    });
+   }
+  });
   $('lrTableWrap')?.addEventListener('change', async e => {
    const idxStr = e.target.dataset?.lridx, fld = e.target.dataset?.lrf;
    if (idxStr === undefined || !fld) return;
-   const r = lrRows[+idxStr]; if (!r) return;
+   const origIdx = +idxStr;
+   const r = lrRows[origIdx]; if (!r) return;
    const patch = fld === 'local_rate' ? { local_rate: parseFloat(e.target.value) || 0, rate_date: todayIso() } : { [fld]: e.target.value };
+   const targetEl = e.target;
    await upsertLocalRateRecord({ ...r, ...patch });
-   renderLocalRatesTable();
+   patchLrRowInPlace(origIdx, targetEl);
+  });
+  $('lrTableWrap')?.addEventListener('keydown', async e => {
+   if (e.key !== 'Enter') return;
+   const inp = e.target;
+   if (inp?.matches?.('input[data-lrf="local_rate"]')) {
+    e.preventDefault();
+    const all = [...$('lrTableWrap').querySelectorAll('input[data-lrf="local_rate"]')];
+    const ci = all.indexOf(inp);
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    const next = all[e.shiftKey ? ci - 1 : ci + 1];
+    if (next) { next.focus(); next.select?.(); }
+    return;
+   }
+   if (inp?.matches?.('input[id^="lrp_r_"]')) {
+    e.preventDefault();
+    const code = inp.dataset?.lrpcode || inp.id.replace(/^lrp_r_/, '');
+    const all = [...$('lrTableWrap').querySelectorAll('input[id^="lrp_r_"]')];
+    const ci = all.indexOf(inp);
+    const nextEl = all[e.shiftKey ? ci - 1 : ci + 1];
+    const nextCode = nextEl ? (nextEl.dataset?.lrpcode || nextEl.id.replace(/^lrp_r_/, '')) : '';
+    await window._lrSaveProjRow(code);
+    if (nextCode) {
+     const focusNext = $(`lrp_r_${nextCode}`);
+     if (focusNext) { focusNext.focus(); focusNext.select?.(); }
+    }
+   }
   });
  });
 })();

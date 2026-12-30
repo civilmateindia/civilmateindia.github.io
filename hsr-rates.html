@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="app-config.js"></script>
+    <script src="js/webapp-guard.js"></script>
     <script src="nav.js"></script>
     <style>
         .hsr-hero {
@@ -368,7 +369,7 @@
 
     <main class="hsr-main">
         <div class="hsr-filter-bar">
-            <input type="text" id="hsrQuery" class="hsr-input" placeholder="Search Item No. (e.g. 6.1) or keywords (e.g. brick cement)..." onkeydown="if(event.key==='Enter') runHsrSearch(1)">
+            <input type="text" id="hsrQuery" class="hsr-input" placeholder="Search Item No. (e.g. 4.14.1, 6.1) or specs (e.g. 12mm plaster, M25 concrete)..." onkeydown="if(event.key==='Enter') runHsrSearch(1)">
 
             <!-- Multi-Select Chapters Dropdown -->
             <div class="ms-wrap" id="msChapters">
@@ -671,27 +672,46 @@
                 let rows = null;
                 let totalGroups = 0;
 
-                const v2 = await client.rpc('search_hsr_public_v2', {
+                const v3 = await client.rpc('search_hsr_public_v3', {
                     p_query: q,
                     p_chapters: selectedChapters.length ? selectedChapters : null,
                     p_sources: selectedSources.length ? selectedSources : null,
-                    p_page: currentPage
+                    p_page: currentPage,
+                    p_page_size: 25
                 });
 
-                if (!v2.error && Array.isArray(v2.data)) {
-                    rows = v2.data;
+                if (!v3.error && Array.isArray(v3.data)) {
+                    rows = v3.data;
                     totalGroups = rows.length ? Number(rows[0].total_groups || 0) : 0;
+                } else if (/SIGN_IN_REQUIRED|RATE_LIMIT_EXCEEDED|ACCESS_BLOCKED/i.test(String(v3.error?.message || ''))) {
+                    const kind = window.CM_GUARD?.handleRpcError?.(v3.error) || '';
+                    status.textContent = kind === 'sign_in' ? 'Sign in required for deeper pages.' : 'Search temporarily paused.';
+                    pag.style.display = 'none';
+                    area.innerHTML = kind === 'sign_in'
+                        ? `<div class="hsr-item-card" style="text-align:center; padding:32px;"><span class="material-icons" style="font-size:34px;color:var(--google-blue);display:block;margin-bottom:8px;">lock</span><div style="font-weight:700;margin-bottom:6px;">Sign in to browse deeper HSR schedule pages</div><p style="color:var(--text-secondary);font-size:13.5px;margin:0 0 14px;">To protect schedule data from automated scraping, guest browsing covers the first 5 pages per search.</p><a href="webapp.html" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:8px;text-decoration:none;"><span class="material-icons" style="font-size:18px;">login</span> Sign In to CivilMate</a></div>`
+                        : `<div class="hsr-item-card" style="text-align:center; padding:32px; color:var(--text-secondary);">Too many rapid requests — please pause a few seconds and try again.</div>`;
+                    return;
                 } else {
-                    // Fallback to v1 RPC if v2 SQL hasn't been executed yet
-                    const v1 = await client.rpc('search_hsr_public', {
+                    const v2 = await client.rpc('search_hsr_public_v2', {
                         p_query: q,
-                        p_chapter: selectedChapters[0] || '',
-                        p_source: selectedSources[0] || '',
+                        p_chapters: selectedChapters.length ? selectedChapters : null,
+                        p_sources: selectedSources.length ? selectedSources : null,
                         p_page: currentPage
                     });
-                    if (v1.error) throw v1.error;
-                    rows = v1.data || [];
-                    totalGroups = rows.length ? Number(rows[0].total_count || rows.length) : 0;
+                    if (!v2.error && Array.isArray(v2.data)) {
+                        rows = v2.data;
+                        totalGroups = rows.length ? Number(rows[0].total_groups || 0) : 0;
+                    } else {
+                        const v1 = await client.rpc('search_hsr_public', {
+                            p_query: q,
+                            p_chapter: selectedChapters[0] || '',
+                            p_source: selectedSources[0] || '',
+                            p_page: currentPage
+                        });
+                        if (v1.error) throw v1.error;
+                        rows = v1.data || [];
+                        totalGroups = rows.length ? Number(rows[0].total_count || rows.length) : 0;
+                    }
                 }
 
                 if (!rows || rows.length === 0) {
@@ -767,7 +787,7 @@
             } catch (err) {
                 console.warn('HSR search notice:', err);
                 status.textContent = 'HSR search could not complete.';
-                area.innerHTML = '<div class="hsr-item-card" style="text-align:center; padding:28px; color:var(--text-secondary);">Please run the latest HSR SQL update or try again shortly.</div>';
+                area.innerHTML = '<div class="hsr-item-card" style="text-align:center; padding:28px; color:var(--text-secondary);">Search is temporarily unavailable. Please try again in a moment.</div>';
             }
         }
 

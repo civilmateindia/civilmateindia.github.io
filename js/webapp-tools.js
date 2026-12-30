@@ -1243,7 +1243,7 @@ let _eiQlSearchTimer=null;
 function setEiQlPreview(item){
  const prev=$('eiQlRatePreview'); if(!prev) return;
  if(!item){
-  prev.textContent='Type an HSR code, keyword (e.g. "wiring", "23.5"), or "NS" to search CivilMate HSR & NS databases.';
+  prev.textContent='Type an HSR code, keyword (e.g. "wiring", "23.5"), or "NS" to search the HSR & NS Library.';
   return;
  }
  const rNum=item.isNs?(+item.rate||0):(typeof getHsrRate==='function'?getHsrRate(item):(+String(item.through_rate||item.rate||0).replace(/,/g,'')||0));
@@ -1286,7 +1286,7 @@ async function renderEiQlCodeSuggest(forceOpen=false){
  nsHits.forEach((n,i)=>{
   items.push(`<div class="ei-cb-opt" data-pick-kind="ns" data-pick-idx="${i}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><span><b>${esc(n.item_no)}</b> <span class="pill pill-blue" style="font-size:10px;padding:1px 5px;">NS</span></span><span class="mono" style="font-weight:700;color:var(--primary);">₹${f2(+n.rate||0)}/${esc(n.unit||'Each')}</span></div><div class="mu" style="font-size:11px;white-space:normal;line-height:1.3;margin-top:2px;">${esc(String(n.description||'').slice(0,115))}</div></div>`);
  });
- items.push(`<div class="ei-cb-opt ei-cb-new" data-pick-kind="create_ns">+ Create New NS Item in CivilMate DB (DAR / Direct Rate)...</div>`);
+ items.push(`<div class="ei-cb-opt ei-cb-new" data-pick-kind="create_ns">+ Create New NS Item in NS Library (DAR / Direct Rate)...</div>`);
  menu.innerHTML=items.join('');
  menu.classList.add('open');
  menu.querySelectorAll('.ei-cb-opt').forEach(el=>el.onmousedown=ev=>{
@@ -1362,7 +1362,7 @@ $('btnEiQlCreate')?.addEventListener('click',async()=>{
   newItem={id:'it_'+Date.now()+'_'+Math.random(),code:picked.item_no,source:picked.source||'HSR 2021',isNs:false,desc:picked.description||'',unit:picked.unit||'Each',rates,rateType:rtType,baseRate:br,factor:fac,premPct:prm,rate:fr,unitSys:PREFS.deUnit||'metric',meas:[]};
  } else if(picked && picked.isNs){
   const rt=+picked.rate||0;
-  newItem={id:'it_'+Date.now()+'_'+Math.random(),code:picked.item_no,source:picked.source||'NS_DB',isNs:true,desc:picked.description||col.name,unit:picked.unit||'Each',rates:{'NS Rate':rt},rateType:'NS Rate',baseRate:rt,factor:1,premPct:0,rate:rt,date:picked.date||new Date().toISOString().slice(0,10),unitSys:PREFS.deUnit||'metric',meas:[]};
+  newItem={id:'it_'+Date.now()+'_'+Math.random(),code:picked.item_no,source:picked.source||'NS Library',isNs:true,desc:picked.description||col.name,unit:picked.unit||'Each',rates:{'NS Rate':rt},rateType:'NS Rate',baseRate:rt,factor:1,premPct:0,rate:rt,date:picked.date||new Date().toISOString().slice(0,10),unitSys:PREFS.deUnit||'metric',meas:[]};
  } else if(/^NS\b/i.test(rawCode)){
   const desc=$('eiQlNsDesc').value.trim()||col.name, unit=$('eiQlNsUnit').value.trim()||'Each', rate=+$('eiQlNsRate').value||0;
   const nsCode=rawCode.toUpperCase()==='NS'?getNextNsCode():rawCode.toUpperCase();

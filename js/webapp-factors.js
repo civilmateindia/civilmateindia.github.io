@@ -7,6 +7,8 @@
  let facRowsCache = [];
  let facVisibleCodes = []; // active filtered/sorted order for ← Prev / Next →
  let facFilter = 'pending';
+ let facCommMap = new Map(); // code -> { hsr_item_code, contributor_count, consensus_rows, drafts, flag_count }
+ let facOutlierCap = false; // Optional IQR filter — strictly OFF by default
  let facSearchQ = '';
  let facSort = 'uses';
  let facUsingFallback = false;
@@ -240,8 +242,8 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   if (typeof window.loadAdmFactorsTab === 'function' && sbClient && (!window.isCurrentUserAdmin || window.isCurrentUserAdmin())) {
    try {
     const [{ data, error }, cov] = await Promise.all([
-     sbClient.from('hsr_usage_factors').select('*').order('total_uses', { ascending: false }).limit(500),
-     typeof loadFactorCoverageMap === 'function' ? loadFactorCoverageMap() : Promise.resolve(null)
+     sbClient.from('hsr_usage_queue').select('*').order('total_uses', { ascending: false }).limit(500),
+     typeof fetchCoverageMaps === 'function' ? fetchCoverageMaps() : Promise.resolve(null)
     ]);
     if (!error && Array.isArray(data)) {
      facUsingFallback = false;
@@ -322,10 +324,70 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   }
  };
 
+ window._openFacFromCommunity = async codeRaw => {
+  const code = normCode(codeRaw);
+  const entry = facCommMap.get(code);
+  if (!entry || !Array.isArray(entry.consensus_rows) || !entry.consensus_rows.length) {
+   toast(`No community draft rows available for ${code}`);
+   return;
+  }
+  if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded().catch(() => {});
+  const cm = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP : new Map();
+  const seedRows = entry.consensus_rows.map(r => {
+   const rid = normCode(r.code || r.resId);
+   const cat = cm.get(rid);
+   return {
+    code: rid,
+    name: cat?.name || r.name || rid,
+    kind: cat?.kind || r.kind || r.type || 'Material',
+    unit: cat?.unit || r.unit || 'Unit',
+    qty: +(r.factor ?? r.qty ?? 0),
+    rate: +(cat?.rate ?? r.rate ?? 0)
+   };
+  });
+  await window.openFacEvaluator(code, { seedRows, seedBaseQty: 1 });
+  toast(`Pre-filled ${code} from ${entry.contributor_count || 1} anonymous submission(s) — review & Save to promote`);
+ };
+
  function renderAdmFactorsTable() {
   const el = $('admFacTableWrap'); if (!el) return;
   renderFacStats();
+  if ($('admFacCommCnt')) $('admFacCommCnt').textContent = String(facCommMap.size);
   if ($('admFacSqlNotice')) $('admFacSqlNotice').style.display = facUsingFallback ? 'flex' : 'none';
+  if (facFilter === 'community') {
+   const q = facSearchQ.trim().toLowerCase();
+   const byCode = new Map(facRowsCache.map(r => [normCode(r.hsr_item_code), r]));
+   const list = [...facCommMap.values()].filter(c => {
+    if (!q) return true;
+    const meta = byCode.get(normCode(c.hsr_item_code));
+    return `${c.hsr_item_code} ${meta?.description || ''}`.toLowerCase().includes(q);
+   });
+   if ($('admFacCountLbl')) $('admFacCountLbl').textContent = `${list.length} draft${list.length === 1 ? '' : 's'}`;
+   if (!list.length) {
+    el.innerHTML = renderEmptyState({
+     icon: 'groups',
+     title: 'No Community Drafts Pending',
+     subtitle: 'When engineers save shared HSR factors, anonymous median drafts appear here for review & promotion.'
+    });
+    return;
+   }
+   el.innerHTML = `<table class="std">
+    <thead><tr><th style="width:110px;">HSR Code</th><th>Description</th><th class="c" style="width:120px;">Contributors</th><th class="c" style="width:100px;">Status</th><th class="r" style="width:170px;">Action</th></tr></thead>
+    <tbody>${list.map(c => {
+     const code = normCode(c.hsr_item_code);
+     const meta = byCode.get(code);
+     const fCnt = +c.flag_count || 0;
+     return `<tr>
+      <td><span class="pill pill-blue mono" style="font-size:11px;font-weight:700;">${esc(code)}</span></td>
+      <td><div class="fac-desc-clamp">${esc(meta?.description || '—')}</div></td>
+      <td class="c mono"><b>${c.contributor_count || 1}</b> engineer${(+c.contributor_count || 1) === 1 ? '' : 's'}</td>
+      <td class="c">${fCnt > 0 ? `<span class="pill pill-red">${fCnt} flag${fCnt === 1 ? '' : 's'}</span>` : '<span class="pill pill-amber">Ready</span>'}</td>
+      <td class="r"><button type="button" class="btn btn-primary btn-sm" onclick="window._openFacFromCommunity('${escJsAttr(code)}')">Review &amp; Promote</button></td>
+     </tr>`;
+    }).join('')}</tbody>
+   </table>`;
+   return;
+  }
   const evalByPrefix = new Map();
   facRowsCache.forEach(r => {
    if (r.factor_status !== 'evaluated') return;
@@ -378,7 +440,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
    </thead>
    <tbody>${rows.map(r => {
     const isEval = r.factor_status === 'evaluated';
-    const srcTag = r.factor_source === 'hsr_aor_sheets' ? 'AOR' : (r.factor_source === 'legacy_mfd_lfd' ? 'MFD/LFD' : '');
+    const srcTag = r.factor_source === 'hsr_aor_sheets' ? 'Verified' : (r.factor_source === 'legacy_mfd_lfd' ? 'Standard Factors' : '');
     const covHtml = isEval
      ? `<span class="pill pill-green" style="font-size:10px;padding:2px 7px;">Evaluated${srcTag ? ' · ' + srcTag : ''}</span><div class="mu mono" style="font-size:10px;margin-top:2px;">M:${r.mfd_count || 0} · L:${r.lfd_count || 0} · P:${r.pmfd_count || 0}</div>`
      : `<span class="pill pill-amber" style="font-size:10px;padding:2px 7px;">Pending Factors</span>`;
@@ -431,6 +493,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
    }
    facUsingFallback = false;
    facRowsCache = (Array.isArray(data) ? data : []).map(r => r.factor_status === 'evaluated' ? r : applyCoverageToRow({ ...r }, cov));
+   await loadCommFactorQueue();
    renderAdmFactorsTable();
    loadEvaluatedSubHsrCatalog().catch(() => {});
   } catch (err) {
@@ -459,7 +522,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
      return;
     }
     if (error && !isMissingTableErr(error)) {
-     toast('Scan RPC error: ' + error.message + ' — re-run updated supabase_hsr_usage_factors.sql');
+     toast('Scan failed: ' + error.message);
      return;
     }
    }
@@ -467,7 +530,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
    covCache = null;
    facRowsCache = await buildFallbackUsageRows();
    renderAdmFactorsTable();
-   toast(`Preview refreshed: ${facRowsCache.length} unique HSR codes (run supabase_hsr_usage_factors.sql for all-users scan)`);
+   toast(`Preview refreshed: ${facRowsCache.length} unique HSR codes`);
   } finally {
    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="material-icons" style="font-size:15px;">radar</span> Scan All Projects &amp; Marketplace'; }
   }
@@ -920,7 +983,7 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
    const hits = typeof window.searchResCatalog === 'function' ? window.searchResCatalog(q, 'all') : [];
    pick = hits.find(h => normCode(h.code) === normCode(q)) || hits[0] || null;
   }
-  if (!pick) { toast('Pick a Ch. 1 & 2 resource from the dropdown (or use Browse)'); $('feQuickResInp')?.focus(); return; }
+  if (!pick) { toast('Pick a Material, Labour, or Machinery resource from the dropdown (or use Browse)'); $('feQuickResInp')?.focus(); return; }
   const qty = parseFloat($('feQuickResQty')?.value);
   facEvalState.rows.push(normalizeRowObj({
    code: pick.code, name: pick.name, kind: pick.kind || 'Material', unit: pick.unit || 'Unit',
@@ -1055,6 +1118,12 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
 
    covCache = null;
    await loadEvaluatedSubHsrCatalog(true);
+   if (facCommMap.has(normCode(curCode)) && sbClient) {
+    sbClient.rpc('admin_mark_community_factors_promoted', { p_hsr_code: normCode(curCode) }).then(() => {
+     facCommMap.delete(normCode(curCode));
+     if ($('admFacCommCnt')) $('admFacCommCnt').textContent = String(facCommMap.size);
+    }).catch(() => {});
+   }
    toast(`Saved factors for ${curCode} (M:${mfd.length} · L:${lfd.length} · P:${pmfd.length})`);
 
    if (opts.andNext && facDraftStack.length > 0) {
@@ -1099,9 +1168,25 @@ CREATE POLICY "Admin full access hsr_usage_queue" ON public.hsr_usage_queue FOR 
   });
  }
 
+ async function loadCommFactorQueue() {
+  if (!sbClient) return;
+  try {
+   const { data, error } = await sbClient.rpc('admin_get_community_factor_queue', { p_enable_outlier_cap: !!facOutlierCap });
+   if (!error && Array.isArray(data)) {
+    facCommMap = new Map(data.map(r => [normCode(r.hsr_item_code), r]));
+   }
+  } catch (_) {}
+  if ($('admFacCommCnt')) $('admFacCommCnt').textContent = String(facCommMap.size);
+ }
+
  // Wire DOM Events once
  document.addEventListener('DOMContentLoaded', () => {
   $('btnAdmFacScan')?.addEventListener('click', window.runAdmHsrUsageScan);
+  $('admFacOutlierCap')?.addEventListener('change', async e => {
+   facOutlierCap = !!e.target.checked;
+   await loadCommFactorQueue();
+   if (facFilter === 'community') renderAdmFactorsTable();
+  });
   $('btnAdmFacCopySql2')?.addEventListener('click', window.copyFacSqlSchema);
   $('btnAdmFacAddCode')?.addEventListener('click', () => {
    const code = prompt('Enter HSR Item Code to evaluate (e.g. 6.1.8 or 7.21.2):');

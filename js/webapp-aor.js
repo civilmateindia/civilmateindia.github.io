@@ -523,10 +523,21 @@
 
  function getCustomResources() {
   try {
-   if (Array.isArray(PREFS?.customResources)) return PREFS.customResources;
+   const out = [], seen = new Set();
+   const push = x => {
+    if (!x || !(x.name || x.desc)) return;
+    const nm = String(x.name || x.desc).trim();
+    const k = `${String(x.id || x.code || '').toUpperCase()}|${nm.toLowerCase()}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ ...x, id: x.id || x.code || '', name: nm, type: x.type || x.kind || 'Material', kind: x.kind || x.type || 'Material', unit: x.unit || 'Unit', rate: +x.rate || 0, custom: true });
+   };
+   if (Array.isArray(PREFS?.customResources)) PREFS.customResources.forEach(push);
+   if (Array.isArray(PREFS?.customResCatalog)) PREFS.customResCatalog.forEach(push);
    const raw = localStorage.getItem('cm_custom_res_v1');
    const arr = raw ? JSON.parse(raw) : [];
-   return Array.isArray(arr) ? arr : [];
+   if (Array.isArray(arr)) arr.forEach(push);
+   return out;
   } catch (_) { return []; }
  }
  function saveCustomResources(arr) {
@@ -534,7 +545,8 @@
   try { localStorage.setItem('cm_custom_res_v1', JSON.stringify(clean)); } catch (_) {}
   if (typeof PREFS === 'object' && PREFS) {
    PREFS.customResources = clean;
-   if (typeof save_rce_preferences === 'function') scheduleCloudTask('custom_res_prefs', () => save_rce_preferences(PREFS), 900);
+   PREFS.customResCatalog = clean;
+   if (typeof window.persistPrefsLocalAndCloud === 'function') window.persistPrefsLocalAndCloud(900);
   }
  }
 
@@ -725,14 +737,20 @@
   const txt = String(q || '').trim();
   if (!sbClient || !txt) return [];
   try {
-   const chMatch = txt.match(/^(\d{1,2})\./);
-   const { data, error } = await sbClient.rpc('search_hsr_public_v2', {
-    p_query: txt,
-    p_chapters: chMatch ? [chMatch[1]] : null,
-    p_sources: null,
-    p_page: 1
-   });
-   if (error || !Array.isArray(data)) return [];
+   let data = [];
+   if (window.CM_SEARCH) {
+    const res = await window.CM_SEARCH.searchHsrSmart(sbClient, { query: txt, maxPages: 1 });
+    data = Array.isArray(res?.rows) ? res.rows : [];
+   } else {
+    const chMatch = txt.match(/^(\d{1,2})\./);
+    const resp = await sbClient.rpc('search_hsr_public_v2', {
+     p_query: txt,
+     p_chapters: chMatch ? [chMatch[1]] : null,
+     p_sources: null,
+     p_page: 1
+    });
+    data = !resp.error && Array.isArray(resp.data) ? resp.data : [];
+   }
    const seen = new Set();
    return data.filter(x => {
     const k = normCode(x.item_no) + '|' + (x.source || '');
@@ -1105,9 +1123,9 @@
     ? `<table class="std" style="font-size:11px;"><thead><tr><th style="width:74px;">ID</th><th>Resource</th><th style="width:52px;">Unit</th><th class="r" style="width:82px;">Factor / 1</th></tr></thead><tbody>${arr.map(r => `<tr><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td>${esc(r.unit)}</td><td class="r mono" style="color:var(--primary);font-weight:700;">${r.factor}</td></tr>`).join('')}</tbody></table>`
     : `<div class="mu c" style="padding:12px;font-size:11.5px;">No ${idCol} rows derived.</div>`;
 
-   if ($('admAorMfdPreview')) $('admAorMfdPreview').innerHTML = mkTbl(calc.mfdRows, 'MFD (Materials)');
-   if ($('admAorLfdPreview')) $('admAorLfdPreview').innerHTML = mkTbl(calc.lfdRows, 'LFD (Labour)');
-   if ($('admAorPmfdPreview')) $('admAorPmfdPreview').innerHTML = mkTbl(calc.pmfdRows, 'PMFD (Machinery)');
+   if ($('admAorMfdPreview')) $('admAorMfdPreview').innerHTML = mkTbl(calc.mfdRows, 'Materials');
+   if ($('admAorLfdPreview')) $('admAorLfdPreview').innerHTML = mkTbl(calc.lfdRows, 'Labour');
+   if ($('admAorPmfdPreview')) $('admAorPmfdPreview').innerHTML = mkTbl(calc.pmfdRows, 'Plant & Machinery');
   }
 
   window._admAorMoveRow = (idx, dir) => {
@@ -1163,11 +1181,11 @@
    let facHtml = '';
    if (extra.includeFactors && (calc.mfdRows?.length || calc.lfdRows?.length || calc.pmfdRows?.length)) {
     facHtml = `<div class="keep-together" style="margin-top:12px;">
-     <div style="font-weight:700;font-size:11.5px;margin-bottom:4px;text-transform:uppercase;color:#1e293b;">Derived Per-1-${esc(sheet.unit || 'Unit')} Resource Factors (MFD · LFD · PMFD)</div>
-     <table class="std"><thead><tr><th style="width:74px;">Table</th><th style="width:82px;">Code</th><th>Resource</th><th style="width:60px;">Unit</th><th class="r" style="width:94px;">Factor / ${esc(sheet.unit || 'Unit')}</th></tr></thead><tbody>
-      ${(calc.mfdRows || []).map(r => `<tr><td>MFD (Mat)</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
-      ${(calc.lfdRows || []).map(r => `<tr><td>LFD (Lab)</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
-      ${(calc.pmfdRows || []).map(r => `<tr><td>PMFD (Mach)</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
+     <div style="font-weight:700;font-size:11.5px;margin-bottom:4px;text-transform:uppercase;color:#1e293b;">Resource Consumption Factors (per 1 ${esc(sheet.unit || 'Unit')})</div>
+     <table class="std"><thead><tr><th style="width:110px;">Category</th><th style="width:82px;">Code</th><th>Resource</th><th style="width:60px;">Unit</th><th class="r" style="width:94px;">Factor / ${esc(sheet.unit || 'Unit')}</th></tr></thead><tbody>
+      ${(calc.mfdRows || []).map(r => `<tr><td>Materials</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
+      ${(calc.lfdRows || []).map(r => `<tr><td>Labour</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
+      ${(calc.pmfdRows || []).map(r => `<tr><td>Plant &amp; Machinery</td><td class="mono"><b>${esc(r.resource_id)}</b></td><td>${esc(r.name)}</td><td class="c">${esc(r.unit)}</td><td class="r mono">${r6(r.factor)}</td></tr>`).join('')}
      </tbody></table></div>`;
    }
 

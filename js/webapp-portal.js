@@ -118,7 +118,7 @@ function ordSuffix(n){
  return k+(k%10===1?'st':(k%10===2?'nd':(k%10===3?'rd':'th')));
 }
 async function parseHewpPdfBuffer(arrayBuffer, progressCb){
- if(!window.pdfjsLib) throw new Error('PDF.js library failed to load. Check internet connection.');
+ if(!window.pdfjsLib) throw new Error('PDF reader could not load. Check your internet connection.');
  const loadingTask=window.pdfjsLib.getDocument({data:arrayBuffer});
  const pdf=await loadingTask.promise, numPages=pdf.numPages;
  const p1=await pdf.getPage(1), p1Text=(await p1.getTextContent()).items.map(i=>i.str).join(' ').replace(/\s+/g,' ');
@@ -1435,7 +1435,8 @@ let libMode='hsr', libSubFilter='all', libNsScope='all', libNsDept='', libNsDist
 window._libRawResults=[]; window._libVersionsMap={}; window._libList=[];
 window.runGlobalLibrarySearch=()=>{
  closeTopGlobalSearch();
- $('topGlobalSearchWrap')?.classList.remove('mob-open');
+ if(typeof setMobTopSearchOpen==='function') setMobTopSearchOpen(false);
+ else $('topGlobalSearchWrap')?.classList.remove('mob-open');
  $('libQuery').value=($('dashGlobalSearch')?.value||'').trim();
  libSubFilter='all';
  if($('libChapFilter')){ $('libChapFilter').value=''; $('libChapFilter')._ssSync?.(); }
@@ -1443,16 +1444,17 @@ window.runGlobalLibrarySearch=()=>{
 };
 
 // Live Intelligent Top-Bar Global Search (HSR 2021 + NS Library + Local Resources)
-let _tgsDrop=null, _tgsTimer=null, _tgsKbIdx=-1, _tgsItems=[], _tgsLastQ='';
+let _tgsDrop=null, _tgsTimer=null, _tgsKbIdx=-1, _tgsItems=[], _tgsLastQ='', _tgsLastWinW=window.innerWidth;
 function closeTopGlobalSearch(){
  if(_tgsDrop) _tgsDrop.style.display='none';
  _tgsKbIdx=-1;
 }
+window.closeTopGlobalSearch=closeTopGlobalSearch;
 function ensureTopGlobalDrop(){
  if(_tgsDrop) return _tgsDrop;
  _tgsDrop=document.createElement('div');
  _tgsDrop.id='topGlobalSearchDrop';
- _tgsDrop.className='tgs-drop';
+ _tgsDrop.className='tgs-drop cm-protected';
  _tgsDrop.setAttribute('role','listbox');
  _tgsDrop.setAttribute('aria-label','Live Search Results');
  _tgsDrop.style.display='none';
@@ -1461,8 +1463,31 @@ function ensureTopGlobalDrop(){
   if(!e.target.closest('#topGlobalSearchWrap')&&!e.target.closest('#topGlobalSearchDrop')) closeTopGlobalSearch();
  });
  $('workspaceScroll')?.addEventListener('scroll',closeTopGlobalSearch,{passive:true});
- window.addEventListener('resize',closeTopGlobalSearch);
+ const handleTgsResize=()=>{
+  const curW=window.innerWidth;
+  if(Math.abs(curW-_tgsLastWinW)>=20){
+   _tgsLastWinW=curW;
+   closeTopGlobalSearch();
+   return;
+  }
+  // Height-only resize (e.g. mobile soft keyboard opening): keep dropdown open and reposition!
+  if(_tgsDrop&&_tgsDrop.style.display==='flex') posTopGlobalDrop();
+ };
+ window.addEventListener('resize',handleTgsResize);
+ window.visualViewport?.addEventListener('resize',handleTgsResize);
  _tgsDrop.addEventListener('click',e=>{
+  const peek=e.target.closest('[data-tgspeek]');
+  if(peek){
+   e.stopPropagation();
+   const idx=+peek.dataset.tgspeek;
+   const it=_tgsItems[idx];
+   if(!it) return;
+   closeTopGlobalSearch();
+   if(typeof setMobTopSearchOpen==='function') setMobTopSearchOpen(false);
+   const rawObj=it.raw||{item_no:it.code,chapter:it.chapter,source:it.source,description:it.desc,unit:it.unit,rate:it.rate,isNs:it.isNs,through_rate:it.baseRate};
+   window.openHsrInspect?.(-1,'lib',rawObj);
+   return;
+  }
   const openAll=e.target.closest('#tgsOpenAllBtn');
   if(openAll){ window.runGlobalLibrarySearch(); return; }
   const row=e.target.closest('[data-tgsidx]');
@@ -1481,18 +1506,20 @@ function posTopGlobalDrop(){
  const w=Math.min(540,window.innerWidth-16);
  const left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8));
  const topPos=r.bottom+6;
- const availH=Math.max(220,Math.min(window.innerHeight-topPos-14,440));
+ const vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+ const availH=Math.max(180,Math.min(vh-topPos-12,440));
  dd.style.width=w+'px';
  dd.style.left=left+'px';
  dd.style.top=topPos+'px';
  dd.style.maxHeight=availH+'px';
  dd.style.display='flex';
 }
-function tgsHighlight(text, q){
+function tgsHighlight(text, q, extraTerms=null){
  const safe=esc(String(text||''));
- const toks=String(q||'').toLowerCase().split(/[\s,;]+/).map(t=>t.trim()).filter(t=>t.length>=2);
- if(!toks.length) return safe;
- const uniq=[...new Set(toks)].sort((a,b)=>b.length-a.length);
+ const rawToks=Array.isArray(extraTerms)&&extraTerms.length?extraTerms:String(q||'').toLowerCase().split(/[\s,;]+/).map(t=>t.trim()).filter(t=>t.length>=2);
+ if(!rawToks.length) return safe;
+ const uniq=[...new Set(rawToks.filter(t=>t&&t.length>=2))].sort((a,b)=>b.length-a.length);
+ if(!uniq.length) return safe;
  const pat=new RegExp('('+uniq.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
  return safe.replace(pat,'<mark class="tgs-hl">$1</mark>');
 }
@@ -1536,11 +1563,12 @@ function executeTopGlobalPick(it){
  if(!it) return;
  if(it.kind==='resource'){
   closeTopGlobalSearch();
-  $('topGlobalSearchWrap')?.classList.remove('mob-open');
+  if(typeof setMobTopSearchOpen==='function') setMobTopSearchOpen(false);
+  else $('topGlobalSearchWrap')?.classList.remove('mob-open');
   libMode='local';
   switchView('hsr');
   if(typeof syncLibDbUI==='function') syncLibDbUI();
-  if($('lrSearchInp')){ $('lrSearchInp').value=it.code||it.desc||''; if(typeof renderLocalRatesTab==='function') renderLocalRatesTab(); }
+  if(typeof window.openLocalRatesSearch==='function') window.openLocalRatesSearch(it.code||it.desc||'');
   toast(`Opened Local Rate: ${it.code}`);
   return;
  }
@@ -1559,7 +1587,9 @@ function executeTopGlobalPick(it){
   if(!newIt.isNs&&typeof fetchItemBreakup==='function') fetchItemBreakup(newIt);
   closeTopGlobalSearch();
   if($('dashGlobalSearch')) $('dashGlobalSearch').value='';
-  $('topGlobalSearchWrap')?.classList.remove('mob-open');
+  $('topGlobalSearchWrap')?.classList.remove('has-val');
+  if(typeof setMobTopSearchOpen==='function') setMobTopSearchOpen(false);
+  else $('topGlobalSearchWrap')?.classList.remove('mob-open');
   saveProjectsLocal(); renderAll();
   toast(`Added ${newIt.code} to ${mc.subs[si].name}`);
   return;
@@ -1572,7 +1602,9 @@ function executeTopGlobalPick(it){
   if(arr) arr.push(newRow);
   closeTopGlobalSearch();
   if($('dashGlobalSearch')) $('dashGlobalSearch').value='';
-  $('topGlobalSearchWrap')?.classList.remove('mob-open');
+  $('topGlobalSearchWrap')?.classList.remove('has-val');
+  if(typeof setMobTopSearchOpen==='function') setMobTopSearchOpen(false);
+  else $('topGlobalSearchWrap')?.classList.remove('mob-open');
   saveProjectsLocal(); renderAll();
   toast(`Added ${newRow.code} to ${ctx.label}`);
   return;
@@ -1596,19 +1628,28 @@ async function runTopGlobalLiveSearch(q){
  _tgsLastQ=q;
  posTopGlobalDrop();
  dd.innerHTML='<div class="tgs-state"><span class="material-icons tgs-spin">progress_activity</span> Searching HSR 2021, NS &amp; Local Rates...</div>';
- const [nsMatches,hsrRes]=await Promise.all([
+ const analysis=window.CM_SEARCH?window.CM_SEARCH.analyzeQuery(q):null;
+ const [nsMatches,hsrPayload]=await Promise.all([
   typeof searchNsDatabase==='function'?searchNsDatabase(q).catch(()=>[]):Promise.resolve([]),
-  sbClient?Promise.resolve(sbClient.rpc('search_hsr_public_v2',{p_query:q,p_chapters:null,p_sources:null,p_page:1})).then(r=>r.data||[]).catch(()=>[]):Promise.resolve([])
+  window.CM_SEARCH&&sbClient
+   ? window.CM_SEARCH.searchHsrSmart(sbClient,{query:q,page:1,pageSize:20,maxPages:2}).catch(()=>({rows:[]}))
+   : (sbClient?Promise.resolve(sbClient.rpc('search_hsr_public_v2',{p_query:q,p_chapters:null,p_sources:null,p_page:1})).then(r=>({rows:r.data||[]})).catch(()=>({rows:[]})):Promise.resolve({rows:[]}))
  ]);
  if(_tgsLastQ!==q) return; // stale response guard
  const ctx=getTgsInsertContext();
- const hsrItems=(hsrRes||[]).map(x=>{
+ const hsrRes=Array.isArray(hsrPayload?.rows)?hsrPayload.rows:[];
+ const seenCodes=new Set();
+ const hsrItems=(hsrRes||[]).filter(x=>{
+  const k=String(x?.item_no||'').trim();
+  if(!k||seenCodes.has(k)) return false;
+  seenCodes.add(k); return true;
+ }).map(x=>{
   const rates=extractHsrRates(x), tmp={code:x.item_no,rates,isNs:false};
   const rt=pickDefaultRateType(tmp), br=rates[rt]??getHsrRate(x), fac=parseHsrNum(x.factor_instr)||1, prm=parseHsrNum(x.premium_pct)||0;
-  return {kind:'hsr',code:x.item_no,source:x.source||'HSR 2021',isNs:false,desc:x.description||'',unit:x.unit||'Unit',rates,rateType:rt,baseRate:br,factor:fac,premPct:prm,rate:calcFinalRate({baseRate:br,factor:fac,premPct:prm})};
- }).sort((a,b)=>tgsScoreItem(b,q)-tgsScoreItem(a,q)).slice(0,8);
+  return {kind:'hsr',code:x.item_no,chapter:x.chapter,source:x.source||'HSR 2021',isNs:false,desc:x.description||'',unit:x.unit||'Unit',rates,rateType:rt,baseRate:br,factor:fac,premPct:prm,rate:calcFinalRate({baseRate:br,factor:fac,premPct:prm}),raw:x};
+ }).sort((a,b)=>window.CM_SEARCH?window.CM_SEARCH.compareHsrSmart({...a,item_no:a.code},{...b,item_no:b.code},analysis):tgsScoreItem(b,q)-tgsScoreItem(a,q)).slice(0,8);
  const nsItems=(nsMatches||[]).map(x=>({
-  kind:'ns',code:x.item_no||'NS',source:x.source||'NS Rate',isNs:true,desc:x.description||'',unit:x.unit||'Unit',rates:{'NS Rate':+x.rate||0},rateType:'NS Rate',baseRate:+x.rate||0,factor:1,premPct:0,rate:+x.rate||0,date:x.date||''
+  kind:'ns',code:x.item_no||'NS',source:x.source||'NS Rate',isNs:true,desc:x.description||'',unit:x.unit||'Unit',rates:{'NS Rate':+x.rate||0},rateType:'NS Rate',baseRate:+x.rate||0,factor:1,premPct:0,rate:+x.rate||0,date:x.date||'',raw:x
  })).sort((a,b)=>tgsScoreItem(b,q)-tgsScoreItem(a,q)).slice(0,4);
  // Local resource matches (if catalog loaded)
  const ql=q.toLowerCase();
@@ -1622,6 +1663,7 @@ async function runTopGlobalLiveSearch(q){
   dd.innerHTML=`<div class="tgs-state">No quick matches for "<b>${esc(q)}</b>".</div><div class="tgs-foot"><span>Try a shorter keyword or item code</span><button type="button" class="btn btn-soft btn-sm" id="tgsOpenAllBtn">Search Full Library</button></div>`;
   return;
  }
+ const hlTerms=analysis?.allHighlightTerms||null;
  let runningIdx=0;
  const renderSec=(title,list,badgeCls)=>{
   if(!list.length) return '';
@@ -1630,31 +1672,37 @@ async function runTopGlobalLiveSearch(q){
    const actHtml=it.kind==='resource'
     ?`<span class="tgs-act-chip">Local</span>`
     :(ctx?`<span class="tgs-add-btn">+ Add</span>`:`<span class="tgs-act-chip">Open</span>`);
-   return `<button type="button" role="option" aria-selected="${i===_tgsKbIdx?'true':'false'}" class="tgs-row ${i===_tgsKbIdx?'is-kb':''}" data-tgsidx="${i}">
+   const peekBtn=it.kind!=='resource'
+    ?`<button type="button" class="tgs-peek-btn" data-tgspeek="${i}" title="Quick Inspect: Full spec &amp; breakup" aria-label="Quick Inspect ${esc(it.code)}"><span class="material-icons">visibility</span></button>`
+    :'';
+   const snip=window.CM_SEARCH?window.CM_SEARCH.formatSmartSnippet(it.desc,analysis,148):((it.desc||'').slice(0,135)+(it.desc&&it.desc.length>135?'…':''));
+   return `<div role="option" tabindex="-1" aria-selected="${i===_tgsKbIdx?'true':'false'}" class="tgs-row ${i===_tgsKbIdx?'is-kb':''}" data-tgsidx="${i}">
     <div class="tgs-row-main">
      <div class="tgs-row-top">
-      <span class="pill ${badgeCls}" style="font-size:10px;padding:1px 6px;">${tgsHighlight(it.code,q)}</span>
+      <span class="pill ${badgeCls}" style="font-size:10px;padding:1px 6px;">${tgsHighlight(it.code,q,hlTerms)}</span>
       <span class="mu" style="font-size:10px;">${esc(it.source)}</span>
       ${ctx&&it.kind!=='resource'?`<span class="tgs-ctx-hint">→ ${esc(ctx.label.slice(0,22))}</span>`:''}
      </div>
-     <div class="tgs-row-desc">${tgsHighlight((it.desc||'').slice(0,135)+(it.desc&&it.desc.length>135?'…':''),q)}</div>
+     <div class="tgs-row-desc">${tgsHighlight(snip,q,hlTerms)}</div>
     </div>
     <div class="tgs-row-right">
      <div class="mono tgs-rate">₹${f2(it.rate)}</div>
      <div class="mu" style="font-size:10px;">/${esc(it.unit||'unit')}</div>
-     ${actHtml}
+     <div class="tgs-act-row">${peekBtn}${actHtml}</div>
     </div>
-   </button>`;
+   </div>`;
   }).join('');
  };
  dd.innerHTML=`<div class="tgs-scroll">${renderSec('HSR 2021',hsrItems,'pill-blue')}${renderSec('NS Library',nsItems,'pill-amber')}${renderSec('Local / Market Resources',resItems,'pill-green')}</div>
  <div class="tgs-foot">
-  <span class="tgs-foot-hint">↑↓ navigate · Enter ${ctx?'add':'open'} · Esc close</span>
+  <span class="tgs-foot-hint">↑↓ navigate · Enter ${ctx?'add':'open'} · 👁 peek · Shift+Enter library</span>
   <button type="button" class="btn btn-soft btn-sm" id="tgsOpenAllBtn">Open All in Library</button>
  </div>`;
 }
 $('dashGlobalSearch')?.addEventListener('input',e=>{
- const q=String(e.target.value||'').trim();
+ const raw=String(e.target.value||'');
+ const q=raw.trim();
+ $('topGlobalSearchWrap')?.classList.toggle('has-val',raw.length>0);
  clearTimeout(_tgsTimer);
  if(!q||(q.length<2&&!/^[0-9]/.test(q))){ closeTopGlobalSearch(); return; }
  _tgsTimer=setTimeout(()=>runTopGlobalLiveSearch(q),180);
@@ -1694,6 +1742,7 @@ $('dashGlobalSearch')?.addEventListener('keydown',e=>{
  const isEnt=typeof isEnterEvent==='function'?isEnterEvent(e):(e.key==='Enter'||e.keyCode===13||e.which===13);
  if(!isEnt)return;
  e.preventDefault();
+ if(e.shiftKey){ window.runGlobalLibrarySearch(); return; }
  if(isOpen&&_tgsKbIdx>=0&&_tgsItems[_tgsKbIdx]){
   executeTopGlobalPick(_tgsItems[_tgsKbIdx]);
   return;
@@ -1703,6 +1752,7 @@ $('dashGlobalSearch')?.addEventListener('keydown',e=>{
 function syncLibDbUI(){
  if(libMode!=='ns'&&libMode!=='local') libMode='hsr';
  $('libDbToggle')?.querySelectorAll('button').forEach(x=>{const on=x.dataset.ldb===libMode;x.classList.toggle('on',on);x.setAttribute('aria-selected',on?'true':'false');});
+ if($('libDensityToggle')) $('libDensityToggle').style.display=libMode==='local'?'none':'';
  if($('libStdPane')) $('libStdPane').style.display=libMode==='local'?'none':'';
  if($('libLocalPane')) $('libLocalPane').style.display=libMode==='local'?'block':'none';
  const chapEl=$('libChapFilter');
@@ -1712,8 +1762,8 @@ function syncLibDbUI(){
  }
  if($('libNsFilters')) $('libNsFilters').style.display=libMode==='ns'?'flex':'none';
  if($('libQuery')) $('libQuery').placeholder=libMode==='hsr'
-  ?'Search code or phrase (use ; to combine, e.g. concrete ; M25)...'
-  :'Search NS items, district, block, brand (use ; for multiple)...';
+  ?'Search code (e.g. 4.14.1) or specs (e.g. 12mm plaster 1:4, M25 concrete)...'
+  :'Search NS items, district, block, brand (space-separated keywords)...';
 }
 window.getLibMode=()=>libMode;
 window.setLibMode=m=>{libMode=(m==='ns'?'ns':(m==='local'?'local':'hsr'));libSubFilter='all';syncLibDbUI();if(libMode==='local'&&typeof window.loadLocalRatesTab==='function')window.loadLocalRatesTab();};
@@ -1759,16 +1809,34 @@ $('libNsFilters')?.addEventListener('change',e=>{
  _libNsLastFocusId=id;
  renderLibView();
 });
+let _libPage=1, _libPageMeta=null, _libQueryTimer=null;
 $('btnLibSearch').onclick=()=>{libSubFilter=$('libChapFilter')?.value||'all';renderLibView();};
 $('libQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();libSubFilter=$('libChapFilter')?.value||'all';renderLibView();}});
+$('libQuery').addEventListener('input',()=>{
+ clearTimeout(_libQueryTimer);
+ _libQueryTimer=setTimeout(()=>{
+  if(ACTIVE_VIEW==='hsr'&&libMode!=='local'){ libSubFilter=$('libChapFilter')?.value||'all'; renderLibView(); }
+ },320);
+});
 let libTray=[];
 const isInLibTray=r=>libTray.some(x=>x.item_no===r.item_no&&(x.source||'')===(r.source||''));
+window.isInLibTray=isInLibTray;
+window.toggleLibTrayItem=r=>{
+ if(!r) return;
+ if(isInLibTray(r)) libTray=libTray.filter(x=>!(x.item_no===r.item_no&&(x.source||'')===(r.source||'')));
+ else libTray.push(r);
+ renderLibTray();
+ renderLibView({skipFetch:true});
+};
+$('btnLibCompare')?.addEventListener('click',()=>window.openHsrCompare?.(libTray,'lib'));
 function renderLibTray(){
  const p=curProj(), hasProj=!!p, hasItems=libTray.length>0;
  if($('libTrayCount')) $('libTrayCount').textContent=libTray.length;
  if($('libTrayBox')) $('libTrayBox').classList.toggle('has-items',hasItems);
  if($('libTrayHint')) $('libTrayHint').style.display=hasItems?'none':'';
  if($('btnClearLibTray')) $('btnClearLibTray').style.display=hasItems?'':'none';
+ if($('btnLibCompare')) $('btnLibCompare').style.display=(libTray.length>=2&&libTray.length<=4)?'inline-flex':'none';
+ if($('libCmpCnt')) $('libCmpCnt').textContent=libTray.length;
  const badge=$('libTrayProjBadge');
  if(badge){
   badge.className=`pill ${hasProj?'pill-blue':'pill-gray'}`;
@@ -1841,7 +1909,7 @@ $('btnAddLibTrayToProj')?.addEventListener('click',()=>{
  toast(`Added ${added} item(s) to ${tgtLbl} of "${p.meta?.work||'Untitled Project'}"!`);
 });
 $('libResultsWrap')?.addEventListener('click',e=>{
- if(e.target.closest('button')) return;
+ if(e.target.closest('button')||e.target.closest('.hsr-grp-row')) return;
  const tr=e.target.closest('.hsr-pick-row'); if(!tr) return;
  const idx=+tr.dataset.hi, r=(window._libList||[])[idx]; if(!r) return;
  if(isInLibTray(r)){
@@ -1905,29 +1973,36 @@ window.renderLibView=async(opts={})=>{
    ? renderHsrNsTableHtml({
       sorted,isNsMode:true,terms,versionsMap,sibMap,mapScope:'lib',
       rowClass:'hsr-pick-row',isSelectedFn:isInLibTray,
-      extraTh:'<th style="width:74px;"></th>',
       extraTdFn:r=>{
        const idx=allRows.indexOf(r);
        const used=typeof findProjectsUsingNsCode==='function'?findProjectsUsingNsCode(r.item_no):[];
        const isPersonal=r.scope==='personal'||!r.fromCloud;
        const delDisabled=used.length||!isPersonal;
-       const delTitle=used.length?`In use in ${used[0]}`:(!isPersonal?'Shared Cloud NS_DB entry':'Delete from Personal NS Library');
-       return `<td class="r" style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" style="padding:3px 5px;line-height:1;" title="Edit NS Item" aria-label="Edit NS Item" onclick="event.stopPropagation();openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])"><span class="material-icons" style="font-size:15px;">edit</span></button> <button type="button" class="btn btn-danger btn-sm" style="padding:3px 6px;font-size:11px;line-height:1;" ${delDisabled?`disabled title="${esc(delTitle)}"`:`title="${esc(delTitle)}"`} onclick="event.stopPropagation();deleteNsLibItem('${esc(r.item_no)}')">×</button></td>`;
+       const delTitle=used.length?`In use in ${used[0]}`:(!isPersonal?'Shared NS Library entry':'Delete from Personal NS Library');
+       return `<button type="button" class="hsr-act-ic" title="Edit NS Item" aria-label="Edit NS Item" onclick="event.stopPropagation();openNsCreateModal(undefined,undefined,window._libNsRowsCache[${idx}])"><span class="material-icons">edit</span></button><button type="button" class="hsr-act-ic" style="color:var(--danger);" ${delDisabled?`disabled title="${esc(delTitle)}"`:`title="${esc(delTitle)}"`} onclick="event.stopPropagation();deleteNsLibItem('${esc(r.item_no)}')"><span class="material-icons">close</span></button>`;
       }
      })
    : renderEmptyState({icon:'add_box',title:'No Matching NS Items Found',subtitle:'Adjust your Department / District / Block / Brand filters or create a new Personal or Shared NS item.',ctaLabel:'+ Create NS Item',ctaOnclick:'openNsCreateModal(undefined,undefined)'});
+  window.updateHsrPagBar?.('libPagBar',null,0,'window.loadMoreLib');
   return;
  }
  if(typeof loadHsrChapterMeta==='function') await loadHsrChapterMeta();
  const ch=$('libChapFilter')?.value||'';
  if(!opts.skipFetch){
   _libLastQuery=q;
+  _libPage=opts.appendPage?(_libPage+1):1;
   let rows=[];
   if(typeof fetchHsrSearchRows==='function'){
-   try{ rows=await fetchHsrSearchRows(q,ch,terms); }catch(_){}
+   try{ rows=await fetchHsrSearchRows(q,ch,terms,{page:_libPage,pageSize:35}); }catch(_){}
   }
-  window._libRawResults=rows;
-  if(typeof refreshHsrChapSelectOptions==='function') refreshHsrChapSelectOptions(rows.length?rows:null,$('libChapFilter'));
+  _libPageMeta=rows._meta||null;
+  if(opts.appendPage){
+   const seen=new Set((window._libRawResults||[]).map(r=>r.item_no+'|'+(r.source||'')));
+   rows.forEach(r=>{const k=r.item_no+'|'+(r.source||'');if(!seen.has(k)){seen.add(k);window._libRawResults.push(r);}});
+  } else {
+   window._libRawResults=rows;
+   if(typeof refreshHsrChapSelectOptions==='function') refreshHsrChapSelectOptions(rows.length?rows:null,$('libChapFilter'));
+  }
  }
  const rawSorted=typeof sortHsrList==='function'?sortHsrList(window._libRawResults||[],terms[0]||q):(window._libRawResults||[]);
  const allGrouped=buildHsrDisplayGroups(rawSorted,true);
@@ -1942,23 +2017,28 @@ window.renderLibView=async(opts={})=>{
  const filteredSorted=activeChap
   ? allGrouped.sorted.filter(r=>((String(r.item_no||'').match(/^(\d+)\./)?.[1])||String(r.chapter||'Other'))===activeChap)
   : allGrouped.sorted;
- const shown=filteredSorted.slice(0,120);
+ const shown=filteredSorted;
  const disp=buildHsrDisplayGroups(shown,true);
  window._libVersionsMap=allGrouped.versionsMap;
  window._libList=shown;
  const paintHsr=()=>{
   el.innerHTML=shown.length
    ? renderHsrNsTableHtml({
-      sorted:shown,isNsMode:false,terms,versionsMap:allGrouped.versionsMap,sibMap:disp.sibMap,mapScope:'lib',
+      sorted:shown,isNsMode:false,terms,versionsMap:allGrouped.versionsMap,sibMap:disp.sibMap,parentPrefixes:disp.parentPrefixes,mapScope:'lib',
       rowClass:'hsr-pick-row',isSelectedFn:isInLibTray
      })
-   : renderEmptyState({icon:'menu_book',title:'No Matching HSR Items',subtitle:'Pick a Chapter or search by HSR code (e.g. 6.1.8) or keyword (e.g. concrete ; M25).'});
+   : renderEmptyState({icon:'menu_book',title:'No Matching HSR Items',subtitle:'Pick a Chapter or search by HSR code (e.g. 4.14.1) or specs (e.g. 12mm plaster 1:4, M25 concrete).'});
+  window.updateHsrPagBar?.('libPagBar',_libPageMeta,shown.length,'window.loadMoreLib');
  };
  paintHsr();
  if(!opts.skipFetch && shown.length && typeof hydrateHsrSearchRates==='function'){
   await hydrateHsrSearchRates(shown);
   paintHsr();
  }
+};
+window.loadMoreLib=()=>{
+ if(!_libPageMeta?.hasMore) return;
+ window.renderLibView({appendPage:true});
 };
 
 // PWD Documents Hub (Real doc_url / get_document_link + Preview + Filters)
@@ -1980,7 +2060,7 @@ async function resolvePwdDocUrl(docId){
  const hit=docsHubCache.find(x=>String(x.id)===String(docId))||(typeof admDocsCache!=='undefined'?admDocsCache.find(x=>String(x.id)===String(docId)):null);
  const direct=getDocRawUrl(hit);
  if(/^https?:\/\//i.test(direct)) return {url:direct,doc:hit};
- if(!sbClient) throw new Error('Supabase client unavailable.');
+ if(!sbClient) throw new Error('Unable to connect. Please check your internet and refresh.');
  const {data,error}=await sbClient.rpc('get_document_link',{p_doc_id:docId});
  if(error) throw error;
  const resolved=String(data||'').trim();
@@ -2509,7 +2589,7 @@ window.deleteMyCommunityDoc=async docId=>{
  try{
   const {error}=await sbClient.rpc('delete_community_document',{p_doc_id:String(d.id)});
   if(error){
-   if(isMissingDocRpcErr(error)){ toast('Run updated supabase_community_documents.sql to enable creator delete'); return; }
+   if(isMissingDocRpcErr(error)){ toast(window.isCurrentUserAdmin?.()?'Run updated supabase_community_documents.sql to enable creator delete':'This feature is temporarily unavailable — please contact CivilMate Admin.'); return; }
    throw error;
   }
   toast('Shared document deleted');
@@ -2567,8 +2647,8 @@ $('btnDocShareSave')?.addEventListener('click',async()=>{
    });
    if(error){
     if(isMissingDocRpcErr(error)){
-     if($('docShareSqlNotice')) $('docShareSqlNotice').style.display='flex';
-     toast('Run updated supabase_community_documents.sql to enable creator editing');
+     if($('docShareSqlNotice')) $('docShareSqlNotice').style.display=window.isCurrentUserAdmin?.()?'flex':'none';
+     toast(window.isCurrentUserAdmin?.()?'Run updated supabase_community_documents.sql to enable creator editing':'This feature is temporarily unavailable — please contact CivilMate Admin.');
      return;
     }
     throw error;
@@ -2588,8 +2668,8 @@ $('btnDocShareSave')?.addEventListener('click',async()=>{
    });
    if(error){
     if(isMissingDocRpcErr(error)){
-     if($('docShareSqlNotice')) $('docShareSqlNotice').style.display='flex';
-     toast('Run supabase_community_documents.sql once to enable community sharing');
+     if($('docShareSqlNotice')) $('docShareSqlNotice').style.display=window.isCurrentUserAdmin?.()?'flex':'none';
+     toast(window.isCurrentUserAdmin?.()?'Run supabase_community_documents.sql once to enable community sharing':'This feature is temporarily unavailable — please contact CivilMate Admin.');
      return;
     }
     throw error;
@@ -2629,7 +2709,7 @@ $('btnDocReportSubmit')?.addEventListener('click',async()=>{
   });
   if(error){
    if(isMissingDocRpcErr(error)){
-    toast('Run supabase_community_documents.sql once to enable reporting');
+    toast(window.isCurrentUserAdmin?.()?'Run supabase_community_documents.sql once to enable reporting':'This feature is temporarily unavailable — please contact CivilMate Admin.');
     return;
    }
    throw error;
@@ -2652,7 +2732,7 @@ $('btnDocReportSubmit')?.addEventListener('click',async()=>{
 window.loadDocsHub=async()=>{
  const el=$('docsHubList'); if(!el)return;
  const client=sbClient||(typeof getCivilMateClient==='function'?getCivilMateClient():null);
- if(!client){el.innerHTML='<p class="mu">Supabase client unavailable.</p>';return;}
+ if(!client){el.innerHTML='<p class="mu">Unable to connect. Please check your internet and refresh.</p>';return;}
  el.innerHTML=renderSkeletonRows(4,'list');
  try{
   let {data,error}=await client.from('civilmate_documents').select('*').order('created_at',{ascending:false}).limit(200);
@@ -2735,7 +2815,7 @@ function admFmtCompactRs(n){
  return `₹${Math.round(v)}`;
 }
 window.switchAdminTab=(tab, opts={})=>{
- const valid=['overview','users','docs','feedback','marketplace','factors'];
+ const valid=['overview','users','docs','feedback','marketplace','factors','security'];
  const tgt=valid.includes(tab)?tab:'overview';
  const bar=$('admTabBar');
  if(bar){
@@ -2760,6 +2840,7 @@ window.switchAdminTab=(tab, opts={})=>{
  }
  if(tgt==='marketplace'&&typeof loadAdmMarketplace==='function') loadAdmMarketplace();
  if(tgt==='factors'&&typeof loadAdmFactorsTab==='function') loadAdmFactorsTab();
+ if(tgt==='security'&&typeof window.loadAdmSecurityTab==='function') window.loadAdmSecurityTab();
  if(tgt==='overview') renderAdmOverview();
  if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 };
@@ -2797,12 +2878,12 @@ $('btnAdmBulkApproveSel').onclick=async()=>{
  const ids=[...document.querySelectorAll('.adm-u-ck:checked')].map(c=>c.value);
  if(!ids.length){toast('Select at least one user');return;}
  try{const{error}=await sbClient.from('user_profiles').update({status:'approved'}).in('id',ids);if(error)throw error;toast(`Approved ${ids.length} selected user(s)!`);loadAdminConsole();}
- catch(e){toast('Approve failed: '+(e.message||'Check RLS'));}
+ catch(e){toast('Approve failed: '+(e.message||'Check admin permissions'));}
 };
 $('btnAdmBulkApprove').onclick=async()=>{
  if(!sbClient)return;
  try{const{error}=await sbClient.from('user_profiles').update({status:'approved'}).eq('status','waitlisted');if(error)throw error;toast('Approved all waitlisted users!');loadAdminConsole();}
- catch(e){toast('Bulk approve failed: '+(e.message||'Check RLS'));}
+ catch(e){toast('Bulk approve failed: '+(e.message||'Check admin permissions'));}
 };
 let pendingAdmBlockUser=null;
 window.openAdmBlockModal=(id,email)=>{pendingAdmBlockUser={id,email};$('blockUserTarget').innerHTML=`Blocking <b>${esc(email)}</b> revokes WebApp + Sheets Add-On + HEWP Extension access.`;$('blockUserModal').classList.add('open');};
@@ -2825,7 +2906,7 @@ window.setAdmAddonStatus=async(id,st)=>{
   await loadAdminConsole();
   if(admInspectorUid===id) openAdmUserInspector(id);
   toast('Updated status to '+st.toUpperCase());
- }catch(e){toast('Update failed: '+(e.message||'Check RLS'));}
+ }catch(e){toast('Update failed: '+(e.message||'Check admin permissions'));}
 };
 window.updateAdmFeedbackStatus=async(id,st)=>{
  if(!sbClient)return;
@@ -2912,7 +2993,7 @@ $('btnAdmDocSave').onclick=async()=>{
   }
   if(res.error) throw res.error;
   $('admDocModal').classList.remove('open'); toast('Document saved!'); loadAdminConsole();
- }catch(e){toast('Save failed: '+(e.message||'Check RLS'));}
+ }catch(e){toast('Save failed: '+(e.message||'Check admin permissions'));}
 };
 window.deleteAdmDoc=async id=>{
  if(!sbClient||!confirm('Delete this document?'))return;
@@ -3367,8 +3448,90 @@ window.loadAdminConsole=async()=>{
   if(typeof window.ensureAdmFactorsSummary==='function') window.ensureAdmFactorsSummary().then(()=>renderAdmOverview()).catch(()=>{});
   const activeTab=$('admTabBar')?.querySelector('button.on')?.dataset?.atab;
   if(activeTab==='factors'&&typeof loadAdmFactorsTab==='function') loadAdmFactorsTab();
+  if(activeTab==='security'&&typeof window.loadAdmSecurityTab==='function') window.loadAdmSecurityTab();
  }catch(e){toast('Admin Console load failed: '+(e.message||'Error'));}
 };
+
+// Phase 4: Admin Security Shield & Forensic Watermark Decoder
+window.loadAdmSecurityTab=async()=>{
+ const notice=$('admSecSqlNotice'), wrap=$('admSecEventsWrap'), badge=$('admTabBadgeSec');
+ if(!sbClient||!window.isCurrentUserAdmin?.()) return;
+ try{
+  const {data,error}=await sbClient.rpc('admin_get_security_events',{p_limit:80});
+  if(error){
+   const msg=String(error.message||'');
+   if(error.code==='PGRST202'||error.code==='42883'||/could not find|does not exist/i.test(msg)){
+    if(notice) notice.style.display='flex';
+    if(wrap) wrap.innerHTML='<div class="mu" style="font-size:12px;padding:10px 0;">Pending setup: run <code>supabase_anti_theft_p4.sql</code> in Supabase SQL Editor to activate live server-side rate limiting &amp; security audit logs.</div>';
+    return;
+   }
+   throw error;
+  }
+  if(notice) notice.style.display='none';
+  const st=data?.stats||{};
+  if($('secKpiAlerts')) $('secKpiAlerts').textContent=+(st.alerts_24h||0);
+  if($('secKpiRates')) $('secKpiRates').textContent=+(st.rate_limits_24h||0);
+  if($('secKpiBots')) $('secKpiBots').textContent=+(st.bot_signals_24h||0);
+  if($('secKpiCopies')) $('secKpiCopies').textContent=+(st.copy_bursts_24h||0);
+  if(badge){
+   const hi=+(st.rate_limits_24h||0)+ +(st.bot_signals_24h||0);
+   badge.style.display=hi>0?'inline-flex':'none';
+   badge.textContent=hi;
+  }
+  const evs=Array.isArray(data?.events)?data.events:[];
+  if(!wrap) return;
+  if(!evs.length){
+   wrap.innerHTML='<div class="mu" style="font-size:12px;padding:12px 0;">All quiet — zero suspicious scraping, rate-limit, or copy-burst events recorded yet.</div>';
+   return;
+  }
+  wrap.innerHTML=`<table class="std est-tbl"><thead><tr><th>Time</th><th>Severity</th><th>Event</th><th>User / Actor</th><th>Endpoint</th><th>Details</th></tr></thead><tbody>`+
+   evs.map(ev=>{
+    const dt=ev.created_at?new Date(ev.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+    const sev=esc(ev.severity||'warn');
+    const det=esc(JSON.stringify(ev.details||{}).slice(0,110));
+    return `<tr>
+     <td class="mono" style="white-space:nowrap;font-size:11px;">${dt}</td>
+     <td><span class="sec-sev ${sev}">${sev}</span></td>
+     <td class="mono" style="font-size:11px;font-weight:700;">${esc(ev.event_type||'')}</td>
+     <td style="font-size:11.5px;">${esc(ev.user_email||ev.actor_key||'anon')}</td>
+     <td class="mono" style="font-size:11px;">${esc(ev.endpoint||'—')}</td>
+     <td class="mu mono" style="font-size:10.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${det}">${det}</td>
+    </tr>`;
+   }).join('')+`</tbody></table>`;
+ }catch(e){
+  if(wrap) wrap.innerHTML=`<div class="mu" style="font-size:12px;padding:10px 0;">Could not load security events: ${esc(e.message||'Error')}</div>`;
+ }
+};
+$('btnAdmSecRefresh')?.addEventListener('click',()=>window.loadAdmSecurityTab?.());
+$('btnAdmSecCopySql')?.addEventListener('click',()=>{
+ navigator.clipboard?.writeText('supabase_anti_theft_p4.sql').then(()=>toast('Copied filename: supabase_anti_theft_p4.sql')).catch(()=>toast('Run supabase_anti_theft_p4.sql in Supabase SQL Editor'));
+});
+function renderWmDecodeResult(res){
+ const out=$('admWmOut'); if(!out) return;
+ out.style.display='block';
+ if(!res?.found){
+  out.className='adm-wm-out is-miss';
+  out.innerHTML='<strong>No CivilMate forensic watermark found</strong> in this pasted text. (Tip: plain typed text or OCR screenshots lose zero-width characters; copy-pasted text keeps them.)';
+  return;
+ }
+ out.className='adm-wm-out is-hit';
+ const matchedUser=Array.isArray(admUsersCache)?admUsersCache.find(u=>window.CM_GUARD?.fnv1aHex(`${u.id||''}|${String(u.email||'').toLowerCase()}`)===res.userHash):null;
+ out.innerHTML=`<div style="font-weight:800;margin-bottom:4px;">✓ Forensic Watermark Decoded</div>
+  <div class="mono" style="font-size:11.5px;">User Hash: <b>${esc(res.userHash)}</b> · Email Hint: <b>${esc(res.emailHint)}***</b> · Copy Date: <b>${esc(res.decodedDate)}</b></div>
+  ${matchedUser?`<div style="margin-top:4px;"><strong>Matched Account:</strong> ${esc(matchedUser.full_name||'')} (${esc(matchedUser.email||'')})</div>`:''}`;
+}
+$('btnAdmWmDecode')?.addEventListener('click',()=>{
+ const txt=$('admWmInput')?.value||'';
+ if(!txt.trim()){ toast('Paste suspected copied text first'); return; }
+ renderWmDecodeResult(window.CM_GUARD?.decodeWatermark(txt));
+});
+$('btnAdmWmTest')?.addEventListener('click',()=>{
+ if(!window.CM_GUARD) return;
+ const sample=window.CM_GUARD.watermarkText('6.1.1: Providing and laying in position cement concrete 1:1.5:3 (cum — ₹4,451.00)',{email:sbSession?.user?.email||'engineer@example.com',id:sbSession?.user?.id||'test-uid'});
+ if($('admWmInput')) $('admWmInput').value=sample;
+ renderWmDecodeResult(window.CM_GUARD.decodeWatermark(sample));
+ toast('Generated & decoded a live watermarked sample!');
+});
 
 function renderAll(opts){if(!opts||opts.save!==false)saveProjectsLocal();renderProjects();if(typeof renderProjInfoView==='function'&&ACTIVE_VIEW==='projinfo')renderProjInfoView();renderRce();renderEstimate();renderBill();renderProfile();syncTopProfileUI();if(typeof renderLibTray==='function')renderLibTray();upgradeAllSelects();if(typeof syncUndoRedoUI==='function')syncUndoRedoUI();}
 setAuthGateView('loading');

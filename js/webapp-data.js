@@ -8,7 +8,25 @@ const safeHttpUrl=u=>{const s=String(u??'').trim();return /^https?:\/\/[^\s"'<>]
 const deepSanitizeJson=v=>JSON.parse(JSON.stringify(v,(k,val)=>(k==='__proto__'||k==='constructor'||k==='prototype')?undefined:val));
 const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
 const fmtDMY=iso=>{if(!iso)return '';const p=iso.split('-');return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:iso;};
-function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800);}
+let _cmToastTimer=null;
+function toast(m,opts=null){
+ const t=$('toast'); if(!t) return;
+ clearTimeout(_cmToastTimer);
+ if(opts&&opts.actionLabel&&typeof opts.onAction==='function'){
+  t.innerHTML='';
+  const sp=document.createElement('span'); sp.textContent=m; t.appendChild(sp);
+  const bt=document.createElement('button');
+  bt.type='button';
+  bt.textContent=opts.actionLabel;
+  bt.style.cssText='margin-left:10px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;';
+  bt.onclick=()=>{t.style.display='none';try{opts.onAction();}catch(_){}};
+  t.appendChild(bt);
+ } else {
+  t.textContent=m;
+ }
+ t.style.display='block';
+ _cmToastTimer=setTimeout(()=>{t.style.display='none';},(opts&&opts.actionLabel)?5200:2800);
+}
 let modalMouseDownBg=null;
 document.addEventListener('mousedown',e=>{modalMouseDownBg=e.target.classList.contains('modal-bg')?e.target:null;});
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$(c.dataset.close).classList.remove('open');if(e.target.classList.contains('modal-bg')&&modalMouseDownBg===e.target)e.target.classList.remove('open');});
@@ -422,3 +440,84 @@ const defVariationState=(num=1)=>({
  tenderPct:PREFS.billTend||0,allotmentNo:'',remarks:'',appliedToDnit:false,
  items:[]
 });
+
+// Unit-aware Haryana PWD starter factor templates (standard Ch. 1/2 resource IDs; hydrated live from catalog)
+window.CM_PWD_FACTOR_TEMPLATES=[
+ {id:'pcc_148',label:'PCC 1:4:8',unitMatch:/cum|cu\.?m|m3/i,baseQty:1,rows:[
+  {code:'B0029',kind:'Material',qty:0.17,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0036',kind:'Material',qty:0.47,name:'Coarse sand (zone III)',unit:'cum'},
+  {code:'B0017',kind:'Material',qty:0.94,name:'Stone Aggregate 40 mm',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.10,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.63,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.70,name:'Bhisti',unit:'Per day'}
+ ]},
+ {id:'pcc_124',label:'PCC 1:2:4',unitMatch:/cum|cu\.?m|m3/i,baseQty:1,rows:[
+  {code:'B0029',kind:'Material',qty:0.32,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0036',kind:'Material',qty:0.45,name:'Coarse sand (zone III)',unit:'cum'},
+  {code:'B0019',kind:'Material',qty:0.89,name:'Stone Aggregate 20 mm',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.10,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.63,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.70,name:'Bhisti',unit:'Per day'},
+  {code:'PM001',kind:'Machinery',qty:0.07,name:'Concrete Mixer 0.25–0.40 cum',unit:'Per day'},
+  {code:'PM009',kind:'Machinery',qty:0.07,name:'Needle Vibrator 40 mm',unit:'Per day'}
+ ]},
+ {id:'rcc_m20_m25',label:'RCC M20/M25',unitMatch:/cum|cu\.?m|m3/i,baseQty:1,rows:[
+  {code:'B0029',kind:'Material',qty:0.40,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0036',kind:'Material',qty:0.43,name:'Coarse sand (zone III)',unit:'cum'},
+  {code:'B0019',kind:'Material',qty:0.86,name:'Stone Aggregate 20 mm',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.17,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.63,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.90,name:'Bhisti',unit:'Per day'},
+  {code:'PM001',kind:'Machinery',qty:0.07,name:'Concrete Mixer 0.25–0.40 cum',unit:'Per day'},
+  {code:'PM009',kind:'Machinery',qty:0.07,name:'Needle Vibrator 40 mm',unit:'Per day'}
+ ]},
+ {id:'brick_16',label:'Brickwork 1:6',unitMatch:/cum|cu\.?m|m3/i,baseQty:1,rows:[
+  {code:'B0154',kind:'Material',qty:0.494,name:'Bricks class 7.5',unit:'1000 Nos.'},
+  {code:'B0029',kind:'Material',qty:0.0625,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0037',kind:'Material',qty:0.26,name:'Fine sand (zone IV)',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.70,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.40,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.20,name:'Bhisti',unit:'Per day'}
+ ]},
+ {id:'earth_exc',label:'Earthwork Excav.',unitMatch:/cum|cu\.?m|m3/i,baseQty:10,rows:[
+  {code:'LB008',kind:'Labour',qty:3.33,name:'Beldar',unit:'Per day'},
+  {code:'LB009',kind:'Labour',qty:1.67,name:'Coolie',unit:'Per day'},
+  {code:'LB020',kind:'Labour',qty:0.50,name:'Mate',unit:'Per day'}
+ ]},
+ {id:'plaster_12_14',label:'12mm Plaster 1:4',unitMatch:/sqm|sq\.?m|m2/i,baseQty:10,rows:[
+  {code:'B0029',kind:'Material',qty:0.054,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0037',kind:'Material',qty:0.15,name:'Fine sand (zone IV)',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.67,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:0.86,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.67,name:'Bhisti',unit:'Per day'}
+ ]},
+ {id:'plaster_12_16',label:'12mm Plaster 1:6',unitMatch:/sqm|sq\.?m|m2/i,baseQty:10,rows:[
+  {code:'B0029',kind:'Material',qty:0.036,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0037',kind:'Material',qty:0.15,name:'Fine sand (zone IV)',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.67,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:0.86,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.67,name:'Bhisti',unit:'Per day'}
+ ]},
+ {id:'tile_floor',label:'Tile Flooring',unitMatch:/sqm|sq\.?m|m2/i,baseQty:10,rows:[
+  {code:'B0029',kind:'Material',qty:0.11,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0036',kind:'Material',qty:0.22,name:'Coarse sand (zone III)',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:1.20,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.50,name:'Beldar',unit:'Per day'},
+  {code:'LB002',kind:'Labour',qty:0.40,name:'Bhisti',unit:'Per day'}
+ ]},
+ {id:'paint_2c',label:'2-Coat Paint',unitMatch:/sqm|sq\.?m|m2/i,baseQty:10,rows:[
+  {code:'LB035',kind:'Labour',qty:0.54,name:'Painter',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:0.54,name:'Beldar',unit:'Per day'}
+ ]},
+ {id:'tmt_steel',label:'TMT Reinforcement',unitMatch:/quintal|qtl|kg|mt|tonne/i,baseQty:1,rows:[
+  {code:'B0041',kind:'Material',qty:1.05,name:'TMT bars Fe-500D',unit:'Quintal'},
+  {code:'LB011',kind:'Labour',qty:1.00,name:'Blacksmith / Bar Bender',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.00,name:'Beldar',unit:'Per day'}
+ ]},
+ {id:'pipe_kerb',label:'Pipe / Kerb Laying',unitMatch:/rmt|metre|meter|rm\b/i,baseQty:10,rows:[
+  {code:'B0029',kind:'Material',qty:0.025,name:'Portland Cement (OPC-43 Grade)',unit:'Tonne'},
+  {code:'B0036',kind:'Material',qty:0.07,name:'Coarse sand (zone III)',unit:'cum'},
+  {code:'LB032',kind:'Labour',qty:0.50,name:'Mason (average)',unit:'Per day'},
+  {code:'LB008',kind:'Labour',qty:1.20,name:'Beldar',unit:'Per day'}
+ ]}
+];

@@ -32,9 +32,13 @@
  };
 
  const mapInstances = new WeakMap();
- const activeMapRefreshers = new Set();
+ const activeMapRefreshers = new Map();
  window.refreshAllHaryanaMaps = () => {
-  activeMapRefreshers.forEach(fn => { try { fn(); } catch (_) {} });
+  activeMapRefreshers.forEach((fn, el) => {
+   if (!el?.isConnected) { activeMapRefreshers.delete(el); return; }
+   if (el.offsetParent === null) return;
+   try { fn(); } catch (_) {}
+  });
  };
 
  function calcMedian(nums) {
@@ -128,13 +132,14 @@
   }
 
   let st = mapInstances.get(containerEl);
+  const reqCode = String(opts.resCode || opts.defaultCode || '').replace(/^HSR[\s:-]*/i, '').trim().toUpperCase();
   if (!st) {
    st = {
     uid: 'hm_' + Math.random().toString(36).slice(2, 8),
-    resCode: opts.defaultCode || 'B0029',
-    resName: 'Portland Cement (OPC-43 Grade)',
-    hsrUnit: 'Tonne',
-    hsrRate: 4941,
+    resCode: reqCode || 'B0029',
+    resName: reqCode && reqCode !== 'B0029' ? reqCode : 'Portland Cement (OPC-43 Grade)',
+    hsrUnit: reqCode && reqCode !== 'B0029' ? 'Unit' : 'Tonne',
+    hsrRate: reqCode && reqCode !== 'B0029' ? 0 : 4941,
     dept: 'all',
     area: 'all',
     maxDays: 365,
@@ -148,6 +153,17 @@
     source: opts.source || 'localrates'
    };
    mapInstances.set(containerEl, st);
+  } else if (reqCode && reqCode !== st.resCode) {
+   st.resCode = reqCode;
+   st.selectedDistrict = '';
+   if (typeof window.ensureResCatalogLoaded === 'function') await window.ensureResCatalogLoaded().catch(() => {});
+   const cat = window.RES_CATALOG_MAP instanceof Map ? window.RES_CATALOG_MAP.get(reqCode) : null;
+   st.resName = cat?.name || reqCode;
+   st.hsrUnit = cat?.unit || 'Unit';
+   st.hsrRate = +(cat?.rate || 0);
+   const inp = $(`${st.uid}_resInp`);
+   if (inp) inp.value = `${st.resCode} — ${st.resName}`;
+   $(`${st.uid}`)?.querySelectorAll('[data-hmq]').forEach(b => b.classList.toggle('on', b.dataset.hmq === st.resCode));
   }
 
   const renderShell = () => {
@@ -156,12 +172,16 @@
     <div class="hm-toolbar">
      <div class="hm-res-pick">
       <div class="fe-ac-wrap" style="min-width:230px;flex:1;">
-       <input id="${uid}_resInp" value="${esc(st.resCode)} — ${esc(st.resName)}" placeholder="Search any MCD / LCD / PMCD resource..." autocomplete="off">
+       <input id="${uid}_resInp" value="${esc(st.resCode)} — ${esc(st.resName)}" placeholder="Search material, labour, or machinery..." autocomplete="off">
        <div id="${uid}_resDrop" class="aor-ac-drop" style="display:none;"></div>
       </div>
       <div class="hm-quick-chips">${QUICK_PICKS.map(q => `<button type="button" class="hm-qchip ${st.resCode === q.code ? 'on' : ''}" data-hmq="${q.code}">${esc(q.label)}</button>`).join('')}</div>
      </div>
      <div class="hm-filters">
+      <select id="${uid}_distJump" aria-label="Jump to region" style="width:auto;min-width:146px;">
+       <option value="">Jump to Region (25)...</option>
+       ${geo.regions.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => `<option value="${esc(r.name)}" ${st.selectedDistrict === r.name ? 'selected' : ''}>${esc(r.name)}${r.type === 'ut' ? ' (UT)' : ''}</option>`).join('')}
+      </select>
       <select id="${uid}_dept" style="width:auto;min-width:165px;">${DEPTS.map((d, i) => `<option value="${i === 0 ? 'all' : esc(d)}" ${(i === 0 ? 'all' : d) === st.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
       <div class="seg-toggle" id="${uid}_area">
        <button type="button" class="${st.area === 'all' ? 'on' : ''}" data-hma="all">All</button>
@@ -355,15 +375,18 @@
      ...(p.estimate.resOverrides[st.resCode] || {}),
      localUnit: st.hsrUnit, factor: 1, localRate: +rec.avg_rate,
      rateDate: String(rec.latest_rate_date || new Date().toISOString().slice(0, 10)).slice(0, 10),
-     district: dist, gstMode: 'excl'
+     district: dist, gstMode: 'excl', source: 'community', cleared: false, syncedToLib: false
     };
     if (typeof saveProjectsLocal === 'function') saveProjectsLocal();
+    if (typeof window.closeDistrictRateMapDrawer === 'function') window.closeDistrictRateMapDrawer();
     toast(`Applied ${dist} community avg to "${p.meta?.work || 'Project'}"`);
    });
   };
 
   const renderTable = () => {
    const wrap = $(`${st.uid}_tblWrap`); if (!wrap) return;
+   const jSel = $(`${st.uid}_distJump`);
+   if (jSel && jSel.value !== (st.selectedDistrict || '')) jSel.value = st.selectedDistrict || '';
    const cnt = $(`${st.uid}_tblCnt`);
    const activeCnt = st.rows.filter(r => +r.avg_rate > 0).length;
    if (cnt) cnt.textContent = `${activeCnt} active / 25`;
@@ -415,8 +438,8 @@
      st.rows = localFallback;
      st.rowMap = new Map(st.rows.map(r => [String(r.district || '').trim().toLowerCase(), r]));
      st.errMsg = localFallback.length
-      ? `Showing your ${localFallback.length} saved local district(s). Re-run supabase_local_market_rates.sql in Supabase for multi-user community averages.`
-      : `Map RPC unavailable: ${error.message || 'Check supabase_local_market_rates.sql'}`;
+      ? `Showing your ${localFallback.length} saved district(s). Community averages temporarily unavailable.`
+      : 'Community district averages are temporarily unavailable. Showing your saved rates if available.';
      if (!st.selectedDistrict && st.rows.length) st.selectedDistrict = st.rows[0].district;
     } else {
      const rpcRows = Array.isArray(data) ? data : [];
@@ -442,13 +465,13 @@
    renderKpis(); renderSvg(); renderDetail(); renderTable();
   };
   st._refresh = fetchMapData;
-  if (!st._registered) {
-   activeMapRefreshers.add(fetchMapData);
-   st._registered = true;
-  }
+  activeMapRefreshers.set(containerEl, fetchMapData);
 
   const bindControls = () => {
    const uid = st.uid;
+   st._ac?.abort();
+   st._ac = new AbortController();
+   const sig = st._ac.signal;
    const rInp = $(`${uid}_resInp`), rDrop = $(`${uid}_resDrop`);
    const pickRes = r => {
     st.resCode = r.code; st.resName = r.name; st.hsrUnit = r.unit || 'Unit'; st.hsrRate = +r.rate || 0;
@@ -475,7 +498,7 @@
     const it = e.target.closest('[data-hmri]'); if (!it) return;
     const r = rDrop._hits?.[+it.dataset.hmri]; if (r) pickRes(r);
    });
-   document.addEventListener('click', e => { if (rDrop && e.target !== rInp && !rDrop.contains(e.target)) rDrop.style.display = 'none'; });
+   document.addEventListener('click', e => { if (rDrop && e.target !== rInp && !rDrop.contains(e.target)) rDrop.style.display = 'none'; }, { signal: sig });
 
    $(`${uid}`)?.querySelectorAll('[data-hmq]').forEach(b => b.addEventListener('click', async () => {
     const code = b.dataset.hmq;
@@ -484,6 +507,10 @@
     pickRes(cat || { code, name: b.textContent, unit: 'Unit', rate: 0 });
    }));
 
+   $(`${uid}_distJump`)?.addEventListener('change', e => {
+    st.selectedDistrict = e.target.value;
+    renderSvg(); renderDetail(); renderTable();
+   });
    $(`${uid}_dept`)?.addEventListener('change', e => { st.dept = e.target.value; fetchMapData(); });
    $(`${uid}_age`)?.addEventListener('change', e => { st.maxDays = parseInt(e.target.value, 10) || 365; fetchMapData(); });
    $(`${uid}_area`)?.addEventListener('click', e => {
