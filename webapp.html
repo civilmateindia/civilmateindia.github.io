@@ -1223,7 +1223,7 @@
             </div>
             <span class="mu" style="font-size:11.5px;">IS 2502 • IS 456 • IS 13920 • SP 34 CAD Engine</span>
           </div>
-          <iframe id="bbsStudioFrame" class="studio-host-frame" src="bbs-studio.html" title="CivilMate Steel BBS Studio"></iframe>
+          <iframe id="bbsStudioFrame" class="studio-host-frame" data-src="bbs-studio.html" title="CivilMate Steel BBS Studio"></iframe>
         </div>
       </section>
 
@@ -1264,6 +1264,7 @@
             <label class="ck" id="repHideZeroWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="repHideZero"> Hide 0 Qty items</label>
             <label class="ck" id="repIncEiWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="repIncEi" checked> Include EI Annexure</label>
             <label class="ck" id="repIncBbsWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="repIncBbs" checked> Include BBS Annexure</label>
+            <label class="ck" id="repIncCalcWrap" style="display:none; padding:4px 9px; font-size:12px;"><input type="checkbox" id="repIncCalc" checked> Include Calc Annexures</label>
             <button type="button" class="btn btn-soft btn-sm" id="btnRepCsv" title="Download Excel-compatible CSV"><span class="material-icons" style="font-size:15px;">download</span> Excel (CSV)</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnRepPrint"><span class="material-icons" style="font-size:15px;">print</span> Print</button>
           </div>
@@ -2914,6 +2915,7 @@
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="footing" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">foundation</span> RCC Footings</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="pipe" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">plumbing</span> Pipe &amp; Trench</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tstool="struct" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">hardware</span> Struct. Steel</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-tstool="road" style="justify-content:flex-start;"><span class="material-icons" style="font-size:16px;">add_road</span> Road &amp; IPB</button>
       </div>
       <div style="min-width:0;">
         <div id="ts-pane-earth" class="ts-pane">
@@ -3032,6 +3034,62 @@
             <div style="grid-column:span 4; display:flex; justify-content:flex-end;"><button type="button" class="btn btn-primary btn-sm" id="btnAddStructCus"><span class="material-icons" style="font-size:15px;">add</span> Queue Custom Plate</button></div>
           </div>
         </div>
+        <div id="ts-pane-road" class="ts-pane" style="display:none;">
+          <div class="ts-split-grid">
+            <div style="min-width:0;">
+              <div class="grid ts-grid-4" style="gap:8px;">
+                <label class="fld" style="grid-column:span 2;">Pavement Preset
+                  <select id="rdPreset" data-native="1">
+                    <option value="ipb">IPB Street — 60/80mm Paver Block</option>
+                    <option value="cc">CC / PCC Concrete Street</option>
+                    <option value="flex">Flexible Bituminous Road (GSB/WMM/DBM/BC)</option>
+                  </select>
+                </label>
+                <label class="fld" style="grid-column:span 2;">Street / Reach Name<input id="rdName" placeholder="e.g. Gali No. 3 / Approach Road"></label>
+                <label class="fld"><span id="lblRdLen">Length (m)</span><input type="number" step="any" id="rdLen" placeholder="100"></label>
+                <label class="fld"><span id="lblRdW">Width (m)</span><input type="number" step="any" id="rdW" placeholder="3.75"></label>
+                <label class="fld">Nos.<input type="number" id="rdNos" value="1" min="1"></label>
+              </div>
+              <div id="rdBoxIpb" class="grid ts-grid-4" style="gap:8px; margin-top:8px;">
+                <label class="fld">Subgrade Excav (mm)<input type="number" step="any" id="rdIpbExcD" value="200"></label>
+                <label class="fld">Sand Cushion (mm)<input type="number" step="any" id="rdSandT" value="50"></label>
+                <label class="fld">IPB Block (mm)<select id="rdIpbT" data-native="1"><option value="60">60 mm (M-30)</option><option value="80">80 mm (M-35)</option></select></label>
+                <label class="ck" style="align-self:end; padding:6px 8px;"><input type="checkbox" id="rdKerbOn" checked> Kerb (2 sides)</label>
+                <label class="fld">Kerb Width (mm)<input type="number" step="any" id="rdKerbW" value="150"></label>
+                <label class="fld">Kerb Height (mm)<input type="number" step="any" id="rdKerbH" value="250"></label>
+              </div>
+              <div id="rdBoxCc" class="grid ts-grid-4" style="display:none; gap:8px; margin-top:8px;">
+                <label class="fld">Subgrade Excav (mm)<input type="number" step="any" id="rdCcExcD" value="250"></label>
+                <label class="fld">Lean PCC Bed (mm)<input type="number" step="any" id="rdPccT" value="100"></label>
+                <label class="fld">CC Slab (mm)<input type="number" step="any" id="rdCcT" value="150"></label>
+                <label class="ck" style="align-self:end; padding:6px 8px;"><input type="checkbox" id="rdShuttOn" checked> Side Shuttering (2 sides)</label>
+              </div>
+              <div id="rdBoxFlex" class="grid ts-grid-4" style="display:none; gap:8px; margin-top:8px;">
+                <label class="fld">GSB (mm)<input type="number" step="any" id="rdGsbT" value="200"></label>
+                <label class="fld">WMM (mm)<input type="number" step="any" id="rdWmmT" value="250"></label>
+                <label class="fld">DBM (mm)<input type="number" step="any" id="rdDbmT" value="50"></label>
+                <label class="fld">BC (mm)<input type="number" step="any" id="rdBcT" value="30"></label>
+              </div>
+              <div id="rdTargetsRow" class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px;">
+                <label class="fld">Subgrade / Excav Item<select id="rdExcTarget"></select></label>
+                <label class="fld">Base / Sub-base Item<select id="rdBaseTarget"></select></label>
+                <label class="fld">Surface / Paving Item<select id="rdSurfTarget"></select></label>
+                <label class="fld">Kerb / Shuttering Item<select id="rdEdgeTarget"></select></label>
+              </div>
+              <div class="bar" style="gap:6px; margin-top:10px; flex-wrap:wrap; justify-content:space-between;">
+                <span class="pill pill-blue" id="rdPreview" style="font-size:11.5px;">Enter road length &amp; width to preview crust layers</span>
+                <div class="bar" style="gap:5px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-soft btn-sm" onclick="addRoadEntry('subgrade')">+ Subgrade</button>
+                  <button type="button" class="btn btn-soft btn-sm" onclick="addRoadEntry('base')">+ Base</button>
+                  <button type="button" class="btn btn-soft btn-sm" onclick="addRoadEntry('surface')">+ Surface</button>
+                  <button type="button" class="btn btn-soft btn-sm" onclick="addRoadEntry('edge')">+ Kerb/Edge</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="addRoadEntry('all')"><span class="material-icons" style="font-size:15px;">playlist_add</span> Queue All Layers</button>
+                </div>
+              </div>
+            </div>
+            <div id="rdSvgBox" class="rd-svg-box"></div>
+          </div>
+        </div>
         <div id="tsQueueWrap" style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
           <div class="bar" style="justify-content:space-between; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
             <strong style="font-size:12px; color:var(--primary);">STAGED MEASUREMENTS BATCH (<span id="tsQueueCount">0</span>)</strong>
@@ -3128,6 +3186,51 @@
     </div>
 
     <div id="eiMatrixWrap" style="overflow:auto; max-height:58vh; border:1px solid var(--border); border-radius:8px; position:relative;"></div>
+  </div>
+</div>
+
+<!-- MODAL: BUILDING SCHEDULES WORKBOOK (Room Finishes Matrix + D/W/V Opening Schedule) -->
+<div class="modal-bg" id="bldgSchedModal">
+  <div class="modal" style="max-width:1180px;">
+    <div class="modal-hdr is-sticky">
+      <h3><span class="material-icons">domain_add</span> Building Schedules Workbook <span class="pill pill-blue" id="bsScopeBadge" style="font-size:11px;margin-left:6px;">Detailed Estimate</span></h3>
+      <div class="bar" style="gap:6px; flex-wrap:wrap;">
+        <div class="seg-toggle" id="bsUnitToggle"><button type="button" class="on" data-bsunit="metric">Metric (m)</button><button type="button" data-bsunit="imperial">Imperial (ft)</button></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnBsPreset"><span class="material-icons" style="font-size:15px;">auto_awesome</span> Haryana Building Preset</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnBsSync"><span class="material-icons" style="font-size:15px;">sync</span> Sync to BOQ</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="bldgSchedModal">Close</button>
+      </div>
+    </div>
+    <div class="seg-toggle" id="bsModeTabs" style="margin-bottom:10px;">
+      <button type="button" class="on" data-bstab="finishes"><span class="material-icons" style="font-size:14px;">format_paint</span> Room Finishes Matrix</button>
+      <button type="button" data-bstab="dwv"><span class="material-icons" style="font-size:14px;">door_front</span> D/W/V Opening Schedule</button>
+    </div>
+    <div id="bs-pane-finishes">
+      <div class="bs-target-grid">
+        <label class="fld">Floor Finish BOQ Item<select id="bsTgtFloor" data-native="1"></select></label>
+        <label class="fld">Ceiling Finish BOQ Item<select id="bsTgtCeiling" data-native="1"></select></label>
+        <label class="fld">Wall Plaster / Paint Item<select id="bsTgtWall" data-native="1"></select></label>
+        <label class="fld">Dado / Skirting Item<select id="bsTgtSkirt" data-native="1"></select></label>
+      </div>
+      <div id="bsDwvHintBar" class="bs-ded-banner"></div>
+      <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
+        <span class="mu" style="font-size:11.5px;">Auto-calculates Floor, Ceiling, Gross/Net Wall, Dado (sqm) &amp; Skirting (rmt).</span>
+        <button type="button" class="btn btn-soft btn-sm" id="btnBsAddRoom"><span class="material-icons" style="font-size:15px;">add</span> Add Room</button>
+      </div>
+      <div id="bsRoomsWrap" class="bs-tbl-wrap"></div>
+    </div>
+    <div id="bs-pane-dwv" style="display:none;">
+      <div class="bs-target-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+        <label class="fld">Frame / Chaukhat BOQ Item (rmt or cum)<select id="bsTgtFrame" data-native="1"></select></label>
+        <label class="fld">Shutter BOQ Item (sqm)<select id="bsTgtShutter" data-native="1"></select></label>
+        <label class="fld">Masonry Deduction Item (neg. rows)<select id="bsTgtWallDed" data-native="1"></select></label>
+      </div>
+      <div class="bar" style="justify-content:space-between; margin-bottom:6px;">
+        <span class="mu" style="font-size:11.5px;">Door Frame = W + 2H · Window/Vent Frame = 2(W + H) · Auto-deducts from Masonry when checked.</span>
+        <button type="button" class="btn btn-soft btn-sm" id="btnBsAddOpening"><span class="material-icons" style="font-size:15px;">add</span> Add Opening</button>
+      </div>
+      <div id="bsOpeningsWrap" class="bs-tbl-wrap"></div>
+    </div>
   </div>
 </div>
 
@@ -3975,6 +4078,7 @@
 <script src="js/webapp-data.js"></script>
 <script src="js/webapp-search.js"></script>
 <script src="js/webapp-guard.js"></script>
+<script src="js/webapp-linking.js"></script>
 <script src="js/webapp-core.js"></script>
 <script src="js/webapp-tools.js"></script>
 <script src="js/webapp-portal.js"></script>
@@ -3984,5 +4088,7 @@
 <script src="js/webapp-localrates.js"></script>
 <script src="js/webapp-userfactors.js"></script>
 <script src="js/webapp-studios.js"></script>
+<script src="js/webapp-annexures.js"></script>
+<script src="js/webapp-schedules.js"></script>
 </body>
 </html>

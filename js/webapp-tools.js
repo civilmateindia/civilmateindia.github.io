@@ -2,6 +2,7 @@
 // ADD-ON TOOLS: CIVILMATE ENGINEERING SUITE + EI ANNEXURE
 // ============================================================
 let tsUnit='metric', tsFromMeas=false, tsQueue=[], tsHasExisting=false, ftStepCount=2;
+let tsScopeKind='estimate', tsScopeKey='estimate', tsEditRowIdx=-1;
 const DEFAULT_IS_SP_6=[
  {Category:'ISMB (Beams)',Designation:'ISMB 100',Weight:11.5},{Category:'ISMB (Beams)',Designation:'ISMB 150',Weight:15.0},
  {Category:'ISMB (Beams)',Designation:'ISMB 200',Weight:25.4},{Category:'ISMB (Beams)',Designation:'ISMB 250',Weight:37.3},
@@ -35,12 +36,22 @@ function populateStructProfiles(){
  syncSearchableSelect($('stProfile'));
  updateStructPreview();
 }
+function resolveTsCoordItem(p, coord){
+ if(!p||!coord) return null;
+ const s=String(coord);
+ if(s.startsWith('dnit:')) return p.dnit?.items?.[+s.slice(5)]||null;
+ if(s.startsWith('var:')) return p.variations?.[p.activeVarIdx||0]?.items?.[+s.slice(4)]||null;
+ if(s.startsWith('bill:')) return p.bill?.items?.[+s.slice(5)]||null;
+ const raw=s.startsWith('est:')?s.slice(4):s;
+ const [mi,si,ii]=raw.split(',').map(Number);
+ return p.estimate?.components?.[mi]?.subs?.[si]?.items?.[ii]||null;
+}
+window.resolveTsCoordItem=resolveTsCoordItem;
 function getTsActiveTargetItem(coordOverride){
  if(tsFromMeas) return typeof getMmTargetItem==='function'?getMmTargetItem():null;
  const coord=coordOverride||$('tsTargetItem')?.value||'';
  if(!coord) return null;
- const [mi,si,ii]=coord.split(',').map(Number);
- return curProj()?.estimate?.components?.[mi]?.subs?.[si]?.items?.[ii]||null;
+ return resolveTsCoordItem(curProj(),coord);
 }
 function getTsCoordLabel(coord){
  const it=getTsActiveTargetItem(coord);
@@ -109,28 +120,31 @@ function buildDiaSummaryTableHtml(entries, wastagePct=0){
  const dias=[...diaMap.keys()].sort((a,b)=>a-b);
  const rows=dias.map(k=>{
   const d=diaMap.get(k), share=netKg>0?((d.wt/netKg)*100).toFixed(1):'0.0';
-  return `<tr><td class="c mono">${d.dia} mm</td><td class="r mono">${d.len.toFixed(2)}</td><td class="r mono">${d.uw.toFixed(3)}</td><td class="r mono"><b>${f2(d.wt)}</b></td><td class="r mono">${(d.wt/1000).toFixed(3)}</td><td class="r mono">${share}%</td></tr>`;
+  return `<tr><td class="c mono">${d.dia} mm</td><td class="r mono">${d.len.toFixed(2)}</td><td class="r mono">${d.uw.toFixed(3)}</td><td class="r mono"><b>${f2(d.wt)}</b></td><td class="r mono">${(d.wt/100).toFixed(3)}</td><td class="r mono">${(d.wt/1000).toFixed(3)}</td><td class="r mono">${share}%</td></tr>`;
  }).join('');
  const grossKg=netKg*(1+(+wastagePct||0)/100);
- return `<table class="std" style="max-width:660px;">
-  <thead><tr><th class="c">Bar Dia</th><th class="r">Total Length (m)</th><th class="r">Unit Wt (kg/m)</th><th class="r">Net Weight (kg)</th><th class="r">Net Weight (MT)</th><th class="r">% Share</th></tr></thead>
+ return `<table class="std" style="max-width:760px;">
+  <thead><tr><th class="c">Bar Dia</th><th class="r">Total Length (m)</th><th class="r">Unit Wt (kg/m)</th><th class="r">Net Weight (kg)</th><th class="r">Net Weight (Qtl)</th><th class="r">Net Weight (MT)</th><th class="r">% Share</th></tr></thead>
   <tbody>${rows}
-   <tr class="tot"><td colspan="3">Net Steel Weight (${netLen.toFixed(2)} m)</td><td class="r mono">${f2(netKg)} kg</td><td class="r mono">${(netKg/1000).toFixed(3)} MT</td><td class="r">100%</td></tr>
-   ${wastagePct>0?`<tr style="background:#eff6ff;font-weight:700;"><td colspan="3">Gross Steel (incl. ${(+wastagePct).toFixed(1)}% rolling &amp; wastage)</td><td class="r mono">${f2(grossKg)} kg</td><td class="r mono">${(grossKg/1000).toFixed(3)} MT</td><td class="r">—</td></tr>`:''}
+   <tr class="tot"><td colspan="3">Net Steel Weight (${netLen.toFixed(2)} m)</td><td class="r mono">${f2(netKg)} kg</td><td class="r mono">${(netKg/100).toFixed(3)} Qtl</td><td class="r mono">${(netKg/1000).toFixed(3)} MT</td><td class="r">100%</td></tr>
+   ${wastagePct>0?`<tr style="background:var(--primary-soft);font-weight:700;"><td colspan="3">Gross Steel (incl. ${(+wastagePct).toFixed(1)}% rolling &amp; wastage)</td><td class="r mono">${f2(grossKg)} kg</td><td class="r mono">${(grossKg/100).toFixed(3)} Qtl</td><td class="r mono">${(grossKg/1000).toFixed(3)} MT</td><td class="r">—</td></tr>`:''}
   </tbody>
  </table>`;
 }
 function buildFullBbsReportHtml(entries, wastagePct=0){
  if(!entries.length)return '';
- const barRows=entries.map((r,idx)=>`<tr>
-  <td class="c">${idx+1}</td><td>${esc(r.mark||'—')}</td><td>${esc(r.member)}</td><td>${esc(r.role||'—')}</td>
+ const barRows=entries.map((r,idx)=>{
+  const svg=typeof window.getBbsShapeSvg==='function'?window.getBbsShapeSvg(r.role):'';
+  return `<tr>
+  <td class="c">${idx+1}</td><td>${esc(r.mark||'—')}</td><td>${esc(r.member)}</td><td class="c" style="padding:2px 4px;">${svg}</td><td>${esc(r.role||'—')}</td>
   <td class="c mono">${r.dia} mm</td><td class="r mono">${r.mem}</td><td class="r mono">${r.bpm}</td>
   <td class="r mono">${(+r.cutLenM||0).toFixed(2)}</td><td class="r mono">${r.bars}</td>
   <td class="r mono">${(+r.totLenM||0).toFixed(2)}</td><td class="r mono">${(+r.uw||0).toFixed(3)}</td>
   <td class="r mono"><b>${f2(r.wtKg)}</b></td>
- </tr>`).join('');
+ </tr>`;
+ }).join('');
  return `<table class="std" style="margin-bottom:14px;">
-  <thead><tr><th style="width:36px;">S.No</th><th style="width:54px;">Mark</th><th>Member / Location</th><th style="width:96px;">Role / Shape</th><th class="c" style="width:54px;">Dia</th><th class="r" style="width:46px;">Mem</th><th class="r" style="width:46px;">No/M</th><th class="r" style="width:62px;">Cut (m)</th><th class="r" style="width:56px;">Bars</th><th class="r" style="width:68px;">Len (m)</th><th class="r" style="width:60px;">kg/m</th><th class="r" style="width:78px;">Wt (kg)</th></tr></thead>
+  <thead><tr><th style="width:36px;">S.No</th><th style="width:50px;">Mark</th><th>Member / Location</th><th class="c" style="width:58px;">Shape</th><th style="width:94px;">Role / Type</th><th class="c" style="width:52px;">Dia</th><th class="r" style="width:44px;">Mem</th><th class="r" style="width:44px;">No/M</th><th class="r" style="width:58px;">Cut (m)</th><th class="r" style="width:52px;">Bars</th><th class="r" style="width:64px;">Len (m)</th><th class="r" style="width:58px;">kg/m</th><th class="r" style="width:76px;">Wt (kg)</th></tr></thead>
   <tbody>${barRows}</tbody>
  </table>
  <h4 style="margin:12px 0 6px;font-size:12.5px;color:var(--text);">Member-wise × Diameter-wise Steel Summary</h4>
@@ -138,11 +152,14 @@ function buildFullBbsReportHtml(entries, wastagePct=0){
  <h4 style="margin:12px 0 6px;font-size:12.5px;color:var(--text);">Diameter-wise Steel Consumption Abstract</h4>
  ${buildDiaSummaryTableHtml(entries,wastagePct)}`;
 }
+window.buildMemberDiaMatrixHtml=buildMemberDiaMatrixHtml;
+window.buildDiaSummaryTableHtml=buildDiaSummaryTableHtml;
+window.buildFullBbsReportHtml=buildFullBbsReportHtml;
 function pushTsQueue(desc,no,qty,tsMeta=null,targetCoord=''){tsQueue.push({desc,no:+no||1,qty:+(+qty).toFixed(4),tsMeta,targetCoord:targetCoord||''});renderTsQueue();}
 function renderTsQueue(){
  $('tsQueueCount').textContent=tsQueue.length;
  $('tsInsertAllBtn').disabled=!tsQueue.length&&!tsHasExisting;
- $('tsInsertAllBtn').innerHTML=`<span class="material-icons" style="font-size:15px;">publish</span> ${tsHasExisting?'Update Batch':'Insert Batch'}`;
+ $('tsInsertAllBtn').innerHTML=`<span class="material-icons" style="font-size:15px;">publish</span> ${tsEditRowIdx>=0?'Update Row':(tsHasExisting?'Update Batch':'Insert Batch')}`;
  $('tsQueueBody').innerHTML=tsQueue.map((e,i)=>{
   const coord=tsFromMeas?'':(e.targetCoord||$('tsTargetItem')?.value||'');
   const tgtBadge=tsFromMeas?'<span class="pill pill-gray" style="font-size:10px;padding:1px 6px;">Active Item</span>':`<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;" title="${esc(getTsCoordLabel(coord))}">${esc(getTsCoordLabel(coord))}</span>`;
@@ -158,6 +175,7 @@ function switchTsTab(tool){
  if(tgtTool==='earth') updateEarthPreview();
  else if(tgtTool==='footing') updateFootingPreview();
  else if(tgtTool==='struct') updateStructPreview();
+ else if(tgtTool==='road') renderRoadUI();
 }
 function loadTsMetaToForm(meta){
  if(!meta||!meta.tool)return;
@@ -202,6 +220,27 @@ function loadTsMetaToForm(meta){
    $('stCusL').value=p.cusL??'';$('stCusW').value=p.cusW??'';$('stCusT').value=p.cusT??'';$('stCusNos').value=p.nos??1;
   }
   updateStructPreview();
+ } else if(meta.tool==='road'){
+  if($('rdPreset')) $('rdPreset').value=p.preset||'ipb';
+  if($('rdName')) $('rdName').value=p.name||'';
+  if($('rdLen')) $('rdLen').value=p.len??'';
+  if($('rdW')) $('rdW').value=p.w??'';
+  if($('rdNos')) $('rdNos').value=p.nos??1;
+  if($('rdIpbExcD')) $('rdIpbExcD').value=p.ipbExcD??200;
+  if($('rdSandT')) $('rdSandT').value=p.sandT??50;
+  if($('rdIpbT')) $('rdIpbT').value=p.ipbT??60;
+  if($('rdKerbOn')) $('rdKerbOn').checked=p.kerbOn!==false;
+  if($('rdKerbW')) $('rdKerbW').value=p.kerbW??150;
+  if($('rdKerbH')) $('rdKerbH').value=p.kerbH??250;
+  if($('rdCcExcD')) $('rdCcExcD').value=p.ccExcD??250;
+  if($('rdPccT')) $('rdPccT').value=p.pccT??100;
+  if($('rdCcT')) $('rdCcT').value=p.ccT??150;
+  if($('rdShuttOn')) $('rdShuttOn').checked=p.shuttOn!==false;
+  if($('rdGsbT')) $('rdGsbT').value=p.gsbT??200;
+  if($('rdWmmT')) $('rdWmmT').value=p.wmmT??250;
+  if($('rdDbmT')) $('rdDbmT').value=p.dbmT??50;
+  if($('rdBcT')) $('rdBcT').value=p.bcT??30;
+  renderRoadUI();
  }
 }
 window.editTsQueueRow=i=>{
@@ -222,7 +261,9 @@ function syncTsUnitLabels(){
  $('tsUnitToggle').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tsunit===tsUnit));
  $('lblEwRL').textContent=isImp?'Base Length (ft)':'Base Length (m)'; $('lblEwRW').textContent=isImp?'Base Width (ft)':'Base Width (m)'; $('lblEwRD').textContent=isImp?'Depth (ft)':'Depth (m)';
  $('lblPipeLen').textContent=isImp?'Length (ft)':'Length (m)'; $('lblPipeDepth').textContent=isImp?'Depth (ft)':'Depth (m)';
- renderFootingUI(); updateStructPreview(); updateEarthPreview();
+ if($('lblRdLen')) $('lblRdLen').textContent=isImp?'Length (ft)':'Length (m)';
+ if($('lblRdW')) $('lblRdW').textContent=isImp?'Width (ft)':'Width (m)';
+ renderFootingUI(); updateStructPreview(); updateEarthPreview(); renderRoadUI();
 }
 function updateEarthPreview(){
  if(!$('ewSvgBox')||!$('ewLivePreview'))return;
@@ -380,19 +421,52 @@ function pickBestTargetCoord(list, regex, fallback){
  const found=list.find(o=>regex.test(o.txt));
  return found?found.val:(fallback||'');
 }
-function openToolsSuite(fromMeas){
+function openToolsSuite(fromMeas, scopeKeyArg, initialTool){
  tsFromMeas=!!fromMeas;
+ tsEditRowIdx=-1;
  const p=curProj(); if(!p)return;
+ if(tsFromMeas && typeof mmTarget!=='undefined' && mmTarget){
+  const k=mmTarget.kind||'est';
+  if(k==='dnit'){tsScopeKind='dnit';tsScopeKey='dnit';}
+  else if(k==='var'){tsScopeKind='var';tsScopeKey='var_'+(p.variations?.[p.activeVarIdx||0]?.id||((p.activeVarIdx||0)+1));}
+  else if(k==='bill'){tsScopeKind='bill';tsScopeKey='bill_'+(p.bill?.id||((p.activeBillIdx||0)+1));}
+  else{tsScopeKind='estimate';tsScopeKey='estimate';}
+ } else if((scopeKeyArg&&String(scopeKeyArg).startsWith('bill_'))||(typeof ACTIVE_VIEW!=='undefined'&&ACTIVE_VIEW==='bill')){
+  const tab=p.activeBillTab||'bill';
+  if(tab==='dnit'){tsScopeKind='dnit';tsScopeKey='dnit';}
+  else if(tab==='variation'){tsScopeKind='var';tsScopeKey='var_'+(p.variations?.[p.activeVarIdx||0]?.id||((p.activeVarIdx||0)+1));}
+  else{tsScopeKind='bill';tsScopeKey='bill_'+(p.bill?.id||((p.activeBillIdx||0)+1));}
+ } else {
+  tsScopeKind='estimate';tsScopeKey='estimate';
+ }
  $('tsTargetWrap').style.display=tsFromMeas?'none':'flex';
  if($('ftTargetsRow')) $('ftTargetsRow').style.display=tsFromMeas?'none':'grid';
  if($('pipeTargetsRow')) $('pipeTargetsRow').style.display=tsFromMeas?'none':'grid';
+ if($('rdTargetsRow')) $('rdTargetsRow').style.display=tsFromMeas?'none':'grid';
  if(!tsFromMeas){
   let sr=1; const opts=[], list=[];
-  p.estimate.components.forEach((mc,mi)=>mc.subs.forEach((sc,si)=>sc.items.forEach((it,ii)=>{
-   const val=`${mi},${si},${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${it.desc.slice(0,38)} (${it.unit||''})`;
-   opts.push(`<option value="${val}">${esc(txt)}</option>`);
-   list.push({val,txt});
-  })));
+  if(tsScopeKind==='dnit'){
+   (p.dnit?.items||[]).forEach((it,ii)=>{
+    const val=`dnit:${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${(it.desc||'').slice(0,38)} (${it.unit||''})`;
+    opts.push(`<option value="${val}">${esc(txt)}</option>`); list.push({val,txt});
+   });
+  } else if(tsScopeKind==='var'){
+   (p.variations?.[p.activeVarIdx||0]?.items||[]).forEach((it,ii)=>{
+    const val=`var:${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${(it.desc||'').slice(0,38)} (${it.unit||''})`;
+    opts.push(`<option value="${val}">${esc(txt)}</option>`); list.push({val,txt});
+   });
+  } else if(tsScopeKind==='bill'){
+   (p.bill?.items||[]).forEach((it,ii)=>{
+    const val=`bill:${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${(it.desc||'').slice(0,38)} (${it.unit||''})`;
+    opts.push(`<option value="${val}">${esc(txt)}</option>`); list.push({val,txt});
+   });
+  } else {
+   p.estimate.components.forEach((mc,mi)=>mc.subs.forEach((sc,si)=>sc.items.forEach((it,ii)=>{
+    const val=`est:${mi},${si},${ii}`, txt=`#${sr++} | ${it.isNs?'NS':it.code} — ${(it.desc||'').slice(0,38)} (${it.unit||''})`;
+    opts.push(`<option value="${val}">${esc(txt)}</option>`);
+    list.push({val,txt});
+   })));
+  }
   const optsHtml=opts.join('')||'<option value="">Add an item first</option>';
   $('tsTargetItem').innerHTML=optsHtml;
   const defVal=$('tsTargetItem').value||'';
@@ -401,16 +475,47 @@ function openToolsSuite(fromMeas){
   if($('pipeExcTarget')){$('pipeExcTarget').innerHTML=optsHtml; $('pipeExcTarget').value=pickBestTargetCoord(list,/excav|earth/i,defVal);}
   if($('pipePccTarget')){$('pipePccTarget').innerHTML=optsHtml; $('pipePccTarget').value=pickBestTargetCoord(list,/pcc|bed|concrete/i,defVal);}
   if($('pipeLayTarget')){$('pipeLayTarget').innerHTML=optsHtml; $('pipeLayTarget').value=pickBestTargetCoord(list,/pipe|laying|drain/i,defVal);}
+  if($('rdExcTarget')){$('rdExcTarget').innerHTML=optsHtml; $('rdExcTarget').value=pickBestTargetCoord(list,/excav|earth|subgrade/i,defVal);}
+  if($('rdBaseTarget')){$('rdBaseTarget').innerHTML=optsHtml; $('rdBaseTarget').value=pickBestTargetCoord(list,/sand|pcc|gsb|wmm|granul|bed/i,defVal);}
+  if($('rdSurfTarget')){$('rdSurfTarget').innerHTML=optsHtml; $('rdSurfTarget').value=pickBestTargetCoord(list,/paver|ipb|interlock|cc\s*road|bitum|dbm|bc|concrete/i,defVal);}
+  if($('rdEdgeTarget')){$('rdEdgeTarget').innerHTML=optsHtml; $('rdEdgeTarget').value=pickBestTargetCoord(list,/kerb|edging|shutt|formwork/i,defVal);}
  }
- initStructDB(); initPipeTool(); syncTsUnitLabels();
+ initStructDB(); initPipeTool(); renderRoadUI(); syncTsUnitLabels();
  if(tsFromMeas){ loadItemIntoToolsSuite(mmRows); }
- else { const v=$('tsTargetItem').value; if(v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);} else {tsHasExisting=false;tsQueue=[];renderTsQueue();} }
- if(!tsHasExisting||tsQueue.every(r=>r.tsMeta?.tool==='bbs'||r.tsMeta?.tool==='lumpsum')) switchTsTab('earth');
+ else { const v=$('tsTargetItem').value; if(v){loadItemIntoToolsSuite(resolveTsCoordItem(p,v)?.meas);} else {tsHasExisting=false;tsQueue=[];renderTsQueue();} }
+ if(initialTool && ['earth','footing','pipe','struct','road'].includes(initialTool)) switchTsTab(initialTool);
+ else if(!tsHasExisting||tsQueue.every(r=>r.tsMeta?.tool==='bbs'||r.tsMeta?.tool==='lumpsum')) switchTsTab('earth');
  $('toolsSuiteModal').classList.add('open');
 }
+window.openToolsSuite=openToolsSuite;
+window.loadTsMetaToForm=loadTsMetaToForm;
+window.openToolsSuiteForRow=function(rowIdx){
+ const p=curProj(), row=(typeof mmRows!=='undefined'?mmRows?.[rowIdx]:null);
+ if(!p||!row) return;
+ const meta=row.tsMeta||(row.toolLink?.params?{tool:row.toolLink.tool,unit:row.toolLink.unit||'metric',params:JSON.parse(JSON.stringify(row.toolLink.params))}:null);
+ if(!meta||!meta.tool){toast('No saved calculator parameters on this row');return;}
+ tsFromMeas=true;
+ tsEditRowIdx=rowIdx;
+ tsHasExisting=true;
+ tsQueue=[];
+ const k=(typeof mmTarget!=='undefined'&&mmTarget?.kind)||'est';
+ if(k==='dnit'){tsScopeKind='dnit';tsScopeKey='dnit';}
+ else if(k==='var'){tsScopeKind='var';tsScopeKey='var_'+(p.variations?.[p.activeVarIdx||0]?.id||((p.activeVarIdx||0)+1));}
+ else if(k==='bill'){tsScopeKind='bill';tsScopeKey='bill_'+(p.bill?.id||((p.activeBillIdx||0)+1));}
+ else{tsScopeKind='estimate';tsScopeKey='estimate';}
+ $('tsTargetWrap').style.display='none';
+ if($('ftTargetsRow')) $('ftTargetsRow').style.display='none';
+ if($('pipeTargetsRow')) $('pipeTargetsRow').style.display='none';
+ if($('rdTargetsRow')) $('rdTargetsRow').style.display='none';
+ initStructDB(); initPipeTool(); renderRoadUI(); syncTsUnitLabels();
+ renderTsQueue();
+ loadTsMetaToForm(meta);
+ $('toolsSuiteModal').classList.add('open');
+ toast(`Editing row #${rowIdx+1} — adjust values, click Add to Queue, then Update Row`);
+};
 $('tsTargetItem').onchange=()=>{
  const p=curProj(), v=$('tsTargetItem').value;
- if(p&&v){const[mi,si,ii]=v.split(',').map(Number);loadItemIntoToolsSuite(p.estimate.components[mi]?.subs[si]?.items[ii]?.meas);}
+ if(p&&v){loadItemIntoToolsSuite(resolveTsCoordItem(p,v)?.meas);}
  updateStructPreview();
 };
 $('btnToolSuite').onclick=()=>openToolsSuite(false);
@@ -467,6 +572,99 @@ $('btnFtVol').onclick=()=>addFootingEntry('vol');
 $('btnFtShutt').onclick=()=>addFootingEntry('shutt');
 $('pipeType').onchange=()=>{const ds=PIPE_DATA[$('pipeType').value]||[];$('pipeDia').innerHTML=ds.map(d=>`<option value="${d.id}">${d.id} mm</option>`).join('');renderPipeSpecs();};
 $('pipeDia').onchange=renderPipeSpecs;
+function renderRoadUI(){
+ const pr=$('rdPreset')?.value||'ipb';
+ if($('rdBoxIpb')) $('rdBoxIpb').style.display=pr==='ipb'?'grid':'none';
+ if($('rdBoxCc')) $('rdBoxCc').style.display=pr==='cc'?'grid':'none';
+ if($('rdBoxFlex')) $('rdBoxFlex').style.display=pr==='flex'?'grid':'none';
+ updateRoadPreview();
+}
+function updateRoadPreview(){
+ const svgBox=$('rdSvgBox'), prev=$('rdPreview'); if(!svgBox||!prev) return;
+ const pr=$('rdPreset')?.value||'ipb';
+ const isImp=tsUnit==='imperial', L=(+$('rdLen')?.value||0)*(isImp?FT:1), W=(+$('rdW')?.value||0)*(isImp?FT:1), nos=Math.max(1,+$('rdNos')?.value||1);
+ const area=L*W*nos;
+ let layers=[], summary='';
+ if(pr==='ipb'){
+  const excD=+$('rdIpbExcD')?.value||200, sandT=+$('rdSandT')?.value||50, ipbT=+$('rdIpbT')?.value||60;
+  const kerbOn=!!$('rdKerbOn')?.checked, kw=+$('rdKerbW')?.value||150, kh=+$('rdKerbH')?.value||250;
+  layers=[
+   {lbl:`IPB ${ipbT}mm`,h:26,col:'var(--primary)',op:0.26},
+   {lbl:`Sand ${sandT}mm`,h:20,col:'#d97706',op:0.28},
+   {lbl:`Subgrade ${excD}mm`,h:36,col:'#64748b',op:0.22}
+  ];
+  summary=L>0&&W>0?`IPB Area: ${area.toFixed(2)} sqm · Sand: ${(area*sandT/1000).toFixed(2)} cum · Excav: ${(area*excD/1000).toFixed(2)} cum${kerbOn?` · Kerb: ${(2*L*nos).toFixed(1)} rmt (${(2*L*nos*(kw/1000)*(kh/1000)).toFixed(2)} cum)`:''}`:'IPB Street: Subgrade + Sand Cushion + Paver Block + Kerb';
+ } else if(pr==='cc'){
+  const excD=+$('rdCcExcD')?.value||250, pccT=+$('rdPccT')?.value||100, ccT=+$('rdCcT')?.value||150;
+  const shOn=!!$('rdShuttOn')?.checked;
+  layers=[
+   {lbl:`CC Slab ${ccT}mm`,h:32,col:'var(--primary)',op:0.28},
+   {lbl:`Lean PCC ${pccT}mm`,h:24,col:'#0f766e',op:0.25},
+   {lbl:`Subgrade ${excD}mm`,h:30,col:'#64748b',op:0.22}
+  ];
+  summary=L>0&&W>0?`CC Vol: ${(area*ccT/1000).toFixed(2)} cum · PCC: ${(area*pccT/1000).toFixed(2)} cum · Excav: ${(area*excD/1000).toFixed(2)} cum${shOn?` · Shutt: ${(2*L*nos*(ccT/1000)).toFixed(2)} sqm`:''}`:'CC Street: Subgrade + Lean PCC Bed + CC Slab + Shuttering';
+ } else {
+  const gsb=+$('rdGsbT')?.value||200, wmm=+$('rdWmmT')?.value||250, dbm=+$('rdDbmT')?.value||50, bc=+$('rdBcT')?.value||30;
+  const totT=gsb+wmm+dbm+bc;
+  layers=[
+   {lbl:`BC ${bc}mm`,h:14,col:'#1e293b',op:0.55},
+   {lbl:`DBM ${dbm}mm`,h:18,col:'#334155',op:0.42},
+   {lbl:`WMM ${wmm}mm`,h:28,col:'#0369a1',op:0.24},
+   {lbl:`GSB ${gsb}mm`,h:26,col:'#d97706',op:0.24}
+  ];
+  summary=L>0&&W>0?`Total Crust: ${totT}mm · Area: ${area.toFixed(2)} sqm · GSB: ${(area*gsb/1000).toFixed(2)} cum · WMM: ${(area*wmm/1000).toFixed(2)} cum`:'Flexible Road: GSB + WMM + DBM + BC';
+ }
+ prev.textContent=summary;
+ let y=26;
+ const rects=layers.map(l=>{
+  const r=`<rect x="44" y="${y}" width="212" height="${l.h}" fill="${l.col}" fill-opacity="${l.op}" stroke="var(--border-strong)" stroke-width="1.2"/><text x="150" y="${y+l.h/2+4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">${l.lbl}</text>`;
+  y+=l.h; return r;
+ }).join('');
+ const kerbSvg=(pr==='ipb'&&$('rdKerbOn')?.checked)?`<rect x="30" y="20" width="14" height="52" fill="var(--primary)" fill-opacity="0.35" stroke="var(--primary)" stroke-width="1.2"/><rect x="256" y="20" width="14" height="52" fill="var(--primary)" fill-opacity="0.35" stroke="var(--primary)" stroke-width="1.2"/>`:'';
+ svgBox.innerHTML=`<svg viewBox="0 0 300 132" style="width:100%;height:auto;max-height:150px;"><text x="150" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--primary)">W = ${W>0?W.toFixed(2)+' m':'Road Width'}</text>${rects}${kerbSvg}<text x="150" y="${Math.min(126,y+15)}" text-anchor="middle" font-size="10" fill="var(--subtext)">${pr.toUpperCase()} Cross-Section (L = ${L>0?L.toFixed(2)+' m':'—'})</text></svg>`;
+}
+window.addRoadEntry=action=>{
+ const pr=$('rdPreset')?.value||'ipb', isImp=tsUnit==='imperial', nm=($('rdName')?.value||'Road').trim()||'Road';
+ const L=(+$('rdLen')?.value||0)*(isImp?FT:1), W=(+$('rdW')?.value||0)*(isImp?FT:1), nos=Math.max(1,+$('rdNos')?.value||1);
+ if(L<=0||W<=0){toast('Enter valid Street Length & Width');return;}
+ const params={
+  preset:pr,name:nm,len:$('rdLen').value,w:$('rdW').value,nos,
+  ipbExcD:+$('rdIpbExcD')?.value||200,sandT:+$('rdSandT')?.value||50,ipbT:+$('rdIpbT')?.value||60,
+  kerbOn:!!$('rdKerbOn')?.checked,kerbW:+$('rdKerbW')?.value||150,kerbH:+$('rdKerbH')?.value||250,
+  ccExcD:+$('rdCcExcD')?.value||250,pccT:+$('rdPccT')?.value||100,ccT:+$('rdCcT')?.value||150,shuttOn:!!$('rdShuttOn')?.checked,
+  gsbT:+$('rdGsbT')?.value||200,wmmT:+$('rdWmmT')?.value||250,dbmT:+$('rdDbmT')?.value||50,bcT:+$('rdBcT')?.value||30
+ };
+ const meta={tool:'road',unit:tsUnit,params};
+ const tExc=tsFromMeas?'':($('rdExcTarget')?.value||$('tsTargetItem')?.value||'');
+ const tBase=tsFromMeas?'':($('rdBaseTarget')?.value||$('tsTargetItem')?.value||'');
+ const tSurf=tsFromMeas?'':($('rdSurfTarget')?.value||$('tsTargetItem')?.value||'');
+ const tEdge=tsFromMeas?'':($('rdEdgeTarget')?.value||$('tsTargetItem')?.value||'');
+ const area=L*W;
+ if(pr==='ipb'){
+  if(action==='subgrade'||action==='all') pushTsQueue(`${nm} [IPB] — Subgrade Excavation (${L.toFixed(2)}×${W.toFixed(2)}×${(params.ipbExcD/1000).toFixed(3)}m)`,nos,area*(params.ipbExcD/1000),meta,tExc);
+  if(action==='base'||action==='all') pushTsQueue(`${nm} [IPB] — Sand Cushion ${params.sandT}mm (${L.toFixed(2)}×${W.toFixed(2)}m)`,nos,area*(params.sandT/1000),meta,tBase);
+  if(action==='surface'||action==='all') pushTsQueue(`${nm} [IPB] — ${params.ipbT}mm Interlocking Paver Block (sqm)`,nos,area,meta,tSurf);
+  if((action==='edge'||action==='all')&&params.kerbOn) pushTsQueue(`${nm} [IPB] — Kerb Edging Both Sides (rmt)`,nos*2,L,meta,tEdge);
+ } else if(pr==='cc'){
+  if(action==='subgrade'||action==='all') pushTsQueue(`${nm} [CC] — Subgrade Excavation (${(params.ccExcD/1000).toFixed(3)}m)`,nos,area*(params.ccExcD/1000),meta,tExc);
+  if(action==='base'||action==='all') pushTsQueue(`${nm} [CC] — Lean PCC Bed ${params.pccT}mm`,nos,area*(params.pccT/1000),meta,tBase);
+  if(action==='surface'||action==='all') pushTsQueue(`${nm} [CC] — CC Pavement Slab ${params.ccT}mm`,nos,area*(params.ccT/1000),meta,tSurf);
+  if((action==='edge'||action==='all')&&params.shuttOn) pushTsQueue(`${nm} [CC] — Side Shuttering Both Sides (sqm)`,nos*2,L*(params.ccT/1000),meta,tEdge);
+ } else {
+  const totExc=(params.gsbT+params.wmmT+params.dbmT+params.bcT)/1000;
+  if(action==='subgrade'||action==='all') pushTsQueue(`${nm} [Flex] — Box Cutting / Subgrade (${(totExc*1000).toFixed(0)}mm)`,nos,area*totExc,meta,tExc);
+  if(action==='base'||action==='all'){
+   pushTsQueue(`${nm} [Flex] — GSB Layer ${params.gsbT}mm (cum)`,nos,area*(params.gsbT/1000),meta,tBase);
+   pushTsQueue(`${nm} [Flex] — WMM Layer ${params.wmmT}mm (cum)`,nos,area*(params.wmmT/1000),meta,tBase);
+  }
+  if(action==='surface'||action==='all'){
+   pushTsQueue(`${nm} [Flex] — DBM ${params.dbmT}mm (sqm)`,nos,area,meta,tSurf);
+   pushTsQueue(`${nm} [Flex] — BC Wearing Coat ${params.bcT}mm (sqm)`,nos,area,meta,tSurf);
+  }
+ }
+};
+$('rdPreset')?.addEventListener('change',renderRoadUI);
+['rdName','rdLen','rdW','rdNos','rdIpbExcD','rdSandT','rdIpbT','rdKerbOn','rdKerbW','rdKerbH','rdCcExcD','rdPccT','rdCcT','rdShuttOn','rdGsbT','rdWmmT','rdDbmT','rdBcT'].forEach(id=>{const el=$(id);if(el){el.oninput=updateRoadPreview;el.onchange=updateRoadPreview;}});
 $('stModeToggle').onclick=e=>{const b=e.target.closest('[data-stmode]');if(!b)return;$('stModeToggle').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('stStdBox').style.display=b.dataset.stmode==='std'?'grid':'none';$('stCusBox').style.display=b.dataset.stmode==='cus'?'grid':'none';updateStructPreview();};
 $('stCat').onchange=populateStructProfiles; $('stProfile').onchange=updateStructPreview;
 ['stStdLen','stStdNos','stCusL','stCusW','stCusT','stCusDen','stCusNos'].forEach(id=>{if($(id))$(id).oninput=updateStructPreview;});
@@ -487,11 +685,27 @@ $('btnAddStructCus').onclick=()=>{
 $('tsClearBtn').onclick=()=>{tsQueue=[];renderTsQueue();};
 $('tsInsertAllBtn').onclick=()=>{
  if(!tsQueue.length&&!tsHasExisting)return;
- const mkRow=e=>({desc:e.desc,no:e.no,l:'',b:'',h:'',direct:e.qty,tsMeta:e.tsMeta||null});
+ const mkRow=e=>{
+  const row={desc:e.desc,no:e.no,l:'',b:'',h:'',direct:e.qty,tsMeta:e.tsMeta||null};
+  if(e.tsMeta?.tool&&typeof window.buildToolLink==='function'){
+   const tl=window.buildToolLink({tool:e.tsMeta.tool,scopeKey:tsScopeKey||'estimate',sourceId:'',sourceLabel:(e.tsMeta.params?.name||e.tsMeta.tool),unit:e.tsMeta.unit||tsUnit,params:e.tsMeta.params||null});
+   if(tl) row.toolLink=tl;
+  }
+  return row;
+ };
+ if(tsFromMeas && tsEditRowIdx>=0){
+  if(!tsQueue.length){toast('Click Add to Queue first to replace this row');return;}
+  const newRows=tsQueue.map(mkRow);
+  const idx=Math.min(tsEditRowIdx,Math.max(0,mmRows.length-1));
+  mmRows.splice(idx,1,...newRows);
+  tsEditRowIdx=-1; tsQueue=[]; tsHasExisting=false; $('toolsSuiteModal').classList.remove('open');
+  renderMeasRows(); autoSaveMeas(); toast(`Updated calculator row (${newRows.length} row${newRows.length>1?'s':''})!`);
+  return;
+ }
  if(tsFromMeas){
   const newRows=tsQueue.map(mkRow);
-  const manual=mmRows.slice(0,-1).filter(m=>!m.tsMeta);
-  mmRows=[...manual,...newRows,{desc:'',no:1,l:'',b:'',h:'',direct:''}];
+  const kept=mmRows.slice(0,-1).filter(m=>!m.tsMeta);
+  mmRows=[...kept,...newRows,{desc:'',no:1,l:'',b:'',h:'',direct:''}];
   tsQueue=[]; tsHasExisting=false; $('toolsSuiteModal').classList.remove('open');
   renderMeasRows(); autoSaveMeas(); toast(`Updated ${newRows.length} Eng. Suite row(s)!`);
   return;
@@ -507,10 +721,19 @@ $('tsInsertAllBtn').onclick=()=>{
  if(tsHasExisting&&!grouped[primCoord]) grouped[primCoord]=[];
  let touched=0, totalAdded=0;
  Object.entries(grouped).forEach(([coord,rows])=>{
-  const [mi,si,ii]=coord.split(',').map(Number), it=p.estimate.components[mi]?.subs[si]?.items[ii];
+  const it=resolveTsCoordItem(p,coord);
   if(!it)return;
-  if(coord===primCoord&&tsHasExisting) it.meas=(it.meas||[]).filter(m=>!m.tsMeta).concat(rows);
-  else it.meas=(it.meas||[]).concat(rows);
+  const toolsInBatch=new Set(rows.map(r=>r.tsMeta?.tool||r.toolLink?.tool).filter(Boolean));
+  const kept=(it.meas||[]).filter(m=>{
+   const mt=m.tsMeta?.tool||m.toolLink?.tool;
+   if(coord===primCoord&&tsHasExisting&&m.tsMeta) return false;
+   if(mt&&toolsInBatch.has(mt)) return false;
+   return true;
+  });
+  it.meas=kept.concat(rows);
+  if(coord.startsWith('dnit:')&&it.meas.length) it.dnitQty=itemQty(it,null);
+  else if(coord.startsWith('var:')&&it.meas.length) it.propQty=itemQty(it,null);
+  else if(coord.startsWith('bill:')&&typeof maybeAutoSyncDraftVariation==='function') maybeAutoSyncDraftVariation(p,p.bill);
   touched++; totalAdded+=rows.length;
  });
  tsQueue=[]; tsHasExisting=false; $('toolsSuiteModal').classList.remove('open');
@@ -529,6 +752,8 @@ function steelUnitLabel(u){
  const f=steelUnitFactor(u);
  return f===0.001?'MT':(f===0.01?'Qtl':'kg');
 }
+window.steelUnitFactor=steelUnitFactor;
+window.steelUnitLabel=steelUnitLabel;
 window.openBbsForScope=function(scopeKey){
  const p=curProj(); if(!p)return;
  p.estimate.activeBbsScope=scopeKey||'estimate';
@@ -594,6 +819,7 @@ function switchBbsMode(mode){
  renderBbsWorkspace();
  if(typeof window.replaceNavHistory==='function') window.replaceNavHistory();
 }
+window.switchBbsMode=switchBbsMode;
 function getActiveBbsTargetItem(p){
  const store=getBbsStore(p);
  const id=$('bbsWsTarget')?.value||store?.steelTargetId||'';
@@ -640,6 +866,12 @@ function renderBbsLumpsumPane(p){
  }
  if($('bbsLsGrandPill')) $('bbsLsGrandPill').textContent=`Total: ${f2(totKg)} kg (${(totKg/1000).toFixed(3)} MT)`;
 }
+function _calcCanonicalStirrupHook(dia, hookMult, isCircular){
+ const h135=2*Math.max(10*dia,75);
+ const h90=2*(9*dia);
+ if(isCircular) return hookMult===10?(h135-6*dia):(h90-4*dia);
+ return hookMult===10?(h135-12*dia):(h90-10*dia);
+}
 function calcBasicStirrup(){
  const isImp=bbUnit==='imperial', tp=$('bsType')?.value||'2leg', dia=+$('bsDia')?.value||8;
  const toMM=v=>isImp?v*304.8:v;
@@ -649,22 +881,22 @@ function calcBasicStirrup(){
  let cutMM=0, bpm=1, roleLbl='Stirrups';
  if(tp==='2leg'){
   const a=Math.max(0,b-2*cov), h=Math.max(0,d-2*cov);
-  cutMM=Math.max(0, 2*(a+h) + 2*(hookMult*dia) - 10*dia);
+  cutMM=Math.max(0, 2*(a+h) + _calcCanonicalStirrupHook(dia,hookMult,false));
   bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
   roleLbl=`2-Leg Stirrup @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
  } else if(tp==='4leg'){
   const a=Math.max(0,b-2*cov), h=Math.max(0,d-2*cov);
-  cutMM=Math.max(0, 2*(a+h) + 2*((a/3)+h) + 4*(hookMult*dia) - 16*dia);
+  cutMM=Math.max(0, 2*(a+h) + 2*((a/3)+h) + 2*_calcCanonicalStirrupHook(dia,hookMult,false));
   bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
   roleLbl=`4-Leg / Tie @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
  } else if(tp==='circ'){
   const coreD=Math.max(0,b-2*cov);
-  cutMM=Math.max(0, Math.PI*coreD + 2*(hookMult*dia));
+  cutMM=Math.max(0, Math.PI*coreD + _calcCanonicalStirrupHook(dia,hookMult,true));
   bpm=span>0&&space>0?(Math.ceil(Number((span/space).toFixed(4)))+1):1;
   roleLbl=`Circular Ring @${$('bsSpace')?.value||150}${isImp?'"':'mm'}`;
  } else {
   const coreD=Math.max(0,b-2*cov), pitch=Math.max(25,space), turns=span>0?(Math.ceil(span/pitch)+2):1;
-  cutMM=Math.max(0, turns*Math.sqrt(Math.pow(Math.PI*coreD,2)+pitch*pitch) + 2*(hookMult*dia));
+  cutMM=Math.max(0, turns*Math.sqrt(Math.pow(Math.PI*coreD,2)+pitch*pitch) + _calcCanonicalStirrupHook(dia,hookMult,true));
   bpm=1;
   roleLbl=`Helical (${turns} turns @${$('bsSpace')?.value||150}${isImp?'"':'mm'})`;
  }
@@ -859,6 +1091,7 @@ $('btnBbAddBar')?.addEventListener('click',()=>{
  if(bpm<=0){if(spanMM>0&&spaceMM>0){bpm=Math.ceil(Number((spanMM/spaceMM).toFixed(4)))+1;roleStr+=` @${$('bbSpace').value}${isImp?'"':'mm'}`;}else bpm=1;}
  const bars=mem*bpm, totLenM=bars*cutLenM, uw=(dia*dia)/162.2, wtKg=totLenM*uw;
  store.steelBasic=store.steelBasic||[];
+ store._basicPromoted=false;
  store.steelBasic.push({id:'bb_'+Date.now(),member,role:roleStr,dia,mem,bpm,cutLenM,bars,totLenM,uw,wtKg});
  if($('bbLen')) $('bbLen').value='';
  saveProjectsLocal(); renderBbsBasicPane(p);
@@ -868,21 +1101,37 @@ $('btnBbAddStir')?.addEventListener('click',()=>{
  const store=getBbsStore(p), member=($('bsName')?.value||'Member').trim()||'Member', st=calcBasicStirrup();
  if(st.cutLenM<=0){toast('Enter valid stirrup / helical dimensions');return;}
  store.steelBasic=store.steelBasic||[];
+ store._basicPromoted=false;
  store.steelBasic.push({id:'bs_'+Date.now(),member,role:st.roleLbl,dia:st.dia,mem:st.mem,bpm:st.bpm,cutLenM:st.cutLenM,bars:st.bars,totLenM:st.totLenM,uw:st.uw,wtKg:st.wtKg});
  saveProjectsLocal(); renderBbsBasicPane(p);
 });
 $('btnBbsBasicClear')?.addEventListener('click',()=>{
  const p=curProj(); if(!p)return;
- getBbsStore(p).steelBasic=[]; saveProjectsLocal(); renderBbsBasicPane(p);
+ const store=getBbsStore(p); store.steelBasic=[]; store._basicPromoted=false; saveProjectsLocal(); renderBbsBasicPane(p);
 });
+let _pendingBbsImportRows=null, _bbsFrameReady=false;
+function ensureBbsFrameLoaded(){
+ const fr=$('bbsStudioFrame'); if(!fr) return false;
+ if(!fr.getAttribute('src') && fr.dataset.src){
+  _bbsFrameReady=false;
+  fr.src=fr.dataset.src;
+  return false;
+ }
+ return _bbsFrameReady;
+}
 $('btnBbsPromoteAdv')?.addEventListener('click',()=>{
  const p=curProj(); if(!p)return;
  const store=getBbsStore(p);
  if(!(store.steelBasic||[]).length){toast('Add at least 1 Basic BBS row first');return;}
  const mapped=store.steelBasic.map((r,i)=>({mark:'B'+(i+1),loc:r.member,shape:'Straight',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLen:+((+r.cutLenM||1).toFixed(2))}));
+ store._basicPromoted=true;
  store.steelMode='advanced';
+ _pendingBbsImportRows=mapped;
  saveProjectsLocal(); renderBbsWorkspace();
- setTimeout(()=>{$('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:mapped},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');},250);
+ if(ensureBbsFrameLoaded()){
+  const rowsToSend=_pendingBbsImportRows; _pendingBbsImportRows=null;
+  setTimeout(()=>{$('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:rowsToSend},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');},180);
+ }
 });
 
 // Mode 3: Advanced CAD sub-tab bar
@@ -902,12 +1151,20 @@ $('btnBbsWsSync')?.addEventListener('click',()=>{
  const syncMode=$('bbsWsSyncMode')?.value||'dia';
  const incWaste=!!$('bbsWsWastage')?.checked;
  if(mode==='advanced'){
-  $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_TRIGGER_SYNC',targetItemId:tid,syncMode,includeWastage:incWaste},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');
+  if(ensureBbsFrameLoaded()){
+   $('bbsStudioFrame')?.contentWindow?.postMessage({type:'CM_BBS_TRIGGER_SYNC',targetItemId:tid,syncMode,includeWastage:incWaste},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');
+  } else {
+   toast('Loading BBS Studio — please try Sync again once ready');
+  }
   return;
  }
  const targetIt=getActiveBbsTargetItem(p);
  if(!targetIt){toast('Target item not found');return;}
  const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
+ const toolId=mode==='lumpsum'?'bbs-lumpsum':'bbs-basic';
+ const liveH=typeof window.computeLiveToolHash==='function'?window.computeLiveToolHash(p,sc.key,toolId,tid):null;
+ const srcHash=liveH||(typeof window.computeToolSourceHash==='function'?window.computeToolSourceHash({tool:toolId,scopeKey:sc.key,syncMode,incWaste,rows:mode==='lumpsum'?(store.steelLumpsum||[]):(store.steelBasic||[])}):'');
+ const mkBbsLink=()=>typeof window.buildToolLink==='function'?window.buildToolLink({tool:toolId,scopeKey:sc.key,sourceId:tid,sourceLabel:toolId==='bbs-lumpsum'?'Steel LS':'Basic BBS',sourceHash:srcHash}):null;
  const newRows=[];
  if(mode==='lumpsum'){
   const lsRows=store.steelLumpsum||[];
@@ -915,7 +1172,8 @@ $('btnBbsWsSync')?.addEventListener('click',()=>{
   lsRows.forEach(r=>{
    const src=getConcQtyForLsRow(p,r), wtKg=src.qty*(+r.rateKgPerCum||0);
    const qtyOut=+((wtKg*fac).toFixed(4));
-   if(qtyOut>0) newRows.push({bbsLinked:true,desc:`[Steel Lumpsum] ${r.member} (${f3(src.qty)} Cum × ${r.rateKgPerCum} kg/Cum)`,no:1,l:'',b:'',h:'',direct:qtyOut});
+   const tl=mkBbsLink();
+   if(qtyOut>0) newRows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[Steel Lumpsum] ${r.member} (${f3(src.qty)} Cum × ${r.rateKgPerCum} kg/Cum)`,no:1,l:'',b:'',h:'',direct:qtyOut});
   });
  } else {
   const bRows=store.steelBasic||[];
@@ -924,14 +1182,16 @@ $('btnBbsWsSync')?.addEventListener('click',()=>{
   if(syncMode==='rows'){
    bRows.forEach(r=>{
     const wt=+((+r.wtKg||0)*wMult*fac).toFixed(4);
-    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${r.member} (${r.role}) — ${r.dia}mm Ø (${r.bars} bars × ${(+r.cutLenM||0).toFixed(2)}m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkBbsLink();
+    if(wt>0) newRows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${r.member} (${r.role}) — ${r.dia}mm Ø (${r.bars} bars × ${(+r.cutLenM||0).toFixed(2)}m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
    });
   } else if(syncMode==='member'){
    const mMap=new Map();
    bRows.forEach(r=>{mMap.set(r.member,(mMap.get(r.member)||0)+(+r.wtKg||0));});
    mMap.forEach((kg,mem)=>{
     const wt=+((kg*wMult*fac).toFixed(4));
-    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${mem} — Total Steel${wTxt}`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkBbsLink();
+    if(wt>0) newRows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${mem} — Total Steel${wTxt}`,no:1,l:'',b:'',h:'',direct:wt});
    });
   } else {
    const dMap=new Map();
@@ -941,12 +1201,13 @@ $('btnBbsWsSync')?.addEventListener('click',()=>{
    });
    [...dMap.values()].sort((a,b)=>a.dia-b.dia).forEach(d=>{
     const wt=+((d.wt*wMult*fac).toFixed(4));
-    if(wt>0) newRows.push({bbsLinked:true,desc:`[BBS] ${d.dia}mm Ø TMT Bars (${d.len.toFixed(2)} m @ ${d.uw.toFixed(3)} kg/m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkBbsLink();
+    if(wt>0) newRows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${d.dia}mm Ø TMT Bars (${d.len.toFixed(2)} m @ ${d.uw.toFixed(3)} kg/m${wTxt})`,no:1,l:'',b:'',h:'',direct:wt});
    });
   }
  }
- getBbsScopeItems(p).forEach(x=>{x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);});
- targetIt.meas=(targetIt.meas||[]).concat(newRows);
+ // Per-target idempotent sync (does NOT wipe BBS rows linked to other items)
+ targetIt.meas=(targetIt.meas||[]).filter(m=>!(m.bbsLinked||m.toolLink?.tool==='bbs-lumpsum'||m.toolLink?.tool==='bbs-basic'||m.toolLink?.tool==='bbs-studio')).concat(newRows);
  saveProjectsLocal(); renderAll();
  toast(`Synced ${newRows.length} steel row(s) (${uLbl}) to ${sc.label}!`);
 });
@@ -975,7 +1236,8 @@ $('btnBbsWsPrint')?.addEventListener('click',()=>{
 
 function pushProjectToBbsFrame(){
  const fr=$('bbsStudioFrame'), p=curProj();
- if(!fr||!fr.contentWindow||!p)return;
+ if(!fr||!p)return;
+ if(!ensureBbsFrameLoaded()||!fr.contentWindow)return;
  const sc=getActiveBbsScope(p), store=getBbsStore(p);
  const items=getBbsScopeItems(p).map(x=>({id:x.id,sr:x.sr,code:x.code,desc:x.desc.slice(0,75),unit:x.unit}));
  const curTheme=document.documentElement.dataset.theme||'light';
@@ -1001,7 +1263,12 @@ window.addEventListener('message',e=>{
  if(!fr||!fr.contentWindow||e.source!==fr.contentWindow)return;
  const p=curProj();
  if(msg.type==='CM_BBS_READY'){
+  _bbsFrameReady=true;
   pushProjectToBbsFrame();
+  if(_pendingBbsImportRows&&_pendingBbsImportRows.length){
+   const rowsToSend=_pendingBbsImportRows; _pendingBbsImportRows=null;
+   setTimeout(()=>{fr.contentWindow?.postMessage({type:'CM_BBS_IMPORT_BASIC',rows:rowsToSend},typeof window.cmTargetOrigin==='function'?window.cmTargetOrigin():'*');},120);
+  }
  } else if(msg.type==='CM_BBS_BACK'){
   $('btnBbsWsBack')?.click();
  } else if(msg.type==='CM_BBS_SAVE'&&p){
@@ -1028,32 +1295,40 @@ window.addEventListener('message',e=>{
   const targetEntry=items.find(x=>x.id===data.targetItemId);
   if(!targetEntry){saveProjectsLocal();toast(`Target ${sc.label} item not found`);return;}
   const targetIt=targetEntry.ref;
-  items.forEach(x=>{x.ref.meas=(x.ref.meas||[]).filter(m=>!m.bbsLinked);});
+  // Per-target idempotent sync (preserves BBS rows linked to other items)
+  targetIt.meas=(targetIt.meas||[]).filter(m=>!(m.bbsLinked||m.toolLink?.tool==='bbs-lumpsum'||m.toolLink?.tool==='bbs-basic'||m.toolLink?.tool==='bbs-studio'));
   const fac=steelUnitFactor(targetIt.unit), uLbl=steelUnitLabel(targetIt.unit);
   const wPct=+data.wastagePct||0, wMult=data.includeWastage?(1+(wPct/100)):1;
+  const liveH=typeof window.computeLiveToolHash==='function'?window.computeLiveToolHash(targetProj,sc.key,'bbs-studio',data.targetItemId||''):null;
+  const srcHash=liveH||(typeof window.computeToolSourceHash==='function'?window.computeToolSourceHash({tool:'bbs-studio',scopeKey:sc.key,syncMode:data.syncMode,includeWastage:!!data.includeWastage,wastagePct:wPct,rows:data.rows||[]}):'');
+  const mkAdvLink=()=>typeof window.buildToolLink==='function'?window.buildToolLink({tool:'bbs-studio',scopeKey:sc.key,sourceId:data.targetItemId||'',sourceLabel:'BBS Studio',sourceHash:srcHash}):null;
   const rows=[];
   if(data.syncMode==='rows'){
    (data.rows||[]).forEach(r=>{
     const wt=+((+r.totWt||0)*wMult*fac).toFixed(4);
     if(wt<=0)return;
-    rows.push({bbsLinked:true,desc:`[BBS] ${r.mark?r.mark+': ':''}${r.loc||'Bar'} — ${r.dia}mm Ø (${r.totBars} bars × ${(+r.cutLen||0).toFixed(2)}m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkAdvLink();
+    rows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${r.mark?r.mark+': ':''}${r.loc||'Bar'} — ${r.dia}mm Ø (${r.totBars} bars × ${(+r.cutLen||0).toFixed(2)}m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
    });
   } else if(data.syncMode==='member'){
    const mMap=new Map();
    (data.rows||[]).forEach(r=>{const k=(r.loc||r.mark||'Member').trim()||'Member';mMap.set(k,(mMap.get(k)||0)+(+r.totWt||0));});
    mMap.forEach((kg,mem)=>{
     const wt=+((kg*wMult*fac).toFixed(4));
-    if(wt>0) rows.push({bbsLinked:true,desc:`[BBS] ${mem} — Total Steel${data.includeWastage?' +'+wPct+'% waste':''}`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkAdvLink();
+    if(wt>0) rows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${mem} — Total Steel${data.includeWastage?' +'+wPct+'% waste':''}`,no:1,l:'',b:'',h:'',direct:wt});
    });
   } else if(data.syncMode==='total'){
    const rawKg=data.includeWastage?(+data.grossWt||(+data.totWt||0)*wMult):(+data.totWt||0);
    const wt=+((rawKg*fac).toFixed(4));
-   if(wt>0) rows.push({bbsLinked:true,desc:`[BBS] Total Reinforcement Steel (${(data.rows||[]).length} marks${data.includeWastage?', incl. '+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+   const tl=mkAdvLink();
+   if(wt>0) rows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] Total Reinforcement Steel (${(data.rows||[]).length} marks${data.includeWastage?', incl. '+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
   } else {
    (data.diaSummary||[]).forEach(d=>{
     const wt=+((+d.wt||0)*wMult*fac).toFixed(4);
     if(wt<=0)return;
-    rows.push({bbsLinked:true,desc:`[BBS] ${d.dia}mm Ø TMT Bars (${(+d.len||0).toFixed(2)} m @ ${(+d.uw||0).toFixed(3)} kg/m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
+    const tl=mkAdvLink();
+    rows.push({bbsLinked:true,...(tl?{toolLink:tl}:{}),desc:`[BBS] ${d.dia}mm Ø TMT Bars (${(+d.len||0).toFixed(2)} m @ ${(+d.uw||0).toFixed(3)} kg/m${data.includeWastage?' +'+wPct+'% waste':''})`,no:1,l:'',b:'',h:'',direct:wt});
    });
   }
   targetIt.meas=(targetIt.meas||[]).concat(rows);
@@ -1074,10 +1349,12 @@ window.getBbsStoreForKey=function(p, scopeKey='estimate'){
 function collectProjectBbsEntries(p, scopeKey='estimate'){
  const entries=[];
  const {store,kind,billObj}=window.getBbsStoreForKey(p,scopeKey);
- (store?.steelBasic||[]).forEach(r=>{
-  entries.push({mark:'',member:r.member,role:r.role||'',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLenM||0,bars:+r.bars||0,totLenM:+r.totLenM||0,uw:+r.uw||((+r.dia||12)**2/162.2),wtKg:+r.wtKg||0});
- });
  const studioRows=store?.bbsStudio?.rows||[];
+ if(!(store?._basicPromoted && studioRows.length)){
+  (store?.steelBasic||[]).forEach(r=>{
+   entries.push({mark:'',member:r.member,role:r.role||'',dia:+r.dia||12,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLenM||0,bars:+r.bars||0,totLenM:+r.totLenM||0,uw:+r.uw||((+r.dia||12)**2/162.2),wtKg:+r.wtKg||0});
+  });
+ }
  studioRows.forEach(r=>{
   const dia=+r.dia||12, uw=+r.uw||((dia*dia)/162.2), totLenM=+r.totLen||((+r.totBars||0)*(+r.cutLen||0));
   entries.push({mark:r.mark||'',member:String(r.loc||r.mark||'BBS Studio').trim(),role:r.shape||'',dia,mem:+r.mem||1,bpm:+r.bpm||1,cutLenM:+r.cutLen||0,bars:+r.totBars||0,totLenM,uw,wtKg:+r.totWt||(totLenM*uw)});
@@ -1119,6 +1396,9 @@ function buildBbsAnnexureHtml(p, scopeKey='estimate'){
  const wastePct=store?.bbsStudio?.rows?.length?(+store.bbsStudio.wastagePct||0):(store?.steelIncludeWastage?3:0);
  return lsHtml + (entries.length?buildFullBbsReportHtml(entries, wastePct):'');
 }
+window.collectProjectBbsEntries=collectProjectBbsEntries;
+window.hasBbsAnnexureData=hasBbsAnnexureData;
+window.buildBbsAnnexureHtml=buildBbsAnnexureHtml;
 
 // Electrical Installation (EI) Annexure Matrix (Sticky 50+ Fixtures, Fixture Manager, Searchable Comboboxes & Print Options)
 let eiQlColIdx=-1, eiColSearchQ='', eiColFilterMode='all', eiPrintOrientMode='landscape';
@@ -1154,7 +1434,7 @@ function buildEiAnnexureHtml(p, opts={}){
    return `<tr><td class="c">${i+1}</td><td><b>${esc(c.name)}</b></td><td>${lnk?esc(`#${lnk._sr} ${lnk.isNs?'NS':lnk.code}`):'—'}</td><td class="r mono"><b>${colTotals[c.id]}</b></td></tr>`;
   }).join('');
   const gTot=colsToUse.reduce((s,c)=>s+colTotals[c.id],0);
-  parts.push(`<h4 style="margin:8px 0 6px;color:#0b57d0;">Abstract of Fixtures</h4><table class="std"><thead><tr><th style="width:44px;">S.No</th><th>Fixture Name</th><th style="width:130px;">Linked Item</th><th class="r" style="width:100px;">Total Qty</th></tr></thead><tbody>${absRows}</tbody><tfoot><tr class="gt"><td colspan="3">Grand Total Fixtures</td><td class="r mono">${gTot}</td></tr></tfoot></table>`);
+  parts.push(`<h4 style="margin:8px 0 6px;color:var(--primary);">Abstract of Fixtures</h4><table class="std"><thead><tr><th style="width:44px;">S.No</th><th>Fixture Name</th><th style="width:130px;">Linked Item</th><th class="r" style="width:100px;">Total Qty</th></tr></thead><tbody>${absRows}</tbody><tfoot><tr class="gt"><td colspan="3">Grand Total Fixtures</td><td class="r mono">${gTot}</td></tr></tfoot></table>`);
  }
 
  // 2. Location x Fixture Matrix Schedule
@@ -1174,10 +1454,10 @@ function buildEiAnnexureHtml(p, opts={}){
   const grand=colsToUse.reduce((s,c)=>s+colTotals[c.id],0);
   const hdrs=colsToUse.map(c=>{
    const lnk=c.linkItemId?itemMap[c.linkItemId]:null;
-   const sub=lnk?`<div style="font-size:8.5px;font-weight:500;color:#0b57d0;">${esc(lnk.isNs?'NS':lnk.code)}</div>`:'';
+   const sub=lnk?`<div style="font-size:8.5px;font-weight:500;color:var(--primary);">${esc(lnk.isNs?'NS':lnk.code)}</div>`:'';
    return `<th class="r">${esc(c.name)}${sub}</th>`;
   }).join('');
-  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Location-Wise Fixture Matrix</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th>Location / Room</th>${hdrs}<th class="r" style="width:66px;">Total</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="'+(colsToUse.length+3)+'" class="c">No non-zero entries</td></tr>'}</tbody><tfoot><tr class="gt"><td colspan="2">Grand Total</td>${colsToUse.map(c=>`<td class="r mono">${colTotals[c.id]}</td>`).join('')}<td class="r mono">${grand}</td></tr></tfoot></table>`);
+  parts.push(`<h4 style="margin:12px 0 6px;color:var(--primary);">Location-Wise Fixture Matrix</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th>Location / Room</th>${hdrs}<th class="r" style="width:66px;">Total</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="'+(colsToUse.length+3)+'" class="c">No non-zero entries</td></tr>'}</tbody><tfoot><tr class="gt"><td colspan="2">Grand Total</td>${colsToUse.map(c=>`<td class="r mono">${colTotals[c.id]}</td>`).join('')}<td class="r mono">${grand}</td></tr></tfoot></table>`);
  }
 
  // 3. Location-Wise Abstract
@@ -1191,7 +1471,7 @@ function buildEiAnnexureHtml(p, opts={}){
    }).filter(Boolean).join(', ');
    return `<tr><td class="c">${li+1}</td><td><b>${esc(loc.name)}</b></td><td>${esc(breakdown||'—')}</td><td class="r mono"><b>${lt}</b></td></tr>`;
   }).filter(Boolean).join('');
-  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Location-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:180px;">Location / Floor</th><th>Fixtures Breakdown</th><th class="r" style="width:90px;">Total Nos.</th></tr></thead><tbody>${lRows||'<tr><td colspan="4" class="c">No data</td></tr>'}</tbody></table>`);
+  parts.push(`<h4 style="margin:12px 0 6px;color:var(--primary);">Location-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:180px;">Location / Floor</th><th>Fixtures Breakdown</th><th class="r" style="width:90px;">Total Nos.</th></tr></thead><tbody>${lRows||'<tr><td colspan="4" class="c">No data</td></tr>'}</tbody></table>`);
  }
 
  // 4. Item-Wise Abstract
@@ -1204,10 +1484,12 @@ function buildEiAnnexureHtml(p, opts={}){
    byItem[k].tot+=colTotals[c.id];
   });
   const iRows=Object.values(byItem).map((g,idx)=>`<tr><td class="c">${idx+1}</td><td><b>${g.lnk?esc(`#${g.lnk._sr} ${g.lnk.isNs?'NS':g.lnk.code}`):'Unlinked Fixtures'}</b></td><td>${esc(g.cols.join(', '))}</td><td class="r mono"><b>${g.tot}</b></td></tr>`).join('');
-  parts.push(`<h4 style="margin:12px 0 6px;color:#0b57d0;">Item-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:140px;">Estimate Item</th><th>Included Fixtures</th><th class="r" style="width:90px;">Total Qty</th></tr></thead><tbody>${iRows}</tbody></table>`);
+  parts.push(`<h4 style="margin:12px 0 6px;color:var(--primary);">Item-Wise Abstract</h4><table class="std"><thead><tr><th style="width:42px;">S.No</th><th style="width:140px;">Estimate Item</th><th>Included Fixtures</th><th class="r" style="width:90px;">Total Qty</th></tr></thead><tbody>${iRows}</tbody></table>`);
  }
  return parts.join('');
 }
+window.hasEiAnnexureData=hasEiAnnexureData;
+window.buildEiAnnexureHtml=buildEiAnnexureHtml;
 
 // Searchable Combobox (with New Entry Allowed) for EI Quick-Link Main/Sub Components
 function bindEiSearchCombo(inpId, menuId, getOptionsFn){
@@ -1389,7 +1671,7 @@ function renderEiFixManager(){
  const ei=ensureEiState(p);
  const itemOpts=[]; let sr=1;
  p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{itemOpts.push({id:it.id,label:`#${sr++} ${it.isNs?'NS':it.code}`});})));
- $('eiFixManagerList').innerHTML=ei.cols.map((c,ci)=>`<div style="display:grid;gap:5px;background:#fff;border:1px solid ${c.linkItemId?'var(--primary-border)':'#e2e8f0'};border-radius:8px;padding:6px 8px;">
+ $('eiFixManagerList').innerHTML=ei.cols.map((c,ci)=>`<div style="display:grid;gap:5px;background:var(--surface);border:1px solid ${c.linkItemId?'var(--primary-border)':'var(--border)'};border-radius:8px;padding:6px 8px;">
   <div style="display:flex;align-items:center;gap:4px;">
    <span class="mu mono" style="font-size:10.5px;min-width:20px;">${ci+1}.</span>
    <input value="${esc(c.name)}" onchange="curProj().estimate.eiAnnexure.cols[${ci}].name=this.value;renderEiMatrix();" style="flex:1;padding:2px 5px;font-size:11.5px;font-weight:600;border-color:transparent;background:transparent;">
@@ -1397,7 +1679,7 @@ function renderEiFixManager(){
    <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px;" onclick="const a=curProj().estimate.eiAnnexure.cols;if(${ci}<a.length-1){[a[${ci}],a[${ci}+1]]=[a[${ci}+1],a[${ci}]];renderEiMatrix();renderEiFixManager();}" title="Move right">→</button>
    <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="curProj().estimate.eiAnnexure.cols.splice(${ci},1);renderEiMatrix();renderEiFixManager();">×</button>
   </div>
-  <select data-native="1" onchange="if(this.value==='__NEW__'){this.value=curProj().estimate.eiAnnexure.cols[${ci}].linkItemId||'';openEiQuickLink(${ci});}else{curProj().estimate.eiAnnexure.cols[${ci}].linkItemId=this.value;renderEiMatrix();renderEiFixManager();}" style="font-size:11px;padding:3px 6px;border-radius:6px;background:${c.linkItemId?'#eff6ff':'#f8fafc'};border-color:${c.linkItemId?'var(--primary-border)':'#e2e8f0'};">
+  <select data-native="1" onchange="if(this.value==='__NEW__'){this.value=curProj().estimate.eiAnnexure.cols[${ci}].linkItemId||'';openEiQuickLink(${ci});}else{curProj().estimate.eiAnnexure.cols[${ci}].linkItemId=this.value;renderEiMatrix();renderEiFixManager();}" style="font-size:11px;padding:3px 6px;border-radius:6px;background:${c.linkItemId?'var(--primary-soft)':'var(--surface-2)'};border-color:${c.linkItemId?'var(--primary-border)':'var(--border)'};">
    <option value="">-- Link Estimate Item --</option>
    <option value="__NEW__">+ Create &amp; Link New...</option>
    ${itemOpts.map(o=>`<option value="${o.id}" ${o.id===c.linkItemId?'selected':''}>${esc(o.label)}</option>`).join('')}
@@ -1462,19 +1744,19 @@ function renderEiMatrix(focusSel=''){
   return true;
  });
  const hdrCols=visCols.map(({c,ci})=>`<th style="min-width:132px;"><div style="display:flex;align-items:center;gap:4px;"><input data-eicol="${ci}" value="${esc(c.name)}" placeholder="Fixture name" style="font-weight:700;font-size:11.5px;padding:3px 6px;"><button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;" onclick="const ei=curProj().estimate.eiAnnexure;ei.cols.splice(${ci},1);renderEiMatrix();" title="Remove column">×</button></div></th>`).join('');
- const linkCols=visCols.map(({c,ci})=>`<th><select data-eicollink="${ci}" data-native="1" style="font-size:11px;padding:3px 5px;border-radius:6px;background:${c.linkItemId?'#eff6ff':'#fff'};border-color:${c.linkItemId?'var(--primary-border)':'#cbd5e1'};"><option value="">-- Link Item --</option><option value="__NEW__">+ Create &amp; Link New...</option>${itemOpts.map(o=>`<option value="${o.id}" ${o.id===c.linkItemId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></th>`).join('');
+ const linkCols=visCols.map(({c,ci})=>`<th><select data-eicollink="${ci}" data-native="1" style="font-size:11px;padding:3px 5px;border-radius:6px;background:${c.linkItemId?'var(--primary-soft)':'var(--surface)'};border-color:${c.linkItemId?'var(--primary-border)':'var(--border)'};"><option value="">-- Link Item --</option><option value="__NEW__">+ Create &amp; Link New...</option>${itemOpts.map(o=>`<option value="${o.id}" ${o.id===c.linkItemId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></th>`).join('');
  const bodyRows=[]; let rNo=1;
  ei.matrix.forEach((loc,li)=>{
-  bodyRows.push(`<tr class="tot"><td class="c ei-st1">L${li+1}</td><td class="ei-st2"><input data-eiloc="${li}" value="${esc(loc.name)}" placeholder="Floor / Location name" style="font-weight:700;padding:3px 6px;background:#fff;"></td><td colspan="${visCols.length+1}" style="background:#f1f5f9;text-align:right;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;" onclick="curProj().estimate.eiAnnexure.matrix.splice(${li},1);renderEiMatrix();" title="Delete Location">× Delete Location</button></td></tr>`);
+  bodyRows.push(`<tr class="tot"><td class="c ei-st1">L${li+1}</td><td class="ei-st2"><input data-eiloc="${li}" value="${esc(loc.name)}" placeholder="Floor / Location name" style="font-weight:700;padding:3px 6px;background:var(--surface);"></td><td colspan="${visCols.length+1}" style="background:var(--surface-2);text-align:right;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;" onclick="curProj().estimate.eiAnnexure.matrix.splice(${li},1);renderEiMatrix();" title="Delete Location">× Delete Location</button></td></tr>`);
   loc.rows.forEach((rw,ri)=>{
    let rowTot=0;
    ei.cols.forEach(c=>{rowTot+=+(rw.vals[c.id]||0);});
    const cells=visCols.map(({c},vci)=>{const v=+(rw.vals[c.id]||0);return `<td><input type="number" step="1" data-eival="${li},${ri},${c.id}" data-eipos="${li},${ri},${vci}" value="${v||''}" placeholder="0" style="text-align:right;font-family:'Roboto Mono',monospace;padding:4px 6px;"></td>`;}).join('');
    bodyRows.push(`<tr><td class="c mu ei-st1">${rNo++}</td><td class="ei-st2"><input data-eirowdesc="${li},${ri}" value="${esc(rw.desc)}" placeholder="Room / Sub-location" style="padding:4px 6px;"></td>${cells}<td class="r mono" style="white-space:nowrap;"><b data-eirowtot="${li},${ri}">${rowTot}</b> <button type="button" class="btn btn-danger btn-sm" style="padding:1px 5px;margin-left:4px;" onclick="curProj().estimate.eiAnnexure.matrix[${li}].rows.splice(${ri},1);renderEiMatrix();" title="Remove row">×</button></td></tr>`);
   });
-  bodyRows.push(`<tr style="background:#fcfdff;"><td class="c mu ei-st1">+</td><td class="ei-st2"><input data-eiaddroom="${li}" placeholder="+ Add room in ${esc(loc.name)} (Enter)..." style="padding:4px 7px;font-size:11.5px;border-style:dashed;background:transparent;"></td><td colspan="${visCols.length+1}"></td></tr>`);
+  bodyRows.push(`<tr style="background:var(--surface);"><td class="c mu ei-st1">+</td><td class="ei-st2"><input data-eiaddroom="${li}" placeholder="+ Add room in ${esc(loc.name)} (Enter)..." style="padding:4px 7px;font-size:11.5px;border-style:dashed;background:transparent;"></td><td colspan="${visCols.length+1}"></td></tr>`);
  });
- bodyRows.push(`<tr style="background:#f8fafc;"><td class="c mu ei-st1">L+</td><td class="ei-st2"><input data-eiaddloc="1" placeholder="+ New Floor / Location (Enter)..." style="padding:5px 7px;font-size:11.5px;font-weight:600;border-style:dashed;background:#fff;"></td><td colspan="${visCols.length+1}"></td></tr>`);
+ bodyRows.push(`<tr style="background:var(--surface-2);"><td class="c mu ei-st1">L+</td><td class="ei-st2"><input data-eiaddloc="1" placeholder="+ New Floor / Location (Enter)..." style="padding:5px 7px;font-size:11.5px;font-weight:600;border-style:dashed;background:var(--surface);"></td><td colspan="${visCols.length+1}"></td></tr>`);
  const grandTot=Object.values(colTotals).reduce((a,b)=>a+b,0);
  $('eiMatrixWrap').innerHTML=`<table class="std est-tbl ei-tbl"><thead><tr><th rowspan="2" class="ei-st1">S.No</th><th rowspan="2" class="ei-st2">Location / Room</th>${hdrCols}<th rowspan="2" class="r" style="width:76px;">Row Tot</th></tr><tr>${linkCols}</tr></thead><tbody>${bodyRows.join('')}</tbody><tfoot><tr class="gt"><td class="ei-st1"></td><td class="ei-st2">Grand Total (${ei.cols.length} fixtures)</td>${visCols.map(({c})=>`<td class="r mono" data-eicoltot="${esc(c.id)}">${colTotals[c.id]}</td>`).join('')}<td class="r mono" id="eiGrandTotCell">${grandTot}</td></tr></tfoot></table>`;
  if(focusSel){const el=$('eiMatrixWrap').querySelector(focusSel);if(el){el.focus();if(el.select)el.select();}}
@@ -1542,21 +1824,31 @@ $('eiMatrixWrap').addEventListener('keydown',e=>{
 });
 $('eiSyncBtn').onclick=()=>{
  const p=curProj(), ei=ensureEiState(p); let synced=0;
+ const isEiRow=m=>!!(m&&(m.eiSync||m.eiLinked||m.toolLink?.tool==='ei-matrix'));
+ // First clear stale EI rows across ALL Estimate items so relinked/unlinked/deleted columns leave zero orphans
+ (p.estimate.components||[]).forEach(mc=>(mc.subs||[]).forEach(sc=>(sc.items||[]).forEach(it=>{
+  it.meas=(it.meas||[]).filter(m=>!isEiRow(m));
+ })));
  ei.cols.forEach(c=>{
   if(!c.linkItemId)return;
   let target=null;
   p.estimate.components.forEach(mc=>mc.subs.forEach(sc=>sc.items.forEach(it=>{if(it.id===c.linkItemId)target=it;})));
   if(!target)return;
   const rows=[];
+  const liveH=typeof window.computeLiveToolHash==='function'?window.computeLiveToolHash(p,'estimate','ei-matrix',c.id):null;
+  const srcHash=liveH||(typeof window.computeToolSourceHash==='function'?window.computeToolSourceHash({tool:'ei-matrix',colId:c.id,name:c.name,vals:ei.matrix.map(loc=>(loc.rows||[]).map(rw=>+(rw.vals?.[c.id]||0)))}):'');
   ei.matrix.forEach(loc=>loc.rows.forEach(rw=>{
    const v=+(rw.vals[c.id]||0);
-   if(v!==0) rows.push({desc:`${loc.name} — ${rw.desc} (${c.name})`,no:v,l:'',b:'',h:'',direct:1,eiSync:true});
+   if(v!==0){
+    const tl=typeof window.buildToolLink==='function'?window.buildToolLink({tool:'ei-matrix',scopeKey:'estimate',sourceId:c.id,sourceLabel:c.name||'EI Matrix',sourceHash:srcHash}):null;
+    rows.push({desc:`${loc.name} — ${rw.desc} (${c.name})`,no:v,l:'',b:'',h:'',direct:1,eiSync:true,...(tl?{toolLink:tl}:{})});
+   }
   }));
-  target.meas=(target.meas||[]).filter(m=>!m.eiSync).concat(rows);
+  target.meas=(target.meas||[]).concat(rows);
   synced++;
  });
- if(!synced){toast('Link at least one fixture column to an Estimate item first');return;}
- $('eiModal').classList.remove('open'); renderAll(); toast(`Synced ${synced} EI fixture column(s) to Detailed Estimate!`);
+ if(!synced){saveProjectsLocal();renderAll();toast('Cleared stale EI rows — link at least one fixture column to sync');return;}
+ $('eiModal').classList.remove('open'); saveProjectsLocal(); renderAll(); toast(`Synced ${synced} EI fixture column(s) to Detailed Estimate!`);
 };
 $('eiPrintBtn').onclick=()=>{$('eiPrintModal').classList.add('open');};
 $('eiPrintOrient')?.addEventListener('click',e=>{

@@ -11,6 +11,8 @@
 <!-- Client-side PDF Generation Engine: jsPDF + AutoTable (PWD / Govt Schedule Spec) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="stylesheet" href="css/studio-theme.css">
+<script src="js/studio-bridge.js"></script>
 <style>
 
   /* ===== ROOT PALETTES & THEMING VARIABLES ===== */
@@ -1305,7 +1307,7 @@
   <div class="grid-2" id="quickCardsGrid">
     <!-- Unit Weight Calculator -->
     <div class="card" data-qcat="uw" onkeydown="if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();addQuickUwToBBS();}">
-      <div class="card-title"><span class="material-icons">scale</span> Unit Weight Calculator (W = d² / 162)</div>
+      <div class="card-title"><span class="material-icons">scale</span> Unit Weight Calculator (W = d² / 162.2)</div>
       <div class="grid-2">
         <div class="form-group">
           <label>Member / Location</label>
@@ -1326,7 +1328,7 @@
           <input type="number" id="uw-nos" value="10" min="1" oninput="calcUW()" />
         </div>
       </div>
-      <div class="formula-box">W = d² / 162 = <span id="uw-formula-show">—</span> kg/m</div>
+      <div class="formula-box">W = d² / 162.2 = <span id="uw-formula-show">—</span> kg/m</div>
       <div class="grid-3" style="margin-top:10px;">
         <div class="result-box"><div class="result-label">Unit Weight</div><div class="result-value" id="uw-result">—</div><div class="result-unit">kg/m</div></div>
         <div class="result-box"><div class="result-label">Bar Weight</div><div class="result-value" id="uw-bar-wt">—</div><div class="result-unit">kg / bar</div></div>
@@ -1341,9 +1343,9 @@
           <span style="font-size:11px;color:var(--text3);">Expand ▾</span>
         </summary>
         <div class="cm-help-body">
-          <p style="margin-bottom:8px;">Theoretical steel density: 7850 kg/m³. Weight per metre = (π × d² / 4) × 7850 × 10⁻⁶ = d² / 162.2 kg/m ≈ <strong>d² / 162</strong>.</p>
+          <p style="margin-bottom:8px;">Theoretical steel density: 7850 kg/m³. Weight per metre = (π × d² / 4) × 7850 × 10⁻⁶ = <strong>d² / 162.2 kg/m</strong>.</p>
           <div class="table-wrap">
-            <table><thead><tr><th>Dia (mm)</th><th>Formula d²/162</th><th>Area (mm²)</th><th>Wt / 12m Bar (kg)</th></tr></thead><tbody id="uw-std-table"></tbody></table>
+            <table><thead><tr><th>Dia (mm)</th><th>Formula d²/162.2</th><th>Area (mm²)</th><th>Wt / 12m Bar (kg)</th></tr></thead><tbody id="uw-std-table"></tbody></table>
           </div>
         </div>
       </details>
@@ -1416,9 +1418,9 @@
         <div class="form-group">
           <label>Stirrup Type</label>
           <select id="q-stir-type" onchange="calcQuickStirrups()">
-            <option value="rect">Rectangular (2(A+B) + 24d)</option>
-            <option value="square">Square (4A + 24d)</option>
-            <option value="circular">Circular (π×Di + 24d)</option>
+            <option value="rect">Rectangular (2(a+b) + 135° hook)</option>
+            <option value="square">Square (4a + 135° hook)</option>
+            <option value="circular">Circular (π×Di + 135° hook)</option>
           </select>
         </div>
       </div>
@@ -1552,7 +1554,7 @@
 
       <div class="highlight-card">
         <strong style="color:var(--accent);">1. Unit Weight of Steel Reinforcement:</strong>
-        <div class="formula-box">W = d² / 162.2 kg/m &nbsp;(Simplified: d² / 162)</div>
+        <div class="formula-box">W = d² / 162.2 kg/m</div>
         <div class="text-sm">Derived from steel density 7,850 kg/m³. Diameter d in mm.</div>
       </div>
 
@@ -1881,11 +1883,11 @@
       <div class="grid-2" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Department / Ministry / Agency Name</label>
-          <input type="text" id="pdf-dept" value="GOVERNMENT OF INDIA • PUBLIC WORKS DEPARTMENT" placeholder="e.g. CPWD / STATE PWD / NHAI / MoRTH" />
+          <input type="text" id="pdf-dept" value="" placeholder="e.g. Haryana PWD (B&amp;R) / PHED / PR" />
         </div>
         <div class="form-group">
           <label>Division / Circle / Wing</label>
-          <input type="text" id="pdf-subdept" value="INFRASTRUCTURE & STRUCTURAL ENGINEERING DIVISION" placeholder="e.g. Division IV, Civil Works Wing" />
+          <input type="text" id="pdf-subdept" value="" placeholder="e.g. Division IV, Civil Works Wing" />
         </div>
       </div>
       <div class="form-group" style="margin-bottom:12px;">
@@ -1898,25 +1900,25 @@
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Work Order / Contract No.</label>
-          <input type="text" id="pdf-wo" value="EE/PWD/DIV-IV/WO-482/2026-27" placeholder="e.g. EE/PWD/WO-01" />
+          <input type="text" id="pdf-wo" value="" placeholder="e.g. EE/PWD/WO-01" />
         </div>
         <div class="form-group">
           <label>Project Identification Code (PID)</label>
-          <input type="text" id="pdf-pid" value="PID-PWD-2026-B8492" placeholder="e.g. PID-2026-XYZ" />
+          <input type="text" id="pdf-pid" value="" placeholder="e.g. PID-2026-XYZ" />
         </div>
         <div class="form-group">
           <label>Technical Sanction (TS) No.</label>
-          <input type="text" id="pdf-ts" value="TS-SE-CIVIL-104/2026" placeholder="e.g. TS-01/2026" />
+          <input type="text" id="pdf-ts" value="" placeholder="e.g. TS-01/2026" />
         </div>
       </div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Contractor / Agency Name</label>
-          <input type="text" id="pdf-contractor" value="M/s Apex Infrastructure & Engineering Pvt. Ltd." />
+          <input type="text" id="pdf-contractor" value="" placeholder="e.g. Contractor / Agency Name" />
         </div>
         <div class="form-group">
           <label>Site Location / Zone</label>
-          <input type="text" id="pdf-loc" value="Block-C, Capital Infrastructure Zone, Sector 17" />
+          <input type="text" id="pdf-loc" value="" placeholder="e.g. Site / Village / Sector" />
         </div>
         <div class="form-group">
           <label>Exposure Condition (IS 456 Table 3)</label>
@@ -2104,6 +2106,16 @@ function toast(msg, type='success') {
 
 function unitWeight(d) {
   return (d * d) / 162.2;
+}
+
+// Canonical IS 2502 / IS 13920 stirrup hook & bend deduction allowance (mm)
+function calcStirrupHookAllowance(d, hook, isCircular) {
+  const h135 = 2 * Math.max(10 * d, 75);
+  const h90 = 2 * (9 * d);
+  if (isCircular) {
+    return hook === '135' ? (h135 - 6 * d) : (h90 - 4 * d);
+  }
+  return hook === '135' ? (h135 - 12 * d) : (h90 - 10 * d);
 }
 
 // ================================================================
@@ -2721,15 +2733,15 @@ function openPdfModal() {
   const pApp = document.getElementById('proj-app')?.value || '';
   const pWastage = document.getElementById('onscreen-wastage-select')?.value || '3.0';
 
-  if (pWo && document.getElementById('pdf-wo')) document.getElementById('pdf-wo').value = pWo;
-  if (pPid && document.getElementById('pdf-pid')) document.getElementById('pdf-pid').value = pPid;
-  if (pTs && document.getElementById('pdf-ts')) document.getElementById('pdf-ts').value = pTs;
-  if (pLoc && document.getElementById('pdf-loc')) document.getElementById('pdf-loc').value = pLoc;
-  if (pContr && document.getElementById('pdf-contractor')) document.getElementById('pdf-contractor').value = pContr;
-  if (pBy && document.getElementById('pdf-sig-prep')) document.getElementById('pdf-sig-prep').value = pBy;
-  if (pChk && document.getElementById('pdf-sig-chk')) document.getElementById('pdf-sig-chk').value = pChk;
-  if (pApp && document.getElementById('pdf-sig-app')) document.getElementById('pdf-sig-app').value = pApp;
-  if (pWastage && document.getElementById('pdf-wastage')) document.getElementById('pdf-wastage').value = pWastage;
+  if (document.getElementById('pdf-wo')) document.getElementById('pdf-wo').value = pWo;
+  if (document.getElementById('pdf-pid')) document.getElementById('pdf-pid').value = pPid;
+  if (document.getElementById('pdf-ts')) document.getElementById('pdf-ts').value = pTs;
+  if (document.getElementById('pdf-loc')) document.getElementById('pdf-loc').value = pLoc;
+  if (document.getElementById('pdf-contractor')) document.getElementById('pdf-contractor').value = pContr;
+  if (document.getElementById('pdf-sig-prep')) document.getElementById('pdf-sig-prep').value = pBy;
+  if (document.getElementById('pdf-sig-chk')) document.getElementById('pdf-sig-chk').value = pChk;
+  if (document.getElementById('pdf-sig-app')) document.getElementById('pdf-sig-app').value = pApp;
+  if (document.getElementById('pdf-wastage')) document.getElementById('pdf-wastage').value = pWastage;
 
   const modal = document.getElementById('pdf-modal');
   if (modal) modal.classList.add('show');
@@ -4271,7 +4283,7 @@ const STIRRUP_TYPES = [
     cat: 'multi',
     emoji: '▭',
     desc: 'Standard 2-legged closed rectangular stirrup for beams and columns. Provides 2 vertical shear legs at outer faces.',
-    formula: 'Std 90°: L = 2(a+b) + 24d &nbsp;|&nbsp; Seismic 135°: L = 2(a+b) + 12d + 150mm &nbsp;(IS 13920: 10d+75mm per hook)',
+    formula: 'Std 90°: 2(a+b) + 18d − 10d = 2(a+b) + 8d &nbsp;|&nbsp; Seismic 135°: 2(a+b) + 2×max(10d,75) − 12d &nbsp;(IS 13920)',
     fields: [
       { id: 'B', label: 'Overall Section Width B (mm)', val: 300 },
       { id: 'D', label: 'Overall Section Depth D (mm)', val: 500 },
@@ -4288,7 +4300,7 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(2, +v.nBars);
       
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cutOuter = (2 * (a + b) + hookAllow) / 1000.0;
       const uw = unitWeight(d);
 
@@ -4383,8 +4395,8 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(3, +v.nBars);
       
-      const hookOuter = hook === '135' ? (12 * d + 150) : (24 * d);
-      const hookTie = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookOuter = calcStirrupHookAllowance(d, hook, false);
+      const hookTie = calcStirrupHookAllowance(d, hook, false);
       
       const cutOuter = (2 * (a + b) + hookOuter) / 1000.0;
       const cutTie = (b + hookTie) / 1000.0;
@@ -4498,7 +4510,7 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(4, +v.nBars);
       
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cutOuter = (2 * (a + b) + hookAllow) / 1000.0;
 
       const clearWidth = +v.B - 2 * (+v.cov) - 2 * d - nBars * mainDia;
@@ -4617,7 +4629,7 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(5, +v.nBars);
       
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cutOuter = (2 * (a + b) + hookAllow) / 1000.0;
 
       const clearWidth = +v.B - 2 * (+v.cov) - 2 * d - nBars * mainDia;
@@ -4755,7 +4767,7 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(6, +v.nBars);
       
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cutOuter = (2 * (a + b) + hookAllow) / 1000.0;
 
       const clearWidth = +v.B - 2 * (+v.cov) - 2 * d - nBars * mainDia;
@@ -4879,7 +4891,7 @@ const STIRRUP_TYPES = [
       const mainDia = +v.mainDia;
       const nBars = Math.max(8, +v.nBars);
       
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cutOuter = (2 * (a + b) + hookAllow) / 1000.0;
 
       const clearWidth = +v.B - 2 * (+v.cov) - 2 * d - nBars * mainDia;
@@ -5006,7 +5018,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '□',
     desc: 'Square tie for square columns with 4 corner bars and intermediate ties per IS 456.',
-    formula: 'Std 90°: L = 4a + 24d &nbsp;|&nbsp; Seismic 135°: L = 4a + 12d + 150mm &nbsp;(where a = B − 2c)',
+    formula: 'Std 90°: L = 4a + 8d &nbsp;|&nbsp; Seismic 135°: L = 4a + 2×max(10d,75) − 12d &nbsp;(where a = B − 2c)',
     fields: [
       { id: 'B', label: 'Overall Side Width B (mm)', val: 400 },
       { id: 'cov', label: 'Clear Cover c (mm)', val: 40 },
@@ -5016,7 +5028,7 @@ const STIRRUP_TYPES = [
     calc: (v, hook) => {
       const a = +v.B - 2 * (+v.cov);
       const d = +v.dia;
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cut = (4 * a + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -5075,7 +5087,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '○',
     desc: 'Circular hoop reinforcement for round columns, bored piles, and well steining.',
-    formula: 'L = π × (OD − 2c) + 24d &nbsp;|&nbsp; Dia_inner = OD − 2c',
+    formula: 'Std 90°: π×Di + 14d &nbsp;|&nbsp; Seismic 135°: π×Di + 2×max(10d,75) − 6d &nbsp;|&nbsp; Di = OD − 2c',
     fields: [
       { id: 'OD', label: 'Column Outer Dia OD (mm)', val: 450 },
       { id: 'cov', label: 'Clear Cover c (mm)', val: 40 },
@@ -5085,7 +5097,7 @@ const STIRRUP_TYPES = [
     calc: (v, hook) => {
       const Di = +v.OD - 2 * (+v.cov);
       const d = +v.dia;
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, true);
       const cut = (Math.PI * Di + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -5166,7 +5178,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '◇',
     desc: 'Internal diamond tie for 8-bar rectangular columns, restraining face bars against lateral buckling.',
-    formula: 'L = 4 × √( (a/2)² + (b/2)² ) + 24d &nbsp;(where a = B−2c, b = D−2c)',
+    formula: 'Std 90°: 4√((a/2)²+(b/2)²) + 8d &nbsp;|&nbsp; Seismic 135°: + 2×max(10d,75) − 12d &nbsp;(a=B−2c, b=D−2c)',
     fields: [
       { id: 'B', label: 'Outer Width B (mm)', val: 400 },
       { id: 'D', label: 'Outer Depth D (mm)', val: 600 },
@@ -5179,7 +5191,7 @@ const STIRRUP_TYPES = [
       const b = +v.D - 2 * (+v.cov);
       const d = +v.dia;
       const hyp = Math.sqrt((a / 2) ** 2 + (b / 2) ** 2);
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cut = (4 * hyp + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -5262,7 +5274,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '△',
     desc: 'Triangular stirrup for triangular columns, precast beam corners, and truss chords.',
-    formula: 'L = B + 2 × √( (B/2)² + H² ) + 24d',
+    formula: 'Std 90°: B + 2√((B/2)²+H²) + 8d &nbsp;|&nbsp; Seismic 135°: + 2×max(10d,75) − 12d',
     fields: [
       { id: 'B', label: 'Base Width B (mm)', val: 350 },
       { id: 'H', label: 'Height H (mm)', val: 400 },
@@ -5275,7 +5287,7 @@ const STIRRUP_TYPES = [
       const hCore = +v.H - 2 * (+v.cov);
       const d = +v.dia;
       const hyp = Math.sqrt((bCore / 2) ** 2 + hCore ** 2);
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cut = (bCore + 2 * hyp + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -5336,7 +5348,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '⏢',
     desc: 'Trapezoidal stirrup for tapered cantilevers, bridge overhang decks, and battered pier caps.',
-    formula: 'L = B_top + B_bot + 2 × √( ((B_bot−B_top)/2)² + H² ) + 24d',
+    formula: 'Std 90°: B_top + B_bot + 2√(((B_bot−B_top)/2)²+H²) + 8d &nbsp;|&nbsp; Seismic 135°: + 2×max(10d,75) − 12d',
     fields: [
       { id: 'Btop', label: 'Top Width Btop (mm)', val: 250 },
       { id: 'Bbot', label: 'Bottom Width Bbot (mm)', val: 400 },
@@ -5351,7 +5363,7 @@ const STIRRUP_TYPES = [
       const hC = +v.H - 2 * (+v.cov);
       const d = +v.dia;
       const hyp = Math.sqrt(((botC - topC) / 2) ** 2 + hC ** 2);
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cut = (topC + botC + 2 * hyp + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -5718,7 +5730,7 @@ const STIRRUP_TYPES = [
     cat: 'special',
     emoji: '⯃',
     desc: 'Octagonal tie for 8-sided architectural columns and octagonal bridge piers.',
-    formula: 'L = 8 × ( (OD − 2c) × 0.4142 ) + 24d &nbsp;(side s = Di × tan 22.5°)',
+    formula: 'Std 90°: 8×(Di×0.4142) + 8d &nbsp;|&nbsp; Seismic 135°: + 2×max(10d,75) − 12d &nbsp;(Di = OD−2c)',
     fields: [
       { id: 'OD', label: 'Across-Flats Dim OD (mm)', val: 500 },
       { id: 'cov', label: 'Clear Cover c (mm)', val: 40 },
@@ -5729,7 +5741,7 @@ const STIRRUP_TYPES = [
       const Di = +v.OD - 2 * (+v.cov);
       const d = +v.dia;
       const side = Di * 0.4142;
-      const hookAllow = hook === '135' ? (12 * d + 150) : (24 * d);
+      const hookAllow = calcStirrupHookAllowance(d, hook, false);
       const cut = (8 * side + hookAllow) / 1000.0;
       const uw = unitWeight(d);
       return {
@@ -6182,7 +6194,7 @@ function calcUW() {
   const barW = document.getElementById('uw-bar-wt');
   const tot = document.getElementById('uw-total');
 
-  if (fShow) fShow.textContent = `(${d}² / 162) = ${uw.toFixed(3)}`;
+  if (fShow) fShow.textContent = `(${d}² / 162.2) = ${uw.toFixed(3)}`;
   if (res) res.textContent = uw.toFixed(3);
   if (barW) barW.textContent = barWt.toFixed(2);
   if (tot) tot.textContent = totWt.toFixed(2);
@@ -6235,15 +6247,15 @@ function calcQuickStirrups() {
   if (type === 'rect') {
     const a = B - 2 * cov;
     const b = D - 2 * cov;
-    cutMm = 2 * (a + b) + 24 * dia;
+    cutMm = 2 * (a + b) + calcStirrupHookAllowance(dia, '135', false);
     inner = `${Math.round(a)} × ${Math.round(b)}`;
   } else if (type === 'square') {
     const a = B - 2 * cov;
-    cutMm = 4 * a + 24 * dia;
+    cutMm = 4 * a + calcStirrupHookAllowance(dia, '135', false);
     inner = `${Math.round(a)} × ${Math.round(a)}`;
   } else if (type === 'circular') {
     const Di = B - 2 * cov;
-    cutMm = Math.PI * Di + 24 * dia;
+    cutMm = Math.PI * Di + calcStirrupHookAllowance(dia, '135', true);
     inner = `Ø ${Math.round(Di)}`;
   }
 

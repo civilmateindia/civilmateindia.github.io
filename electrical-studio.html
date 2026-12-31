@@ -9,6 +9,8 @@
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="stylesheet" href="css/studio-theme.css">
+<script src="js/studio-bridge.js"></script>
 <style>
   /* ===== CIVILMATE CALM LIGHT & DARK PALETTES ===== */
   :root, html[data-theme="light"] {
@@ -1422,7 +1424,7 @@ const POINT_TYPES = [
   { id: 'sock6_same', name: '6A Socket (On Same Board)', spec: 'HSR 23.3.3.2 / 23.5.4.1', watt: 100, condFactor: 0.15, unit: 'Point', rate: 313 },
   { id: 'sock6_sep', name: '6A Socket (Separate Point)', spec: 'HSR 23.3.4.2 / 23.5.4.2', watt: 100, condFactor: 1.0, unit: 'Point', rate: 808 },
   { id: 'sock16', name: '16A Power Plug Point', spec: 'HSR 23.3.2.1 / 23.5.2.1', watt: 1000, condFactor: 1.15, unit: 'Point', rate: 1187 },
-  { id: 'ac20', name: '20A/25A Split AC Point', spec: 'HSR 23.3.2.1 + MC Starter', watt: 2200, condFactor: 1.25, unit: 'Point', rate: 1550 },
+  { id: 'ac20', name: '20A/25A Split AC Point', spec: 'HSR 23.3.2.1 + MC Starter', watt: 2200, condFactor: 1.25, unit: 'Point', rate: 1187 },
   { id: 'bell', name: 'Call Bell Point', spec: '1.5 sq.mm Cu | 15W', watt: 15, condFactor: 0.9, unit: 'Point', rate: 515 },
   { id: 'lan', name: 'Data / RJ45 LAN Point', spec: 'Cat6 UTP in 20mm PVC', watt: 0, condFactor: 1.0, unit: 'Point', rate: 950 },
   { id: 'cctv', name: 'CCTV Camera Point', spec: 'CAT6 / Power Conduit', watt: 12, condFactor: 1.1, unit: 'Point', rate: 1150 },
@@ -2260,8 +2262,22 @@ async function hydrateStudioHsrRows(targetRows) {
         });
         if (!resp.ok) return;
         const data = await resp.json();
-        const exact = Array.isArray(data) ? data.find(x => String(x.item_no || '').trim().toLowerCase() === code.toLowerCase()) : null;
-        if (exact) foundMap.set(code.toLowerCase(), exact);
+        const matches = Array.isArray(data) ? data.filter(x => String(x.item_no || '').trim().toLowerCase() === code.toLowerCase()) : [];
+        if (matches.length) {
+          const srcRank = src => {
+            const s = String(src || '').toLowerCase();
+            if (!s) return 0;
+            const dMatch = s.match(/(\d{2})[.\-\/](\d{2})[.\-\/](\d{4})/);
+            if (dMatch) return Number(dMatch[3]) * 10000 + Number(dMatch[2]) * 100 + Number(dMatch[1]);
+            const yMatch = s.match(/(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})/);
+            if (yMatch) return Number(yMatch[1]) * 10000 + Number(yMatch[2]) * 100 + Number(yMatch[3]);
+            if (s.includes('amend')) return 20210505;
+            if (s.includes('hsr 2021') || s.includes('2021')) return 20210504;
+            return 1;
+          };
+          matches.sort((a, b) => srcRank(b.source) - srcRank(a.source));
+          foundMap.set(code.toLowerCase(), matches[0]);
+        }
       } catch (_) {}
     }));
     if (!foundMap.size) return;
@@ -2270,8 +2286,11 @@ async function hydrateStudioHsrRows(targetRows) {
       const m = String(r.code || '').trim().match(/^HSR[-_\s]?(\d+(?:\.\d+)+)$/i);
       const hit = m ? foundMap.get(m[1].toLowerCase()) : null;
       if (!hit) return;
-      const rt = Number(String(hit.through_rate || hit.rate || 0).replace(/,/g, '')) || 0;
-      if (rt > 0) { r.rate = rt; updated++; }
+      const baseRt = Number(String(hit.through_rate || hit.rate || 0).replace(/,/g, '')) || 0;
+      const fac = Number(hit.factor_instr ?? 1) || 1;
+      const prm = Number(hit.premium_pct ?? 0) || 0;
+      const effRt = baseRt > 0 ? Math.round(baseRt * fac * (1 + prm / 100)) : 0;
+      if (effRt > 0) { r.rate = effRt; updated++; }
     });
     if (updated > 0) recalcAll();
   } catch (_) {}

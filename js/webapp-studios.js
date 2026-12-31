@@ -80,7 +80,7 @@
     const demKva = Number(sum.demandKva) || 0;
 
     return `
-      <div style="margin-top:18px;border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;">
+      <div style="margin-top:18px;border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--surface);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
             <h3 style="margin:0;color:var(--primary);font-size:14px;display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:17px;">bolt</span> Electrical &amp; ELV Schedule, Load &amp; Material Take-Off — ${esc(sc.label)}</h3>
@@ -89,14 +89,14 @@
           <button type="button" class="btn btn-soft btn-sm" onclick="openStudio('electrical','${escJsAttr(sc.key)}')"><span class="material-icons" style="font-size:14px;">bolt</span> Open Electrical Studio</button>
         </div>
         ${zones.length ? `
-          <h4 style="margin:10px 0 6px;font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:0.4px;">Zone / DB-Wise Load &amp; Cost Matrix</h4>
+          <h4 style="margin:10px 0 6px;font-size:12px;color:var(--text);text-transform:uppercase;letter-spacing:0.4px;">Zone / DB-Wise Load &amp; Cost Matrix</h4>
           <table class="std" style="margin-bottom:12px;">
             <thead><tr><th>Zone / DB Panel</th><th class="r">Items</th><th class="r">Load (kW)</th><th class="r">Conduit/Cable (m)</th><th class="r">Net Cost (₹)</th></tr></thead>
             <tbody>${zones.map(z => `<tr><td><b>${esc(z.zone)}</b></td><td class="r mono">${z.count || 0}</td><td class="r mono">${((Number(z.loadW) || 0) / 1000).toFixed(2)}</td><td class="r mono">${f2(z.runM || 0)}</td><td class="r mono">₹ ${f2(z.amt || 0)}</td></tr>`).join('')}</tbody>
           </table>
         ` : ''}
         ${mto.length ? `
-          <h4 style="margin:10px 0 6px;font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:0.4px;">Material Take-Off (Wire Coils, Conduit Pipes &amp; Cables)</h4>
+          <h4 style="margin:10px 0 6px;font-size:12px;color:var(--text);text-transform:uppercase;letter-spacing:0.4px;">Material Take-Off (Wire Coils, Conduit Pipes &amp; Cables)</h4>
           <table class="std">
             <thead><tr><th>Material / Specification</th><th>Group</th><th class="r">Net Qty</th><th class="r">Gross (+Wastage)</th><th>Procurement Indent</th></tr></thead>
             <tbody>${mto.map(m => `<tr><td><b>${esc(m.key)}</b></td><td><span class="pill pill-gray">${esc(m.group)}</span></td><td class="r mono">${f2(m.net)} ${esc(m.unit)}</td><td class="r mono"><b>${f2(m.gross)} ${esc(m.unit)}</b></td><td><b>${esc(m.proc)}</b></td></tr>`).join('')}</tbody>
@@ -169,17 +169,34 @@
       }
     },
     {
+      id: 'bldg_schedules',
+      name: 'Building Schedules Workbook',
+      shortName: 'Schedules',
+      discipline: 'Civil & Structural',
+      badge: 'Rooms & D/W/V',
+      icon: 'domain_add',
+      description: 'Room Finishes Matrix (Floor, Ceiling, Wall, Dado/Skirting) & D/W/V Opening Schedule with auto-deductions',
+      scopes: ['estimate', 'bill'],
+      hostType: 'modal',
+      open: (scopeKey) => { if (typeof window.openBldgSchedulesModal === 'function') window.openBldgSchedulesModal(scopeKey || 'estimate', 'finishes'); },
+      getBadgeText: (p, scopeKey) => {
+        const st = typeof window.getBldgSchedStore === 'function' ? window.getBldgSchedStore(p, scopeKey) : null;
+        const n = (st?.rooms?.length || 0) + (st?.openings?.length || 0);
+        return n > 0 ? `${n} rows` : '2 Schedules';
+      }
+    },
+    {
       id: 'eng_suite',
       name: 'Quick Engineering Tools',
       shortName: 'Eng. Tools',
       discipline: 'Civil & Structural',
-      badge: '4 Calculators',
+      badge: '5 Calculators',
       icon: 'construction',
-      description: 'Earthwork Prismoidal, RCC Footings (Flat/Sloped/Stepped), Pipe Trench & Struct. Steel',
-      scopes: ['estimate'],
+      description: 'Earthwork Prismoidal, RCC Footings, Pipe Trench, Struct. Steel & Road / IPB Crust',
+      scopes: ['estimate', 'bill'],
       hostType: 'modal',
-      open: () => { if (typeof openToolsSuite === 'function') openToolsSuite(false); },
-      getBadgeText: () => '4 Tools'
+      open: (scopeKey) => { if (typeof window.openToolsSuite === 'function') window.openToolsSuite(false, scopeKey || 'estimate'); },
+      getBadgeText: () => '5 Tools'
     }
   ];
 
@@ -491,15 +508,19 @@
     return map;
   }
 
-  function mapIncomingMeasRows(x) {
+  function mapIncomingMeasRows(x, scopeKey = 'estimate') {
     const src = Array.isArray(x.children) && x.children.length
       ? x.children
       : [{ desc: x.zone || x.desc, no: 1, l: '', b: '', h: '', direct: +x.qty || 0, deduct: (+x.qty || 0) < 0 }];
+    const rowId = String(x.rowId || x.entityId || x.id || '');
+    const srcHash = typeof window.computeToolSourceHash === 'function'
+      ? window.computeToolSourceHash({ tool: 'electrical-studio', rowId, qty: +x.qty || 0, children: Array.isArray(x.children) ? x.children : [] })
+      : '';
     return src.map(ch => {
       const hasLbh = [ch.l, ch.b, ch.h].some(v => String(v ?? '').trim() !== '');
       const hasDir = String(ch.direct ?? '').trim() !== '';
       const isCountOnly = !hasLbh && !hasDir && String(ch.no ?? '').trim() !== '';
-      return {
+      const mRow = {
         desc: ch.desc || ch.description || '',
         no: isCountOnly ? 1 : (ch.no ?? 1),
         l: ch.l ?? ch.length ?? '',
@@ -510,6 +531,16 @@
         elcLinked: true,
         studioId: 'electrical'
       };
+      if (typeof window.buildToolLink === 'function') {
+        mRow.toolLink = window.buildToolLink({
+          tool: 'electrical-studio',
+          scopeKey,
+          sourceId: rowId,
+          sourceLabel: 'Electrical & ELV Studio',
+          sourceHash: srcHash
+        });
+      }
+      return mRow;
     });
   }
 
@@ -582,20 +613,25 @@
       return;
     }
 
-    // Detailed Estimate sync with optional Live Haryana HSR rate hydration
+    // Detailed Estimate non-destructive upsert by studioRowId/entityId (preserves it.id, rateLocked rates & manual meas rows)
     const hsrMap = await hydrateLiveHsrRates(items);
-    let hsrMatched = 0;
+    let hsrMatched = 0, added = 0, updated = 0, detached = 0;
 
-    // Cleanly remove prior auto-synced Electrical Studio items so re-syncing stays idempotent
-    p.estimate.components = (p.estimate.components || []).map(mc => {
-      mc.subs = (mc.subs || []).map(sub => {
-        sub.items = (sub.items || []).filter(it => it.studioSource !== 'electrical');
-        return sub;
-      }).filter(sub => sub.items.length > 0 || !sub._studioAuto);
-      return mc;
-    }).filter(mc => mc.subs.length > 0 || !mc._studioAuto);
+    const existingByEntity = new Map();
+    const isElcRow = m => !!(m && (m.elcLinked || m.studioId === 'electrical' || (m.toolLink && m.toolLink.tool === 'electrical-studio')));
+    (p.estimate.components || []).forEach(mc => {
+      (mc.subs || []).forEach(sub => {
+        (sub.items || []).forEach(it => {
+          if (it.studioSource === 'electrical' && it.studioRowId) {
+            existingByEntity.set(String(it.studioRowId), { it, mc, sub });
+          }
+        });
+      });
+    });
 
+    const activeIds = new Set();
     items.forEach(x => {
+      const entityId = String(x.rowId || x.entityId || x.id || '').trim();
       const mcName = x.component || 'Electrical Works (Internal & External E.I.)';
       const scName = x.subComponent || 'General Electrical';
       let mc = p.estimate.components.find(c => c.name.toLowerCase() === mcName.toLowerCase());
@@ -633,29 +669,87 @@
         rtName = 'Through Rate';
       }
 
-      sub.items.push({
-        id: 'it_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        code,
-        source,
-        isNs,
-        desc,
-        unit,
-        rates: { [rtName]: baseRateVal },
-        rateType: rtName,
-        baseRate: baseRateVal,
-        factor: fac,
-        premPct: prm,
-        rate: rateVal,
-        unitSys: PREFS.deUnit || 'metric',
-        studioSource: 'electrical',
-        studioRowId: x.rowId || '',
-        meas: mapIncomingMeasRows(x)
-      });
+      const incomingMeas = mapIncomingMeasRows(x, scopeKey);
+      const itemToolLink = typeof window.buildToolLink === 'function'
+        ? window.buildToolLink({ tool: 'electrical-studio', scopeKey, sourceId: entityId, sourceLabel: 'Electrical & ELV Studio' })
+        : null;
+
+      if (entityId) activeIds.add(entityId);
+      const found = entityId ? existingByEntity.get(entityId) : null;
+      if (found) {
+        const it = found.it;
+        const manualMeas = (it.meas || []).filter(m => !isElcRow(m));
+        it.code = code;
+        it.source = source;
+        it.isNs = isNs;
+        it.desc = desc;
+        it.unit = unit;
+        it.studioSource = 'electrical';
+        it.studioRowId = entityId;
+        if (itemToolLink) it.toolLink = itemToolLink;
+        if (!it.rateLocked) {
+          it.rates = { ...(it.rates || {}), [rtName]: baseRateVal };
+          it.rateType = rtName;
+          it.baseRate = baseRateVal;
+          it.factor = fac;
+          it.premPct = prm;
+          it.rate = rateVal;
+        }
+        it.meas = manualMeas.concat(incomingMeas);
+        updated++;
+      } else {
+        sub.items.push({
+          id: 'it_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          code,
+          source,
+          isNs,
+          desc,
+          unit,
+          rates: { [rtName]: baseRateVal },
+          rateType: rtName,
+          baseRate: baseRateVal,
+          factor: fac,
+          premPct: prm,
+          rate: rateVal,
+          unitSys: PREFS.deUnit || 'metric',
+          studioSource: 'electrical',
+          studioRowId: entityId,
+          ...(itemToolLink ? { toolLink: itemToolLink } : {}),
+          meas: incomingMeas
+        });
+        added++;
+      }
     });
+
+    // Handle orphaned Electrical Studio items without wiping manual rows or breaking refs
+    p.estimate.components = (p.estimate.components || []).map(mc => {
+      mc.subs = (mc.subs || []).map(sub => {
+        const kept = [];
+        (sub.items || []).forEach(it => {
+          const isOrphan = it.studioSource === 'electrical' && (!it.studioRowId || !activeIds.has(String(it.studioRowId)));
+          if (!isOrphan) { kept.push(it); return; }
+          const manualMeas = (it.meas || []).filter(m => !isElcRow(m));
+          const hasEiRef = !!(p.estimate.eiAnnexure?.cols || []).some(c => c.linkItemId === it.id);
+          if (manualMeas.length > 0 || it.rateLocked || hasEiRef) {
+            // Detach instead of destroying manual work
+            it.meas = manualMeas;
+            it.studioSource = '';
+            delete it.toolLink;
+            detached++;
+            kept.push(it);
+          } else {
+            if (typeof window.cleanupDanglingToolRefs === 'function') window.cleanupDanglingToolRefs(p, [it.id]);
+          }
+        });
+        sub.items = kept;
+        return sub;
+      }).filter(sub => sub.items.length > 0 || !sub._studioAuto);
+      return mc;
+    }).filter(mc => mc.subs.length > 0 || !mc._studioAuto);
 
     saveProjectsLocal();
     renderAll();
-    toast(`Synced ${items.length} Electrical item(s) to Detailed Estimate${hsrMatched ? ` (${hsrMatched} matched live HSR rates)` : ''}!`);
+    toast(`Synced Electrical Studio → Estimate (${added} added, ${updated} updated${detached ? `, ${detached} detached` : ''}${hsrMatched ? `, ${hsrMatched} live HSR` : ''})!`);
   }
 
   window.addEventListener('message', ev => {
